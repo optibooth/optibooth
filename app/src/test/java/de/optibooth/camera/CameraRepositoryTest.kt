@@ -167,6 +167,7 @@ class CameraRepositoryTest {
         val progresses = events.filterIsInstance<CaptureEvent.ShotProgress>()
         assertEquals(listOf(1, 2, 3), progresses.map { it.index })
         assertEquals("every photo of a collage must focus anew", listOf(true, true, true), primaryProvider.afRequested)
+        assertEquals("a tapped focus point must last for the whole collage and end with it", listOf(3), primaryProvider.clearedAfterShots)
         assertTrue(events.any { it is CaptureEvent.InterShotCountdown && it.seconds == 1 })
         assertTrue(events.any { it is CaptureEvent.InterShotCountdown && it.seconds == null })
         assertTrue(events.last() is CaptureEvent.Completed)
@@ -527,6 +528,9 @@ class CameraRepositoryTest {
         var lastLiveViewQuality: LiveViewQuality? = null
         var forceReconnectCount: Int = 0
         val afRequested = mutableListOf<Boolean>()
+        /** Photos taken when the focus point was cleared, one entry per call. */
+        val clearedAfterShots = mutableListOf<Int>()
+        override fun clearFocusPoint() { clearedAfterShots += afRequested.size }
 
         var pausedFlag = false
         override fun setLiveViewPaused(paused: Boolean) { pausedFlag = paused }

@@ -128,4 +128,27 @@ class SonyPtpTest {
         assertTrue(err.message!!.contains("OUT"))
         assertNull(camera.commands.firstOrNull { it.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE })
     }
+
+    // --- touch focus -------------------------------------------------------------------------
+
+    /** Property set with the one-byte property 0xD285 (touch focus can be cancelled) = [value]. */
+    private fun touchCancelEnabled(value: Int): ByteArray = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+        .putLong(1)
+        .putShort(SonyPtp.PROP_REMOTE_TOUCH_CANCEL_ENABLED.toShort()).putShort(2) // UINT8
+        .put(0).put(1).put(0).put(value.toByte()).put(0)
+        .let { it.array().copyOf(it.position()) }
+
+    private fun cancelTouch(value: Int): List<Int?> {
+        val camera = FakePtpCamera().apply {
+            dataFor = { if (it.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS) touchCancelEnabled(value) else null }
+        }
+        sony(camera).cancelRemoteTouch()
+        return camera.controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL)
+    }
+
+    @Test
+    fun touchFocusIsCancelledOnlyWhileTheBodyHoldsOne() {
+        assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), cancelTouch(1))
+        assertEquals(emptyList<Int?>(), cancelTouch(0))
+    }
 }

@@ -530,6 +530,7 @@ class CameraRepository(
                 }
                 send(CaptureEvent.Completed(result))
             } finally {
+                provider.clearFocusPoint()
                 captureBusy.set(false)
             }
             return@channelFlow
@@ -639,6 +640,7 @@ class CameraRepository(
             }
             send(CaptureEvent.Completed(result))
         } finally {
+            provider.clearFocusPoint() // a tap counts for all photos of its session, not for the next guests
             captureBusy.set(false)
         }
     }.flowOn(captureDispatcher)
