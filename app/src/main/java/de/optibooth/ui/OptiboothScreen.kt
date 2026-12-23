@@ -194,6 +194,7 @@ fun OptiboothScreen(
                 onLoadFrameOverlay = onLoadFrameOverlay,
                 afStatus = state.capture.afStatus,
                 afIndicator = state.capture.afIndicator,
+                focusAreas = state.capture.focusAreas,
                 captureMode = settings.captureMode,
                 collageShotIndex = state.capture.collageShotIndex,
                 photoTotal = settings.photoCount(),
@@ -212,6 +213,8 @@ fun OptiboothScreen(
             ImmersiveCollageLayer(
                 immersive = state.capture.immersive,
                 liveViewBitmapFlow = liveViewBitmapFlow,
+                afStatus = state.capture.afStatus,
+                focusAreas = state.capture.focusAreas,
                 isMirrored = state.isMirrored,
                 photoLook = settings.photoLook,
                 reviewInteractive = state.capture.miniPreviewInteractive,

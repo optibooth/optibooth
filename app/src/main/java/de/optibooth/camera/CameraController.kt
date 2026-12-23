@@ -18,7 +18,7 @@ import de.optibooth.render.OverlayRenderer
 sealed interface CaptureEvent {
     data class ShotProgress(val index: Int, val total: Int) : CaptureEvent
     data class InterShotCountdown(val seconds: Int?) : CaptureEvent
-    data class AfState(val locked: Boolean?) : CaptureEvent
+    data class AfState(val locked: Boolean?, val areas: List<FocusArea> = emptyList()) : CaptureEvent
     data object ShutterFired : CaptureEvent
     data class IntermediateShot(val bitmap: Bitmap) : CaptureEvent
     /** Immersive capture: template base with the first [filled] shots and holes for the rest. */

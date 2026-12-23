@@ -3,6 +3,7 @@ package de.optibooth.ui.components
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -82,18 +84,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.R
+import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollageLayout
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.render.ShapeGeometry
+import de.optibooth.render.ViewfinderCrop
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.isMosaic
 import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.AfStatus
 import de.optibooth.ui.CameraPose
 import de.optibooth.ui.ImmersiveCamera
 import de.optibooth.ui.ImmersiveCaptureState
+import de.optibooth.ui.StatusGreen
 import de.optibooth.ui.SurfaceDark
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -118,6 +125,8 @@ private const val SNAP_MS = 520
 fun ImmersiveCollageLayer(
     immersive: ImmersiveCaptureState?,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
+    afStatus: AfStatus?,
+    focusAreas: ImmutableList<FocusArea>,
     isMirrored: Boolean,
     photoLook: PhotoLook,
     reviewInteractive: Boolean,
@@ -137,6 +146,8 @@ fun ImmersiveCollageLayer(
             ImmersiveCollageStage(
                 immersive = it,
                 liveViewBitmapFlow = liveViewBitmapFlow,
+                afStatus = afStatus,
+                focusAreas = focusAreas,
                 isMirrored = isMirrored,
                 photoLook = photoLook,
                 reviewInteractive = reviewInteractive && immersive != null,
@@ -152,6 +163,8 @@ fun ImmersiveCollageLayer(
 private fun ImmersiveCollageStage(
     immersive: ImmersiveCaptureState,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
+    afStatus: AfStatus?,
+    focusAreas: ImmutableList<FocusArea>,
     isMirrored: Boolean,
     photoLook: PhotoLook,
     reviewInteractive: Boolean,
@@ -289,6 +302,14 @@ private fun ImmersiveCollageStage(
             label = "immersivePulseAlpha"
         )
 
+        // autofocus: marks where it is known, and the ring turns green once the shot is sharp
+        val focusMarks = rememberFocusMarks(afStatus, focusAreas)
+        val ringColor by animateColorAsState(
+            targetValue = if (afStatus == AfStatus.SUCCESS) StatusGreen else AccentChampagne,
+            animationSpec = tween(180),
+            label = "immersiveRing"
+        )
+
         val lookEffect = remember(photoLook, viewW, viewH) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 GpuEffectsRenderer.createLiveViewEffect(photoLook, viewW, viewH, vignette = false)?.asComposeRenderEffect()
@@ -389,8 +410,8 @@ private fun ImmersiveCollageStage(
                     for (s in spot) {
                         if (shapeOutline != null) {
                             val outline = cutoutOf(s).asComposePath()
-                            drawPath(outline, AccentChampagne.copy(alpha = 0.32f * pulseAlpha * spotAlpha), style = Stroke(width = 10.dp.toPx() * px))
-                            drawPath(outline, AccentChampagne.copy(alpha = 0.95f * spotAlpha), style = Stroke(width = 3.dp.toPx() * px))
+                            drawPath(outline, ringColor.copy(alpha = 0.32f * pulseAlpha * spotAlpha), style = Stroke(width = 10.dp.toPx() * px))
+                            drawPath(outline, ringColor.copy(alpha = 0.95f * spotAlpha), style = Stroke(width = 3.dp.toPx() * px))
                             continue
                         }
                         val b = frameBounds(s)
@@ -399,19 +420,31 @@ private fun ImmersiveCollageStage(
                             val topLeft = Offset(b[0] - inset, b[1] - inset)
                             val ringSize = Size(b[2] - b[0] + inset * 2, b[3] - b[1] + inset * 2)
                             drawRoundRect(
-                                color = AccentChampagne.copy(alpha = 0.32f * pulseAlpha * spotAlpha),
+                                color = ringColor.copy(alpha = 0.32f * pulseAlpha * spotAlpha),
                                 topLeft = topLeft,
                                 size = ringSize,
                                 cornerRadius = CornerRadius(10.dp.toPx() * px),
                                 style = Stroke(width = 10.dp.toPx() * px)
                             )
                             drawRoundRect(
-                                color = AccentChampagne.copy(alpha = 0.95f * spotAlpha),
+                                color = ringColor.copy(alpha = 0.95f * spotAlpha),
                                 topLeft = topLeft,
                                 size = ringSize,
                                 cornerRadius = CornerRadius(10.dp.toPx() * px),
                                 style = Stroke(width = 3.dp.toPx() * px)
                             )
+                        }
+                    }
+                }
+                // they belong to the shot being left, not to the slot the view travels to
+                if (spotFrom == spotTo || t < 0.5f) {
+                    for (s in spot) {
+                        val image = ViewfinderCrop.imageRect(s.width.toFloat(), s.height.toFloat(), liveAspect)
+                        val onCanvas = floatArrayOf(image[0] + s.left, image[1] + s.top, image[2] + s.left, image[3] + s.top)
+                        clipPath(cutoutOf(s).asComposePath()) {
+                            rotate(s.rotationDeg, pivot = Offset((s.left + s.right) / 2f, (s.top + s.bottom) / 2f)) {
+                                focusMarks.draw(this, onCanvas, isMirrored, px)
+                            }
                         }
                     }
                 }

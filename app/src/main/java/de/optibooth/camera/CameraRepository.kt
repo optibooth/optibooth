@@ -541,7 +541,7 @@ class CameraRepository(
                 val finalBytes = if (!mode.isComposite) {
                     val raw = provider.captureRawShot(
                         useAf = afBeforeShutter,
-                        onAfState = { trySend(CaptureEvent.AfState(it)) },
+                        onAfState = { trySend(CaptureEvent.AfState(it.locked, it.areas)) },
                         onShutterFired = { trySend(CaptureEvent.ShutterFired) }
                     )
                     capturedShotsForSession = listOf(raw)
@@ -563,7 +563,7 @@ class CameraRepository(
                         send(CaptureEvent.ShotProgress(idx, totalShots))
                         val raw = provider.captureRawShot(
                             useAf = afBeforeShutter,
-                            onAfState = { trySend(CaptureEvent.AfState(it)) },
+                            onAfState = { trySend(CaptureEvent.AfState(it.locked, it.areas)) },
                             onShutterFired = { trySend(CaptureEvent.ShutterFired) }
                         )
                         shots.add(raw)

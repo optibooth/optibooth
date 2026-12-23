@@ -436,13 +436,14 @@ class OnboardCameraProvider(
 
     override suspend fun captureRawShot(
         useAf: Boolean,
-        onAfState: (Boolean?) -> Unit,
+        onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
     ): ByteArray {
         val capture = imageCapture ?: throw LocalizedException(R.string.capture_error_not_ready, "device camera not ready")
         val camera = boundCamera
         if (useAf && camera != null && hasAutoFocus(camera)) {
-            onAfState(null)
+            val area = listOf(FocusArea.at(0.5f, 0.5f))
+            onAfState(AfUpdate(null, area))
             val afResult = withTimeoutOrNull(1500L) {
                 suspendCancellableCoroutine<FocusResult> { cont ->
                     triggerFocus(0.5f, 0.5f) { res ->
@@ -450,8 +451,8 @@ class OnboardCameraProvider(
                     }
                 }
             }
-            val afOk = afResult?.let { it != FocusResult.FAILED } ?: true
-            onAfState(afOk)
+            // no answer in time is no focus either
+            onAfState(AfUpdate(afResult != null && afResult != FocusResult.FAILED, area))
         }
 
         _cameraState.value = CameraState.Capturing

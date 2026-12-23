@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import de.optibooth.camera.CameraProviderInfo
 import de.optibooth.camera.CameraState
 import de.optibooth.camera.CameraTraits
+import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.AiPreset
@@ -40,6 +41,8 @@ data class BannerMessage(
 data class CaptureUiState(
     val afStatus: AfStatus? = null,
     val afIndicator: AfIndicatorState? = null,
+    /** Where the running shot focuses; empty if the camera does not tell. */
+    val focusAreas: ImmutableList<FocusArea> = persistentListOf(),
     val countdown: Int? = null,
     val showFlash: Boolean = false,
     val miniPreviewBitmap: Bitmap? = null,
