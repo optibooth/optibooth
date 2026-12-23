@@ -4,21 +4,16 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.foundation.Image
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,16 +23,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -48,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.RemoteTriggerAccess
+import de.optibooth.share.GuestWifiCredentials
 import androidx.compose.material.icons.Icons
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.GlassBorder
@@ -118,6 +109,7 @@ internal fun ShareSettingsTab(
         onRetryHotspot = onRetryHotspot
     )
 
+    val network = operatorNetwork(settings, guestWifi.hotspot)
     val off = stringResource(R.string.common_off)
     SettingsSectionCard(
         icon = Icons.Rounded.Devices,
@@ -134,6 +126,7 @@ internal fun ShareSettingsTab(
             sharePagesEnabled = settings.httpShareEnabled,
             qr = remoteTriggerQr,
             url = remoteTriggerUrl,
+            network = network,
             onAccessChange = { onUpdate { s -> s.copy(remoteTriggerAccess = it) } },
             onRenewLink = onRenewRemoteTriggerLink
         )
@@ -142,6 +135,7 @@ internal fun ShareSettingsTab(
             settings = settings,
             wallQr = wallQr,
             wallUrl = wallUrl,
+            network = network,
             onUpdate = onUpdate,
             onRenewLink = onRenewWallLink
         )
@@ -162,6 +156,7 @@ internal fun ShareSettingsTab(
                     title = stringResource(R.string.settings_share_frame_upload_phone),
                     url = frameUploadUrl,
                     contentDescription = stringResource(R.string.cd_settings_qr_frame_upload),
+                    network = network,
                     trailing = {
                         // Without a token there is nothing to renew.
                         if (!settings.frameUploadOpenAccess) {
@@ -202,7 +197,8 @@ internal fun ShareSettingsTab(
                 qr = galleryQr,
                 title = stringResource(R.string.settings_share_gallery_open_phone),
                 url = galleryUrl,
-                contentDescription = stringResource(R.string.cd_settings_qr_gallery)
+                contentDescription = stringResource(R.string.cd_settings_qr_gallery),
+                network = network
             )
         }
     }
@@ -219,6 +215,7 @@ private fun RemoteTriggerSetting(
     sharePagesEnabled: Boolean,
     qr: Bitmap?,
     url: String?,
+    network: GuestWifiCredentials?,
     onAccessChange: (RemoteTriggerAccess) -> Unit,
     onRenewLink: () -> Unit
 ) {
@@ -270,6 +267,7 @@ private fun RemoteTriggerSetting(
             title = stringResource(R.string.settings_remote_trigger_open_phone),
             url = url,
             contentDescription = stringResource(R.string.cd_settings_qr_remote_trigger),
+            network = network,
             trailing = {
                 IconButton(onClick = onRenewLink, enabled = url != null) {
                     Icon(
@@ -280,53 +278,5 @@ private fun RemoteTriggerSetting(
                 }
             }
         )
-    }
-}
-
-@Composable
-internal fun OperatorQrCard(
-    qr: Bitmap?,
-    title: String,
-    url: String?,
-    contentDescription: String,
-    trailing: (@Composable () -> Unit)? = null
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = SurfaceElevated,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .border(1.dp, AccentChampagne.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (qr != null) {
-                val image = remember(qr) { qr.asImageBitmap() }
-                Surface(shape = RoundedCornerShape(10.dp), color = Color.White) {
-                    Image(
-                        bitmap = image,
-                        contentDescription = contentDescription,
-                        filterQuality = FilterQuality.None,
-                        modifier = Modifier
-                            .padding(6.dp)
-                            .size(88.dp)
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, color = AccentChampagne, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = url ?: stringResource(R.string.settings_share_enable_wifi_hint),
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp
-                )
-            }
-            trailing?.invoke()
-        }
     }
 }

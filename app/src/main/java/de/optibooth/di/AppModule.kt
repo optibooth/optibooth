@@ -21,7 +21,9 @@ import de.optibooth.camera.UsbCameraProvider
 import de.optibooth.settings.SettingsRepository
 import de.optibooth.settings.SettingsStore
 import de.optibooth.share.AppHotspotController
+import de.optibooth.share.ConnectivityLanNetworkMonitor
 import de.optibooth.share.GuestHotspot
+import de.optibooth.share.LanNetworkMonitor
 import de.optibooth.share.LocalPhotoServer
 import de.optibooth.share.WebAssets
 import de.optibooth.collage.CollageService
@@ -141,6 +143,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideGuestHotspot(@ApplicationContext context: Context): GuestHotspot = AppHotspotController(context)
+
+    @Provides
+    fun provideLanNetworkMonitor(@ApplicationContext context: Context): LanNetworkMonitor =
+        ConnectivityLanNetworkMonitor(context)
 
     @Provides
     fun provideSoundFeedback(): SoundFeedback = AndroidSoundFeedbackPlayer()

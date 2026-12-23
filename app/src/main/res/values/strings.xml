@@ -425,6 +425,8 @@
     <string name="settings_share_frame_open_on">Everyone in the same network can upload, activate and delete frames</string>
     <string name="settings_share_frame_open_off">Off = only with the QR code or the full link</string>
     <string name="settings_share_enable_wifi_hint">Please turn on Wi-Fi or the hotspot.</string>
+    <string name="settings_share_link_enlarge">Show large</string>
+    <string name="settings_share_link_same_wifi">Same Wi-Fi as the photo booth</string>
     <string name="settings_share_gallery_browser">Operator gallery in the browser</string>
     <string name="settings_share_gallery_operator_only">Operators only – access via the QR code below</string>
     <string name="settings_share_gallery_off">Off = no operator gallery</string>

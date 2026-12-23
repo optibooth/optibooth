@@ -422,6 +422,8 @@
     <string name="settings_share_frame_open_on">Alle im selben Netzwerk können Rahmen hochladen, aktivieren und löschen</string>
     <string name="settings_share_frame_open_off">Aus = nur mit QR-Code oder vollständigem Link</string>
     <string name="settings_share_enable_wifi_hint">Bitte WLAN oder Hotspot aktivieren.</string>
+    <string name="settings_share_link_enlarge">Groß anzeigen</string>
+    <string name="settings_share_link_same_wifi">Gleiches WLAN wie die Fotobox</string>
     <string name="settings_share_gallery_browser">Betreiber-Galerie im Browser</string>
     <string name="settings_share_gallery_operator_only">Nur für Betreiber – Zugang per QR-Code unten</string>
     <string name="settings_share_gallery_off">Aus = keine Betreiber-Galerie</string>
