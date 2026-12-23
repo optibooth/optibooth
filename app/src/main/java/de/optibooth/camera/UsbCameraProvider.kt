@@ -78,6 +78,8 @@ class UsbCameraProvider internal constructor(
         private const val LIVE_VIEW_RING = 3
         private const val LIVE_VIEW_GAP_LOG_MS = 1_000L
         private const val FACE_HOLD_MS = 400L
+        /** A face that comes back within this time does not start the focus from scratch. */
+        private const val FOCUS_HOLD_MS = 1_500L
 
         /** Pure mapping of connect failures to UI state; unit-testable. */
         internal fun stateForConnectFailure(err: Throwable, @StringRes usbModeHintRes: Int? = null): CameraState = when (err) {
@@ -566,18 +568,22 @@ class UsbCameraProvider internal constructor(
         val transport = link.openTransport(ep)
         val ptp = sessionFactory(transport)
         var transportOk = true
+        var driver: CameraDriver? = null
         try {
-            runSession(ep, ptp)
+            runSession(ep, ptp) { driver = it }
         } catch (e: PtpTransportException) {
             transportOk = false
             Log.w(TAG, "PTP_TRANSPORT_FAIL ${transport.describePipes()}: ${e.message}")
             throw e
         } finally {
-            if (transportOk) runCatching { ptp.closeSession() }
+            if (transportOk) runCatching {
+                driver?.followFocus(false)
+                ptp.closeSession()
+            }
         }
     }
 
-    private fun runSession(ep: UsbLink.Handle, ptp: PtpSession) {
+    private fun runSession(ep: UsbLink.Handle, ptp: PtpSession, onDriver: (CameraDriver) -> Unit) {
         ptp.drainAndResetIfNeeded()
         val info = try {
             ptp.getDeviceInfo()
@@ -589,6 +595,7 @@ class UsbCameraProvider internal constructor(
         ptp.openSession(1)
         val active = drivers.open(ep.vendorId, info, ptp)
         val driver = active.driver
+        onDriver(driver)
         if (!isCurrent(ep)) return
 
         fun applyQuality() {
@@ -680,6 +687,7 @@ class UsbCameraProvider internal constructor(
             }
 
             if (liveViewPaused || !driver.hasLiveView) {
+                tolerant("FOCUS_RELEASE") { driver.followFocus(false) }
                 emptySince = null
                 Thread.sleep(100)
                 continue
@@ -693,6 +701,7 @@ class UsbCameraProvider internal constructor(
                 val lvq = liveViewQuality
                 decodeLiveView(jpeg, lvq)?.let { if (isCurrent(ep)) _liveViewBitmap.value = it }
                 if (isCurrent(ep)) publishFaces(driver.faces)
+                tolerant("FOCUS_FOLLOW") { driver.followFocus(System.currentTimeMillis() - facesSeenAt < FOCUS_HOLD_MS) }
                 if (lvq.frameDelayMs > 0) {
                     Thread.sleep(lvq.frameDelayMs)
                 }
