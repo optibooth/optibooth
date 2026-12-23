@@ -18,12 +18,12 @@ class RollingLogTest {
     fun entriesSurviveARestartInOrder() {
         RollingLog(dir).apply {
             write('I', "Optibooth", "CAM_SESSION_READY model=ILCE-7M4", null)
-            write('W', "Optibooth", "LIVE_VIEW_STALL ms=405", IllegalStateException("slow"))
+            write('W', "Optibooth", "LIVE_VIEW_LAG ms=405", IllegalStateException("slow"))
             flush()
         }
         val lines = RollingLog(dir).recent(100)
         assertTrue(lines[0], lines[0].matches(Regex("""\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} I Optibooth: CAM_SESSION_READY model=ILCE-7M4""")))
-        assertTrue(lines[1].endsWith("W Optibooth: LIVE_VIEW_STALL ms=405"))
+        assertTrue(lines[1].endsWith("W Optibooth: LIVE_VIEW_LAG ms=405"))
         assertTrue("the cause belongs to the entry", lines[2].contains("IllegalStateException: slow"))
         assertEquals(listOf(lines.last()), RollingLog(dir).recent(1))
     }
