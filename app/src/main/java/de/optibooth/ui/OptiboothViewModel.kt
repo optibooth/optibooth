@@ -302,6 +302,7 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.SharePtpDiagnostics -> sharePtpDiagnostics()
             is OptiboothAction.UpdateSettings -> settings.mutate(action.transform)
             OptiboothAction.RenewRemoteTriggerLink -> shareLinks.renewRemoteTrigger(settings.value)
+            OptiboothAction.RenewFrameUploadLink -> shareLinks.renewFrameUpload(settings.value)
             OptiboothAction.RenewWallLink -> shareLinks.renewWall(settings.value)
             OptiboothAction.RetryGuestHotspot -> guestWifi.retryHotspot()
             is OptiboothAction.ApplyProfile -> profiles.apply(action.id)

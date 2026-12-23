@@ -11,6 +11,7 @@
   var fileInput = el('frameFile'), nameInput = el('frameName'), btn = el('uploadBtn'), st = el('status');
   var drop = el('drop'), bar = el('progress'), list = el('frameList'), previewUrl = null;
 
+  function httpError(status) { return new Error(status === 401 ? PB.t('js.frames.unauthorized') : 'HTTP ' + status); }
   function setStatus(text, err) { st.className = 'status' + (err ? ' err' : ''); st.textContent = text || ''; if (err) PB.restart(st, 'shake'); }
   function fmtSize(b) { return b > 1048576 ? (b / 1048576).toLocaleString(document.documentElement.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 
@@ -62,7 +63,7 @@
         resetPicker();
         load(data.id);
       } else {
-        setStatus(ERRORS[data.error] || PB.t('js.frames.upload_failed'), true);
+        setStatus(xhr.status === 401 ? PB.t('js.frames.unauthorized') : ERRORS[data.error] || PB.t('js.frames.upload_failed'), true);
         btn.disabled = false;
         bar.style.transform = 'scaleX(0)';
       }
@@ -72,7 +73,7 @@
   });
 
   function post(path) {
-    return fetch(path, { method: 'POST', credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); });
+    return fetch(path, { method: 'POST', credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw httpError(r.status); });
   }
 
   function card(f, i, highlight) {
@@ -140,7 +141,7 @@
 
   function load(highlightId) {
     return fetch('/frames/list', { credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (r) { if (!r.ok) throw httpError(r.status); return r.json(); })
       .then(function (items) {
         list.innerHTML = '';
         list.removeAttribute('aria-busy');

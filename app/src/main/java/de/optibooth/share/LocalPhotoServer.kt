@@ -74,9 +74,13 @@ private typealias ServerEngine = EmbeddedServer<CIOApplicationEngine, CIOApplica
  * - Photo wall (`/wall?w=…`, only if [photoWallEnabled]): read-only fullscreen slideshow for a
  *   TV/laptop browser; operator QR only, revocable via [rotateWallToken]. New photos are pushed
  *   over Server-Sent Events (`/wall/events`), with `/wall/feed` as polling fallback.
- * - The operator gets an admin link (`/frames?token=…`) for frame management and – if
- *   [galleryIndexEnabled] – the gallery index at `/`. The token is swapped for an HttpOnly
- *   SameSite=Strict cookie and stripped from the URL by a redirect; it is never handed to guests.
+ * - The operator gets a frames link (`/frames?token=…`, revocable via [rotateFramesToken]) and –
+ *   if [galleryIndexEnabled] – an admin link to the gallery index at `/`, which also opens frame
+ *   management but not the other way round. The token stays in the address bar, so the operator
+ *   can pass the page on to a second device; an HttpOnly SameSite=Strict cookie covers the page's
+ *   own requests. Neither link is ever handed to guests.
+ * - With [frameUploadOpenAccess] frame management (only that, never the photos) works without a
+ *   token for everyone in the subnet, see [isDirectLanRequest].
  * - Guest-gallery and guest-remote links die when the feature is switched off (token generation).
  * - Only peers in the subnet of the interface a request arrived on are served (see [LanAccessPolicy]);
  *   cellular/VPN interfaces never, loopback only from loopback (tests).
@@ -152,6 +156,7 @@ class LocalPhotoServer(
 
     fun listeningPort(): Int = boundPort
     internal fun currentAdminToken(): String = tokens.adminToken
+    internal fun currentFramesToken(): String = tokens.framesToken
     internal fun currentGuestGalleryToken(): String = tokens.guestGalleryToken
     internal fun currentRemoteToken(): String = tokens.remoteToken
     internal fun currentGuestRemoteToken(): String = tokens.guestRemoteToken
@@ -165,6 +170,11 @@ class LocalPhotoServer(
 
     @Volatile
     var frameUploadEnabled: Boolean = false
+        private set
+
+    /** Frame management without a token for the whole subnet. Off by default. */
+    @Volatile
+    var frameUploadOpenAccess: Boolean = false
         private set
 
     /** Operator gallery at `/` (admin token required). Off by default: guests must never see other guests' photos. */
@@ -207,7 +217,8 @@ class LocalPhotoServer(
         galleryIndex: Boolean = false,
         guestGallery: Boolean = false,
         remoteTrigger: RemoteTriggerAccess = RemoteTriggerAccess.OFF,
-        photoWall: Boolean = false
+        photoWall: Boolean = false,
+        frameUploadOpen: Boolean = false
     ) {
         val started = synchronized(lifecycleLock) {
             // Switching a guest feature off revokes its links for good (re-enabling issues new ones).
@@ -217,6 +228,7 @@ class LocalPhotoServer(
             }
             photoShareEnabled = photoShare
             frameUploadEnabled = frameUpload
+            frameUploadOpenAccess = frameUploadOpen
             galleryIndexEnabled = galleryIndex
             guestGalleryEnabled = guestGallery
             remoteTriggerAccess = remoteTrigger
@@ -296,10 +308,10 @@ class LocalPhotoServer(
                 }
                 get("/frames") {
                     if (!frameUploadEnabled) {
-                        call.respondText("Frame upload disabled", ContentType.Text.Plain, HttpStatusCode.Forbidden)
+                        respondErrorPage(call, PageError.FRAMES_OFF)
                         return@get
                     }
-                    if (!ensureAdminSession(call)) return@get
+                    if (!isOpenFrameAccess(call) && !ensureFramesSession(call)) return@get
                     respondHtml(call, buildFramesPageHtml(textsFor(call)))
                 }
                 get("/frames/list") {
@@ -307,7 +319,7 @@ class LocalPhotoServer(
                         respondJson(call, """{"ok":false,"error":"disabled"}""", HttpStatusCode.Forbidden)
                         return@get
                     }
-                    if (!requireAdmin(call)) return@get
+                    if (!requireFrameAccess(call)) return@get
                     respondJson(call, buildFramesListJson())
                 }
                 post("/frames/upload") {
@@ -315,7 +327,7 @@ class LocalPhotoServer(
                         respondJson(call, """{"ok":false,"error":"disabled"}""", HttpStatusCode.Forbidden)
                         return@post
                     }
-                    if (!requireAdmin(call)) return@post
+                    if (!requireFrameAccess(call)) return@post
                     handleFrameUpload(call)
                 }
                 get("/frames/preview/{id...}") {
@@ -323,7 +335,7 @@ class LocalPhotoServer(
                         call.respondText("Forbidden", ContentType.Text.Plain, HttpStatusCode.Forbidden)
                         return@get
                     }
-                    if (!requireAdmin(call)) return@get
+                    if (!requireFrameAccess(call)) return@get
                     val decoded = safeUrlDecode(rawPathAfter(call, FRAME_PREVIEW_PREFIX))
                     if (decoded == null) {
                         call.respondText("Bad Request", ContentType.Text.Plain, HttpStatusCode.BadRequest)
@@ -344,7 +356,7 @@ class LocalPhotoServer(
                         respondJson(call, """{"ok":false,"error":"disabled"}""", HttpStatusCode.Forbidden)
                         return@post
                     }
-                    if (!requireAdmin(call)) return@post
+                    if (!requireFrameAccess(call)) return@post
                     val id = safeUrlDecode(rawPathAfter(call, "/frames/select/"))
                     if (id == null) {
                         respondJson(call, """{"ok":false}""", HttpStatusCode.BadRequest)
@@ -362,7 +374,7 @@ class LocalPhotoServer(
                         respondJson(call, """{"ok":false,"error":"disabled"}""", HttpStatusCode.Forbidden)
                         return@post
                     }
-                    if (!requireAdmin(call)) return@post
+                    if (!requireFrameAccess(call)) return@post
                     val decoded = safeUrlDecode(rawPathAfter(call, "/frames/delete/"))
                     if (decoded == null) {
                         respondJson(call, """{"ok":false}""", HttpStatusCode.BadRequest)
@@ -469,7 +481,8 @@ class LocalPhotoServer(
                         return@get
                     }
                     if (!galleryIndexEnabled || !photoShareEnabled) {
-                        if (requireAdmin(call)) call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        if (hasAdminToken(call)) call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        else respondUnauthorized(call, html = true, page = PageError.OPERATOR_LINK)
                         return@get
                     }
                     if (!ensureAdminSession(call)) return@get
@@ -502,11 +515,12 @@ class LocalPhotoServer(
         return "http://$ip:$boundPort/share/${urlEncodeSegment(name)}?t=${tokens.photoToken(name)}"
     }
 
-    /** Operator link (admin token) for frame management. Never show this to guests. */
+    /** Operator link for frame management (frames token unless [frameUploadOpenAccess]). Never show this to guests. */
     fun getFrameUploadUrl(): String? {
         if (!running.get() || !frameUploadEnabled) return null
         val ip = getLocalIpAddress() ?: return null
-        return "http://$ip:$boundPort/frames?token=${tokens.adminToken}"
+        val query = if (frameUploadOpenAccess) "" else "?$ADMIN_TOKEN_PARAM=${tokens.framesToken}"
+        return "http://$ip:$boundPort/frames$query"
     }
 
     /** Operator link (admin token) to the gallery of all photos; null unless [galleryIndexEnabled]. */
@@ -528,6 +542,11 @@ class LocalPhotoServer(
         if (!running.get() || !photoShareEnabled || !photoWallEnabled) return null
         val ip = getLocalIpAddress() ?: return null
         return "http://$ip:$boundPort/wall?$WALL_TOKEN_PARAM=${tokens.wallToken}"
+    }
+
+    /** Invalidates the frame-management link on every device that has it. */
+    fun rotateFramesToken() {
+        tokens.rotateFramesToken()
     }
 
     /** Invalidates the photo-wall link; open walls fall back to the "link expired" page. */
@@ -626,53 +645,74 @@ class LocalPhotoServer(
         return file
     }
 
-    /** Admin token via query (QR entry), header (API clients) or any `pb_admin` cookie. */
-    private fun hasAdminToken(call: ApplicationCall): Boolean {
-        val current = tokens
-        if (current.isValidAdminToken(call.request.queryParameters[ADMIN_TOKEN_PARAM])) return true
-        if (current.isValidAdminToken(call.request.headers[ADMIN_TOKEN_HEADER])) return true
-        // Stale cookies (previous run, other path) may be sent alongside the current one.
-        return extractCookies(call.request.headers[HttpHeaders.Cookie], ADMIN_COOKIE_NAME).any { current.isValidAdminToken(it) }
-    }
+    /** Token via query (QR entry), header (API clients) or any cookie called [cookieName]. */
+    private fun presentsToken(call: ApplicationCall, cookieName: String, isValid: (String?) -> Boolean): Boolean =
+        isValid(call.request.queryParameters[ADMIN_TOKEN_PARAM]) ||
+            isValid(call.request.headers[ADMIN_TOKEN_HEADER]) ||
+            // Stale cookies (previous run, other path) may be sent alongside the current one.
+            extractCookies(call.request.headers[HttpHeaders.Cookie], cookieName).any(isValid)
 
-    /** Rejects the call with 401 unless the admin token is presented (query, header or cookie). */
-    private suspend fun requireAdmin(call: ApplicationCall): Boolean {
-        if (hasAdminToken(call)) return true
+    private fun hasAdminToken(call: ApplicationCall): Boolean =
+        presentsToken(call, ADMIN_COOKIE_NAME, tokens::isValidAdminToken)
+
+    /** The admin link includes frame management; the frames link never opens the operator gallery. */
+    private fun hasFramesToken(call: ApplicationCall): Boolean =
+        presentsToken(call, FRAMES_COOKIE_NAME, tokens::isValidFramesToken) || hasAdminToken(call)
+
+    /** Frame management without a token: only while the operator allows it, never for foreign web pages. */
+    private fun isOpenFrameAccess(call: ApplicationCall): Boolean =
+        frameUploadOpenAccess && isDirectLanRequest(call.request.headers[HttpHeaders.Host], call.request.headers[HttpHeaders.Origin])
+
+    /** `/frames/…` requests of the frame page: 401 unless access is open or a valid token is presented. */
+    private suspend fun requireFrameAccess(call: ApplicationCall): Boolean {
+        if (isOpenFrameAccess(call) || hasFramesToken(call)) return true
         respondUnauthorized(call)
         return false
     }
 
+    private suspend fun ensureAdminSession(call: ApplicationCall): Boolean =
+        ensureSession(call, hasAdminToken(call), ADMIN_COOKIE_NAME, tokens.adminToken)
+
+    private suspend fun ensureFramesSession(call: ApplicationCall): Boolean =
+        ensureSession(call, hasFramesToken(call), FRAMES_COOKIE_NAME, tokens.framesToken)
+
     /**
-     * HTML entry points (`/frames`, `/`): a valid `?token=` from the operator QR is swapped for an
-     * HttpOnly SameSite=Strict cookie and the browser is redirected to the same path without the
-     * query, so the token neither stays in the address bar/history nor gets bookmarked.
+     * HTML entry points (`/frames`, `/`): the page's own `?token=` also sets the HttpOnly
+     * SameSite=Strict cookie for the requests the page makes. Opened with the cookie alone (or,
+     * for the frames, with the admin token), the browser is redirected to the link with [token]:
+     * whatever the operator copies or shares from the address bar has to work on the next device.
      * Returns true only if the page may be rendered now.
      */
-    private suspend fun ensureAdminSession(call: ApplicationCall): Boolean {
-        val queryToken = call.request.queryParameters[ADMIN_TOKEN_PARAM] ?: return requireAdmin(call)
-        if (!tokens.isValidAdminToken(queryToken)) {
-            respondUnauthorized(call)
+    private suspend fun ensureSession(call: ApplicationCall, granted: Boolean, cookieName: String, token: String): Boolean {
+        if (!granted) {
+            respondUnauthorized(call, html = true, page = PageError.OPERATOR_LINK)
             return false
         }
-        call.response.header(
-            HttpHeaders.SetCookie,
-            "$ADMIN_COOKIE_NAME=${tokens.adminToken}; HttpOnly; Path=/; Max-Age=$ADMIN_COOKIE_MAX_AGE; SameSite=Strict"
-        )
+        val presented = call.request.queryParameters[ADMIN_TOKEN_PARAM]
+        if (presented != null && ShareTokens.constantTimeEquals(token, presented)) {
+            call.response.header(
+                HttpHeaders.SetCookie,
+                "$cookieName=$token; HttpOnly; Path=/; Max-Age=$ADMIN_COOKIE_MAX_AGE; SameSite=Strict"
+            )
+            return true
+        }
         call.response.header(HttpHeaders.CacheControl, "no-store")
-        call.response.header(HttpHeaders.Location, call.request.path())
+        call.response.header(HttpHeaders.Location, "${call.request.path()}?$ADMIN_TOKEN_PARAM=$token")
         call.respond(HttpStatusCode.SeeOther)
         return false
     }
 
-    private suspend fun respondUnauthorized(call: ApplicationCall, html: Boolean = false) {
+    private suspend fun respondUnauthorized(call: ApplicationCall, html: Boolean = false, page: PageError = PageError.EXPIRED) {
         call.response.header(HttpHeaders.WWWAuthenticate, """Bearer realm="optibooth", error="invalid_token"""")
-        if (html) respondErrorPage(call, PageError.EXPIRED)
+        if (html) respondErrorPage(call, page)
         else call.respondText("Unauthorized", ContentType.Text.Plain, HttpStatusCode.Unauthorized)
     }
 
     /** Guest-facing HTML errors: a friendly page instead of bare status text (status code unchanged). */
     private enum class PageError(val status: HttpStatusCode, val icon: String) {
         EXPIRED(HttpStatusCode.Unauthorized, WebUi.Icons.CLOCK),
+        OPERATOR_LINK(HttpStatusCode.Unauthorized, WebUi.Icons.LOCK),
+        FRAMES_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         SHARE_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         GALLERY_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         REMOTE_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
@@ -1138,6 +1178,7 @@ class LocalPhotoServer(
         private const val ADMIN_TOKEN_PARAM = "token"
         private const val ADMIN_TOKEN_HEADER = "X-Frame-Token"
         private const val ADMIN_COOKIE_NAME = "pb_admin"
+        private const val FRAMES_COOKIE_NAME = "pb_frames"
         private const val ADMIN_COOKIE_MAX_AGE = 86400
         private const val FRAME_PREVIEW_PREFIX = "/frames/preview/"
         /** Uploaded SVG frames: sandboxed (opaque origin, no script), only inline styles and data: images. */

@@ -415,7 +415,12 @@
     <string name="settings_share_frame_upload_browser">Rahmen per Browser hochladen</string>
     <string name="settings_share_frame_upload_off">Aus = Upload-Seite deaktiviert</string>
     <string name="cd_settings_qr_frame_upload">QR-Code Rahmen-Upload</string>
-    <string name="settings_share_frame_upload_phone">Rahmen per Smartphone hochladen</string>
+    <string name="settings_share_frame_upload_phone">Rahmen vom Smartphone oder Rechner hochladen</string>
+    <string name="settings_share_frame_renew">Neuen Link erzeugen (der alte QR-Code gilt dann nicht mehr)</string>
+    <string name="banner_frame_link_renewed">Neuer Rahmen-Link – alte Links gesperrt</string>
+    <string name="settings_share_frame_open">Rahmen ohne Zugangscode</string>
+    <string name="settings_share_frame_open_on">Alle im selben Netzwerk können Rahmen hochladen, aktivieren und löschen</string>
+    <string name="settings_share_frame_open_off">Aus = nur mit QR-Code oder vollständigem Link</string>
     <string name="settings_share_enable_wifi_hint">Bitte WLAN oder Hotspot aktivieren.</string>
     <string name="settings_share_gallery_browser">Betreiber-Galerie im Browser</string>
     <string name="settings_share_gallery_operator_only">Nur für Betreiber – Zugang per QR-Code unten</string>

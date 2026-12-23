@@ -33,7 +33,8 @@ internal class ShareLinksController(
                 settings.galleryIndexEnabled,
                 settings.guestGalleryEnabled,
                 settings.remoteTriggerAccess,
-                settings.photoWallEnabled
+                settings.photoWallEnabled,
+                settings.frameUploadOpenAccess
             )
         }
         refreshAll(settings)
@@ -43,6 +44,7 @@ internal class ShareLinksController(
     fun affectsServer(prev: OptiboothSettings, next: OptiboothSettings): Boolean =
         next.httpShareEnabled != prev.httpShareEnabled ||
             next.frameUploadWebEnabled != prev.frameUploadWebEnabled ||
+            next.frameUploadOpenAccess != prev.frameUploadOpenAccess ||
             next.galleryIndexEnabled != prev.galleryIndexEnabled ||
             next.guestGalleryEnabled != prev.guestGalleryEnabled ||
             next.remoteTriggerAccess != prev.remoteTriggerAccess ||
@@ -58,6 +60,14 @@ internal class ShareLinksController(
             val ip = withContext(dispatchers.io) { share.getServerAddress() }
             state.update { it.copy(serverIp = ip) }
         }
+    }
+
+    /** Revokes the frame-management link (devices that opened the old one) and shows the new QR. */
+    fun renewFrameUpload(settings: OptiboothSettings) {
+        if (!settings.frameUploadWebEnabled) return
+        share.rotateFramesToken()
+        refreshFrameUpload(settings)
+        onBanner(UiText.Res(R.string.banner_frame_link_renewed), false)
     }
 
     /** Revokes the photo-wall link (screens that opened the old QR) and shows the new QR. */

@@ -168,4 +168,16 @@ class ShareAccessTest {
         cached.interfaceOf(ip("192.168.43.1"))
         assertEquals(2, calls)
     }
+
+    @Test
+    fun directLanRequestsNeedAnIpHostAndNoForeignOrigin() {
+        assertTrue(isDirectLanRequest("192.168.1.5:8080", null))
+        assertTrue(isDirectLanRequest("192.168.1.5:8080", "http://192.168.1.5:8080"))
+        assertTrue(isDirectLanRequest("[fe80::1]:8080", "http://[fe80::1]:8080"))
+        assertFalse("no Host", isDirectLanRequest(null, null))
+        assertFalse("foreign domain resolving to the tablet", isDirectLanRequest("evil.example:8080", "http://evil.example:8080"))
+        assertFalse("other website", isDirectLanRequest("192.168.1.5:8080", "https://evil.example"))
+        assertFalse("sandboxed page", isDirectLanRequest("192.168.1.5:8080", "null"))
+        assertFalse("other port", isDirectLanRequest("192.168.1.5:8080", "http://192.168.1.5:9090"))
+    }
 }

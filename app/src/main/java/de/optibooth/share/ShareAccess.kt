@@ -23,8 +23,10 @@ import javax.crypto.spec.SecretKeySpec
  *   while the remote is open to everyone and rotates when that ends.
  * - The photo-wall token unlocks the read-only slideshow (`/wall`), handed out only as operator QR;
  *   rotatable like the remote token.
- * - The admin token (frame management, operator gallery) is derived under a different domain
- *   label so it can never collide with a photo, guest-gallery or remote token.
+ * - The frames token unlocks frame management only (operator QR, rotatable): its link gets passed
+ *   on to other devices and must not open any photos.
+ * - The admin token (operator gallery, includes frame management) is derived under a different
+ *   domain label so it can never collide with a photo, guest-gallery or remote token.
  *
  * A fresh random secret per instance invalidates all previously issued links.
  */
@@ -93,6 +95,24 @@ internal class ShareTokens(secret: ByteArray = randomSecret()) {
         wallGeneration++
         wallToken = mac("wall:$wallGeneration", PHOTO_TOKEN_BYTES)
     }
+
+    @Volatile
+    private var framesGeneration = 0
+
+    /** Frame-management token (operator QR); changes with every [rotateFramesToken]. */
+    @Volatile
+    var framesToken: String = mac("frames:0", PHOTO_TOKEN_BYTES)
+        private set
+
+    /** Revokes only the frame-management link; every device that opened it needs the new one. */
+    @Synchronized
+    fun rotateFramesToken() {
+        framesGeneration++
+        framesToken = mac("frames:$framesGeneration", PHOTO_TOKEN_BYTES)
+    }
+
+    fun isValidFramesToken(presented: String?): Boolean =
+        presented != null && constantTimeEquals(framesToken, presented)
 
     fun isValidWallToken(presented: String?): Boolean =
         presented != null && constantTimeEquals(wallToken, presented)
@@ -252,6 +272,20 @@ internal class LanAccessPolicy(
             }
         }
     }
+}
+
+/**
+ * True for requests a browser makes on our own pages or a person types in; false for requests that
+ * another website triggers in a guest's browser. Needed wherever no token protects a route:
+ * - `Host` must be an IP literal, so a foreign domain that resolves to the tablet (DNS rebinding)
+ *   does not count as our origin.
+ * - `Origin` (sent with every cross-site POST) must be absent or match that host.
+ */
+internal fun isDirectLanRequest(host: String?, origin: String?): Boolean {
+    if (host == null) return false
+    val name = if (host.startsWith("[")) host.substringBefore(']') + "]" else host.substringBefore(':')
+    if (LanAccessPolicy.parseIpLiteral(name) == null) return false
+    return origin == null || origin.equals("http://$host", ignoreCase = true)
 }
 
 /** Interface name rules shared by the LAN policy and the QR address picker. */

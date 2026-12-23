@@ -418,7 +418,12 @@
     <string name="settings_share_frame_upload_browser">Upload frames via browser</string>
     <string name="settings_share_frame_upload_off">Off = upload page disabled</string>
     <string name="cd_settings_qr_frame_upload">Frame upload QR code</string>
-    <string name="settings_share_frame_upload_phone">Upload frames from a smartphone</string>
+    <string name="settings_share_frame_upload_phone">Upload frames from a phone or computer</string>
+    <string name="settings_share_frame_renew">Create new link (the old QR code stops working)</string>
+    <string name="banner_frame_link_renewed">New frame upload link – old links blocked</string>
+    <string name="settings_share_frame_open">Frames without an access code</string>
+    <string name="settings_share_frame_open_on">Everyone in the same network can upload, activate and delete frames</string>
+    <string name="settings_share_frame_open_off">Off = only with the QR code or the full link</string>
     <string name="settings_share_enable_wifi_hint">Please turn on Wi-Fi or the hotspot.</string>
     <string name="settings_share_gallery_browser">Operator gallery in the browser</string>
     <string name="settings_share_gallery_operator_only">Operators only – access via the QR code below</string>

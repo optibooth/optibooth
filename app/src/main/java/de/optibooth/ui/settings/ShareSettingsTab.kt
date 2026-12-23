@@ -77,6 +77,7 @@ internal fun ShareSettingsTab(
     guestWifi: GuestWifiUiState,
     wallQr: Bitmap?,
     wallUrl: String?,
+    onRenewFrameUploadLink: () -> Unit,
     onRenewWallLink: () -> Unit,
     onRetryHotspot: () -> Unit,
     textFieldColors: TextFieldColors,
@@ -155,12 +156,34 @@ internal fun ShareSettingsTab(
             onCheckedChange = { onUpdate { s -> s.copy(frameUploadWebEnabled = it) } }
         )
         AnimatedVisibility(visible = settings.frameUploadWebEnabled) {
-            OperatorQrCard(
-                qr = frameUploadQr,
-                title = stringResource(R.string.settings_share_frame_upload_phone),
-                url = frameUploadUrl,
-                contentDescription = stringResource(R.string.cd_settings_qr_frame_upload)
-            )
+            Column {
+                OperatorQrCard(
+                    qr = frameUploadQr,
+                    title = stringResource(R.string.settings_share_frame_upload_phone),
+                    url = frameUploadUrl,
+                    contentDescription = stringResource(R.string.cd_settings_qr_frame_upload),
+                    trailing = {
+                        // Without a token there is nothing to renew.
+                        if (!settings.frameUploadOpenAccess) {
+                            IconButton(onClick = onRenewFrameUploadLink, enabled = frameUploadUrl != null) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.settings_share_frame_renew),
+                                    tint = AccentChampagne
+                                )
+                            }
+                        }
+                    }
+                )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_share_frame_open),
+                    subtitle = stringResource(
+                        if (settings.frameUploadOpenAccess) R.string.settings_share_frame_open_on else R.string.settings_share_frame_open_off
+                    ),
+                    checked = settings.frameUploadOpenAccess,
+                    onCheckedChange = { onUpdate { s -> s.copy(frameUploadOpenAccess = it) } }
+                )
+            }
         }
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         SettingsSwitchRow(

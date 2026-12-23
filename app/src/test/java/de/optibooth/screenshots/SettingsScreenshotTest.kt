@@ -135,6 +135,7 @@ class SettingsScreenshotTest {
                     guestWifi = GuestWifiUiState(),
                     wallQr = null,
                     wallUrl = null,
+                    onRenewFrameUploadLink = {},
                     onRenewWallLink = {},
                     onRetryHotspot = {},
                     profiles = EventProfilesState(),

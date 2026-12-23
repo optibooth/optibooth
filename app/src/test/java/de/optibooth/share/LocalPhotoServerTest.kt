@@ -42,6 +42,7 @@ class LocalPhotoServerTest {
         val store: FakeOverlayStore
     ) {
         val admin: String get() = server.currentAdminToken()
+        val frames: String get() = server.currentFramesToken()
         val guest: String get() = server.currentGuestGalleryToken()
         val remote: String get() = server.currentRemoteToken()
         val guestRemote: String get() = server.currentGuestRemoteToken()
@@ -58,6 +59,7 @@ class LocalPhotoServerTest {
         guestGallery: Boolean = false,
         remote: RemoteTriggerAccess = RemoteTriggerAccess.OFF,
         photoWall: Boolean = false,
+        frameUploadOpen: Boolean = false,
         files: List<String> = listOf(PHOTO_A),
         block: (Env) -> Unit
     ) {
@@ -80,7 +82,8 @@ class LocalPhotoServerTest {
                 galleryIndex = galleryIndex,
                 guestGallery = guestGallery,
                 remoteTrigger = remote,
-                photoWall = photoWall
+                photoWall = photoWall,
+                frameUploadOpen = frameUploadOpen
             )
         }
         try {
@@ -197,30 +200,113 @@ class LocalPhotoServerTest {
     }
 
     @Test
-    fun adminQrTokenIsSwappedForAStrictCookieAndStrippedFromTheUrl() {
+    fun operatorLinkStaysShareableAndSetsAStrictCookie() {
         withServer(frameUpload = true) { env ->
-            val entry = open(env.port, "/frames?token=${env.admin}")
-            assertEquals("QR entry redirects to the token-free URL", 303, entry.responseCode)
-            assertEquals("/frames", entry.getHeaderField("Location"))
+            repeat(3) { device ->
+                val page = open(env.port, "/frames?token=${env.frames}")
+                assertEquals(
+                    "device ${device + 1}: the QR link must open the page itself (no redirect that drops the token " +
+                        "from the address bar) and work on any number of devices",
+                    200, page.responseCode
+                )
+                assertFalse("Frames HTML must not expose the token", page.bodyText().contains(env.frames))
+            }
+            val entry = open(env.port, "/frames?token=${env.frames}")
             assertEquals("no-store", entry.getHeaderField("Cache-Control"))
             val setCookie = entry.getHeaderField("Set-Cookie")
             assertNotNull(setCookie)
-            assertTrue(setCookie.startsWith("pb_admin=${env.admin}"))
+            assertTrue(setCookie.startsWith("pb_frames=${env.frames}"))
             assertTrue(setCookie.contains("HttpOnly"))
             assertTrue(setCookie.contains("Path=/;"))
             assertTrue(setCookie.contains("SameSite=Strict"))
             assertEquals(401, open(env.port, "/frames?token=wrong").responseCode)
 
-            val page = open(env.port, "/frames", cookie = "pb_admin=${env.admin}")
-            assertEquals(200, page.responseCode)
-            assertFalse("Frames HTML must not expose the token", page.bodyText().contains(env.admin))
-            assertEquals(401, open(env.port, "/frames").responseCode)
+            // Old bookmark or link inside the page: the address bar gets the full link back.
             // A stale cookie from an earlier run sent alongside the current one does not lock the operator out.
-            assertEquals(200, open(env.port, "/frames", cookie = "pb_admin=stale; pb_admin=${env.admin}").responseCode)
+            for (cookie in listOf("pb_frames=${env.frames}", "pb_frames=stale; pb_frames=${env.frames}")) {
+                val bare = open(env.port, "/frames", cookie = cookie)
+                assertEquals(303, bare.responseCode)
+                assertEquals("/frames?token=${env.frames}", bare.getHeaderField("Location"))
+            }
 
+            assertEquals(200, open(env.port, "/frames/list", cookie = "pb_frames=${env.frames}").responseCode)
+            assertEquals(200, open(env.port, "/frames/list", headers = mapOf("X-Frame-Token" to env.frames)).responseCode)
+            assertEquals(200, open(env.port, "/frames/select/none", method = "POST", cookie = "pb_frames=${env.frames}").responseCode)
+        }
+    }
+
+    @Test
+    fun framesLinkOpensNoPhotosAndCanBeRenewed() {
+        withServer(frameUpload = true, galleryIndex = true) { env ->
+            val old = env.frames
+            assertEquals(
+                "the frames link gets passed on and must not open the gallery of all photos",
+                401, open(env.port, "/?token=$old", cookie = "pb_frames=$old; pb_admin=$old").responseCode
+            )
             assertEquals(200, open(env.port, "/frames/list", cookie = "pb_admin=${env.admin}").responseCode)
-            assertEquals(200, open(env.port, "/frames/list", headers = mapOf("X-Frame-Token" to env.admin)).responseCode)
-            assertEquals(200, open(env.port, "/frames/select/none", method = "POST", cookie = "pb_admin=${env.admin}").responseCode)
+            assertEquals(
+                "from the operator gallery the address bar must get the frames link, not the admin token",
+                "/frames?token=$old",
+                open(env.port, "/frames", cookie = "pb_admin=${env.admin}").getHeaderField("Location")
+            )
+
+            env.server.rotateFramesToken()
+            assertEquals(401, open(env.port, "/frames?token=$old").responseCode)
+            assertEquals(401, open(env.port, "/frames/list", cookie = "pb_frames=$old").responseCode)
+            assertEquals(200, open(env.port, "/frames?token=${env.frames}").responseCode)
+            assertEquals("gallery link unaffected", 200, open(env.port, "/?token=${env.admin}").responseCode)
+        }
+    }
+
+    @Test
+    fun operatorPagesWithoutTokenExplainWhatToDo() {
+        withServer(frameUpload = true, galleryIndex = true) { env ->
+            for (path in listOf("/frames", "/frames?token=wrong", "/")) {
+                val page = open(env.port, path)
+                assertEquals(path, 401, page.responseCode)
+                assertTrue("$path must be a page, not bare text", page.contentType.orEmpty().startsWith("text/html"))
+                assertTrue("$path must say how to get access", page.bodyText().contains("scan the QR code"))
+            }
+        }
+        withServer(frameUpload = false) { env ->
+            val off = open(env.port, "/frames")
+            assertEquals(403, off.responseCode)
+            assertTrue(off.bodyText().contains("Frame page off"))
+        }
+    }
+
+    @Test
+    fun openFrameAccessNeedsNoTokenButKeepsThePhotosProtected() {
+        withServer(frameUpload = true, galleryIndex = true, guestGallery = true, frameUploadOpen = true) { env ->
+            assertEquals(200, open(env.port, "/frames").responseCode)
+            assertEquals(200, open(env.port, "/frames/list").responseCode)
+            assertEquals(200, open(env.port, "/frames/select/none", method = "POST").responseCode)
+            assertEquals(200, open(env.port, "/frames/upload", method = "POST", body = png(100, 100)).responseCode)
+            env.server.getFrameUploadUrl()?.let { assertTrue("short link to type: $it", it.endsWith("/frames")) }
+            for (p in listOf("/", "/gallery", "/share/$PHOTO_A", "/photo/$PHOTO_A", "/thumb/$PHOTO_A")) {
+                assertEquals("open frame access must never open photos: $p", 401, open(env.port, p).responseCode)
+            }
+            runBlocking { env.server.configure(photoShare = true, frameUpload = true, frameUploadOpen = false) }
+            assertEquals("switched off again", 401, open(env.port, "/frames/list").responseCode)
+        }
+    }
+
+    @Test
+    fun openFrameAccessRefusesRequestsFromForeignWebsites() {
+        withServer(frameUpload = true, frameUploadOpen = true) { env ->
+            // Raw socket: HttpURLConnection does not let us set Host/Origin.
+            fun post(host: String, origin: String?): String = java.net.Socket("127.0.0.1", env.port).use { s ->
+                s.soTimeout = 5000
+                val originLine = origin?.let { "Origin: $it\r\n" }.orEmpty()
+                s.getOutputStream().write(
+                    "POST /frames/select/none HTTP/1.1\r\nHost: $host\r\n${originLine}Content-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()
+                )
+                s.getInputStream().bufferedReader().readLine().split(' ')[1]
+            }
+            val own = "127.0.0.1:${env.port}"
+            assertEquals("200", post(own, "http://$own"))
+            assertEquals("cross-site POST", "401", post(own, "http://evil.example"))
+            assertEquals("DNS rebinding", "401", post("evil.example:${env.port}", "http://evil.example:${env.port}"))
         }
     }
 
@@ -232,10 +318,7 @@ class LocalPhotoServerTest {
             assertNull(env.server.getGalleryUrl())
         }
         withServer(galleryIndex = true, files = listOf(PHOTO_A, PHOTO_B)) { env ->
-            val entry = open(env.port, "/?token=${env.admin}")
-            assertEquals(303, entry.responseCode)
-            assertEquals("/", entry.getHeaderField("Location"))
-            val conn = open(env.port, "/", cookie = "pb_admin=${env.admin}")
+            val conn = open(env.port, "/?token=${env.admin}")
             assertEquals(200, conn.responseCode)
             val body = conn.bodyText()
             assertTrue(body.contains("/thumb/$PHOTO_A?t=${env.t(PHOTO_A)}"))
@@ -362,7 +445,7 @@ class LocalPhotoServerTest {
                 assertFalse(url.contains(env.admin))
             }
             env.server.getFrameUploadUrl()?.let { url ->
-                assertTrue(url.contains("/frames?token=${env.admin}"))
+                assertTrue(url.contains("/frames?token=${env.frames}"))
             }
         }
     }
@@ -974,10 +1057,10 @@ class LocalPhotoServerTest {
                 "share" to "/share/$PHOTO_A?t=${env.t(PHOTO_A)}",
                 "share clip" to "/share/$clip?t=${env.t(clip)}",
                 "guest gallery" to "/gallery?g=${env.guest}",
-                "operator gallery" to "/",
+                "operator gallery" to "/?token=${env.admin}",
                 "wall" to "/wall?w=${env.wall}",
                 "remote" to "/remote?r=${env.remote}",
-                "frames" to "/frames",
+                "frames" to "/frames?token=${env.frames}",
                 "error page" to "/share/$PHOTO_A?t=expired"
             )
             val seen = mutableSetOf<String>()
