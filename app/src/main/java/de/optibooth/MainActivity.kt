@@ -445,7 +445,7 @@ class MainActivity : ComponentActivity() {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .let(::startActivity)
         }.onFailure {
-            android.util.Log.w("MainActivity", "share_failed", it)
+            de.optibooth.core.Log.w("MainActivity", "share_failed", it)
             Toast.makeText(this, R.string.main_share_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -494,7 +494,7 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, R.string.main_prompt_copied, Toast.LENGTH_SHORT).show()
             }
         }.onFailure {
-            android.util.Log.w("MainActivity", "share_failed", it)
+            de.optibooth.core.Log.w("MainActivity", "share_failed", it)
             Toast.makeText(this, R.string.main_share_failed_long, Toast.LENGTH_LONG).show()
         }
     }

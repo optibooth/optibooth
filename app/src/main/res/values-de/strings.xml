@@ -262,6 +262,16 @@
     <string name="cd_frame_adjust_anchor">Anker %1$s</string>
     <string name="pin_wrong">Falsche PIN</string>
     <string name="diagnostics_reading">Lese Kamera-Properties…</string>
+    <string name="app_log_title">App-Protokoll</string>
+    <string name="app_log_hint">Was Fotobox und Kamera getan haben, läuft immer mit</string>
+    <string name="app_log_open">Anzeigen</string>
+    <string name="app_log_subject">Optibooth-Protokoll</string>
+    <string name="app_log_empty">Keine Einträge</string>
+    <string name="app_log_filter_all">Alle</string>
+    <string name="app_log_filter_problems">Nur Probleme</string>
+    <string name="app_log_refresh">Aktualisieren</string>
+    <string name="app_log_share">Protokoll teilen</string>
+    <string name="app_log_clear">Protokoll löschen</string>
     <string name="crash_report_subject">Optibooth-Absturzbericht</string>
     <string name="diagnostics_share_subject">Optibooth-Kameradiagnose: %1$s</string>
     <string name="pin_locked">Zu viele Fehlversuche – erneut in %1$s</string>

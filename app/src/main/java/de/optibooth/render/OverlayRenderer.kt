@@ -14,7 +14,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.MOSAIC_GRID_DEFAULT
 import de.optibooth.settings.OutputFormat

@@ -14,7 +14,7 @@ import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
+import de.optibooth.core.Log
 import androidx.core.content.ContextCompat
 import de.optibooth.ptp.PtpTransport
 import java.util.concurrent.ConcurrentHashMap

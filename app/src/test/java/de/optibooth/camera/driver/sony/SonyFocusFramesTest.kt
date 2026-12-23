@@ -8,6 +8,7 @@ import de.optibooth.ptp.FakePtpCamera
 import de.optibooth.ptp.PtpSession
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -36,15 +37,15 @@ class SonyFocusFramesTest {
     @Test
     fun onlyFramesInFocusAreReported() {
         val data = liveView(listOf(Frame(1, 100, 100), Frame(2, 160, 120), Frame(3, 5, 5)), reserved = 2)
-        assertEquals(listOf(FocusArea(0.25f, 0.25f, 0.1f, 0.1f)), SonyFocusFrames.parse(data).inFocus)
+        assertEquals(listOf(FocusArea(0.25f, 0.25f, 0.1f, 0.1f, sharp = true)), SonyFocusFrames.parse(data).fields)
     }
 
     @Test
     fun unreadableFocusDataMarksNothingInsteadOfBreakingTheShot() {
         val good = liveView(listOf(Frame(2, 160, 120)))
-        assertTrue("no focus data", SonyFocusFrames.parse(ByteArray(16) + jpeg).inFocus.isEmpty())
-        assertTrue("more frames than sent", SonyFocusFrames.parse(liveView(listOf(Frame(2, 1, 1)), count = 60_000)).inFocus.isEmpty())
-        assertTrue("outside the picture", SonyFocusFrames.parse(liveView(listOf(Frame(2, 9_000, 1)))).inFocus.isEmpty())
+        assertTrue("no focus data", SonyFocusFrames.parse(ByteArray(16) + jpeg).fields.isEmpty())
+        assertTrue("more frames than sent", SonyFocusFrames.parse(liveView(listOf(Frame(2, 1, 1)), count = 60_000)).fields.isEmpty())
+        assertTrue("outside the picture", SonyFocusFrames.parse(liveView(listOf(Frame(2, 9_000, 1)))).fields.isEmpty())
         for (n in good.indices) SonyFocusFrames.parse(good.copyOf(n)) // must not throw
     }
 
@@ -63,19 +64,20 @@ class SonyFocusFramesTest {
         val frames = SonyFocusFrames.parse(recorded(0))
         assertArea("face", FACE, frames.faces.single())
         assertEquals("faces are square on the 3:2 picture", frames.faces.single().height, frames.faces.single().width * 1.5f, 0.005f)
-        assertTrue("a face that is only seen must not be shown as sharp", frames.inFocus.isEmpty())
+        assertFalse("a face that is only seen must not be shown as sharp", frames.faces.single().sharp)
     }
 
     @Test
-    fun theFocusedEyeCountsMoreThanTheFocusField() {
-        val inFocus = SonyFocusFrames.parse(recorded(1)).inFocus.single()
-        assertArea("the body also reports the touched field in the middle, but focused on the eye", EYE, inFocus)
+    fun theFocusedEyeIsReportedAsSharp() {
+        val eye = SonyFocusFrames.parse(recorded(1)).faces.single()
+        assertArea("the body also reports the touched field in the middle, but focused on the eye", EYE, eye)
+        assertTrue(eye.sharp)
     }
 
     @Test
     fun manyFocusFieldsBecomeOneArea() {
-        val area = SonyFocusFrames.parse(liveView(listOf(Frame(2, 160, 120), Frame(2, 224, 120)))).inFocus.single()
-        assertArea("two fields side by side", listOf(0.3f, 0.25f, 0.2f, 0.1f), area)
+        val (_, updates) = capture(listOf(Frame(2, 160, 120), Frame(2, 224, 120)), tapped = null)
+        assertArea("two fields side by side", listOf(0.3f, 0.25f, 0.2f, 0.1f), updates.last().areas.single())
     }
 
     private val photoInfo = ByteBuffer.allocate(53).order(ByteOrder.LITTLE_ENDIAN)
@@ -114,7 +116,7 @@ class SonyFocusFramesTest {
     fun theFocusIsReportedBeforeTheRelease() {
         val (log, updates) = capture(listOf(Frame(2, 160, 120)), tapped = null)
         assertEquals("guests must see the focus before the photo is taken", listOf("af=null", "af=true", "shutter"), log)
-        assertEquals(listOf(FocusArea(0.25f, 0.25f, 0.1f, 0.1f)), updates.last().areas)
+        assertEquals(listOf(FocusArea(0.25f, 0.25f, 0.1f, 0.1f, sharp = true)), updates.last().areas)
     }
 
     @Test

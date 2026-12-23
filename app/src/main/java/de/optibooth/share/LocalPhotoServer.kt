@@ -2,7 +2,7 @@ package de.optibooth.share
 
 import de.optibooth.core.LogTags
 import android.graphics.Bitmap
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.render.frame.FrameOverlayStore
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.settings.RemoteTriggerAccess

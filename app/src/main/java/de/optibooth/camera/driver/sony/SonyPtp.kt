@@ -1,6 +1,6 @@
 package de.optibooth.camera.driver.sony
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.camera.FocusArea
 import de.optibooth.core.LogTags
 import de.optibooth.ptp.PtpResponseException
@@ -29,6 +29,8 @@ class SonyPtp(private val ptp: PtpSession) {
         const val CTRL_DOWN = 2
 
         // Properties
+        const val PROP_FOCUS_MODE = 0x500A
+        const val FOCUS_MODE_AF_C = 0x8004L
         const val PROP_FOCUS_FOUND = 0xD213
         const val PROP_SUBJECT_RECOGNITION = 0xD157 // 1 = off, 2 = on
         const val PROP_RECOGNITION_TARGET = 0xD158 // ILCE-7M4: 1 = human, 3 = animal, 4 = bird
@@ -46,6 +48,11 @@ class SonyPtp(private val ptp: PtpSession) {
         private const val PHOTO_READY = 0x8000L
         private const val INIT_TIMEOUT_MS = 25_000
         private const val LEGACY_HOLD_MS = 3_000L
+        private const val FOCUS_RELEASE_MS = 800L
+        private const val WAIT_STEP_MS = 10L
+
+        /** Values of [PROP_FOCUS_FOUND]: single and continuous AF. */
+        private val FOCUS_LOCKED = setOf(2, 6)
 
         /** People in front of the booth: focus on faces and eyes, and report them with the live view. */
         private val FACE_SETTINGS = listOf(PROP_SUBJECT_RECOGNITION to 2L, PROP_RECOGNITION_TARGET to 1L, PROP_FACE_FRAME_DISPLAY to 2L)
@@ -267,19 +274,45 @@ class SonyPtp(private val ptp: PtpSession) {
         return prop[7].toInt() and 0xFF
     }
 
+    /** Keeps the viewfinder running while the body focuses, see [de.optibooth.camera.driver.CameraDriver.onWaiting]. */
+    var whileWaiting: () -> Unit = {}
+
     private fun waitForFocusLock(timeoutMs: Long = 1500L): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             val state = readFocusFound()
-            if (state == 2 || state == 6) {
+            if (state in FOCUS_LOCKED) {
                 Log.i(TAG, "AF_LOCKED focusFound=$state")
                 return true
             }
-            Thread.sleep(45)
+            whileWaiting()
+            Thread.sleep(WAIT_STEP_MS)
         }
         val last = readFocusFound()
         Log.w(TAG, "AF_LOCK_TIMEOUT focusFound=$last")
         return false
+    }
+
+    /** The shutter button is half-pressed by [holdFocus]. */
+    val holdsFocus: Boolean get() = CTRL_AF_S1 in pressed
+
+    /** Half-presses the shutter button until released: in continuous AF the body then follows the subject. */
+    fun holdFocus(hold: Boolean) {
+        if (hold == holdsFocus) return
+        controlDevice(CTRL_AF_S1, if (hold) CTRL_DOWN else CTRL_UP)
+        if (!hold) awaitFocusReleased()
+    }
+
+    /**
+     * The body reports the old lock for a moment after the release. Taken for a new one, the shutter
+     * would be pressed before the body has focused, and it refuses the photo.
+     */
+    private fun awaitFocusReleased() {
+        val deadline = System.currentTimeMillis() + FOCUS_RELEASE_MS
+        while (readFocusFound() in FOCUS_LOCKED && System.currentTimeMillis() < deadline) {
+            whileWaiting()
+            Thread.sleep(WAIT_STEP_MS)
+        }
     }
 
     fun triggerAfOnly(timeoutMs: Long = 1500L): Boolean {
@@ -352,7 +385,7 @@ class SonyPtp(private val ptp: PtpSession) {
         var locked = false
         var shutterPressed = false
         try {
-            rcAfDown = controlDevice(CTRL_AF_S1, CTRL_DOWN)
+            rcAfDown = if (holdsFocus) PtpSession.RC_OK else controlDevice(CTRL_AF_S1, CTRL_DOWN)
             controlDevice(CTRL_AF_ON, CTRL_DOWN)
             locked = waitForFocusLock(afTimeoutMs)
             onAfResult?.invoke(locked)
@@ -386,6 +419,8 @@ class SonyPtp(private val ptp: PtpSession) {
     var lastLiveViewRc = PtpSession.RC_OK
         private set
 
+    private val faceTracker = SonyFaceTracker()
+
     /** Faces in the last [getLiveViewJpeg]. */
     var faces: List<FocusArea> = emptyList()
         private set
@@ -396,6 +431,7 @@ class SonyPtp(private val ptp: PtpSession) {
      */
     fun followFaces() {
         if (isLegacy) return
+        controlDevice(CTRL_AF_S1, CTRL_UP) // still held if the app died while following a face
         val props = readAllExtProps() ?: return
         for ((code, value) in FACE_SETTINGS) {
             val prop = props[code] ?: continue
@@ -406,7 +442,8 @@ class SonyPtp(private val ptp: PtpSession) {
     /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */
     fun readFocusAreas(): List<FocusArea> {
         if (isLegacy) return emptyList()
-        val areas = readLiveViewObject()?.let { SonyFocusFrames.parse(it).inFocus }.orEmpty()
+        val frames = SonyFocusFrames.parse(readLiveViewObject() ?: return emptyList())
+        val areas = faceTracker.update(frames.faces).filter { it.sharp }.ifEmpty { listOfNotNull(FocusArea.around(frames.fields)) }
         Log.i(TAG, "AF_AREAS n=${areas.size} first=${areas.firstOrNull()}")
         return areas
     }
@@ -425,8 +462,8 @@ class SonyPtp(private val ptp: PtpSession) {
     fun getLiveViewJpeg(): ByteArray? {
         val raw = readLiveViewObject() ?: return null
         if (!isLegacy) {
-            val now = SonyFocusFrames.parse(raw).faces
-            if (now.isEmpty() != faces.isEmpty()) Log.i(TAG, "FACES n=${now.size}")
+            val now = faceTracker.update(SonyFocusFrames.parse(raw).faces)
+            if (now.map { it.sharp } != faces.map { it.sharp }) Log.i(TAG, "FACES n=${now.size} sharp=${now.count { it.sharp }} held=$holdsFocus")
             faces = now
         }
         val hdr = ByteBuffer.wrap(raw, 0, 8).order(ByteOrder.LITTLE_ENDIAN)

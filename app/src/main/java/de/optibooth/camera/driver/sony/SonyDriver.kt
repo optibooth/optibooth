@@ -1,6 +1,6 @@
 package de.optibooth.camera.driver.sony
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam
@@ -32,12 +32,17 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     override val hasLiveView: Boolean get() = sony.offersLiveView
     override val hasRemoteFocus = true
 
+    override fun onWaiting(showFrame: () -> Unit) {
+        sony.whileWaiting = showFrame
+    }
+
     override fun open() {
         sony.handshake()
         sony.followFaces()
     }
 
     override fun setDownloadQuality(original: Boolean) {
+        sony.holdFocus(false)
         sony.setPcSaveImageSize(original)
     }
 
@@ -47,20 +52,33 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
 
     override val liveViewStatus: String get() = "rc=0x${sony.lastLiveViewRc.toString(16)}"
 
+    /** Only in continuous AF: any other mode would keep the distance of the first moment. */
+    override fun followFocus(active: Boolean) {
+        val continuous = lastProps[SonyPtp.PROP_FOCUS_MODE]?.current == SonyPtp.FOCUS_MODE_AF_C
+        sony.holdFocus(active && continuous)
+    }
+
     override fun focus(point: FocusPoint?): Boolean {
+        sony.holdFocus(false)
         point?.let { sony.setRemoteTouchFocus(it.x, it.y) }
         return sony.triggerAfOnly(profile.afTimeoutMs)
     }
 
-    override fun clearFocusPoint() = sony.cancelRemoteTouch()
+    override fun clearFocusPoint() {
+        sony.holdFocus(false)
+        sony.cancelRemoteTouch()
+    }
 
     override fun readExposure(): ExposureState? {
+        // Half-pressed, the body locks its settings and shows what it measured instead of "auto".
+        if (sony.holdsFocus) return null
         val props = sony.readAllExtProps() ?: return null
         lastProps = props
         return SonyExposure.toState(props)
     }
 
     override fun setExposure(param: ExposureParam, value: Long) {
+        sony.holdFocus(false)
         val code = SonyExposure.codes[param] ?: return
         val prop = lastProps[code] ?: return
         if (!prop.writable) {
@@ -103,7 +121,10 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
         val fired = if (request.useAf) {
             val requested = listOfNotNull(request.focusPoint?.let { FocusArea.at(it.x, it.y) })
             request.onAfState(AfUpdate(null, requested))
-            request.focusPoint?.let { sony.setRemoteTouchFocus(it.x, it.y) }
+            request.focusPoint?.let {
+                sony.holdFocus(false)
+                sony.setRemoteTouchFocus(it.x, it.y)
+            }
             sony.triggerAfAndShutter(
                 profile.afTimeoutMs,
                 profile.shutterHoldMs,
@@ -115,6 +136,7 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
                 onShutterDown = request.onShutterFired
             ).fired
         } else {
+            sony.holdFocus(false)
             request.onShutterFired()
             sony.triggerShutterOnly(profile.shutterHoldMs)
         }

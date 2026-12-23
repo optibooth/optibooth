@@ -265,6 +265,16 @@
     <string name="cd_frame_adjust_anchor">Anchor %1$s</string>
     <string name="pin_wrong">Wrong PIN</string>
     <string name="diagnostics_reading">Reading camera properties…</string>
+    <string name="app_log_title">App log</string>
+    <string name="app_log_hint">What the booth and the camera did, always recorded</string>
+    <string name="app_log_open">Show</string>
+    <string name="app_log_subject">Optibooth app log</string>
+    <string name="app_log_empty">No entries</string>
+    <string name="app_log_filter_all">All</string>
+    <string name="app_log_filter_problems">Problems only</string>
+    <string name="app_log_refresh">Refresh</string>
+    <string name="app_log_share">Share log</string>
+    <string name="app_log_clear">Clear log</string>
     <string name="crash_report_subject">Optibooth crash report</string>
     <string name="diagnostics_share_subject">Optibooth camera diagnostics: %1$s</string>
     <string name="pin_locked">Too many failed attempts – try again in %1$s</string>

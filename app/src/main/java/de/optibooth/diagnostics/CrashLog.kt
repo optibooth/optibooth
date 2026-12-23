@@ -2,7 +2,7 @@ package de.optibooth.diagnostics
 
 import android.content.Context
 import android.os.Build
-import android.util.Log
+import de.optibooth.core.Log
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -29,6 +29,8 @@ object CrashLog {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { write(dir(app), thread.name, error, versionOf(app)) }
                 .onFailure { Log.e(TAG, "CRASH_LOG_WRITE_FAIL", it) }
+            Log.e(TAG, "CRASH thread=${thread.name}", error)
+            EventLog.flush()
             previous?.uncaughtException(thread, error)
         }
     }
@@ -85,21 +87,29 @@ object CrashLog {
     }.getOrDefault("?")
 }
 
-/** Crash journal access for the ViewModel (fake in JVM tests). */
+/** Crash journal and app log access for the ViewModel (fake in JVM tests). */
 interface Diagnostics {
     fun latestCrash(): CrashReport?
     fun consumeUnseenCrash(): Boolean
     fun clearCrashes()
+
+    /** Newest lines of the app log, oldest first. */
+    fun recentLog(maxLines: Int): List<String>
+    fun clearLog()
 }
 
 object NoDiagnostics : Diagnostics {
     override fun latestCrash(): CrashReport? = null
     override fun consumeUnseenCrash() = false
     override fun clearCrashes() {}
+    override fun recentLog(maxLines: Int): List<String> = emptyList()
+    override fun clearLog() {}
 }
 
 class CrashLogDiagnostics(private val context: Context) : Diagnostics {
     override fun latestCrash() = CrashLog.latest(context)
     override fun consumeUnseenCrash() = CrashLog.consumeUnseen(context)
     override fun clearCrashes() = CrashLog.clear(context)
+    override fun recentLog(maxLines: Int) = EventLog.recent(maxLines)
+    override fun clearLog() = EventLog.clear()
 }

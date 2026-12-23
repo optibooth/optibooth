@@ -11,7 +11,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import android.util.Log
+import de.optibooth.core.Log
 import androidx.core.graphics.createBitmap
 import java.io.File
 import kotlin.math.max

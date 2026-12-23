@@ -1,7 +1,7 @@
 package de.optibooth.collage
 
 import de.optibooth.core.LogTags
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.io.AtomicFiles
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.FrameAssignment

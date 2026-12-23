@@ -10,7 +10,7 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.net.Uri
-import android.util.Log
+import de.optibooth.core.Log
 import android.util.LruCache
 import com.caverock.androidsvg.PreserveAspectRatio
 import com.caverock.androidsvg.SVG

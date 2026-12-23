@@ -18,6 +18,12 @@ interface CameraDriver {
     /** False: the body focuses on its own, a tap in the viewfinder has no effect. */
     val hasRemoteFocus: Boolean
 
+    /**
+     * [showFrame] fetches and shows one live-view frame. A driver that waits for the body (focus)
+     * calls it meanwhile, or the viewfinder stands still.
+     */
+    fun onWaiting(showFrame: () -> Unit) {}
+
     /** Vendor handshake, right after OpenSession. */
     fun open()
 
@@ -35,6 +41,12 @@ interface CameraDriver {
 
     /** @return true once the focus is confirmed. */
     fun focus(point: FocusPoint?): Boolean = false
+
+    /**
+     * Keeps the focus on the [faces] until switched off again, so that they report whether they are
+     * sharp. Called with every live-view frame; must be cheap when nothing changes.
+     */
+    fun followFocus(active: Boolean) {}
 
     /** Hands the choice of the focus point back to the body after [focus] or a shot with a point. */
     fun clearFocusPoint() {}

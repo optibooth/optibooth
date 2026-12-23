@@ -107,6 +107,10 @@ class UsbCameraSessionTest {
     @Volatile
     private var haltNewCameras = false
 
+    /** Focus mode the body reports; 0 = no properties at all. */
+    @Volatile
+    private var focusMode = 0
+
     /** A touched focus point left over from an earlier session. */
     private var holdsTouchFocus = false
 
@@ -130,6 +134,8 @@ class UsbCameraSessionTest {
             when {
                 cmd.opcode == PtpSession.OP_GET_DEVICE_INFO -> deviceInfo
                 cmd.opcode == SonyPtp.OP_SDIO_GET_EXT_DEVICE_INFO -> FakePtpCamera.sonyExtInfo()
+                cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && focusMode != 0 ->
+                    FakePtpCamera.sonyChoices(mapOf(SonyPtp.PROP_FOCUS_MODE to (focusMode to listOf(2, 0x8004))))
                 cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && holdsTouchFocus -> FakePtpCamera.sonyTouchFocus(holds = true)
                 cmd.opcode == PtpSession.OP_GET_OBJECT && cmd.params.first() == SonyPtp.HANDLE_LIVE_VIEW -> liveFrame
                 else -> null
@@ -461,19 +467,57 @@ class UsbCameraSessionTest {
         camera.stallIn = false
     }
 
-    @Test
-    fun aFaceFromTheLiveViewIsPublishedAndEndsWithTheSession() {
+    /** Live-view object with a face as recorded from an ILCE-7M4. */
+    private fun frameWithFace(): ByteArray {
         val data = javaClass.getResource("/sony_ilce7m4_focus_frames.hex")!!.readText().lines().first()
             .chunked(2).map { it.toInt(16).toByte() }.toByteArray().copyOf(512)
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(12) { 7 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
-        liveFrame = java.nio.ByteBuffer.allocate(16 + data.size + jpeg.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        return java.nio.ByteBuffer.allocate(16 + data.size + jpeg.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             .putInt(16 + data.size).putInt(jpeg.size).putInt(16).putInt(data.size).put(data).put(jpeg).array()
+    }
+
+    @Test
+    fun aFaceFromTheLiveViewIsPublishedAndEndsWithTheSession() {
+        liveFrame = frameWithFace()
         provider.start()
         awaitReady()
         awaitState(what = "face") { provider.faces.value.size == 1 }
 
         link.detach()
         awaitState(what = "face gone with the camera") { provider.faces.value.isEmpty() }
+    }
+
+    private fun halfPress() = link.active!!.camera.controlCommands(SonyPtp.CTRL_AF_S1).lastOrNull()
+
+    @Test
+    fun theFocusFollowsAFaceAndIsReleasedWithTheLiveView() {
+        focusMode = SonyPtp.FOCUS_MODE_AF_C.toInt()
+        liveFrame = frameWithFace()
+        provider.start()
+        awaitReady()
+        awaitState(what = "half-pressed for the face") { halfPress() == SonyPtp.CTRL_DOWN }
+
+        provider.setLiveViewPaused(true)
+        awaitState(what = "released: nobody watches") { halfPress() == SonyPtp.CTRL_UP }
+        provider.setLiveViewPaused(false)
+        awaitState(what = "half-pressed again") { halfPress() == SonyPtp.CTRL_DOWN }
+
+        val camera = link.active!!.camera
+        provider.stop()
+        awaitState(what = "released before the session ends, or the body keeps focusing") {
+            camera.controlCommands(SonyPtp.CTRL_AF_S1).last() == SonyPtp.CTRL_UP
+        }
+    }
+
+    @Test
+    fun withoutContinuousAfTheFocusIsNotHeld() {
+        focusMode = 2 // AF-S would keep the distance of the first moment
+        liveFrame = frameWithFace()
+        provider.start()
+        awaitReady()
+        awaitState(what = "face") { provider.faces.value.size == 1 }
+        Thread.sleep(200)
+        assertFalse(link.active!!.camera.controlCommands(SonyPtp.CTRL_AF_S1).contains(SonyPtp.CTRL_DOWN))
     }
 
     @Test
@@ -513,5 +557,21 @@ class UsbCameraSessionTest {
         shot.cancel()
 
         assertEquals("the camera must choose the focus again", 1, touches())
+    }
+
+    @Test
+    fun theLiveViewKeepsRunningWhileTheBodySearchesTheFocus() {
+        provider.start()
+        awaitReady()
+        val before = AtomicReference(0)
+        val answered = CountDownLatch(1)
+        val focusing = AtomicBoolean(false)
+        onCommand = { cmd ->
+            if (cmd.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE && cmd.params.first() == SonyPtp.CTRL_AF_S1 && focusing.compareAndSet(false, true)) before.set(liveFramesServed())
+        }
+        provider.triggerFocus(0.5f, 0.5f) { answered.countDown() } // this body never confirms: full timeout
+        assertTrue(answered.await(5, TimeUnit.SECONDS))
+        val served = liveFramesServed() - before.get()
+        assertTrue("the picture froze during the focus: only $served frames in 1.5 s", served > 15)
     }
 }

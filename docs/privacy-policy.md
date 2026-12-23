@@ -28,6 +28,7 @@ Whoever runs the app at an event (the **operator**, e.g. a host or organizer) de
 | Settings, event profiles, own frames | configuration of the photo booth | until changed or the app is uninstalled |
 | Admin PIN (salted hash only) | protects the settings | until changed or the app is uninstalled |
 | Crash log (error message, app and Android version) | troubleshooting by the operator | until the operator dismisses it; shared only if the operator actively sends it via "Share report" |
+| App log (what the app, camera and local network did; file names of photos, no pictures, no texts entered by guests) | troubleshooting by the operator | overwritten continuously (at most about 2 MB) or until the operator clears it; shared only if the operator actively sends it via "Share log" |
 
 The app excludes all data from Android cloud backups and device transfers. Uninstalling the app deletes all data except the public copy. Other apps with access to photos can read that copy, and a gallery or backup app may upload it to its own cloud, depending on the settings of the device.
 
@@ -51,7 +52,7 @@ If the device is connected to the internet, ML Kit sends technical diagnostics a
 
 ## 6. Sharing with other apps
 
-Only after an explicit tap on a share button does the app hand a photo to another app through Android's share function (e.g. Google Gemini for image editing). In the same way the operator can share the crash log and the camera diagnostics (technical data of the connected camera such as model, firmware and supported functions; no serial number, no pictures). Processing in the target app is subject to that app's privacy policy. Conversely, pictures from other apps can be added to the gallery via "Share → Add to photo booth" (blocked in kiosk mode).
+Only after an explicit tap on a share button does the app hand a photo to another app through Android's share function (e.g. Google Gemini for image editing). In the same way the operator can share the crash log, the app log and the camera diagnostics (technical data of the connected camera such as model, firmware and supported functions; no serial number, no pictures). Processing in the target app is subject to that app's privacy policy. Conversely, pictures from other apps can be added to the gallery via "Share → Add to photo booth" (blocked in kiosk mode).
 
 ## 7. Permissions
 

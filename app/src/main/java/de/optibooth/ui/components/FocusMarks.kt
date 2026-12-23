@@ -28,16 +28,15 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Corner marks on the live image. White: the face the camera follows, or where it searches.
- * Green: this is sharp.
+ * Corner marks on the live image, for every face the camera sees and where it focuses.
+ * Green: sharp. Gray: not (yet) sharp.
  */
 @Stable
 internal class FocusMarks(
     private val shown: State<ImmutableList<FocusArea>>,
     private val color: State<Color>,
     private val alpha: State<Float>,
-    private val faces: State<List<FocusArea>>,
-    private val faceColor: State<Color>
+    private val faces: State<List<FocusArea>>
 ) {
     /**
      * Autofocus of the running shot.
@@ -53,9 +52,11 @@ internal class FocusMarks(
     fun drawFaces(scope: DrawScope, imageRect: FloatArray, mirrored: Boolean, px: Float = 1f, visibility: Float = 1f) {
         val a = (1f - alpha.value) * visibility
         if (a <= 0f) return
-        for (face in faces.value) scope.drawMark(face.rectOn(imageRect, mirrored), faceColor.value, a, px)
+        for (face in faces.value) scope.drawMark(face.rectOn(imageRect, mirrored), if (face.sharp) StatusGreen else NotSharp, a, px)
     }
 }
+
+private val NotSharp = Color(0xFFB4B8BE)
 
 /** Without a known position, or once the camera gave up, there is nothing to mark. */
 internal fun focusMarksVisible(status: AfStatus?, areas: List<FocusArea>): Boolean =
@@ -71,12 +72,11 @@ internal fun rememberFocusMarks(status: AfStatus?, areas: ImmutableList<FocusAre
         shown.value = areas
         sharp = status == AfStatus.SUCCESS
     }
-    val color = animateColorAsState(if (sharp) StatusGreen else Color.White, tween(120), label = "focusMarkColor")
+    val color = animateColorAsState(if (sharp) StatusGreen else NotSharp, tween(120), label = "focusMarkColor")
     val alpha = animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 120 else 220), label = "focusMarkAlpha")
     // read while drawing only: faces move with every live frame
     val faces = facesFlow.collectAsStateWithLifecycle()
-    val faceColor = animateColorAsState(if (status == AfStatus.SUCCESS) StatusGreen else Color.White, tween(120), label = "faceMarkColor")
-    return remember(shown, color, alpha, faces, faceColor) { FocusMarks(shown, color, alpha, faces, faceColor) }
+    return remember(shown, color, alpha, faces) { FocusMarks(shown, color, alpha, faces) }
 }
 
 /** This area on the camera image drawn at [imageRect]. */

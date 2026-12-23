@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -95,7 +96,14 @@ class OptiboothViewModelTest {
         viewModel = newViewModel()
     }
 
+    private val fakeLog = mutableListOf("first", "second")
+    private val fakeDiagnostics = object : de.optibooth.diagnostics.Diagnostics by de.optibooth.diagnostics.NoDiagnostics {
+        override fun recentLog(maxLines: Int) = fakeLog.toList()
+        override fun clearLog() = fakeLog.clear()
+    }
+
     private fun newViewModel(lanNetwork: LanNetworkMonitor = NoLanNetworkMonitor) = OptiboothViewModel(
+            diagnostics = fakeDiagnostics,
             camera = fakeRepo,
             library = fakeRepo,
             collages = fakeRepo,
@@ -403,6 +411,29 @@ class OptiboothViewModelTest {
         fakeRepo.captureEventFlow.emit(CaptureEvent.ShotRetaken(1))
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.canRetakeLastShot)
+    }
+
+    @Test
+    fun theAppLogOpensSharesAndClears() = runTest {
+        advanceUntilIdle()
+        val events = mutableListOf<OptiboothEvent>()
+        val job = launch(testDispatcher) { viewModel.events.collect { events += it } }
+        viewModel.onAction(OptiboothAction.OpenAppLog)
+        advanceUntilIdle()
+        assertEquals(listOf("first", "second"), viewModel.uiState.value.appLog)
+
+        viewModel.onAction(OptiboothAction.ShareAppLog)
+        advanceUntilIdle()
+        assertEquals("first\nsecond", events.filterIsInstance<OptiboothEvent.ShareText>().single().text)
+
+        viewModel.onAction(OptiboothAction.ClearAppLog)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), viewModel.uiState.value.appLog)
+        assertTrue("the file must go as well", fakeLog.isEmpty())
+
+        viewModel.onAction(OptiboothAction.CloseAppLog)
+        assertNull(viewModel.uiState.value.appLog)
+        job.cancel()
     }
 
     @Test

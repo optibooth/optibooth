@@ -14,7 +14,7 @@ import android.graphics.Shader
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.Build
-import android.util.Log
+import de.optibooth.core.Log
 import androidx.annotation.RequiresApi
 import de.optibooth.settings.PhotoLook
 import kotlin.math.max

@@ -9,7 +9,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import androidx.exifinterface.media.ExifInterface
 import android.os.Build
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.core.LogTags
 import de.optibooth.settings.OutputFormat
 import java.io.ByteArrayInputStream

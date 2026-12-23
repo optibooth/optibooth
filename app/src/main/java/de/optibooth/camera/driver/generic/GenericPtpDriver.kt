@@ -1,6 +1,6 @@
 package de.optibooth.camera.driver.generic
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.CameraNotControllableException

@@ -171,4 +171,21 @@ class SonyPtpTest {
     fun aBodyWithoutTheseChoicesIsLeftAlone() {
         assertEquals(emptyMap<Int, Int>(), settingsSentFor(mapOf(SonyPtp.PROP_RECOGNITION_TARGET to (3 to listOf(3, 4)))))
     }
+
+    @Test
+    fun aHeldFocusIsGoneBeforeTheNextOneIsAwaited() {
+        var staleReads = 3 // the ILCE-7M4 reports the old lock a little longer
+        val camera = FakePtpCamera()
+        camera.dataFor = { cmd ->
+            if (cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS) {
+                val held = camera.controlCommands(SonyPtp.CTRL_AF_S1).lastOrNull() == SonyPtp.CTRL_DOWN
+                val locked = held || staleReads-- > 0
+                ByteArray(48).apply { this[10] = 0x13; this[11] = 0xD2.toByte(); this[12] = 2; this[17] = if (locked) 6 else 1 }
+            } else null
+        }
+        val body = sony(camera)
+        body.holdFocus(true)
+        body.holdFocus(false)
+        assertEquals("an old lock taken for a new one costs the photo", 1, body.readFocusFound())
+    }
 }

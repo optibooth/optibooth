@@ -4,7 +4,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where the camera focuses: center and size, normalized to the unmirrored camera image (0..1, origin top left). */
-data class FocusArea(val x: Float, val y: Float, val width: Float, val height: Float) {
+data class FocusArea(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    /** The camera reports this area as in focus. */
+    val sharp: Boolean = false
+) {
     companion object {
         /** Side of an area of which only the center is known, as a share of the image height. */
         private const val POINT_SIZE = 0.12f
@@ -18,7 +25,7 @@ data class FocusArea(val x: Float, val y: Float, val width: Float, val height: F
             val right = areas.maxOf { it.x + it.width / 2f }
             val top = areas.minOf { it.y - it.height / 2f }
             val bottom = areas.maxOf { it.y + it.height / 2f }
-            return FocusArea((left + right) / 2f, (top + bottom) / 2f, right - left, bottom - top)
+            return FocusArea((left + right) / 2f, (top + bottom) / 2f, right - left, bottom - top, areas.all { it.sharp })
         }
     }
 }
