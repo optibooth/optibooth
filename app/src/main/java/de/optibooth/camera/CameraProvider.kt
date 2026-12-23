@@ -88,6 +88,9 @@ interface CameraProvider {
     val liveViewBitmap: StateFlow<Bitmap?>
     val exposureSummary: StateFlow<String?>
 
+    /** Faces the camera follows in the live view, for the marks on it. */
+    val faces: StateFlow<List<FocusArea>> get() = NO_FACES
+
     fun start()
     fun stop()
     fun forceReconnect()

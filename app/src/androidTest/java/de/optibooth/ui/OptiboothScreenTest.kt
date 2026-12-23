@@ -28,6 +28,7 @@ class OptiboothScreenTest {
                 OptiboothScreen(
                     state = state,
                     liveViewBitmapFlow = MutableStateFlow<Bitmap?>(null),
+                    facesFlow = MutableStateFlow(emptyList()),
                     onAction = {},
                     onLoadFramePreview = { _, _ -> null },
                     onLoadTemplatePreview = { _, _, _ -> null }
@@ -46,6 +47,7 @@ class OptiboothScreenTest {
                 OptiboothScreen(
                     state = state,
                     liveViewBitmapFlow = MutableStateFlow<Bitmap?>(null),
+                    facesFlow = MutableStateFlow(emptyList()),
                     onAction = {},
                     onLoadFramePreview = { _, _ -> null },
                     onLoadTemplatePreview = { _, _, _ -> null }

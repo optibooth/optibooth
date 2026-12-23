@@ -136,6 +136,18 @@ class FakePtpCamera : PtpTransport {
             .put(0).put(1).put(0).put(if (holds) 1 else 0).put(0)
             .array()
 
+        /** Sony property set (protocol 300) of writable 16-bit choices: code to (current value, selectable values). */
+        fun sonyChoices(choices: Map<Int, Pair<Int, List<Int>>>): ByteArray {
+            val bb = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN).putLong(choices.size.toLong())
+            for ((code, choice) in choices) {
+                val (current, values) = choice
+                bb.putShort(code.toShort()).putShort(4) // UINT16
+                    .put(1).put(1).putShort(0).putShort(current.toShort()).put(2) // writable, enabled, default, current, list
+                repeat(2) { bb.putShort(values.size.toShort()); values.forEach { bb.putShort(it.toShort()) } }
+            }
+            return bb.array().copyOf(bb.position())
+        }
+
         /** Minimal GetDeviceInfo dataset with [model]. */
         fun deviceInfo(model: String, manufacturer: String = "Sony Corporation", operations: List<Int> = emptyList()): ByteArray {
             val bb = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)

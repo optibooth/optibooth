@@ -30,6 +30,9 @@ class SonyPtp(private val ptp: PtpSession) {
 
         // Properties
         const val PROP_FOCUS_FOUND = 0xD213
+        const val PROP_SUBJECT_RECOGNITION = 0xD157 // 1 = off, 2 = on
+        const val PROP_RECOGNITION_TARGET = 0xD158 // ILCE-7M4: 1 = human, 3 = animal, 4 = bird
+        const val PROP_FACE_FRAME_DISPLAY = 0xD1B8 // 1 = off, 2 = on
         const val PROP_PHOTOS_IN_RAM = 0xD215 // high bit set: a photo is ready
         const val PROP_LIVE_VIEW_STATUS = 0xD221
         const val PROP_REMOTE_TOUCH_CANCEL_ENABLED = 0xD285
@@ -43,6 +46,9 @@ class SonyPtp(private val ptp: PtpSession) {
         private const val PHOTO_READY = 0x8000L
         private const val INIT_TIMEOUT_MS = 25_000
         private const val LEGACY_HOLD_MS = 3_000L
+
+        /** People in front of the booth: focus on faces and eyes, and report them with the live view. */
+        private val FACE_SETTINGS = listOf(PROP_SUBJECT_RECOGNITION to 2L, PROP_RECOGNITION_TARGET to 1L, PROP_FACE_FRAME_DISPLAY to 2L)
 
         // Special object handles
         const val HANDLE_PHOTO_IN_RAM = 0xFFFFC001.toInt()
@@ -380,10 +386,27 @@ class SonyPtp(private val ptp: PtpSession) {
     var lastLiveViewRc = PtpSession.RC_OK
         private set
 
+    /** Faces in the last [getLiveViewJpeg]. */
+    var faces: List<FocusArea> = emptyList()
+        private set
+
+    /**
+     * Lets the body find and follow faces by itself. It keeps the target (a camera left on "animal"
+     * ignores people) but forgets the frame display with every connection.
+     */
+    fun followFaces() {
+        if (isLegacy) return
+        val props = readAllExtProps() ?: return
+        for ((code, value) in FACE_SETTINGS) {
+            val prop = props[code] ?: continue
+            if (prop.current != value && prop.writable && value in prop.values) setExtProperty(code, prop.dataType, value)
+        }
+    }
+
     /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */
     fun readFocusAreas(): List<FocusArea> {
         if (isLegacy) return emptyList()
-        val areas = readLiveViewObject()?.let(SonyFocusFrames::focused).orEmpty()
+        val areas = readLiveViewObject()?.let { SonyFocusFrames.parse(it).inFocus }.orEmpty()
         Log.i(TAG, "AF_AREAS n=${areas.size} first=${areas.firstOrNull()}")
         return areas
     }
@@ -401,6 +424,7 @@ class SonyPtp(private val ptp: PtpSession) {
 
     fun getLiveViewJpeg(): ByteArray? {
         val raw = readLiveViewObject() ?: return null
+        if (!isLegacy) faces = SonyFocusFrames.parse(raw).faces
         val hdr = ByteBuffer.wrap(raw, 0, 8).order(ByteOrder.LITTLE_ENDIAN)
         val jpegOffset = hdr.int
         val jpegSize = hdr.int

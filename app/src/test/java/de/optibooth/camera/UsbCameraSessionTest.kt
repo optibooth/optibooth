@@ -90,7 +90,8 @@ class UsbCameraSessionTest {
         }
     }
 
-    private val liveFrame: ByteArray = run {
+    @Volatile
+    private var liveFrame: ByteArray = run {
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(12) { 7 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
         java.nio.ByteBuffer.allocate(8 + jpeg.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(8).putInt(jpeg.size).put(jpeg).array()
     }
@@ -458,6 +459,21 @@ class UsbCameraSessionTest {
 
         assertEquals(FocusResult.FAILED, first.get())
         camera.stallIn = false
+    }
+
+    @Test
+    fun aFaceFromTheLiveViewIsPublishedAndEndsWithTheSession() {
+        val data = javaClass.getResource("/sony_ilce7m4_focus_frames.hex")!!.readText().lines().first()
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray().copyOf(512)
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(12) { 7 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+        liveFrame = java.nio.ByteBuffer.allocate(16 + data.size + jpeg.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(16 + data.size).putInt(jpeg.size).putInt(16).putInt(data.size).put(data).put(jpeg).array()
+        provider.start()
+        awaitReady()
+        awaitState(what = "face") { provider.faces.value.size == 1 }
+
+        link.detach()
+        awaitState(what = "face gone with the camera") { provider.faces.value.isEmpty() }
     }
 
     @Test

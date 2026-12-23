@@ -258,7 +258,7 @@ internal class CaptureSessionController(
                 state.update { it.copy(afStatus = st, afIndicator = it.afIndicator?.copy(status = st), focusAreas = event.areas.toImmutableList()) }
                 if (event.locked != null) {
                     scope.launch {
-                        delay(600)
+                        delay(AF_RESULT_MS)
                         state.update { it.copy(afStatus = null, afIndicator = it.afIndicator?.copy(status = AfStatus.IDLE), focusAreas = persistentListOf()) }
                     }
                 }
@@ -520,7 +520,9 @@ internal class CaptureSessionController(
         internal const val IMMERSIVE_BASE_MAX_PX = 2560
         internal const val IMMERSIVE_RESULT_MAX_PX = 2048
         /** The frozen shot stays framed this long before the view travels on. */
-        internal const val IMMERSIVE_FREEZE_HOLD_MS = 420L
+        internal const val IMMERSIVE_FREEZE_HOLD_MS = 700L
+        /** Time to see what is sharp, beyond the flash. */
+        internal const val AF_RESULT_MS = 900L
         internal const val CAPTURE_WATCHDOG_TICK_MS = 1_000L
 
         internal fun realFramePool(frames: List<FrameOption>): List<String> =

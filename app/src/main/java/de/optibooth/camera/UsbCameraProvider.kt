@@ -77,6 +77,7 @@ class UsbCameraProvider internal constructor(
         private const val TAG = LogTags.APP
         private const val LIVE_VIEW_RING = 3
         private const val LIVE_VIEW_GAP_LOG_MS = 1_000L
+        private const val FACE_HOLD_MS = 400L
 
         /** Pure mapping of connect failures to UI state; unit-testable. */
         internal fun stateForConnectFailure(err: Throwable, @StringRes usbModeHintRes: Int? = null): CameraState = when (err) {
@@ -118,6 +119,10 @@ class UsbCameraProvider internal constructor(
 
     private val _liveViewBitmap = MutableStateFlow<Bitmap?>(null)
     override val liveViewBitmap: StateFlow<Bitmap?> = _liveViewBitmap.asStateFlow()
+
+    private val _faces = MutableStateFlow<List<FocusArea>>(emptyList())
+    override val faces: StateFlow<List<FocusArea>> = _faces.asStateFlow()
+    private var facesSeenAt = 0L
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
     override val exposureSummary: StateFlow<String?> = _exposureSummary.asStateFlow()
@@ -244,6 +249,7 @@ class UsbCameraProvider internal constructor(
             _cameraState.value = CameraState.Disconnected
         }
         _liveViewBitmap.value = null
+        _faces.value = emptyList()
         _exposureControls.value = null
         scheduleReconnect(timings.errorRetryMs)
     }
@@ -308,6 +314,7 @@ class UsbCameraProvider internal constructor(
             ioExecutor = null
         }
         _liveViewBitmap.value = null
+        _faces.value = emptyList()
         _exposureSummary.value = null
         _exposureControls.value = null
         pendingExposure.clear()
@@ -340,6 +347,7 @@ class UsbCameraProvider internal constructor(
             old != null
         }
         _liveViewBitmap.value = null
+        _faces.value = emptyList()
         if (!hadLoop) connectLoop(userInitiated)
     }
 
@@ -544,6 +552,7 @@ class UsbCameraProvider internal constructor(
         if (wasCurrent) {
             Log.e(TAG, "CAM_SESSION_ERR: ${failure?.message}", failure)
             _liveViewBitmap.value = null
+            _faces.value = emptyList()
             _exposureControls.value = null
             scheduleReconnect(failure?.let { retryDelayFor(it, timings) } ?: timings.errorRetryMs)
         } else {
@@ -683,6 +692,7 @@ class UsbCameraProvider internal constructor(
                 gapLogged = false
                 val lvq = liveViewQuality
                 decodeLiveView(jpeg, lvq)?.let { if (isCurrent(ep)) _liveViewBitmap.value = it }
+                if (isCurrent(ep)) publishFaces(driver.faces)
                 if (lvq.frameDelayMs > 0) {
                     Thread.sleep(lvq.frameDelayMs)
                 }
@@ -701,6 +711,13 @@ class UsbCameraProvider internal constructor(
                 Thread.sleep(25)
             }
         }
+    }
+
+    /** The body loses a face for single frames (turned head, blink): the marks must not flicker with it. */
+    private fun publishFaces(faces: List<FocusArea>) {
+        val now = System.currentTimeMillis()
+        if (faces.isNotEmpty()) facesSeenAt = now
+        if (faces.isNotEmpty() || now - facesSeenAt > FACE_HOLD_MS) _faces.value = faces
     }
 
     /** Extras (exposure, quality) must not cost the session; only a broken USB stream does. */
