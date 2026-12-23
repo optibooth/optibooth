@@ -28,7 +28,7 @@ Offline photo booth `de.optibooth`: Sony PTP/USB · CameraX · Ktor LAN share. R
 ## Booth tablet (only if `adb` is connected)
 - Deploy: `scripts/pad-deploy.sh [--no-build] [--usb] [--logs s]`; never `adb install`/`am start` by hand.
 - Automation only inside `scripts/pad-session.sh run LABEL -- cmd | begin LABEL … end`; never bare `adb-unlock`.
-- Camera changes: `scripts/pad-camera-check.py [--only NAME] [--replug]` (hardware regression run, camera attached, ~7 min).
+- Camera changes: `scripts/pad-camera-check.py` (camera attached; runs only the checks covering the files changed since `origin/main`, `--since REF` for merged work, `--list` shows the selection). `--all` (~7 min) only before a release or an event.
 - UI tests: `scripts/pad-uitest.sh --class FQCN`; never `connectedDebugAndroidTest` (deletes photos).
 - USB replug → `adb-grant-usb de.optibooth`. Gradle via `perf-wrap -n <label>`.
 - Baseline profile: `scripts/pad-baseline.sh` (`generateBaselineProfile`/`BaselineProfileRule` hang on Honor).

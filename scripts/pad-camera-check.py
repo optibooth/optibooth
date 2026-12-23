@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Hardware regression check of the Sony USB camera path on the booth tablet.
 
-Drives the installed debug build (never builds, installs or deletes photos), reads its log and
-prints PASS/FAIL/SKIP with evidence. Exit code: 0 no FAIL, 1 FAIL or unconfirmed restore,
+Runs only the checks that cover the files changed since origin/main (or --since REF); --all runs
+everything. Drives the installed debug build (never builds, installs or deletes photos), reads its log and
+prints PASS/FAIL/SKIP with evidence. Stops at the first FAIL (--keep-going: runs the rest too) and
+as soon as the camera is gone from USB. Exit code: 0 no FAIL, 1 FAIL or unconfirmed restore,
 2 setup error, 130 interrupted.
 
 Privacy: no screenshots; photos stay on the tablet, only JPEG markers and dimensions are read.
@@ -32,6 +34,9 @@ CAM = "(?:CAM|SONY)"  # log prefix: CAM_ since the vendor drivers, SONY_ before
 USB_TROUBLE = (rf"PTP_TRANSPORT_FAIL|PTP_DRAINED_STALE_IN|{CAM}_SESSION_ERR|{CAM}_PTP_RESET|CONNECTING_STALL"
                r"|CAM_DRIVER_FALLBACK")
 RAW_FORMAT = "fmt=0xb101"  # body set to RAW+JPEG: its RAW files are dropped on purpose
+SESSION_ERROR = "CAM_SESSION_ERR"
+MAX_SESSION_ERRORS = 5  # in one wait; the app retries every 1.5 s, so more waiting does not help
+LOST_AFTER_S = 15  # a mode change or replug brings the camera back within seconds
 CAPTURE_TROUBLE = USB_TROUBLE + r"|PTP_NOT_JPEG|PTP_STALE_OBJECT_DRAIN|PTP_SKIP_NON_JPEG|PTP_CAPTURE_REFUSED"
 
 
@@ -93,6 +98,7 @@ def wait_for(what, probe, timeout, every=0.3):
         value = probe()
         if value:
             return value
+        camera_alive()
         if time.monotonic() > end:
             raise Fail(f"{what}: not within {timeout} s")
         time.sleep(every)
@@ -157,11 +163,15 @@ class Log(threading.Thread):
                     if m:
                         return i, m
                     i += 1
+                camera_alive()
+                errors = [l.msg for l in self.lines[since:] if f"{SESSION_ERROR}:" in l.msg]
+                if len(errors) >= MAX_SESSION_ERRORS and not Run.errors_expected:
+                    raise Fail(f"{what or regex}: gave up after {len(errors)} failed sessions, last: {errors[-1][:110]}")
                 left = end - time.monotonic()
                 if left <= 0:
                     tail = [l.msg for l in self.lines[since:] if "PAD_CHECK_MARK" not in l.msg][-1:]
                     raise Fail(f"{what or regex}: not within {timeout} s (last log: {tail[0][:110] if tail else 'none'})")
-                self.cond.wait(left)
+                self.cond.wait(min(left, 1))
 
     def find(self, regex, since=0):
         return [m for m in (re.search(regex, l.msg) for l in self.lines[since:]) if m]
@@ -245,6 +255,9 @@ class Run:
     stopped_pids = set()    # processes ended by this script, everything else is a crash
     attract_after = None    # seconds until attract mode started in the live view (positive control)
     pin = None
+    gone = None             # time the camera left USB for good
+    camera_optional = False  # unplugged on purpose, or not needed any more
+    errors_expected = False  # failed sessions are part of the check
     live_view = True        # False: body without live view over USB (e.g. ILCE-6000)
 
 
@@ -417,12 +430,12 @@ def shoot(trigger, quality, shots=1, timeout=30):
                        lambda: app(f"grep -ao 'src_[0-9a-f]*[.]jpg' {recipe}", check=False).splitlines(), 5)
     if len(sources) != shots:
         raise Fail(f"{len(sources)} camera originals stored for {shots} shot(s)")
-    big = quality == "FULL"
+    small, medium, large = (1, 4), (4.01, 10), (10.01, 100)  # MP
     for name, (_, actual) in zip(sources, downloads):
         source = jpeg_size(f"files/sources/{name}", actual)
-        check_dims("camera original", source, *((10.01, 100) if big or not Run.live_view else (1, 4)))
+        check_dims("camera original", source, *(small if quality == "LOW" and Run.live_view else large))
     out = jpeg_size(f"files/photos/{saved[2]}", int(saved[3]))
-    check_dims("saved photo", out, *((10.01, 100) if big else (1, 4)))
+    check_dims("saved photo", out, *{"LOW": small, "MEDIUM": medium, "FULL": large}[quality])
     unlocked = sum("locked=false" in m[0] for m in triggers)
     return (f"{'+'.join(str(a) for _, a in downloads)} bytes complete, camera {source[0]}x{source[1]}, "
             f"saved {saved[2]} {out[0]}x{out[1]}" + (f", {unlocked} without AF lock" if unlocked else ""))
@@ -465,7 +478,7 @@ def _():
     return shoot(lambda: swipe(button.x, button.y), "FULL", shots=4, timeout=75)
 
 
-@check("autofocus", "AF button locks the focus")
+@check("autofocus", "AF button locks the focus, the next photo ends its focus point")
 def _():
     ready()
     if not Run.live_view:
@@ -478,9 +491,17 @@ def _():
             raise Fail(f"camera refused an AF control: {m[0]}")
         if m[1] == "true":
             Run.log.wait(r"AF_LOCKED", mark, 1)
-            return f"{m[0]} (attempt {attempt})"
+            break
         time.sleep(1)
-    raise Fail(f"no focus lock in 2 attempts (scene too dark or flat?): {m[0]}")
+    else:
+        raise Fail(f"no focus lock in 2 attempts (scene too dark or flat?): {m[0]}")
+    # The body keeps the point until it is cancelled: without this photo the check would leave it behind.
+    button, mark = want(), Run.log.mark()
+    photo = shoot(lambda: swipe(button.x, button.y), setting("photoQuality"))
+    _, end = Run.log.wait(r"REMOTE_TOUCH_CANCEL rc=0x(\w+)", mark, 5, "focus point cancelled after the photo")
+    if end[1] != "2001":
+        raise Fail(f"camera refused to drop the focus point: rc=0x{end[1]}")
+    return f"{m[0]} (attempt {attempt}); {photo}; focus point cancelled"
 
 
 @check("volume-key", "volume key fires the shutter and does not change the volume")
@@ -556,6 +577,7 @@ def _():
 
 @check("kill-af", "app killed while AF is held, next photo after a restart is fine")
 def _():
+    Run.errors_expected = True  # the body may need up to a minute after the kill
     quality = setting("photoQuality")
     for attempt in range(1, 4):
         button = want()
@@ -719,6 +741,7 @@ def _():
         raise Skip("interactive, run with --replug")
     need_attract()
     ready()
+    Run.camera_optional = True
     mark = Run.log.mark()
     print("\a  >>> UNPLUG the camera now (USB cable), then leave the tablet alone", flush=True)
     Run.log.wait(f"{CAM}_USB_DETACHED", mark, 120, "unplug")
@@ -739,6 +762,7 @@ def _():
 
 @check("health", "whole run: no live view stall, no crash, no unexpected process end")
 def _():
+    Run.camera_optional = True
     Run.log.mark()  # the log must still be alive, otherwise "nothing found" proves nothing
     bad = [m[0] for m in Run.log.find(r"(LIVE_VIEW_STALL|CONNECTING_STALL).*", Run.first)]
     bad += [l.raw for l in Run.log.lines[Run.first:] if l.tag == "AndroidRuntime" and f"Process: {PKG}" in l.msg]
@@ -754,6 +778,45 @@ def _():
     if Run.stopped_pids and not ours:
         raise Fail("inconclusive: exit-info does not list the restarts of this run")
     return f"{len(Run.log.lines) - Run.first} log lines, {len(ours)} process ends, all by this script"
+
+
+# ---------------------------------------------------------------- selection
+
+SOURCES = "app/src/main/java/de/optibooth/"
+# Changed file (regex below SOURCES) -> checks that exercise it. "session" and "health" always run.
+COVERAGE = (
+    (r"(ptp|usb)/", "photo-full reconnect background kill-af"),
+    (r"camera/driver/", "collage autofocus"),  # collage: four full-size transfers with AF
+    (r"camera/UsbCameraProvider", "collage autofocus reconnect"),
+    (r"camera/Camera(Repository|Controller|Provider)", "collage autofocus"),
+    (r"camera/OnboardCameraProvider", "front-camera"),
+    (r"camera/DeviceAvailabilityMonitor", "reconnect front-camera"),
+    (r"(render|storage|io)/|ui/CaptureSessionController|ui/components/(Immersive|LiveView|FocusMarks)", "collage"),
+    (r"settings/", "photo-low"),
+    (r"MainActivity|ui/OptiboothViewModel", "background volume-key"),
+    (r"ui/(attract|powersave)/", "attract"),
+)
+
+
+def git(*args):
+    r = subprocess.run(["git", "-C", str(SCRIPTS.parent), *args], capture_output=True, text=True)
+    if r.returncode:
+        raise ValueError(r.stderr.strip())
+    return r.stdout.split()
+
+
+def covering(files):
+    """Names of the checks that exercise these changed files."""
+    names = set()
+    for f in files:
+        if f.startswith(SOURCES):
+            names |= {n for regex, checks in COVERAGE if re.match(regex, f[len(SOURCES):]) for n in checks.split()}
+    return names
+
+
+def changed_files(since):
+    base = since or git("merge-base", "HEAD", "origin/main")[0]
+    return git("diff", "--name-only", base, "--") + git("ls-files", "--others", "--exclude-standard")
 
 
 # ---------------------------------------------------------------- setup / teardown
@@ -782,8 +845,53 @@ def session_script(*args):
     return r.stdout.strip()
 
 
-def execute(names, results):
+def camera_lost():
+    """When the Sony left the USB bus for good (Android's connect history), else None."""
+    present, lost = set(), None
+    for address, mode, when, rest in re.findall(
+            r"device_address=(\S+)\s+mode=(-?\d+)\s+timestamp=(\d+)(.*?)(?=device_address=|\Z)", sh("dumpsys usb"), re.S):
+        if mode == "0" and re.match(r"\s+manufacturer=1356\b", rest):
+            present.add(address)
+        elif mode == "-1" and address in present:
+            present.discard(address)
+            lost = time.strftime("%H:%M:%S", time.localtime(int(when) / 1000))
+    return None if present else lost
+
+
+def power():
+    """What the charger offers the tablet; hub and camera live on what is left."""
+    out = sh("dumpsys battery", check=False)
+    amps, volts = (re.search(rf"Max charging {k}: (\d+)", out) for k in ("current", "voltage"))
+    if not amps or not volts or volts[1] == "0":
+        return "no charger"
+    return f"charger {int(volts[1]) / 1e6:.0f} V / {int(amps[1]) / 1e6:.1f} A"
+
+
+def watch_camera():
+    """Sets [Run.gone] once the camera stays away from USB; ends every wait at once."""
+    since = None
+    while not Run.gone:
+        time.sleep(3)
+        try:
+            lost = None if Run.camera_optional else camera_lost()
+        except Exception:  # adb hiccup: says nothing about the camera
+            continue
+        since = (since or time.monotonic()) if lost else None
+        if since and time.monotonic() - since > LOST_AFTER_S:
+            Run.gone = f"{lost} ({power()})"
+
+
+def camera_alive():
+    if Run.gone and not Run.camera_optional:
+        raise Fail(f"camera gone from USB since {Run.gone}: check cable, hub and camera, then run again")
+
+
+def execute(names, results, keep_going):
+    failed = None
     for name in names:
+        if name != "health" and failed and (Run.gone or not keep_going):
+            results.append((name, "SKIP", 0, f"not run: {failed} failed"))
+            continue
         print(f"[{name}] {CHECKS[name][0]}", flush=True)
         start = time.monotonic()
         try:
@@ -792,6 +900,9 @@ def execute(names, results):
             result, evidence = "SKIP", str(e)
         except Exception as e:  # an unexpected error must never look like a pass
             result, evidence = "FAIL", str(e) if isinstance(e, Fail) else f"{type(e).__name__}: {e}"
+        if result == "FAIL":
+            failed = failed or name
+        Run.errors_expected = Run.camera_optional = False
         results.append((name, result, time.monotonic() - start, evidence))
         print(f"  {result}: {evidence}", flush=True)
 
@@ -840,8 +951,9 @@ def run(names, args, results):
         if sha(STORE) != sha(SNAPSHOT):
             raise SetupError("settings snapshot failed")
         version = re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}"))
-        print(f"{PKG} {version[1] if version else '?'}, language {Run.S.locale}, {Run.device_start}", flush=True)
-        execute(names, results)
+        print(f"{PKG} {version[1] if version else '?'}, language {Run.S.locale}, {Run.device_start}, {power()}", flush=True)
+        threading.Thread(target=watch_camera, daemon=True).start()
+        execute(names, results, args.keep_going)
     finally:
         for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(s, signal.SIG_IGN)
@@ -863,6 +975,7 @@ def end_session():
 
 
 def finish_settings(was_running):
+    Run.errors_expected = False
     if not app(f"ls {SNAPSHOT}", check=False):
         return
     set_prop(LABEL_PROP, Run.label)
@@ -873,7 +986,10 @@ def finish_settings(was_running):
         raise Fail(f"{e}; original settings kept in {SNAPSHOT}{pin}")
     app(f"rm {SNAPSHOT}")
     print("  settings restored (checksum matches)")
-    if was_running:
+    if was_running and (Run.gone or camera_lost()):
+        sh(f"am start -n {PKG}/.MainActivity")
+        print("  app restarted, not waiting for the lost camera")
+    elif was_running:
         print(f"  app restarted: {launch()}")
 
 
@@ -888,16 +1004,16 @@ def report_files(before):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--only", metavar="NAME[,NAME]", help="run only these checks (a group like 'attract' works too)")
+    which = p.add_mutually_exclusive_group()
+    which.add_argument("--all", action="store_true", help="run every check (~7 min): before a release or an event")
+    which.add_argument("--since", metavar="REF", help="checks for the files changed since REF (default: origin/main)")
+    which.add_argument("--only", metavar="NAME[,NAME]", help="run only these checks (a group like 'attract' works too)")
     p.add_argument("--skip", metavar="NAME[,NAME]", action="append", default=[], help="leave these checks out")
-    p.add_argument("--list", action="store_true", help="list the checks")
+    p.add_argument("--keep-going", action="store_true", help="run the remaining checks after a FAIL")
+    p.add_argument("--list", action="store_true", help="list the checks, * = would run")
     p.add_argument("--replug", action="store_true", help="include the interactive unplug/replug check")
-    p.add_argument("--log", metavar="FILE", type=argparse.FileType("w"), help="save the captured app log")
+    p.add_argument("--log", metavar="FILE", type=argparse.FileType("w", bufsize=1), help="save the captured app log")
     args = p.parse_args()
-    if args.list:
-        print("\n".join(f"{n:17} {doc}" for n, (doc, _) in CHECKS.items()))
-        return 0
-
     def select(names):
         chosen = set()
         for name in filter(None, names.split(",")):
@@ -906,16 +1022,28 @@ def main():
                 p.error(f"unknown check: {name} (see --list)")
             chosen |= hits
         return chosen
-    chosen = select(args.only) if args.only else set(CHECKS)
+    if args.all:
+        chosen = set(CHECKS) - {"replug"}
+    elif args.only:
+        chosen = select(args.only)
+    else:
+        try:
+            chosen = {"session"} | select(",".join(covering(changed_files(args.since))))
+        except ValueError as e:
+            p.error(f"cannot read the changes ({e}); use --all or --only")
     if args.replug:
         chosen.add("replug")
-        if not sys.stdin.isatty():
+        if not args.list and not sys.stdin.isatty():
             p.error("--replug needs an operator at a terminal")
     if any(c.startswith("attract-") for c in chosen) or args.replug:
         chosen.add("attract-live")  # positive control
     chosen.add("health")
     chosen -= select(",".join(args.skip))
     Run.replug = args.replug
+    if args.list:
+        print("\n".join(f"{'*' if n in chosen else ' '} {n:17} {doc}" for n, (doc, _) in CHECKS.items()))
+        return 0
+    print("Checks:", " ".join(c for c in CHECKS if c in chosen), flush=True)
 
     started, results, problems, code = time.monotonic(), [], [], 0
     try:
