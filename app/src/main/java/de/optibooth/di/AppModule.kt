@@ -23,10 +23,12 @@ import de.optibooth.settings.SettingsStore
 import de.optibooth.share.AppHotspotController
 import de.optibooth.share.GuestHotspot
 import de.optibooth.share.LocalPhotoServer
+import de.optibooth.share.ShareKeyStore
 import de.optibooth.share.WebAssets
 import de.optibooth.collage.CollageService
 import de.optibooth.storage.PhotoLibrary
 import de.optibooth.storage.PhotoStorage
+import java.io.File
 import javax.inject.Singleton
 import de.optibooth.core.Clock
 import de.optibooth.core.DefaultDispatcherProvider
@@ -154,7 +156,8 @@ object AppModule {
     ): LocalPhotoServer = LocalPhotoServer(
         photosDir = storage.photosDir,
         overlayRenderer = overlayRenderer,
-        webAssets = WebAssets.fromAssetManager(context.assets)
+        webAssets = WebAssets.fromAssetManager(context.assets),
+        keyStore = ShareKeyStore(File(context.noBackupFilesDir, "share_keys.json"))
     )
 
     @Provides

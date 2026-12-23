@@ -70,6 +70,7 @@ sealed interface OptiboothAction {
     data object RenewRemoteTriggerLink : OptiboothAction
     /** New photo-wall link; screens with the old QR stop updating. */
     data object RenewFrameUploadLink : OptiboothAction
+    data object RevokeAllLinks : OptiboothAction
     data object RenewWallLink : OptiboothAction
     /** Restart the app-owned guest hotspot after a failure. */
     data object RetryGuestHotspot : OptiboothAction
@@ -419,6 +420,7 @@ fun OptiboothScreen(
                 wallQr = state.wallQr,
                 wallUrl = state.wallUrl,
                 onRenewFrameUploadLink = { onAction(OptiboothAction.RenewFrameUploadLink) },
+                onRevokeAllLinks = { onAction(OptiboothAction.RevokeAllLinks) },
                 onRenewWallLink = { onAction(OptiboothAction.RenewWallLink) },
                 onRetryHotspot = { onAction(OptiboothAction.RetryGuestHotspot) },
                 profiles = state.profiles,

@@ -4,7 +4,6 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Mac
@@ -25,129 +24,85 @@ import javax.crypto.spec.SecretKeySpec
  *   rotatable like the remote token.
  * - The frames token unlocks frame management only (operator QR, rotatable): its link gets passed
  *   on to other devices and must not open any photos.
- * - The admin token (operator gallery, includes frame management) is derived under a different
+ * - The admin token (operator gallery) is derived under a different
  *   domain label so it can never collide with a photo, guest-gallery or remote token.
  *
- * A fresh random secret per instance invalidates all previously issued links.
+ * The keys come from [store] and survive an app restart, so guests can still open their photo
+ * afterwards. [revokeAll] replaces the secret and ends every link at once. Rotations and
+ * [revokeAll] write a file: not on the main thread.
  */
-internal class ShareTokens(secret: ByteArray = randomSecret()) {
+internal class ShareTokens(private val store: ShareKeyStore? = null, initial: ShareKeys? = null) {
 
-    private val key = SecretKeySpec(secret.copyOf(), HMAC_ALGO)
+    constructor(secret: ByteArray) : this(initial = ShareKeys.of(secret))
 
-    val adminToken: String = mac("admin:", 32)
+    /** Immutable snapshot: a request never sees tokens of two generations mixed. */
+    private class State(val keys: ShareKeys) {
+        private val key = SecretKeySpec(keys.secretBytes(), HMAC_ALGO)
+
+        val admin = mac("admin:", 32)
+        val frames = mac("frames:${keys.framesGeneration}")
+        val guestGallery = mac("guest-gallery:${keys.guestGalleryGeneration}")
+        val guestRemote = mac("guest-remote:${keys.guestRemoteGeneration}")
+        val remote = mac("remote:${keys.remoteGeneration}")
+        val wall = mac("wall:${keys.wallGeneration}")
+
+        fun mac(input: String, outBytes: Int = SHORT_TOKEN_BYTES): String {
+            val m = Mac.getInstance(HMAC_ALGO)
+            m.init(key)
+            return B64.encodeToString(m.doFinal(input.toByteArray(Charsets.UTF_8)).copyOf(outBytes))
+        }
+    }
 
     @Volatile
-    private var guestGalleryGeneration = 0
+    private var state = State(initial ?: store?.load() ?: ShareKeys.random().also { store?.save(it) })
 
-    /** Guest-gallery token; changes with every [rotateGuestGalleryToken] (feature switched off). */
-    @Volatile
-    var guestGalleryToken: String = mac("guest-gallery:0", PHOTO_TOKEN_BYTES)
-        private set
-
-    /** Kills every handed-out guest-gallery link (re-enabling the gallery issues a new one). */
     @Synchronized
-    fun rotateGuestGalleryToken() {
-        guestGalleryGeneration++
-        guestGalleryToken = mac("guest-gallery:$guestGalleryGeneration", PHOTO_TOKEN_BYTES)
+    private fun update(change: (ShareKeys) -> ShareKeys) {
+        val next = change(state.keys)
+        state = State(next)
+        store?.save(next)
     }
 
-    @Volatile
-    private var guestRemoteGeneration = 0
+    val adminToken: String get() = state.admin
+    /** Frame management (operator QR). */
+    val framesToken: String get() = state.frames
+    /** Guest gallery (share pages, while the operator allows it). */
+    val guestGalleryToken: String get() = state.guestGallery
+    /** Guest remote (share pages, only with "everyone"). */
+    val guestRemoteToken: String get() = state.guestRemote
+    /** Operator remote shutter. */
+    val remoteToken: String get() = state.remote
+    /** Photo wall (operator QR). */
+    val wallToken: String get() = state.wall
 
-    /** Guest remote token (share pages, only with "everyone"); changes with every [rotateGuestRemoteToken]. */
-    @Volatile
-    var guestRemoteToken: String = mac("guest-remote:0", PHOTO_TOKEN_BYTES)
-        private set
+    // Each rotation kills only the links of its own kind.
+    fun rotateFramesToken() = update { it.copy(framesGeneration = it.framesGeneration + 1) }
+    fun rotateGuestGalleryToken() = update { it.copy(guestGalleryGeneration = it.guestGalleryGeneration + 1) }
+    fun rotateGuestRemoteToken() = update { it.copy(guestRemoteGeneration = it.guestRemoteGeneration + 1) }
+    fun rotateRemoteToken() = update { it.copy(remoteGeneration = it.remoteGeneration + 1) }
+    fun rotateWallToken() = update { it.copy(wallGeneration = it.wallGeneration + 1) }
 
-    /** Kills every guest remote link handed out while the remote was open to everyone. */
-    @Synchronized
-    fun rotateGuestRemoteToken() {
-        guestRemoteGeneration++
-        guestRemoteToken = mac("guest-remote:$guestRemoteGeneration", PHOTO_TOKEN_BYTES)
-    }
+    /** Ends every link ever handed out, including those to single photos. */
+    fun revokeAll() = update { ShareKeys.random() }
 
-    @Volatile
-    private var remoteGeneration = 0
+    fun photoToken(fileName: String): String = state.mac("photo:$fileName")
 
-    /** Operator remote-shutter token; changes with every [rotateRemoteToken]. */
-    @Volatile
-    var remoteToken: String = mac("remote:0", PHOTO_TOKEN_BYTES)
-        private set
+    fun isValidPhotoToken(fileName: String, presented: String?): Boolean = matches(photoToken(fileName), presented)
+    fun isValidFramesToken(presented: String?): Boolean = matches(framesToken, presented)
+    fun isValidWallToken(presented: String?): Boolean = matches(wallToken, presented)
+    fun isValidGuestGalleryToken(presented: String?): Boolean = matches(guestGalleryToken, presented)
+    fun isValidRemoteToken(presented: String?): Boolean = matches(remoteToken, presented)
+    fun isValidGuestRemoteToken(presented: String?): Boolean = matches(guestRemoteToken, presented)
+    fun isValidAdminToken(presented: String?): Boolean = matches(adminToken, presented)
 
-    /** Revokes only the operator remote link; photo, gallery and admin links stay valid. */
-    @Synchronized
-    fun rotateRemoteToken() {
-        remoteGeneration++
-        remoteToken = mac("remote:$remoteGeneration", PHOTO_TOKEN_BYTES)
-    }
-
-    @Volatile
-    private var wallGeneration = 0
-
-    /** Photo-wall token (operator QR); changes with every [rotateWallToken]. */
-    @Volatile
-    var wallToken: String = mac("wall:0", PHOTO_TOKEN_BYTES)
-        private set
-
-    /** Revokes only the photo-wall link (e.g. a screen that should stop showing photos). */
-    @Synchronized
-    fun rotateWallToken() {
-        wallGeneration++
-        wallToken = mac("wall:$wallGeneration", PHOTO_TOKEN_BYTES)
-    }
-
-    @Volatile
-    private var framesGeneration = 0
-
-    /** Frame-management token (operator QR); changes with every [rotateFramesToken]. */
-    @Volatile
-    var framesToken: String = mac("frames:0", PHOTO_TOKEN_BYTES)
-        private set
-
-    /** Revokes only the frame-management link; every device that opened it needs the new one. */
-    @Synchronized
-    fun rotateFramesToken() {
-        framesGeneration++
-        framesToken = mac("frames:$framesGeneration", PHOTO_TOKEN_BYTES)
-    }
-
-    fun isValidFramesToken(presented: String?): Boolean =
-        presented != null && constantTimeEquals(framesToken, presented)
-
-    fun isValidWallToken(presented: String?): Boolean =
-        presented != null && constantTimeEquals(wallToken, presented)
-
-    fun photoToken(fileName: String): String = mac("photo:$fileName", PHOTO_TOKEN_BYTES)
-
-    fun isValidPhotoToken(fileName: String, presented: String?): Boolean =
-        presented != null && constantTimeEquals(photoToken(fileName), presented)
-
-    fun isValidGuestGalleryToken(presented: String?): Boolean =
-        presented != null && constantTimeEquals(guestGalleryToken, presented)
-
-    fun isValidRemoteToken(presented: String?): Boolean =
-        presented != null && constantTimeEquals(remoteToken, presented)
-
-    fun isValidGuestRemoteToken(presented: String?): Boolean =
-        presented != null && constantTimeEquals(guestRemoteToken, presented)
-
-    fun isValidAdminToken(presented: String?): Boolean =
-        presented != null && constantTimeEquals(adminToken, presented)
-
-    private fun mac(input: String, outBytes: Int): String {
-        val m = Mac.getInstance(HMAC_ALGO)
-        m.init(key)
-        val digest = m.doFinal(input.toByteArray(Charsets.UTF_8))
-        return B64.encodeToString(digest.copyOf(outBytes))
-    }
+    private fun matches(expected: String, presented: String?): Boolean =
+        presented != null && constantTimeEquals(expected, presented)
 
     companion object {
         private const val HMAC_ALGO = "HmacSHA256"
         /** 16 bytes → 22 base64url chars, 128 bit. */
-        private const val PHOTO_TOKEN_BYTES = 16
+        private const val SHORT_TOKEN_BYTES = 16
         private val B64: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
-
-        fun randomSecret(): ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }
 
         fun constantTimeEquals(expected: String, presented: String): Boolean =
             MessageDigest.isEqual(

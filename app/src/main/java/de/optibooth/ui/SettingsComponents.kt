@@ -222,6 +222,8 @@ internal fun SettingsSwitchRow(
     subtitle: String,
     checked: Boolean,
     enabled: Boolean = true,
+    /** Switching this on weakens protection: red instead of the accent color. */
+    danger: Boolean = false,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -241,14 +243,14 @@ internal fun SettingsSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = TextSecondary, fontSize = 12.sp)
+            Text(title, color = if (danger) StatusRed else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = if (danger && checked) StatusRed else TextSecondary, fontSize = 12.sp)
         }
         Switch(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = AccentChampagne)
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = if (danger) StatusRed else AccentChampagne)
         )
     }
 }

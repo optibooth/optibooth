@@ -62,6 +62,8 @@
   "error.remote_off.message": "The remote shutter is not enabled at the photo booth right now.",
   "error.wall_off.title": "Photo wall off",
   "error.wall_off.message": "The photo wall is not enabled at the photo booth right now.",
+  "error.wrong_network.title": "Wrong network",
+  "error.wrong_network.message": "The photo booth only answers devices in its own Wi-Fi. Join that network and open the link again.",
   "error.photo_gone.title": "Photo not found",
   "error.photo_gone.message": "This photo is no longer available at the photo booth.",
   "js.viewer.label": "Photo viewer",

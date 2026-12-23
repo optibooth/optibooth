@@ -318,7 +318,7 @@ internal fun PhotoWallSetting(
             url = wallUrl,
             contentDescription = stringResource(R.string.cd_settings_qr_wall),
             trailing = {
-                IconButton(onClick = onRenewLink, enabled = wallUrl != null) {
+                IconButton(onClick = onRenewLink, enabled = wallUrl != null && !settings.shareOpenAccess) {
                     Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.settings_wall_renew), tint = AccentChampagne)
                 }
             }

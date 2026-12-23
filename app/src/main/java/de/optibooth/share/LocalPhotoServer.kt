@@ -75,12 +75,13 @@ private typealias ServerEngine = EmbeddedServer<CIOApplicationEngine, CIOApplica
  *   TV/laptop browser; operator QR only, revocable via [rotateWallToken]. New photos are pushed
  *   over Server-Sent Events (`/wall/events`), with `/wall/feed` as polling fallback.
  * - The operator gets a frames link (`/frames?token=…`, revocable via [rotateFramesToken]) and –
- *   if [galleryIndexEnabled] – an admin link to the gallery index at `/`, which also opens frame
- *   management but not the other way round. The token stays in the address bar, so the operator
- *   can pass the page on to a second device; an HttpOnly SameSite=Strict cookie covers the page's
- *   own requests. Neither link is ever handed to guests.
- * - With [frameUploadOpenAccess] frame management (only that, never the photos) works without a
- *   token for everyone in the subnet, see [isDirectLanRequest].
+ *   if [galleryIndexEnabled] – an admin link to the gallery index at `/`. The token stays in the
+ *   address bar, so the operator can pass the page on to a second device, and the page repeats it
+ *   in its own requests. No cookies: phones that drop them could not use the page. Neither link
+ *   is ever handed to guests.
+ * - With [openAccess] no page asks for a token (operator's choice for trusted networks). The
+ *   feature switches and the subnet check still apply, and so does [isDirectLanRequest].
+ * - Links survive an app restart ([ShareKeyStore]); [revokeAllLinks] ends all of them.
  * - Guest-gallery and guest-remote links die when the feature is switched off (token generation).
  * - Only peers in the subnet of the interface a request arrived on are served (see [LanAccessPolicy]);
  *   cellular/VPN interfaces never, loopback only from loopback (tests).
@@ -93,7 +94,9 @@ class LocalPhotoServer(
     private val port: Int = 8080,
     thumbCacheDir: File? = null,
     /** CSS/JS of the pages; production passes the APK's AssetManager (see AppModule). */
-    private val webAssets: WebAssets = WebAssets.fromClassLoader()
+    private val webAssets: WebAssets = WebAssets.fromClassLoader(),
+    /** Null: links only live as long as this instance (tests). */
+    keyStore: ShareKeyStore? = null
 ) {
     constructor(
         photosDir: File,
@@ -113,9 +116,8 @@ class LocalPhotoServer(
     @Volatile
     private var boundPort: Int = port
 
-    /** Regenerated on every start → links from a previous run stop working. */
-    @Volatile
-    private var tokens: ShareTokens = ShareTokens()
+    /** Lazy: reads a file, first used in [configure] (off the main thread). */
+    private val tokens: ShareTokens by lazy { ShareTokens(keyStore) }
 
     @Volatile
     private var onFramesUpdated: (activateFrameId: String?) -> Unit = {}
@@ -131,6 +133,10 @@ class LocalPhotoServer(
     /** Same-subnet gate for every request; swappable so tests can fake interfaces. */
     @Volatile
     internal var lanPolicy: LanAccessPolicy = LanAccessPolicy()
+
+    /** Peer and local address of a request → may it be served? Tests only ever connect from loopback. */
+    @Volatile
+    internal var isPeerAllowed: (String?, String?) -> Boolean = { remote, local -> lanPolicy.isAllowed(remote, local) }
 
     /** Encodes a JPEG thumbnail; swappable for tests (android.graphics is stubbed on the JVM). */
     @Volatile
@@ -172,9 +178,9 @@ class LocalPhotoServer(
     var frameUploadEnabled: Boolean = false
         private set
 
-    /** Frame management without a token for the whole subnet. Off by default. */
+    /** Every enabled page without a token for the whole subnet. Off by default. */
     @Volatile
-    var frameUploadOpenAccess: Boolean = false
+    var openAccess: Boolean = false
         private set
 
     /** Operator gallery at `/` (admin token required). Off by default: guests must never see other guests' photos. */
@@ -218,7 +224,7 @@ class LocalPhotoServer(
         guestGallery: Boolean = false,
         remoteTrigger: RemoteTriggerAccess = RemoteTriggerAccess.OFF,
         photoWall: Boolean = false,
-        frameUploadOpen: Boolean = false
+        open: Boolean = false
     ) {
         val started = synchronized(lifecycleLock) {
             // Switching a guest feature off revokes its links for good (re-enabling issues new ones).
@@ -228,7 +234,7 @@ class LocalPhotoServer(
             }
             photoShareEnabled = photoShare
             frameUploadEnabled = frameUpload
-            frameUploadOpenAccess = frameUploadOpen
+            openAccess = open
             galleryIndexEnabled = galleryIndex
             guestGalleryEnabled = guestGallery
             remoteTriggerAccess = remoteTrigger
@@ -251,7 +257,6 @@ class LocalPhotoServer(
     /** Phase 1 (under the monitor, non-suspending): bind a new engine unless one exists. */
     private fun startEngineLocked(): ServerEngine? {
         if (server != null) return null
-        tokens = ShareTokens()
         val engine = startEngineWithFallback(port)
         server = engine
         return engine
@@ -291,8 +296,8 @@ class LocalPhotoServer(
             intercept(ApplicationCallPipeline.Plugins) {
                 applySecurityHeaders(call, call.request.path())
                 // Raw socket addresses only: X-Forwarded-For & co. are deliberately ignored.
-                if (!lanPolicy.isAllowed(call.request.local.remoteAddress, call.request.local.localAddress)) {
-                    call.respondText("Forbidden", ContentType.Text.Plain, HttpStatusCode.Forbidden)
+                if (!isPeerAllowed(call.request.local.remoteAddress, call.request.local.localAddress)) {
+                    respondWrongNetwork(call)
                     finish()
                 }
             }
@@ -311,7 +316,7 @@ class LocalPhotoServer(
                         respondErrorPage(call, PageError.FRAMES_OFF)
                         return@get
                     }
-                    if (!isOpenFrameAccess(call) && !ensureFramesSession(call)) return@get
+                    if (!requireFrameAccess(call, html = true)) return@get
                     respondHtml(call, buildFramesPageHtml(textsFor(call)))
                 }
                 get("/frames/list") {
@@ -477,15 +482,14 @@ class LocalPhotoServer(
                 }
                 get("/") {
                     if (!photoShareEnabled && !frameUploadEnabled) {
-                        call.respondText("Disabled", ContentType.Text.Plain, HttpStatusCode.Forbidden)
+                        respondErrorPage(call, PageError.SHARE_OFF)
                         return@get
                     }
                     if (!galleryIndexEnabled || !photoShareEnabled) {
-                        if (hasAdminToken(call)) call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
-                        else respondUnauthorized(call, html = true, page = PageError.OPERATOR_LINK)
+                        if (requireAdmin(call)) call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
                         return@get
                     }
-                    if (!ensureAdminSession(call)) return@get
+                    if (!requireAdmin(call)) return@get
                     respondHtml(call, buildIndexHtml(textsFor(call)))
                 }
                 get("{...}") {
@@ -515,33 +519,43 @@ class LocalPhotoServer(
         return "http://$ip:$boundPort/share/${urlEncodeSegment(name)}?t=${tokens.photoToken(name)}"
     }
 
-    /** Operator link for frame management (frames token unless [frameUploadOpenAccess]). Never show this to guests. */
+    /** Operator link for frame management (frames token unless [openAccess]). Never show this to guests. */
     fun getFrameUploadUrl(): String? {
         if (!running.get() || !frameUploadEnabled) return null
         val ip = getLocalIpAddress() ?: return null
-        val query = if (frameUploadOpenAccess) "" else "?$ADMIN_TOKEN_PARAM=${tokens.framesToken}"
-        return "http://$ip:$boundPort/frames$query"
+        return "http://$ip:$boundPort/frames${operatorQuery(ADMIN_TOKEN_PARAM, tokens.framesToken)}"
     }
 
     /** Operator link (admin token) to the gallery of all photos; null unless [galleryIndexEnabled]. */
     fun getGalleryUrl(): String? {
         if (!running.get() || !photoShareEnabled || !galleryIndexEnabled) return null
         val ip = getLocalIpAddress() ?: return null
-        return "http://$ip:$boundPort/?token=${tokens.adminToken}"
+        return "http://$ip:$boundPort/${operatorQuery(ADMIN_TOKEN_PARAM, tokens.adminToken)}"
     }
 
     /** Operator link to the web remote (revocable via [rotateRemoteToken]); null while it is off. */
     fun getRemoteTriggerUrl(): String? {
         if (!running.get() || remoteTriggerAccess == RemoteTriggerAccess.OFF) return null
         val ip = getLocalIpAddress() ?: return null
-        return "http://$ip:$boundPort/remote?$REMOTE_TOKEN_PARAM=${tokens.remoteToken}"
+        return "http://$ip:$boundPort/remote${operatorQuery(REMOTE_TOKEN_PARAM, tokens.remoteToken)}"
     }
 
     /** Operator link to the photo wall; null while the wall (or photo sharing) is off. */
     fun getWallUrl(): String? {
         if (!running.get() || !photoShareEnabled || !photoWallEnabled) return null
         val ip = getLocalIpAddress() ?: return null
-        return "http://$ip:$boundPort/wall?$WALL_TOKEN_PARAM=${tokens.wallToken}"
+        return "http://$ip:$boundPort/wall${operatorQuery(WALL_TOKEN_PARAM, tokens.wallToken)}"
+    }
+
+    /**
+     * Without access protection operator links are short enough to type. Links on guest pages keep
+     * their token: they go on working when the operator switches the protection back on.
+     */
+    private fun operatorQuery(param: String, token: String): String = if (openAccess) "" else "?$param=$token"
+
+    /** Invalidates every link handed out so far, guests' photo links included. */
+    fun revokeAllLinks() {
+        tokens.revokeAll()
     }
 
     /** Invalidates the frame-management link on every device that has it. */
@@ -632,7 +646,7 @@ class LocalPhotoServer(
             return null
         }
         val safeName = File(rawName).name
-        if (!tokens.isValidPhotoToken(safeName, call.request.queryParameters[PHOTO_TOKEN_PARAM])) {
+        if (!isOpen(call) && !tokens.isValidPhotoToken(safeName, call.request.queryParameters[PHOTO_TOKEN_PARAM])) {
             respondUnauthorized(call, html)
             return null
         }
@@ -645,60 +659,22 @@ class LocalPhotoServer(
         return file
     }
 
-    /** Token via query (QR entry), header (API clients) or any cookie called [cookieName]. */
-    private fun presentsToken(call: ApplicationCall, cookieName: String, isValid: (String?) -> Boolean): Boolean =
-        isValid(call.request.queryParameters[ADMIN_TOKEN_PARAM]) ||
-            isValid(call.request.headers[ADMIN_TOKEN_HEADER]) ||
-            // Stale cookies (previous run, other path) may be sent alongside the current one.
-            extractCookies(call.request.headers[HttpHeaders.Cookie], cookieName).any(isValid)
+    /** No token needed: only while the operator allows it, never for requests of foreign web pages. */
+    private fun isOpen(call: ApplicationCall): Boolean =
+        openAccess && isDirectLanRequest(call.request.headers[HttpHeaders.Host], call.request.headers[HttpHeaders.Origin])
 
-    private fun hasAdminToken(call: ApplicationCall): Boolean =
-        presentsToken(call, ADMIN_COOKIE_NAME, tokens::isValidAdminToken)
-
-    /** The admin link includes frame management; the frames link never opens the operator gallery. */
-    private fun hasFramesToken(call: ApplicationCall): Boolean =
-        presentsToken(call, FRAMES_COOKIE_NAME, tokens::isValidFramesToken) || hasAdminToken(call)
-
-    /** Frame management without a token: only while the operator allows it, never for foreign web pages. */
-    private fun isOpenFrameAccess(call: ApplicationCall): Boolean =
-        frameUploadOpenAccess && isDirectLanRequest(call.request.headers[HttpHeaders.Host], call.request.headers[HttpHeaders.Origin])
-
-    /** `/frames/…` requests of the frame page: 401 unless access is open or a valid token is presented. */
-    private suspend fun requireFrameAccess(call: ApplicationCall): Boolean {
-        if (isOpenFrameAccess(call) || hasFramesToken(call)) return true
-        respondUnauthorized(call)
+    /** `/` gate: 401 unless access is open or the admin token is in the link. */
+    private suspend fun requireAdmin(call: ApplicationCall): Boolean {
+        if (isOpen(call) || tokens.isValidAdminToken(call.request.queryParameters[ADMIN_TOKEN_PARAM])) return true
+        respondUnauthorized(call, html = true, page = PageError.OPERATOR_LINK)
         return false
     }
 
-    private suspend fun ensureAdminSession(call: ApplicationCall): Boolean =
-        ensureSession(call, hasAdminToken(call), ADMIN_COOKIE_NAME, tokens.adminToken)
-
-    private suspend fun ensureFramesSession(call: ApplicationCall): Boolean =
-        ensureSession(call, hasFramesToken(call), FRAMES_COOKIE_NAME, tokens.framesToken)
-
-    /**
-     * HTML entry points (`/frames`, `/`): the page's own `?token=` also sets the HttpOnly
-     * SameSite=Strict cookie for the requests the page makes. Opened with the cookie alone (or,
-     * for the frames, with the admin token), the browser is redirected to the link with [token]:
-     * whatever the operator copies or shares from the address bar has to work on the next device.
-     * Returns true only if the page may be rendered now.
-     */
-    private suspend fun ensureSession(call: ApplicationCall, granted: Boolean, cookieName: String, token: String): Boolean {
-        if (!granted) {
-            respondUnauthorized(call, html = true, page = PageError.OPERATOR_LINK)
-            return false
-        }
-        val presented = call.request.queryParameters[ADMIN_TOKEN_PARAM]
-        if (presented != null && ShareTokens.constantTimeEquals(token, presented)) {
-            call.response.header(
-                HttpHeaders.SetCookie,
-                "$cookieName=$token; HttpOnly; Path=/; Max-Age=$ADMIN_COOKIE_MAX_AGE; SameSite=Strict"
-            )
-            return true
-        }
-        call.response.header(HttpHeaders.CacheControl, "no-store")
-        call.response.header(HttpHeaders.Location, "${call.request.path()}?$ADMIN_TOKEN_PARAM=$token")
-        call.respond(HttpStatusCode.SeeOther)
+    /** `/frames*` gate: 401 unless access is open or the frames token is presented (query, or header for API clients). */
+    private suspend fun requireFrameAccess(call: ApplicationCall, html: Boolean = false): Boolean {
+        val presented = call.request.queryParameters[ADMIN_TOKEN_PARAM] ?: call.request.headers[ADMIN_TOKEN_HEADER]
+        if (isOpen(call) || tokens.isValidFramesToken(presented)) return true
+        respondUnauthorized(call, html, PageError.OPERATOR_LINK)
         return false
     }
 
@@ -717,6 +693,7 @@ class LocalPhotoServer(
         GALLERY_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         REMOTE_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         WALL_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
+        WRONG_NETWORK(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         PHOTO_GONE(HttpStatusCode.NotFound, WebUi.Icons.IMAGE_OFF);
 
         /** Prefix of this error's `title` and `message` in [WebTexts]. */
@@ -731,6 +708,22 @@ class LocalPhotoServer(
         respondHtml(call, WebUi.errorPage(webAssets, t, error.icon, t["${error.textKey}.title"], t["${error.textKey}.message"]), error.status)
     }
 
+    /**
+     * Peer outside the booth's network. A browser gets a page that says so (self-contained: the
+     * stylesheets are blocked for this peer as well), everything else plain text.
+     */
+    private suspend fun respondWrongNetwork(call: ApplicationCall) {
+        val error = PageError.WRONG_NETWORK
+        val wantsPage = call.request.httpMethod == HttpMethod.Get &&
+            call.request.headers[HttpHeaders.Accept].orEmpty().contains("text/html")
+        if (!wantsPage) {
+            call.respondText("Forbidden", ContentType.Text.Plain, error.status)
+            return
+        }
+        val t = textsFor(call)
+        respondHtml(call, WebUi.standalonePage(t, t["${error.textKey}.title"], t["${error.textKey}.message"]), error.status)
+    }
+
     /** `/gallery*` gate: 403 while sharing or the guest gallery is off, 401 for wrong tokens. */
     private suspend fun authorizeGuestGallery(call: ApplicationCall, json: Boolean): Boolean {
         if (!photoShareEnabled) {
@@ -738,7 +731,7 @@ class LocalPhotoServer(
             else respondErrorPage(call, PageError.SHARE_OFF)
             return false
         }
-        if (!tokens.isValidGuestGalleryToken(call.request.queryParameters[GUEST_GALLERY_TOKEN_PARAM])) {
+        if (!isOpen(call) && !tokens.isValidGuestGalleryToken(call.request.queryParameters[GUEST_GALLERY_TOKEN_PARAM])) {
             respondUnauthorized(call, html = !json)
             return false
         }
@@ -752,7 +745,7 @@ class LocalPhotoServer(
 
     /** `/wall*` gate: 401 for wrong tokens, 403 while the wall or photo sharing is off. */
     private suspend fun authorizeWall(call: ApplicationCall, json: Boolean): Boolean {
-        if (!tokens.isValidWallToken(call.request.queryParameters[WALL_TOKEN_PARAM])) {
+        if (!isOpen(call) && !tokens.isValidWallToken(call.request.queryParameters[WALL_TOKEN_PARAM])) {
             respondUnauthorized(call, html = !json)
             return false
         }
@@ -784,7 +777,7 @@ class LocalPhotoServer(
                 flush()
                 var lastSignature: String? = null
                 var idleTicks = 0
-                while (running.get() && photoWallEnabled && photoShareEnabled && tokens.isValidWallToken(token)) {
+                while (running.get() && photoWallEnabled && photoShareEnabled && (openAccess || tokens.isValidWallToken(token))) {
                     val photos = listPhotosNewestFirst()
                     val signature = wallSignature(photos)
                     if (signature != lastSignature) {
@@ -875,9 +868,8 @@ class LocalPhotoServer(
      */
     private suspend fun authorizeRemote(call: ApplicationCall, json: Boolean): Boolean {
         val presented = call.request.queryParameters[REMOTE_TOKEN_PARAM]
-        val current = tokens
-        val isOperator = current.isValidRemoteToken(presented)
-        if (!isOperator && !current.isValidGuestRemoteToken(presented)) {
+        val isOperator = isOpen(call) || tokens.isValidRemoteToken(presented)
+        if (!isOperator && !tokens.isValidGuestRemoteToken(presented)) {
             respondUnauthorized(call, html = !json)
             return false
         }
@@ -920,15 +912,6 @@ class LocalPhotoServer(
             total = status.total,
             result = result
         )
-    }
-
-    private fun extractCookies(headerValue: String?, name: String): List<String> {
-        if (headerValue.isNullOrBlank()) return emptyList()
-        return headerValue.split(';').mapNotNull { part ->
-            val trimmed = part.trim()
-            val eq = trimmed.indexOf('=')
-            if (eq > 0 && trimmed.substring(0, eq) == name) trimmed.substring(eq + 1) else null
-        }
     }
 
     // endregion
@@ -1046,7 +1029,7 @@ class LocalPhotoServer(
         t = t,
         photos = listPhotosNewestFirst().take(OPERATOR_GALLERY_LIMIT).map { webPhoto(it.name) },
         feedUrl = null,
-        framesHref = if (frameUploadEnabled) "/frames" else null
+        framesHref = if (frameUploadEnabled) "/frames${operatorQuery(ADMIN_TOKEN_PARAM, tokens.framesToken)}" else null
     )
 
     private fun buildSharePageHtml(t: WebTexts, file: File): String = WebPages.share(
@@ -1144,7 +1127,7 @@ class LocalPhotoServer(
     private fun buildFramesPageHtml(t: WebTexts): String = WebPages.frames(
         assets = webAssets,
         t = t,
-        query = "?$ADMIN_TOKEN_PARAM=${tokens.framesToken}",
+        query = operatorQuery(ADMIN_TOKEN_PARAM, tokens.framesToken),
         maxUploadBytes = MAX_UPLOAD_BYTES,
         maxSidePx = ImageHeaderParser.MAX_SIDE_PX,
         maxMegapixels = (ImageHeaderParser.MAX_PIXELS / 1_000_000).toInt()
@@ -1178,9 +1161,6 @@ class LocalPhotoServer(
             photos.joinToString("|") { it.name + "@" + it.lastModified() }.hashCode().toString() + ":" + photos.size
         private const val ADMIN_TOKEN_PARAM = "token"
         private const val ADMIN_TOKEN_HEADER = "X-Frame-Token"
-        private const val ADMIN_COOKIE_NAME = "pb_admin"
-        private const val FRAMES_COOKIE_NAME = "pb_frames"
-        private const val ADMIN_COOKIE_MAX_AGE = 86400
         private const val FRAME_PREVIEW_PREFIX = "/frames/preview/"
         /** Uploaded SVG frames: sandboxed (opaque origin, no script), only inline styles and data: images. */
         internal const val FRAME_PREVIEW_CSP =

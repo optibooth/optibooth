@@ -136,6 +136,7 @@ class SettingsScreenshotTest {
                     wallQr = null,
                     wallUrl = null,
                     onRenewFrameUploadLink = {},
+                    onRevokeAllLinks = {},
                     onRenewWallLink = {},
                     onRetryHotspot = {},
                     profiles = EventProfilesState(),

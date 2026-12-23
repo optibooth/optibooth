@@ -59,8 +59,9 @@ class LocalPhotoServerTest {
         guestGallery: Boolean = false,
         remote: RemoteTriggerAccess = RemoteTriggerAccess.OFF,
         photoWall: Boolean = false,
-        frameUploadOpen: Boolean = false,
+        openAccess: Boolean = false,
         files: List<String> = listOf(PHOTO_A),
+        keyStore: ShareKeyStore? = null,
         block: (Env) -> Unit
     ) {
         val tempDir = Files.createTempDirectory("optibooth_srv_test").toFile()
@@ -70,10 +71,9 @@ class LocalPhotoServerTest {
         val server = LocalPhotoServer(
             photosDir = photosDir,
             overlayRenderer = store,
-            onFramesUpdated = {},
-            getActiveFrameId = { "none" },
             port = 0,
-            webAssets = WebAssets.fromDirectory(WEB_ASSETS_DIR)
+            webAssets = WebAssets.fromDirectory(WEB_ASSETS_DIR),
+            keyStore = keyStore
         )
         runBlocking {
             server.configure(
@@ -83,7 +83,7 @@ class LocalPhotoServerTest {
                 guestGallery = guestGallery,
                 remoteTrigger = remote,
                 photoWall = photoWall,
-                frameUploadOpen = frameUploadOpen
+                open = openAccess
             )
         }
         try {
@@ -98,7 +98,6 @@ class LocalPhotoServerTest {
         port: Int,
         path: String,
         method: String = "GET",
-        cookie: String? = null,
         headers: Map<String, String> = emptyMap(),
         body: ByteArray? = null
     ): HttpURLConnection {
@@ -108,7 +107,6 @@ class LocalPhotoServerTest {
             instanceFollowRedirects = false
             requestMethod = method
         }
-        cookie?.let { conn.setRequestProperty("Cookie", it) }
         headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         if (body != null) {
             conn.doOutput = true
@@ -188,7 +186,6 @@ class LocalPhotoServerTest {
             for (p in listOf("/", "/frames", "/frames/list", "/frames/preview/none")) {
                 assertEquals("query $p", 401, open(env.port, "$p?token=$guest").responseCode)
                 assertEquals("header $p", 401, open(env.port, p, headers = mapOf("X-Frame-Token" to guest)).responseCode)
-                assertEquals("cookie $p", 401, open(env.port, p, cookie = "pb_admin=$guest").responseCode)
                 assertEquals("t-param $p", 401, open(env.port, "$p?t=$guest").responseCode)
             }
             assertEquals(401, open(env.port, "/frames/select/none?token=$guest", method = "POST").responseCode)
@@ -200,38 +197,25 @@ class LocalPhotoServerTest {
     }
 
     @Test
-    fun operatorLinkStaysShareableAndSetsAStrictCookie() {
-        withServer(frameUpload = true) { env ->
+    fun operatorLinksWorkOnAnyNumberOfDevicesWithoutCookies() {
+        withServer(frameUpload = true, galleryIndex = true) { env ->
             repeat(3) { device ->
-                val page = open(env.port, "/frames?token=${env.frames}")
-                assertEquals(
-                    "device ${device + 1}: the QR link must open the page itself (no redirect that drops the token " +
-                        "from the address bar) and work on any number of devices",
-                    200, page.responseCode
-                )
-                assertFalse("Frames HTML must not expose the token", page.bodyText().contains(env.frames))
+                for (link in listOf("/frames?token=${env.frames}", "/?token=${env.admin}")) {
+                    val page = open(env.port, link)
+                    assertEquals(
+                        "device ${device + 1}, $link: the QR link must open the page itself (no redirect that drops " +
+                            "the token from the address bar)",
+                        200, page.responseCode
+                    )
+                    assertNull("$link must not depend on a cookie", page.getHeaderField("Set-Cookie"))
+                    assertEquals("no-store", page.getHeaderField("Cache-Control"))
+                }
             }
-            val entry = open(env.port, "/frames?token=${env.frames}")
-            assertEquals("no-store", entry.getHeaderField("Cache-Control"))
-            val setCookie = entry.getHeaderField("Set-Cookie")
-            assertNotNull(setCookie)
-            assertTrue(setCookie.startsWith("pb_frames=${env.frames}"))
-            assertTrue(setCookie.contains("HttpOnly"))
-            assertTrue(setCookie.contains("Path=/;"))
-            assertTrue(setCookie.contains("SameSite=Strict"))
-            assertEquals(401, open(env.port, "/frames?token=wrong").responseCode)
-
-            // Old bookmark or link inside the page: the address bar gets the full link back.
-            // A stale cookie from an earlier run sent alongside the current one does not lock the operator out.
-            for (cookie in listOf("pb_frames=${env.frames}", "pb_frames=stale; pb_frames=${env.frames}")) {
-                val bare = open(env.port, "/frames", cookie = cookie)
-                assertEquals(303, bare.responseCode)
-                assertEquals("/frames?token=${env.frames}", bare.getHeaderField("Location"))
-            }
-
-            assertEquals(200, open(env.port, "/frames/list", cookie = "pb_frames=${env.frames}").responseCode)
+            val html = open(env.port, "/frames?token=${env.frames}").bodyText()
+            assertTrue("the page's own requests need the token", html.contains("data-q=\"?token=${env.frames}\""))
+            assertEquals(200, open(env.port, "/frames/list?token=${env.frames}").responseCode)
             assertEquals(200, open(env.port, "/frames/list", headers = mapOf("X-Frame-Token" to env.frames)).responseCode)
-            assertEquals(200, open(env.port, "/frames/select/none", method = "POST", cookie = "pb_frames=${env.frames}").responseCode)
+            assertEquals(200, open(env.port, "/frames/select/none?token=${env.frames}", method = "POST").responseCode)
         }
     }
 
@@ -241,18 +225,15 @@ class LocalPhotoServerTest {
             val old = env.frames
             assertEquals(
                 "the frames link gets passed on and must not open the gallery of all photos",
-                401, open(env.port, "/?token=$old", cookie = "pb_frames=$old; pb_admin=$old").responseCode
+                401, open(env.port, "/?token=$old").responseCode
             )
-            assertEquals(200, open(env.port, "/frames/list", cookie = "pb_admin=${env.admin}").responseCode)
-            assertEquals(
-                "from the operator gallery the address bar must get the frames link, not the admin token",
-                "/frames?token=$old",
-                open(env.port, "/frames", cookie = "pb_admin=${env.admin}").getHeaderField("Location")
+            assertTrue(
+                "the operator gallery links the frame page with the frames token",
+                open(env.port, "/?token=${env.admin}").bodyText().contains("/frames?token=$old")
             )
-
             env.server.rotateFramesToken()
             assertEquals(401, open(env.port, "/frames?token=$old").responseCode)
-            assertEquals(401, open(env.port, "/frames/list", cookie = "pb_frames=$old").responseCode)
+            assertEquals(401, open(env.port, "/frames/list?token=$old").responseCode)
             assertEquals(200, open(env.port, "/frames?token=${env.frames}").responseCode)
             assertEquals("gallery link unaffected", 200, open(env.port, "/?token=${env.admin}").responseCode)
         }
@@ -276,24 +257,45 @@ class LocalPhotoServerTest {
     }
 
     @Test
-    fun openFrameAccessNeedsNoTokenButKeepsThePhotosProtected() {
-        withServer(frameUpload = true, galleryIndex = true, guestGallery = true, frameUploadOpen = true) { env ->
-            assertEquals(200, open(env.port, "/frames").responseCode)
-            assertEquals(200, open(env.port, "/frames/list").responseCode)
-            assertEquals(200, open(env.port, "/frames/select/none", method = "POST").responseCode)
+    fun openAccessNeedsNoTokenOnAnyEnabledPage() {
+        withServer(
+            frameUpload = true, galleryIndex = true, guestGallery = true, photoWall = true,
+            remote = RemoteTriggerAccess.QR_ONLY, openAccess = true
+        ) { env ->
+            val pages = listOf(
+                "/", "/frames", "/frames/list", "/gallery", "/gallery/feed", "/wall", "/wall/feed", "/remote", "/remote/status",
+                "/share/$PHOTO_A", "/photo/$PHOTO_A"
+            )
+            for (p in pages) assertEquals("open access: $p", 200, open(env.port, p).responseCode)
             assertEquals(200, open(env.port, "/frames/upload", method = "POST", body = png(100, 100)).responseCode)
-            env.server.getFrameUploadUrl()?.let { assertTrue("short link to type: $it", it.endsWith("/frames")) }
-            for (p in listOf("/", "/gallery", "/share/$PHOTO_A", "/photo/$PHOTO_A", "/thumb/$PHOTO_A")) {
-                assertEquals("open frame access must never open photos: $p", 401, open(env.port, p).responseCode)
+            for (url in listOfNotNull(env.server.getFrameUploadUrl(), env.server.getGalleryUrl(), env.server.getRemoteTriggerUrl(), env.server.getWallUrl())) {
+                assertFalse("operator links are short enough to type: $url", url.contains('?'))
             }
-            runBlocking { env.server.configure(photoShare = true, frameUpload = true, frameUploadOpen = false) }
-            assertEquals("switched off again", 401, open(env.port, "/frames/list").responseCode)
+            env.server.getPhotoUrl(PHOTO_A)?.let { assertTrue("guest links outlive open access: $it", it.contains("?t=")) }
+
+            runBlocking {
+                env.server.configure(
+                    photoShare = true, frameUpload = true, galleryIndex = true, guestGallery = true, photoWall = true,
+                    remoteTrigger = RemoteTriggerAccess.QR_ONLY, open = false
+                )
+            }
+            for (p in pages) assertEquals("protection back on: $p", 401, open(env.port, p).responseCode)
         }
     }
 
     @Test
-    fun openFrameAccessRefusesRequestsFromForeignWebsites() {
-        withServer(frameUpload = true, frameUploadOpen = true) { env ->
+    fun openAccessDoesNotSwitchFeaturesOn() {
+        withServer(photoShare = true, openAccess = true) { env ->
+            for (p in listOf("/frames", "/frames/list", "/gallery", "/wall", "/remote")) {
+                assertEquals("switched off stays off: $p", 403, open(env.port, p).responseCode)
+            }
+            assertEquals("operator gallery off", 404, open(env.port, "/").responseCode)
+        }
+    }
+
+    @Test
+    fun openAccessRefusesRequestsFromForeignWebsites() {
+        withServer(frameUpload = true, openAccess = true) { env ->
             // Raw socket: HttpURLConnection does not let us set Host/Origin.
             fun post(host: String, origin: String?): String = java.net.Socket("127.0.0.1", env.port).use { s ->
                 s.soTimeout = 5000
@@ -451,18 +453,48 @@ class LocalPhotoServerTest {
     }
 
     @Test
-    fun restartRotatesSecretsAndInvalidatesOldLinks() {
+    fun linksSurviveARestartUntilTheyAreRevoked() {
+        val dir = Files.createTempDirectory("optibooth_keys").toFile()
+        try {
+            val file = File(dir, "share_keys.json")
+            var photo = ""
+            var revokedFrames = ""
+            withServer(frameUpload = true, keyStore = ShareKeyStore(file)) { env ->
+                revokedFrames = env.frames
+                env.server.rotateFramesToken()
+                photo = env.t(PHOTO_A)
+                env.server.stop()
+                env.server.stop() // idempotent
+                runBlocking { env.server.configure(photoShare = true, frameUpload = true) }
+                assertEquals(200, open(env.server.listeningPort(), "/photo/$PHOTO_A?t=$photo").responseCode)
+            }
+            withServer(frameUpload = true, keyStore = ShareKeyStore(file)) { env ->
+                assertEquals("photo link after an app restart", 200, open(env.port, "/photo/$PHOTO_A?t=$photo").responseCode)
+                assertEquals("a renewed link must stay dead after a restart", 401, open(env.port, "/frames?token=$revokedFrames").responseCode)
+                env.server.revokeAllLinks()
+                assertEquals(401, open(env.port, "/photo/$PHOTO_A?t=$photo").responseCode)
+                assertEquals(200, open(env.port, "/photo/$PHOTO_A?t=${env.t(PHOTO_A)}").responseCode)
+            }
+            withServer(keyStore = ShareKeyStore(file)) { env ->
+                assertEquals("revoked links stay dead after a restart", 401, open(env.port, "/photo/$PHOTO_A?t=$photo").responseCode)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun peersFromAnotherNetworkGetAReadablePage() {
         withServer { env ->
-            val oldPhoto = env.t(PHOTO_A)
-            val oldAdmin = env.admin
-            env.server.stop()
-            env.server.stop() // idempotent
-            runBlocking { env.server.configure(photoShare = true, frameUpload = false) }
-            assertNotEquals(oldPhoto, env.t(PHOTO_A))
-            assertNotEquals(oldAdmin, env.admin)
-            val port = env.server.listeningPort()
-            assertEquals(401, open(port, "/photo/$PHOTO_A?t=$oldPhoto").responseCode)
-            assertEquals(200, open(port, "/photo/$PHOTO_A?t=${env.t(PHOTO_A)}").responseCode)
+            env.server.isPeerAllowed = { _, _ -> false }
+            val page = open(env.port, "/share/$PHOTO_A?t=${env.t(PHOTO_A)}", headers = mapOf("Accept" to "text/html,*/*"))
+            assertEquals(403, page.responseCode)
+            val html = page.bodyText()
+            assertTrue(html.contains("Wrong network"))
+            assertTrue("other files are blocked for this peer, the page must not need any", staticRefs(html).isEmpty())
+            val image = open(env.port, "/photo/$PHOTO_A?t=${env.t(PHOTO_A)}", headers = mapOf("Accept" to "image/*"))
+            assertEquals(403, image.responseCode)
+            assertEquals("Forbidden", image.bodyText())
         }
     }
 
@@ -626,18 +658,18 @@ class LocalPhotoServerTest {
     @Test
     fun uploadRejectsDecompressionBombBeforeImport() {
         withServer(frameUpload = true) { env ->
-            val bomb = open(env.port, "/frames/upload?token=${env.admin}", method = "POST", body = png(20_000, 20_000))
+            val bomb = open(env.port, "/frames/upload?token=${env.frames}", method = "POST", body = png(20_000, 20_000))
             assertEquals(413, bomb.responseCode)
             assertTrue(bomb.bodyText().contains("too_large"))
 
-            val tooManyPixels = open(env.port, "/frames/upload?token=${env.admin}", method = "POST", body = png(8_000, 6_000))
+            val tooManyPixels = open(env.port, "/frames/upload?token=${env.frames}", method = "POST", body = png(8_000, 6_000))
             assertEquals(413, tooManyPixels.responseCode)
 
-            val garbage = open(env.port, "/frames/upload?token=${env.admin}", method = "POST", body = ByteArray(64) { 7 })
+            val garbage = open(env.port, "/frames/upload?token=${env.frames}", method = "POST", body = ByteArray(64) { 7 })
             assertEquals(400, garbage.responseCode)
             assertEquals(0, env.store.imports.get())
 
-            val ok = open(env.port, "/frames/upload?token=${env.admin}&activate=1", method = "POST", body = png(3000, 2000))
+            val ok = open(env.port, "/frames/upload?token=${env.frames}&activate=1", method = "POST", body = png(3000, 2000))
             assertEquals(200, ok.responseCode)
             assertTrue(ok.bodyText().contains("\"ok\":true"))
             assertEquals(1, env.store.imports.get())
@@ -651,7 +683,7 @@ class LocalPhotoServerTest {
                 writeText("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>")
             }
             env.store.extraFrames += FrameOption("custom_1.svg", "Vektor", svg)
-            val conn = open(env.port, "/frames/preview/custom_1.svg", headers = mapOf("X-Frame-Token" to env.admin))
+            val conn = open(env.port, "/frames/preview/custom_1.svg", headers = mapOf("X-Frame-Token" to env.frames))
             assertEquals(200, conn.responseCode)
             assertTrue(conn.contentType.orEmpty().startsWith("image/svg+xml"))
             val csp = conn.getHeaderField("Content-Security-Policy").orEmpty()
@@ -1065,7 +1097,7 @@ class LocalPhotoServerTest {
             )
             val seen = mutableSetOf<String>()
             for ((label, path) in pages) {
-                val conn = open(env.port, path, cookie = "pb_admin=${env.admin}")
+                val conn = open(env.port, path)
                 val html = conn.bodyText()
                 assertTrue("$label: html", conn.contentType.orEmpty().startsWith("text/html"))
                 val csp = conn.getHeaderField("Content-Security-Policy").orEmpty()

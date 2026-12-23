@@ -90,6 +90,14 @@ internal object WebUi {
         style = "error.css"
     )
 
+    /** Page without any further request, for peers that may load nothing else from the booth. */
+    fun standalonePage(texts: WebTexts, title: String, message: String): String =
+        "<!doctype html><html lang=\"${escapeHtml(texts.lang)}\"><head><meta charset=\"utf-8\">" +
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Optibooth – ${escapeHtml(title)}</title>" +
+            "<style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box;" +
+            "background:#0d0f13;color:#fff;font:16px/1.5 system-ui,sans-serif}h1{font-size:26px;margin:0 0 12px}p{max-width:340px;margin:0 auto;opacity:.75}</style>" +
+            "</head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p></main></body></html>"
+
     object Icons {
         private fun svg(body: String, cls: String = ""): String =
             "<svg" + (if (cls.isNotEmpty()) " class=\"$cls\"" else "") +

@@ -9,6 +9,7 @@ import de.optibooth.collage.PhotoRecipe
 import de.optibooth.collage.PhotoRecipeSlot
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.elementNames
+import de.optibooth.share.ShareKeys
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,7 +31,7 @@ class PersistedSchemaTest {
             "guestGalleryEnabled", "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled",
             "remoteTriggerAccess", "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
-            "immersiveCollage", "frameUploadOpenAccess"
+            "immersiveCollage", "shareOpenAccess"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
         // decode, the values are ignored (EventProfilesTest.profilesNeverSwitchOnGuestGalleryOrPhotoWall).
@@ -39,6 +40,9 @@ class PersistedSchemaTest {
             "collageShowFooter", "photoLook", "smartCropEnabled", "countdownSec", "reviewSec", "interShotSec",
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
             "attractIdleSec", "attractShowPhotos", "immersiveCollage"
+        ),
+        ShareKeys.serializer() to listOf(
+            "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),
         EventProfile.serializer() to listOf("id", "name", "settings", "builtIn"),
         EventProfilesState.serializer() to listOf("custom", "activeId"),

@@ -303,6 +303,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.UpdateSettings -> settings.mutate(action.transform)
             OptiboothAction.RenewRemoteTriggerLink -> shareLinks.renewRemoteTrigger(settings.value)
             OptiboothAction.RenewFrameUploadLink -> shareLinks.renewFrameUpload(settings.value)
+            OptiboothAction.RevokeAllLinks -> shareLinks.revokeAll(settings.value)
             OptiboothAction.RenewWallLink -> shareLinks.renewWall(settings.value)
             OptiboothAction.RetryGuestHotspot -> guestWifi.retryHotspot()
             is OptiboothAction.ApplyProfile -> profiles.apply(action.id)

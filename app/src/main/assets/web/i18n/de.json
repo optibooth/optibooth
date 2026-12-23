@@ -62,6 +62,8 @@
   "error.remote_off.message": "Der Fernauslöser ist an der Fotobox gerade nicht freigegeben.",
   "error.wall_off.title": "Fotowand aus",
   "error.wall_off.message": "Die Fotowand ist an der Fotobox gerade nicht freigegeben.",
+  "error.wrong_network.title": "Falsches Netzwerk",
+  "error.wrong_network.message": "Die Fotobox antwortet nur Geräten in ihrem eigenen WLAN. Verbinde dich damit und öffne den Link erneut.",
   "error.photo_gone.title": "Foto nicht gefunden",
   "error.photo_gone.message": "Dieses Foto gibt es an der Fotobox nicht mehr.",
   "js.viewer.label": "Fotoansicht",

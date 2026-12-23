@@ -35,7 +35,7 @@ class PhotoShareCoordinator(
      *   guests only ever get links to their own photo.
      * @param remoteTriggerAccess web remote shutter at `/remote`; keeps the server running even
      *   without photo share.
-     * @param frameUploadOpenAccess frame management without a token for everyone in the network.
+     * @param openAccess every enabled page works without a token for everyone in the network.
      */
     suspend fun configure(
         httpShareEnabled: Boolean,
@@ -44,7 +44,7 @@ class PhotoShareCoordinator(
         guestGalleryEnabled: Boolean = false,
         remoteTriggerAccess: RemoteTriggerAccess = RemoteTriggerAccess.OFF,
         photoWallEnabled: Boolean = false,
-        frameUploadOpenAccess: Boolean = false
+        openAccess: Boolean = false
     ) {
         server.configure(
             photoShare = httpShareEnabled,
@@ -53,7 +53,7 @@ class PhotoShareCoordinator(
             guestGallery = guestGalleryEnabled,
             remoteTrigger = remoteTriggerAccess,
             photoWall = photoWallEnabled,
-            frameUploadOpen = frameUploadOpenAccess
+            open = openAccess
         )
     }
 
@@ -103,6 +103,9 @@ class PhotoShareCoordinator(
         val url = server.getWallUrl()
         PhotoShareInfo(url = url, qr = url?.let { QrCodeGenerator.generate(it, 260) })
     }
+
+    /** Ends every link handed out so far (writes a file: not on the main thread, like all rotations). */
+    fun revokeAllLinks() = server.revokeAllLinks()
 
     /** New frame-management link; devices holding the old one lose access immediately. */
     fun rotateFramesToken() = server.rotateFramesToken()

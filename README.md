@@ -113,8 +113,9 @@ Persisted enum names are API: never rename entries of `CaptureMode`, `PhotoLook`
 Photos stay on the tablet. What the share server enforces:
 
 - **Same subnet only**: a request is served only if the peer is inside the subnet of the interface it arrived on (hotspot, Wi-Fi, USB tethering); cellular and VPN interfaces are never served, forwarding headers are ignored.
-- **Capability links**: every guest link is an unguessable HMAC token for exactly one photo; gallery, wall and remote have their own tokens. All links die when the server restarts; switching the guest gallery off (or the remote away from “everyone”) revokes its links for good. Guest gallery, photo wall and web remote are off by default.
-- **Operator access**: the tokens for frame management and operator gallery stay in the address bar, so the page can be passed on to a computer; they die with every server restart. The frames link opens no photos and can be renewed. Frame management can be opened to the whole network without a token (off by default, frames only, requests from foreign websites are refused); the operator gallery cannot.
+- **Capability links**: every guest link is an unguessable HMAC token for exactly one photo; gallery, wall and remote have their own tokens. Links survive an app restart (key in the no-backup storage) until the operator revokes all of them; switching the guest gallery off (or the remote away from “everyone”) revokes its links for good. Guest gallery, photo wall and web remote are off by default.
+- **Operator access**: frame management and operator gallery each have their own token, which stays in the address bar so the page can be passed on to a computer; no cookies. The frames link opens no photos and can be renewed.
+- **Open access**: one switch turns the tokens off for all enabled pages (off by default, for trusted networks; event profiles never change it). Subnet check and feature switches still apply, and requests triggered by foreign websites are refused.
 - **Browser hardening**: no inline script (CSP `script-src 'self'`), no framing, no referrers; uploaded SVG frames are sanitized and previewed sandboxed.
 - **Limits**: remote trigger cooldown per device, capped guest gallery, limited live-wall connections per device.
 

@@ -180,4 +180,20 @@ class ShareAccessTest {
         assertFalse("sandboxed page", isDirectLanRequest("192.168.1.5:8080", "null"))
         assertFalse("other port", isDirectLanRequest("192.168.1.5:8080", "http://192.168.1.5:9090"))
     }
+
+    @Test
+    fun keyStoreFailsClosed() {
+        val dir = java.nio.file.Files.createTempDirectory("optibooth_keys").toFile()
+        try {
+            val file = java.io.File(dir, "keys.json")
+            val first = ShareTokens(ShareKeyStore(file)).adminToken
+            assertEquals("saved on first use", first, ShareTokens(ShareKeyStore(file)).adminToken)
+            for (broken in listOf("", "{", """{"secret":"AAAA"}""", """{"secret":"***"}""")) {
+                file.writeText(broken)
+                assertNotEquals("unreadable keys must be replaced, not reused: $broken", first, ShareTokens(ShareKeyStore(file)).adminToken)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
