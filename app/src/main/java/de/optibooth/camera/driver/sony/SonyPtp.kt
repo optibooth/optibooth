@@ -48,6 +48,10 @@ class SonyPtp(private val ptp: PtpSession) {
         private const val PHOTO_READY = 0x8000L
         private const val INIT_TIMEOUT_MS = 25_000
         private const val LEGACY_HOLD_MS = 3_000L
+        private const val FOCUS_RELEASE_MS = 800L
+
+        /** Values of [PROP_FOCUS_FOUND]: single and continuous AF. */
+        private val FOCUS_LOCKED = setOf(2, 6)
 
         /** People in front of the booth: focus on faces and eyes, and report them with the live view. */
         private val FACE_SETTINGS = listOf(PROP_SUBJECT_RECOGNITION to 2L, PROP_RECOGNITION_TARGET to 1L, PROP_FACE_FRAME_DISPLAY to 2L)
@@ -273,7 +277,7 @@ class SonyPtp(private val ptp: PtpSession) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             val state = readFocusFound()
-            if (state == 2 || state == 6) {
+            if (state in FOCUS_LOCKED) {
                 Log.i(TAG, "AF_LOCKED focusFound=$state")
                 return true
             }
@@ -289,7 +293,18 @@ class SonyPtp(private val ptp: PtpSession) {
 
     /** Half-presses the shutter button until released: in continuous AF the body then follows the subject. */
     fun holdFocus(hold: Boolean) {
-        if (hold != holdsFocus) controlDevice(CTRL_AF_S1, if (hold) CTRL_DOWN else CTRL_UP)
+        if (hold == holdsFocus) return
+        controlDevice(CTRL_AF_S1, if (hold) CTRL_DOWN else CTRL_UP)
+        if (!hold) awaitFocusReleased()
+    }
+
+    /**
+     * The body reports the old lock for a moment after the release. Taken for a new one, the shutter
+     * would be pressed before the body has focused, and it refuses the photo.
+     */
+    private fun awaitFocusReleased() {
+        val deadline = System.currentTimeMillis() + FOCUS_RELEASE_MS
+        while (readFocusFound() in FOCUS_LOCKED && System.currentTimeMillis() < deadline) Thread.sleep(20)
     }
 
     fun triggerAfOnly(timeoutMs: Long = 1500L): Boolean {
