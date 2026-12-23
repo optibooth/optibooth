@@ -1,0 +1,62 @@
+package de.optibooth.camera.driver
+
+import de.optibooth.camera.ExposureParam
+import de.optibooth.camera.ExposureState
+
+/**
+ * Speaks one camera protocol over an open PTP session. Lives as long as the session and is called
+ * from the session thread only, so implementations need no locking and may block.
+ *
+ * [de.optibooth.ptp.PtpTransportException] must pass through: it tells the session loop that the
+ * USB stream is broken and the connection has to be renewed.
+ */
+interface CameraDriver {
+    val hasLiveView: Boolean
+
+    /** False: the body focuses on its own, a tap in the viewfinder has no effect. */
+    val hasRemoteFocus: Boolean
+
+    /** Vendor handshake, right after OpenSession. */
+    fun open()
+
+    /** @param original full resolution, or the smallest transfer the body offers. */
+    fun setDownloadQuality(original: Boolean) {}
+
+    /** Next live-view JPEG, or null if the body has none right now. */
+    fun liveViewFrame(): ByteArray? = null
+
+    /** Why [liveViewFrame] returned null, for the log. */
+    val liveViewStatus: String get() = ""
+
+    /** @return true once the focus is confirmed. */
+    fun focus(point: FocusPoint?): Boolean = false
+
+    /** Takes one photo and returns its JPEG; throws if there is none. */
+    fun capture(request: ShotRequest): ByteArray
+
+    /** Housekeeping after a photo was handed over; the next guest is not waiting yet. */
+    fun afterCapture() {}
+
+    /** Current exposure and the values the body accepts; null if it cannot be read. */
+    fun readExposure(): ExposureState? = null
+
+    fun setExposure(param: ExposureParam, value: Long) {}
+
+    /** Protocol details for the operator's diagnostics panel. */
+    fun diagnostics(): String = ""
+}
+
+/** Normalized position in the viewfinder (0..1, origin top left). */
+data class FocusPoint(val x: Float, val y: Float)
+
+class ShotRequest(
+    /** False: release at once, without waiting for the focus. */
+    val useAf: Boolean,
+    val focusPoint: FocusPoint?,
+    /** null = focusing, true/false = result. Not called without [useAf] or remote focus. */
+    val onAfState: (Boolean?) -> Unit,
+    /** Called right when the shutter is released (flash and sound of the booth). */
+    val onShutterFired: () -> Unit,
+    /** How long to wait for the photo after the release. */
+    val photoWaitMs: Long
+)

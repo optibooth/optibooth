@@ -1,0 +1,126 @@
+(function () {
+  var grid = document.getElementById('grid'), countEl = document.getElementById('count');
+  var empty = document.getElementById('empty'), pill = document.getElementById('newPill');
+  var FEED = document.body.dataset.feed || '';
+  function tiles() { return Array.prototype.filter.call(grid.children, function (t) { return !t.classList.contains('leaving'); }); }
+  function wire(t) {
+    var img = t.querySelector('img');
+    PB.develop(img, function () {
+      var r = img.naturalWidth / Math.max(1, img.naturalHeight);
+      if (r > 1.2 && r < 1.9) t.classList.add('cover');
+      else {
+        t.style.setProperty('--bg', 'url("' + (img.currentSrc || img.src) + '")');
+        t.classList.add('backdrop');
+      }
+    });
+  }
+  tiles().forEach(wire);
+  PB.reveal(tiles());
+
+  var target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) {
+    target.classList.add('in', 'focus');
+    requestAnimationFrame(function () { target.scrollIntoView({ block: 'center' }); });
+  }
+
+  window.addEventListener('scroll', function () {
+    document.body.classList.toggle('scrolled', window.scrollY > 8);
+    if (window.scrollY < 120) pill.classList.remove('show');
+  }, { passive: true });
+
+  grid.addEventListener('click', function (e) {
+    var t = e.target.closest('.tile');
+    if (!t || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    // Clips open their own page (looping video); the photo viewer is for stills.
+    if (t.classList.contains('clip')) return;
+    e.preventDefault();
+    var list = tiles().filter(function (x) { return !x.classList.contains('clip'); }), i = list.indexOf(t);
+    PB.viewer.open(list.map(function (x) {
+      var im = x.querySelector('img');
+      return { thumb: im.currentSrc || im.src, full: x.dataset.full, dl: x.dataset.dl };
+    }), i, function (k) { return list[k] && list[k].querySelector('img'); });
+  });
+
+  function setCount(n) {
+    if (countEl.textContent === String(n)) return;
+    countEl.textContent = String(n);
+    PB.restart(countEl, 'bump');
+  }
+
+  function makeTile(p) {
+    var a = document.createElement('a');
+    a.className = 'tile skel' + (p.video ? ' clip' : '');
+    a.id = p.id;
+    a.href = p.share;
+    a.dataset.full = p.full;
+    a.dataset.dl = p.dl;
+    a.setAttribute('aria-label', PB.t('js.gallery.open'));
+    var img = document.createElement('img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.src = p.thumb;
+    a.appendChild(img);
+    if (p.video) {
+      var badge = document.createElement('span');
+      badge.className = 'clip-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = PB.icon('loop');
+      a.appendChild(badge);
+    }
+    return a;
+  }
+
+  pill.addEventListener('click', function () {
+    pill.classList.remove('show');
+    window.scrollTo({ top: 0, behavior: PB.reduced ? 'auto' : 'smooth' });
+  });
+
+  if (!FEED) return;
+  var timer = 0;
+  function sync(list) {
+    var ids = {};
+    list.forEach(function (p) { ids[p.id] = true; });
+    tiles().forEach(function (t) {
+      if (ids[t.id]) return;
+      t.classList.add('leaving');
+      setTimeout(function () { t.remove(); }, 460);
+    });
+    var prev = null, added = 0;
+    list.forEach(function (p) {
+      var t = document.getElementById(p.id);
+      if (!t || t.classList.contains('leaving')) {
+        t = makeTile(p);
+        if (prev) prev.after(t); else grid.prepend(t);
+        t.classList.add('in', 'fresh');
+        wire(t);
+        added++;
+      }
+      prev = t;
+    });
+    setCount(list.length);
+    empty.hidden = list.length > 0;
+    if (added) {
+      PB.buzz(15);
+      if (window.scrollY > 160) {
+        pill.lastChild.textContent = added === 1 ? PB.t('js.gallery.new_one') : PB.t('js.gallery.new_many', added);
+        pill.classList.add('show');
+      }
+    }
+  }
+  function schedule(ms) { clearTimeout(timer); if (!document.hidden) timer = setTimeout(poll, ms); }
+  var etag = '';
+  function poll() {
+    // Unchanged feed → empty 304 (ETag), no re-render.
+    fetch(FEED, { cache: 'no-store', headers: etag ? { 'If-None-Match': etag } : {} })
+      .then(function (r) {
+        if (r.status === 304) return null;
+        if (!r.ok) throw new Error(String(r.status));
+        etag = r.headers.get('ETag') || '';
+        return r.json();
+      })
+      .then(function (d) { if (d) sync(d.photos || []); schedule(4000); })
+      .catch(function () { schedule(8000); });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); else clearTimeout(timer); });
+  schedule(4000);
+})();

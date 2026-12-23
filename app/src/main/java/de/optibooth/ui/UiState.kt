@@ -1,0 +1,266 @@
+package de.optibooth.ui
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.Immutable
+import de.optibooth.camera.CameraProviderInfo
+import de.optibooth.camera.CameraState
+import de.optibooth.camera.CameraTraits
+import de.optibooth.render.CollagePreviewResult
+import de.optibooth.render.frame.FrameOption
+import de.optibooth.settings.AiPreset
+import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.OptiboothSettings
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import java.io.File
+
+enum class AfStatus { IDLE, FOCUSING, SUCCESS, FAILED, FIXED_FOCUS }
+
+@Immutable
+data class AfIndicatorState(
+    val xNorm: Float,
+    val yNorm: Float,
+    val status: AfStatus
+)
+
+@Immutable
+data class BannerMessage(
+    val text: UiText,
+    val isError: Boolean = true
+)
+
+/** Everything a running capture session (countdown → shots → review) shows on screen. */
+@Immutable
+data class CaptureUiState(
+    val afStatus: AfStatus? = null,
+    val afIndicator: AfIndicatorState? = null,
+    val countdown: Int? = null,
+    val showFlash: Boolean = false,
+    val miniPreviewBitmap: Bitmap? = null,
+    val miniPreviewFile: File? = null,
+    val miniPreviewInteractive: Boolean = false,
+    val miniPreviewRemainingSec: Int = 0,
+    val isCapturePaused: Boolean = false,
+    val canRetakeLastShot: Boolean = false,
+    val shotProgressText: UiText? = null,
+    val collageShotIndex: Int = 0,
+    val collageShotTotal: Int = 0,
+    val flyingPhotoBitmap: Bitmap? = null,
+    /** Boomerang recording progress 0..1 while the clip is being recorded. */
+    val boomerangRecording: Float? = null,
+    /** Boomerang recorded, MP4 being encoded. */
+    val boomerangProcessing: Boolean = false,
+    /** True from the shutter press until the capture flow ends (countdown, shots, processing). */
+    val isCaptureActive: Boolean = false,
+    /** Experimental immersive collage capture; null = classic viewfinder + mini preview. */
+    val immersive: ImmersiveCaptureState? = null,
+    /** The flying photo starts as the full-screen review (immersive) instead of the mini preview. */
+    val flyingFromFullscreen: Boolean = false
+) {
+    val keepsScreenAwake: Boolean
+        get() = isCaptureActive || countdown != null || isCapturePaused ||
+            miniPreviewBitmap != null || flyingPhotoBitmap != null || immersive != null
+}
+
+/**
+ * Immersive collage capture: the template fills the screen and the live view sits in the slot
+ * of the current shot; after each shot the view travels to the next slot.
+ */
+@Immutable
+data class ImmersiveCaptureState(
+    val mode: CaptureMode,
+    val shotTotal: Int,
+    /** Template with the first [filled] photos and holes for the rest; null while rendering. */
+    val base: CollagePreviewResult? = null,
+    val filled: Int = 0,
+    /** Shot whose slot the view frames (0-based); [shotTotal] = whole collage (reveal). */
+    val focusShot: Int = 0,
+    /** Live-view stills taken at the shutter, shown in their slot until [base] holds the photo. */
+    val frozen: ImmutableMap<Int, Bitmap> = persistentMapOf(),
+    /** The saved collage (review). */
+    val result: Bitmap? = null
+) {
+    val isRevealed: Boolean get() = focusShot >= shotTotal
+}
+
+@Immutable
+data class GalleryUiState(
+    val isOpen: Boolean = false,
+    val files: ImmutableList<File> = persistentListOf(),
+    /** lastModified per path, read on IO with the listing: image caches key on it after re-saves. */
+    val versions: Map<String, Long> = emptyMap(),
+    val selectedFile: File? = null,
+    val selectedQr: Bitmap? = null,
+    val selectedUrl: String? = null
+)
+
+@Immutable
+data class OptiboothUiState(
+    val cameraState: CameraState = CameraState.Disconnected,
+    /** Traits of the connected body; set together with [cameraState] by [withCamera]. */
+    val cameraTraits: CameraTraits = CameraTraits(),
+    /** Bumped whenever a frame's adaptive layout changes (live overlay / tiles reload). */
+    val frameRevision: Int = 0,
+    val frameEditor: FrameEditorUiState? = null,
+    val availableFrames: ImmutableList<FrameOption> = persistentListOf(),
+    val capture: CaptureUiState = CaptureUiState(),
+    val gallery: GalleryUiState = GalleryUiState(),
+    val isMirrored: Boolean = true,
+    val savedCount: Int = 0,
+    val bannerMessage: BannerMessage? = null,
+    val settings: OptiboothSettings = OptiboothSettings(),
+    val showSettings: Boolean = false,
+    /** Share server address and operator links ([ShareLinksController]). */
+    val shareLinks: ShareLinksUiState = ShareLinksUiState(),
+    val exposureSummary: String? = null,
+    /** Live exposure controls of the active camera (null = not available). */
+    val exposureControls: de.optibooth.camera.ExposureState? = null,
+    /** Camera diagnostics panel: null = closed; a placeholder while the camera is queried. */
+    val ptpDiagnostics: UiText? = null,
+    val aiPresets: ImmutableList<AiPreset> = persistentListOf(),
+    /** Event profiles (built-in + user) and the active one. */
+    val profiles: de.optibooth.settings.EventProfilesState = de.optibooth.settings.EventProfilesState(),
+    /** Guest network step in front of photo QRs. */
+    val guestWifi: GuestWifiUiState = GuestWifiUiState(),
+    val availableProviders: ImmutableList<CameraProviderInfo> = persistentListOf(),
+    val connectedProviderIds: ImmutableSet<String> = persistentSetOf(),
+    val activeProviderInfo: CameraProviderInfo? = null,
+    val showSupportedDevices: Boolean = false,
+    val showLicenses: Boolean = false,
+    val collageEditor: CollageEditorUiState = CollageEditorUiState(),
+    /** Free space and last crash; loaded when settings open. */
+    val systemStatus: SystemStatus? = null,
+    /** App storage in use; loaded when settings open. */
+    val storageUsageBytes: Long? = null,
+    /** Non-null while the operator PIN is requested before opening settings. */
+    val pinPrompt: PinPromptState? = null
+) {
+    fun withCamera(state: CameraState): OptiboothUiState = copy(cameraState = state, cameraTraits = cameraTraits.after(state))
+
+    /** [settings] limited to what the connected camera can do: what the booth screen shows and captures. */
+    val boothSettings: OptiboothSettings get() = settings.servedBy(cameraTraits)
+
+    /** The diagnostics have arrived (not the "reading" placeholder). */
+    val canShareDiagnostics: Boolean get() = ptpDiagnostics is UiText.Plain
+
+    /** True when the live view is the screen in front (no overlay, dialog or editor). The diagnostics are part of the settings. */
+    val isLiveViewInFront: Boolean
+        get() = !showSettings && !gallery.isOpen && !collageEditor.isOpen && frameEditor == null &&
+            pinPrompt == null && !showSupportedDevices && !showLicenses
+
+    /** The attract slideshow only replaces a running viewfinder, never the connection dialog or settings. */
+    val isAttractAllowed: Boolean
+        get() = isLiveViewInFront && cameraState is CameraState.Ready && !keepsScreenAwake
+
+    /** The power saver must not black out while a session or an editor is in progress. */
+    val keepsScreenAwake: Boolean
+        get() = capture.keepsScreenAwake || collageEditor.isOpen || frameEditor != null
+
+    // Flattened read accessors; prefer passing [capture] / [gallery] to composables so they
+    // only recompose when their slice changes.
+    val countdown: Int? get() = capture.countdown
+    val isCapturePaused: Boolean get() = capture.isCapturePaused
+    val canRetakeLastShot: Boolean get() = capture.canRetakeLastShot
+    val isCaptureActive: Boolean get() = capture.isCaptureActive
+    val showGallery: Boolean get() = gallery.isOpen
+    val galleryFiles: ImmutableList<File> get() = gallery.files
+    val galleryVersions: Map<String, Long> get() = gallery.versions
+    val selectedGalleryFile: File? get() = gallery.selectedFile
+    val selectedGalleryQr: Bitmap? get() = gallery.selectedQr
+    val selectedGalleryUrl: String? get() = gallery.selectedUrl
+    val serverIp: String? get() = shareLinks.serverIp
+    val frameUploadQr: Bitmap? get() = shareLinks.frameUploadQr
+    val frameUploadUrl: String? get() = shareLinks.frameUploadUrl
+    val galleryQr: Bitmap? get() = shareLinks.galleryQr
+    val galleryUrl: String? get() = shareLinks.galleryUrl
+    val remoteTriggerQr: Bitmap? get() = shareLinks.remoteTriggerQr
+    val remoteTriggerUrl: String? get() = shareLinks.remoteTriggerUrl
+    val wallQr: Bitmap? get() = shareLinks.wallQr
+    val wallUrl: String? get() = shareLinks.wallUrl
+}
+
+@Immutable
+data class ShareLinksUiState(
+    /** "ip:port" of the share server, null without WLAN/hotspot. */
+    val serverIp: String? = null,
+    val frameUploadQr: Bitmap? = null,
+    val frameUploadUrl: String? = null,
+    val galleryQr: Bitmap? = null,
+    val galleryUrl: String? = null,
+    /** Operator QR/link for the web remote shutter; null while it is off. */
+    val remoteTriggerQr: Bitmap? = null,
+    val remoteTriggerUrl: String? = null,
+    /** Operator QR/link for the photo wall; null while it is off. */
+    val wallQr: Bitmap? = null,
+    val wallUrl: String? = null
+)
+
+@Immutable
+data class SystemStatus(
+    val freeBytes: Long,
+    val lastCrash: de.optibooth.diagnostics.CrashReport?
+) {
+    val storageLow: Boolean get() = freeBytes < CaptureSessionController.LOW_STORAGE_BYTES
+    val storageFull: Boolean get() = freeBytes < CaptureSessionController.MIN_FREE_STORAGE_BYTES
+}
+
+@Immutable
+data class PinPromptState(
+    val wrongAttempts: Int = 0,
+    /** Wall-clock end of the wrong-PIN backoff; null = may try now. */
+    val lockedUntilMs: Long? = null,
+    /** A submitted PIN is being checked (PBKDF2 runs off the main thread). */
+    val verifying: Boolean = false
+)
+
+sealed interface OptiboothEvent {
+    data class ShareToGemini(
+        val file: File,
+        val prompt: String,
+        val preferGeminiApp: Boolean
+    ) : OptiboothEvent
+    /**
+     * Camera runtime permission. [userInitiated] = the operator tapped/picked something: a
+     * permanently denied permission then leads to the app settings; automatic requests (cold
+     * start) stay silent in that case instead of popping a dialog on every launch.
+     */
+    data class RequestCameraPermission(val userInitiated: Boolean) : OptiboothEvent
+    data object PickCustomOverlay : OptiboothEvent
+    data object PickGalleryPhoto : OptiboothEvent
+    /** Plain system share sheet for one photo. */
+    data class SharePhoto(val file: File) : OptiboothEvent
+    /** Runtime permission for the app-owned guest hotspot (NEARBY_WIFI_DEVICES / location). */
+    data object RequestWifiPermission : OptiboothEvent
+    /** SAF "create document" for a profile export with this suggested file name. */
+    data class CreateProfileDocument(val suggestedName: String) : OptiboothEvent
+    /** SAF "open document" for a profile import. */
+    data object OpenProfileDocument : OptiboothEvent
+    /** Plain-text share (crash report to the operator's messenger/mail). */
+    data class ShareText(val subject: UiText, val text: String) : OptiboothEvent
+}
+
+/**
+ * Synchronous read/write view on one slice of the screen state. Controllers own their slice
+ * without a second StateFlow (no extra dispatch, no merge latency).
+ */
+internal class SubState<T>(
+    private val read: () -> T,
+    private val write: ((T) -> T) -> Unit
+) {
+    val value: T get() = read()
+    fun update(transform: (T) -> T) = write(transform)
+
+    companion object {
+        /** A slice that is not part of a screen state (controller tests). */
+        fun <T> detached(initial: T): SubState<T> {
+            val holder = MutableStateFlow(initial)
+            return SubState({ holder.value }, { transform -> holder.update(transform) })
+        }
+    }
+}

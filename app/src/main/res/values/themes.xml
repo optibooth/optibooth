@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch theme (core-splashscreen): brand background + launcher foreground on every API level;
+         MainActivity swaps to postSplashScreenTheme via installSplashScreen(). -->
+    <style name="Theme.Optibooth.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Optibooth</item>
+    </style>
+
+    <style name="Theme.Optibooth" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/brand_background</item>
+    </style>
+</resources>

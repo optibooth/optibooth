@@ -1,0 +1,135 @@
+package de.optibooth.camera.driver.sony
+
+import android.util.Log
+import de.optibooth.R
+import de.optibooth.camera.ExposureParam
+import de.optibooth.camera.ExposureState
+import de.optibooth.camera.driver.CameraDriver
+import de.optibooth.camera.driver.FocusPoint
+import de.optibooth.camera.driver.ShotRequest
+import de.optibooth.core.LocalizedException
+import de.optibooth.core.LogTags
+import de.optibooth.ptp.PtpSession
+
+/** Sony Alpha: live view, AF and shutter buttons, photo straight from the body's buffer. */
+class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) : CameraDriver {
+
+    internal companion object {
+        private const val TAG = LogTags.APP
+        private const val DRAIN_BUDGET_MS = 10_000L
+
+        fun isJpeg(bytes: ByteArray): Boolean =
+            bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
+    }
+
+    private val sony = SonyPtp(ptp)
+
+    /** Last decoded property set (data types for writes). */
+    private var lastProps: Map<Int, SonyDeviceProp> = emptyMap()
+
+    override val hasLiveView: Boolean get() = sony.offersLiveView
+    override val hasRemoteFocus = true
+
+    override fun open() {
+        sony.handshake()
+    }
+
+    override fun setDownloadQuality(original: Boolean) {
+        sony.setPcSaveImageSize(original)
+    }
+
+    override fun liveViewFrame(): ByteArray? = sony.getLiveViewJpeg()
+
+    override val liveViewStatus: String get() = "rc=0x${sony.lastLiveViewRc.toString(16)}"
+
+    override fun focus(point: FocusPoint?): Boolean {
+        point?.let { sony.setRemoteTouchFocus(it.x, it.y) }
+        return sony.triggerAfOnly(profile.afTimeoutMs)
+    }
+
+    override fun readExposure(): ExposureState? {
+        val props = sony.readAllExtProps() ?: return null
+        lastProps = props
+        return SonyExposure.toState(props)
+    }
+
+    override fun setExposure(param: ExposureParam, value: Long) {
+        val code = SonyExposure.codes[param] ?: return
+        val prop = lastProps[code] ?: return
+        if (!prop.writable) {
+            Log.w(TAG, "EXPOSURE_SET_SKIPPED param=$param (not writable on body)")
+            return
+        }
+        val rc = sony.setExtProperty(code, prop.dataType, value)
+        if (rc != PtpSession.RC_OK) Log.w(TAG, "EXPOSURE_SET_FAILED param=$param value=$value rc=0x${rc.toString(16)}")
+    }
+
+    override fun diagnostics(): String = "SDIO version ${sony.protocolVersion} liveView=$hasLiveView\n${sony.buildPtpDiagnostics()}"
+
+    /**
+     * Objects still queued in the camera buffer (e.g. the RAW of a RAW+JPEG shot, or a photo whose
+     * download was aborted, or several photos taken on the body) would otherwise be returned as the
+     * *next* guest's photo.
+     *
+     * @return false if the buffer still held objects when the time was up
+     */
+    private fun drainStaleObjects(): Boolean {
+        val deadline = System.nanoTime() + DRAIN_BUDGET_MS * 1_000_000
+        while (sony.mayHavePhoto()) {
+            val info = ptp.getObjectInfo(SonyPtp.HANDLE_PHOTO_IN_RAM) ?: return true
+            if (info.compressedSize <= 0) return true
+            if (System.nanoTime() > deadline) return false
+            Log.w(TAG, "PTP_STALE_OBJECT_DRAIN fmt=0x${info.objectFormat.toString(16)} size=${info.compressedSize}")
+            ptp.getObjectStreamed(SonyPtp.HANDLE_PHOTO_IN_RAM, { _, _, _ -> })
+        }
+        return true
+    }
+
+    /** The RAW of a RAW+JPEG shot: dropped now, or it would delay the next release by seconds. */
+    override fun afterCapture() {
+        if (sony.isLegacy) drainStaleObjects()
+    }
+
+    override fun capture(request: ShotRequest): ByteArray {
+        // Better no photo than somebody else's: the next attempt goes on emptying the buffer.
+        if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
+        val fired = if (request.useAf) {
+            request.onAfState(null)
+            request.focusPoint?.let { sony.setRemoteTouchFocus(it.x, it.y) }
+            val res = sony.triggerAfAndShutter(profile.afTimeoutMs, profile.shutterHoldMs, fireWithoutLock = true) {
+                request.onShutterFired()
+            }
+            request.onAfState(res.afLocked)
+            res.fired
+        } else {
+            request.onShutterFired()
+            sony.triggerShutterOnly(profile.shutterHoldMs)
+        }
+        if (!fired) throw LocalizedException(R.string.capture_error_not_fired, "camera did not fire")
+
+        val deadline = System.currentTimeMillis() + request.photoWaitMs
+        while (System.currentTimeMillis() < deadline) {
+            ptp.readInterruptEvent(20)
+            val info = if (sony.mayHavePhoto()) ptp.getObjectInfo(SonyPtp.HANDLE_PHOTO_IN_RAM) else null
+            if (info == null || info.compressedSize <= 0) {
+                Thread.sleep(40)
+                continue
+            }
+            if (info.objectFormat != PtpSession.FORMAT_EXIF_JPEG && info.objectFormat != 0) {
+                // RAW (ARW) or other sidecar: pop it from the buffer without holding it in memory.
+                Log.i(TAG, "PTP_SKIP_NON_JPEG fmt=0x${info.objectFormat.toString(16)} size=${info.compressedSize}")
+                ptp.getObjectStreamed(SonyPtp.HANDLE_PHOTO_IN_RAM, { _, _, _ -> })
+                continue
+            }
+            val bytes = ptp.getObject(SonyPtp.HANDLE_PHOTO_IN_RAM, timeoutMs = 15000)
+                ?: throw LocalizedException(R.string.capture_error_download, "photo download failed")
+            if (!isJpeg(bytes)) {
+                Log.w(TAG, "PTP_NOT_JPEG fmt=0x${info.objectFormat.toString(16)} size=${bytes.size}")
+                continue
+            }
+            Log.i(TAG, "PTP_PHOTO_DOWNLOAD ${info.width}x${info.height} comp=${info.compressedSize} actual=${bytes.size}")
+            return bytes
+        }
+        throw LocalizedException(R.string.capture_error_no_jpeg, "no JPEG received from the camera")
+    }
+}

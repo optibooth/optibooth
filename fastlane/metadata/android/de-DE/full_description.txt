@@ -1,0 +1,31 @@
+Optibooth macht aus einem Android-Tablet eine Fotobox für Hochzeiten, Firmenfeiern und Partys. Alles läuft auf dem Gerät: keine Cloud, kein Konto, keine Werbung, kein Internet nötig.
+
+DIE STORY
+Entstanden ist Optibooth als „Vibe-Coding“-Projekt für Weihnachten – weil alle verfügbaren Fotobox-Apps entweder nicht gesichert kompatibel waren, nicht zu meinen Anforderungen passten oder schlicht zu teuer waren. Weil das Ergebnis so gut geworden ist, stelle ich die App für alle bereit. Mit dem Kauf unterstützt du die Weiterentwicklung.
+
+AUFNAHME
+• Kamera des Tablets oder eine Sony-Systemkamera der Alpha-Serie über USB (Live-Bild, Fokus per Tippen, Auslösen und Übertragen)
+• Andere USB-Kameras mit Fernauslösung: Fotos ohne Live-Bild (experimentell)
+• Belichtung steuern: Blende, Verschlusszeit, ISO, Belichtungskorrektur, Weißabgleich, Blitz
+• 19 Collage-Vorlagen: Fotostreifen, Polaroids, Mosaike und mehr
+• Rahmen, die sich jedem Format anpassen, Foto-Looks und automatischer Bildausschnitt anhand der Gesichter
+• Boomerang: kurze Clips, die vor- und zurücklaufen
+• Countdown mit Pause und Wiederholen, Auslösen per Bluetooth-Fernbedienung, Lautstärketaste oder Smartphone
+
+FÜR DIE GÄSTE
+• QR-Code zu jedem Foto: Gäste laden ihr Bild direkt im lokalen WLAN aufs eigene Handy
+• Auf Wunsch öffnet die App ein eigenes Gäste-WLAN
+• Download-Seite mit Video-Vorschau für Boomerangs und „Zu Fotos hinzufügen“ auf dem iPhone
+• Foto-Wand: Diashow für Fernseher oder Beamer, neue Bilder erscheinen sofort
+• Attract-Modus: Im Leerlauf zeigt die Fotobox die letzten Bilder und lädt zum Mitmachen ein
+
+FÜR DEN BETREIBER
+• Event-Profile mit Vorlage, Rahmen, Titel, Look und Timer – exportieren und importieren
+• Collage- und Rahmen-Editor, Galerie, Admin-PIN und Kiosk-Modus
+• Selbstheilung: Hängt das Live-Bild, verbindet sich die Kamera neu; bei vollem Speicher werden keine neuen Aufnahmen begonnen
+• Energiesparmodus für lange Nächte
+
+DATENSCHUTZ
+Fotos und Einstellungen bleiben auf dem Tablet. Gäste laden ihre Bilder über zufällige Links nur im lokalen Netz. Die Gesichtserkennung für den Bildausschnitt läuft auf dem Gerät.
+
+Optimiert für Tablets ab Android 8.0.

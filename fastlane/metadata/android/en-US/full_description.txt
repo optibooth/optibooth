@@ -1,0 +1,31 @@
+Optibooth turns an Android tablet into a photo booth for weddings, company events and parties. Everything runs on the device: no cloud, no account, no ads, no internet needed.
+
+THE STORY
+I vibecoded Optibooth for Christmas because every existing photo booth option I found was either not guaranteed to be compatible with my setup, didn't fit my requirements, or was simply too expensive. Since the result turned out so well, I'm sharing it with everyone. Your purchase supports further development.
+
+CAPTURE
+• Tablet camera or a Sony Alpha system camera over USB (live view, tap to focus, shutter and transfer)
+• Other USB cameras with remote release: photos without live view (experimental)
+• Exposure control: aperture, shutter speed, ISO, exposure compensation, white balance, flash
+• 19 collage templates: photo strips, polaroids, mosaics and more
+• Frames that adapt to every format, photo looks and automatic cropping based on faces
+• Boomerang: short clips that play forward and backward
+• Countdown with pause and retake, shutter via Bluetooth remote, volume key or smartphone
+
+FOR YOUR GUESTS
+• A QR code for every photo: guests download their picture to their phone over the local Wi-Fi
+• The app can open its own guest Wi-Fi
+• Download page with video preview for boomerangs and “Add to Photos” on the iPhone
+• Photo wall: slideshow for a TV or projector, new pictures appear instantly
+• Attract mode: when idle, the photo booth shows the latest pictures and invites guests to join in
+
+FOR THE OPERATOR
+• Event profiles with template, frame, title, look and timer – export and import them
+• Collage and frame editor, gallery, admin PIN and kiosk mode
+• Self-healing: if the live view stalls, the camera reconnects; no new captures are started when storage is full
+• Power saving mode for long nights
+
+PRIVACY
+Photos and settings stay on the tablet. Guests download their pictures via random links on the local network only. Face detection for cropping runs on the device.
+
+Optimized for tablets with Android 8.0 or later.

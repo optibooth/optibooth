@@ -1,0 +1,8 @@
+[
+  {"file": "gingerbread.png", "labels": {"en": "Gingerbread men", "de": "Lebkuchenmänner"}},
+  {"file": "santa.png", "labels": {"en": "Santa Claus", "de": "Weihnachtsmann"}},
+  {"file": "reindeer.png", "labels": {"en": "Reindeer", "de": "Rentiere"}},
+  {"file": "penguin.png", "labels": {"en": "Penguin", "de": "Pinguin"}},
+  {"file": "presents.png", "labels": {"en": "Presents", "de": "Geschenke"}},
+  {"file": "christmas_trees.png", "labels": {"en": "Christmas trees", "de": "Tannenbäume"}}
+]

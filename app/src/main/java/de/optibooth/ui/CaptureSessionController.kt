@@ -1,0 +1,597 @@
+package de.optibooth.ui
+
+import de.optibooth.core.LocalizedException
+import android.graphics.Bitmap
+import android.util.Log
+import de.optibooth.R
+import de.optibooth.audio.SoundFeedback
+import de.optibooth.camera.CameraState
+import de.optibooth.camera.CaptureEvent
+import de.optibooth.render.CollageConfig
+import de.optibooth.render.CollagePreviewResult
+import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.isComposite
+import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CancellationException
+import de.optibooth.camera.FocusResult
+import de.optibooth.render.frame.FrameOption
+import de.optibooth.render.frame.FrameStore
+import de.optibooth.render.OverlayRenderer
+import de.optibooth.camera.CameraController
+import de.optibooth.core.DispatcherProvider
+import de.optibooth.storage.PhotoLibrary
+import de.optibooth.ptp.PtpTransportException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+
+/**
+ * One capture session as a single state machine: countdown (pausable) → shots (driven by the
+ * repository's capture flow) → review preview → fly-out. Owns [CaptureUiState].
+ */
+internal class CaptureSessionController(
+    private val camera: CameraController,
+    private val library: PhotoLibrary,
+    private val sound: SoundFeedback,
+    private val scope: CoroutineScope,
+    private val dispatchers: DispatcherProvider,
+    private val state: SubState<CaptureUiState>,
+    private val screen: () -> OptiboothUiState,
+    private val onBanner: (text: UiText, isError: Boolean) -> Unit,
+    private val onClearBanner: () -> Unit,
+    private val onOpenInGallery: (File) -> Unit,
+    /** Renders immersive bases; null = immersive capture unavailable. */
+    private val baseRenderer: CollageBaseRenderer? = null
+) {
+    private var sessionJob: Job? = null
+    private var reviewJob: Job? = null
+    private var afJob: Job? = null
+
+    // immersive capture (see ImmersiveCaptureState)
+    private var baseJob: Job? = null
+    private var focusJob: Job? = null
+    /** Bases by number of baked photos: a retake steps back one. */
+    private val immersiveBases = HashMap<Int, CollagePreviewResult>()
+    private var shotsTaken = 0
+
+    init {
+        scope.launch {
+            camera.capturePaused.collect { paused -> state.update { it.copy(isCapturePaused = paused) } }
+        }
+    }
+
+    private val isPaused: Boolean get() = camera.capturePaused.value
+
+    /**
+     * Starts a session (countdown → shots → review). Returns false if none was started.
+     * [onFinished] runs exactly once per started session: with the saved photo, or null when the
+     * session failed or was cancelled.
+     */
+    fun start(onFinished: ((File?) -> Unit)? = null): Boolean {
+        val current = screen()
+        if (current.cameraState !is CameraState.Ready) return false
+        if (state.value.isCaptureActive || state.value.countdown != null) return false
+        if (current.showGallery || current.showSettings) return false
+        // Full storage would fail only after the guests posed (or corrupt a write): refuse up front.
+        if (library.freeStorageBytes() < MIN_FREE_STORAGE_BYTES) {
+            onBanner(UiText.Res(R.string.banner_storage_full), true)
+            return false
+        }
+        val finished = AtomicBoolean(false)
+        val report: (File?) -> Unit = { file -> if (finished.compareAndSet(false, true)) onFinished?.invoke(file) }
+
+        val settings = current.boothSettings
+        val countdownSec = settings.countdownSec.coerceIn(1, 10)
+        val realFramePool = realFramePool(current.availableFrames)
+        val frameId = resolveActiveFrameId(settings.selectedFrameId, realFramePool)
+        val mode = settings.captureMode
+        // Drop ids of frames that no longer exist (e.g. deleted uploads still persisted).
+        val storedFramePool = settings.collageFramePool.filterTo(mutableSetOf()) { it in realFramePool }
+        val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID && storedFramePool.isEmpty()) {
+            realFramePool.toSet()
+        } else {
+            storedFramePool
+        }
+        val collageConfig = CollageConfig(
+            showFooter = settings.collageShowFooter,
+            framesOnCollages = settings.framesOnCollages,
+            mosaicGrid = settings.mosaicGrid,
+            footerText = settings.frameText,
+            outputFormat = settings.outputFormat,
+            maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
+            framePool = effectiveFramePool,
+            smartCropEnabled = settings.smartCropEnabled,
+            photoLook = settings.photoLook
+        )
+        val photoTotal = mode.photoCount(collageConfig.mosaicGrid)
+        // The immersive stage is built around the live image; without one the classic collage flow runs.
+        val renderer = baseRenderer.takeIf { settings.immersiveCollage && mode.isComposite && current.cameraTraits.hasLiveView }
+
+        reviewJob?.cancel()
+        resetImmersive()
+        state.update {
+            it.copy(
+                miniPreviewBitmap = null,
+                miniPreviewFile = null,
+                miniPreviewInteractive = false,
+                miniPreviewRemainingSec = 0,
+                isCaptureActive = true,
+                collageShotIndex = if (photoTotal > 1) 1 else 0,
+                collageShotTotal = if (photoTotal > 1) photoTotal else 0,
+                immersive = renderer?.let { ImmersiveCaptureState(mode, photoTotal) }
+            )
+        }
+        if (renderer != null) {
+            // the empty template renders during the countdown; shot bases come from the capture flow
+            baseJob = scope.launch {
+                val base = try {
+                    renderer.render(emptyList(), mode, current.isMirrored, frameId, settings.frameText, collageConfig)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.w(TAG, "immersive_base_failed", t)
+                    null
+                } ?: return@launch
+                immersiveBases[0] = base
+                state.update { s -> s.copy(immersive = s.immersive?.let { im -> if (im.base == null) im.copy(base = base) else im }) }
+            }
+        }
+
+        val job = scope.launch {
+            runCountdown(countdownSec)
+            state.update { it.copy(countdown = null) }
+            try {
+                captureFlowOf(
+                    camera.capturePhoto(
+                frameId = frameId,
+                frameText = settings.frameText,
+                afBeforeShutter = settings.afBeforeShutter,
+                mirrorPhoto = current.isMirrored,
+                mode = mode,
+                quality = settings.photoQuality,
+                collageConfig = collageConfig,
+                outputFormat = settings.outputFormat,
+                maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
+                interShotSec = settings.interShotSec,
+                collageBaseMaxPx = if (renderer != null) IMMERSIVE_BASE_MAX_PX else 0
+                    )
+                ).collect { event ->
+                    if (event is CaptureEvent.Completed) report(event.result.getOrNull())
+                    onCaptureEvent(event)
+                }
+            } catch (e: CaptureTimeoutException) {
+                // Cancelling the flow releases the repository's busy flag; tell the guest.
+                Log.w(TAG, "capture_timeout", e)
+                onCaptureEvent(CaptureEvent.Completed(Result.failure(e)))
+            }
+        }
+        sessionJob = job
+        // Clears the busy flag on success, failure and cancellation alike. A newer session that
+        // already replaced this job owns the flag, so a late completion must not clear it.
+        job.invokeOnCompletion {
+            if (sessionJob === job || sessionJob == null) {
+                camera.setCapturePaused(false) // a late tap must not outlive its session
+                // an immersive session only outlives its flow as the review of a saved collage
+                state.update { it.copy(isCaptureActive = false, immersive = it.immersive?.takeIf { im -> im.result != null }) }
+            }
+            report(null)
+        }
+        return true
+    }
+
+    /** Session watchdog: no capture progress for [CAPTURE_IDLE_TIMEOUT_MS] (pauses excluded) aborts it. */
+    private fun captureFlowOf(flow: Flow<CaptureEvent>) =
+        flow.withInactivityTimeout(CAPTURE_IDLE_TIMEOUT_MS, CAPTURE_WATCHDOG_TICK_MS) { isPaused }
+
+    /** Pausing restarts the countdown from the full duration once resumed. */
+    private suspend fun runCountdown(countdownSec: Int) {
+        var sec = countdownSec
+        while (sec >= 1) {
+            if (isPaused) {
+                state.update { it.copy(countdown = countdownSec, afStatus = null, afIndicator = null) }
+                camera.capturePaused.first { !it }
+                sec = countdownSec
+                continue
+            }
+            onClearBanner()
+            state.update { it.copy(countdown = sec, afStatus = null, afIndicator = null) }
+            beep(isAccent = sec == 1)
+            val pausedMidSecond = withTimeoutOrNull(1000L) { camera.capturePaused.first { it } } != null
+            if (!pausedMidSecond) sec--
+        }
+    }
+
+    private suspend fun onCaptureEvent(event: CaptureEvent) {
+        when (event) {
+            is CaptureEvent.ShotProgress -> state.update {
+                it.copy(
+                    shotProgressText = if (event.total > 1) {
+                        UiText.Res(R.string.capture_shot_progress, event.index, event.total)
+                    } else {
+                        UiText.Res(R.string.capture_in_progress)
+                    },
+                    collageShotIndex = if (event.total > 1) event.index else 0,
+                    collageShotTotal = if (event.total > 1) event.total else 0,
+                    canRetakeLastShot = false,
+                    immersive = it.immersive?.copy(focusShot = event.index - 1)
+                )
+            }
+            is CaptureEvent.InterShotCountdown -> {
+                state.update { it.copy(countdown = event.seconds, canRetakeLastShot = event.seconds != null) }
+                if (event.seconds != null && !isPaused) beep(isAccent = event.seconds == 1)
+            }
+            is CaptureEvent.ShotRetaken -> {
+                focusJob?.cancel()
+                shotsTaken = event.index - 1
+                state.update { it.copy(immersive = it.immersive?.let(::stepBackImmersive)) }
+                state.update {
+                    it.copy(
+                        miniPreviewBitmap = null,
+                        miniPreviewFile = null,
+                        miniPreviewInteractive = false,
+                        miniPreviewRemainingSec = 0,
+                        canRetakeLastShot = false
+                    )
+                }
+            }
+            is CaptureEvent.AfState -> {
+                val st = when (event.locked) {
+                    null -> AfStatus.FOCUSING
+                    true -> AfStatus.SUCCESS
+                    false -> AfStatus.FAILED
+                }
+                state.update { it.copy(afStatus = st, afIndicator = it.afIndicator?.copy(status = st)) }
+                if (event.locked != null) {
+                    scope.launch {
+                        delay(600)
+                        state.update { it.copy(afStatus = null, afIndicator = it.afIndicator?.copy(status = AfStatus.IDLE)) }
+                    }
+                }
+            }
+            CaptureEvent.ShutterFired -> {
+                if (screen().settings.soundEnabled) sound.playShutterBeep()
+                flash()
+                freezeImmersiveShot()
+            }
+            is CaptureEvent.CollageProgress -> onCollageProgress(event.base, event.filled)
+            is CaptureEvent.IntermediateShot -> state.update {
+                it.copy(
+                    miniPreviewBitmap = event.bitmap,
+                    miniPreviewFile = null,
+                    miniPreviewInteractive = false,
+                    miniPreviewRemainingSec = 0
+                )
+            }
+            is CaptureEvent.Recording -> {
+                if (event.progress == 0f && screen().settings.soundEnabled) sound.playShutterBeep()
+                state.update {
+                    it.copy(
+                        boomerangRecording = event.progress,
+                        boomerangProcessing = event.progress == null
+                    )
+                }
+            }
+            is CaptureEvent.Completed -> {
+                state.update {
+                    it.copy(
+                        shotProgressText = null,
+                        collageShotIndex = 0,
+                        collageShotTotal = 0,
+                        canRetakeLastShot = false,
+                        boomerangRecording = null,
+                        boomerangProcessing = false
+                    )
+                }
+                event.result.fold(
+                    onSuccess = { file ->
+                        val immersive = state.value.immersive != null
+                        val maxDim = if (immersive) IMMERSIVE_RESULT_MAX_PX else 960
+                        val bmp = withContext(dispatchers.default) { OverlayRenderer.decodeSampledBitmap(file, maxDim) }
+                        if (bmp != null) {
+                            state.update { it.copy(immersive = it.immersive?.copy(result = bmp, focusShot = it.immersive.shotTotal)) }
+                            showReview(bmp, file)
+                        } else {
+                            state.update { it.copy(immersive = null) }
+                            onBanner(UiText.Res(R.string.banner_photo_decode_failed), true)
+                        }
+                    },
+                    onFailure = { err ->
+                        Log.w(TAG, "capture_failed", err)
+                        state.update { it.copy(immersive = null) }
+                        onBanner(captureErrorMessage(err), true)
+                    }
+                )
+            }
+        }
+    }
+
+    private fun flash() {
+        scope.launch {
+            state.update { it.copy(showFlash = true) }
+            delay(250)
+            state.update { it.copy(showFlash = false) }
+        }
+    }
+
+    private fun showReview(bitmap: Bitmap, file: File) {
+        reviewJob?.cancel()
+        val reviewSec = screen().settings.reviewSec.coerceIn(2, 30)
+        reviewJob = scope.launch {
+            for (sec in reviewSec downTo 1) {
+                state.update {
+                    it.copy(
+                        miniPreviewBitmap = bitmap,
+                        miniPreviewFile = file,
+                        miniPreviewInteractive = true,
+                        miniPreviewRemainingSec = sec
+                    )
+                }
+                delay(1000)
+            }
+            dismissReview()
+        }
+    }
+
+    fun openReviewInGallery() {
+        val current = state.value
+        if (!current.miniPreviewInteractive) return
+        val file = current.miniPreviewFile ?: return
+        reviewJob?.cancel()
+        resetImmersive()
+        state.update {
+            it.copy(miniPreviewBitmap = null, miniPreviewFile = null, miniPreviewInteractive = false, miniPreviewRemainingSec = 0, immersive = null)
+        }
+        onOpenInGallery(file)
+    }
+
+    fun dismissReview() {
+        reviewJob?.cancel()
+        val lastBmp = state.value.miniPreviewBitmap
+        val fromFullscreen = state.value.immersive != null
+        resetImmersive()
+        state.update {
+            it.copy(
+                miniPreviewBitmap = null,
+                miniPreviewFile = null,
+                miniPreviewInteractive = false,
+                miniPreviewRemainingSec = 0,
+                flyingPhotoBitmap = lastBmp,
+                flyingFromFullscreen = fromFullscreen,
+                immersive = null
+            )
+        }
+        if (lastBmp != null) {
+            scope.launch {
+                delay(650)
+                state.update { it.copy(flyingPhotoBitmap = null) }
+            }
+        }
+    }
+
+    fun togglePause() {
+        camera.setCapturePaused(!isPaused)
+    }
+
+    fun retakeLastShot() {
+        if (!state.value.canRetakeLastShot) return
+        camera.requestRetakeLastShot()
+        camera.setCapturePaused(false)
+    }
+
+    fun cancel() {
+        sessionJob?.cancel()
+        sessionJob = null
+        camera.setCapturePaused(false)
+        resetImmersive()
+        state.update {
+            it.copy(
+                immersive = null,
+                isCaptureActive = false,
+                countdown = null,
+                shotProgressText = null,
+                boomerangRecording = null,
+                boomerangProcessing = false,
+                collageShotIndex = 0,
+                collageShotTotal = 0,
+                miniPreviewBitmap = null,
+                miniPreviewFile = null,
+                miniPreviewInteractive = false,
+                miniPreviewRemainingSec = 0,
+                canRetakeLastShot = false
+            )
+        }
+    }
+
+    private fun resetImmersive() {
+        baseJob?.cancel()
+        focusJob?.cancel()
+        immersiveBases.clear()
+        shotsTaken = 0
+    }
+
+    /**
+     * Shutter: the live frame freezes into the current slot at once (the real photo needs the
+     * download and a render), then the view travels on to the next slot or reveals the collage.
+     */
+    private fun freezeImmersiveShot() {
+        val im = state.value.immersive ?: return
+        if (im.isRevealed) return
+        val shot = im.focusShot
+        shotsTaken = shot + 1
+        // providers reuse their live-view bitmaps: keep a copy (off the main thread, multi-MB)
+        val frame = camera.liveViewBitmap.value?.takeIf { !it.isRecycled }
+        if (frame != null) {
+            scope.launch {
+                val still = withContext(dispatchers.default) {
+                    runCatching { frame.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                } ?: return@launch
+                state.update { s ->
+                    // dropped if the shot was retaken meanwhile
+                    s.copy(immersive = s.immersive?.let { if (shotsTaken > shot) it.copy(frozen = it.frozen.toPersistentMap().putting(shot, still)) else it })
+                }
+            }
+        }
+        focusJob?.cancel()
+        focusJob = scope.launch {
+            delay(IMMERSIVE_FREEZE_HOLD_MS)
+            state.update { s -> s.copy(immersive = s.immersive?.let { if (it.focusShot == shot) it.copy(focusShot = shot + 1) else it }) }
+        }
+    }
+
+    private fun onCollageProgress(base: CollagePreviewResult, filled: Int) {
+        // a base still showing a retaken shot (filled > shotsTaken) is stale
+        if (filled > shotsTaken) return
+        immersiveBases[filled] = base
+        immersiveBases.keys.removeAll { it < filled - 1 }
+        state.update { s ->
+            s.copy(immersive = s.immersive?.let { im -> if (filled >= im.filled) im.copy(base = base, filled = filled) else im })
+        }
+    }
+
+    /** Retake of the last shot: back to its slot with the base from before it. */
+    private fun stepBackImmersive(im: ImmersiveCaptureState): ImmersiveCaptureState {
+        val back = shotsTaken
+        val previous = immersiveBases[back]
+        val (base, filled) = if (im.filled > back && previous != null) previous to back else im.base to minOf(im.filled, back)
+        return im.copy(focusShot = back, frozen = im.frozen.toPersistentMap().removing(back), base = base, filled = filled)
+    }
+
+    /** Tap-to-focus; coordinates are normalized to the camera image (0..1), already un-mirrored. */
+    fun triggerFocus(xNorm: Float?, yNorm: Float?) {
+        val current = screen()
+        if (current.cameraState !is CameraState.Ready || !current.cameraTraits.hasLiveView || state.value.isCaptureActive ||
+            state.value.countdown != null || current.showGallery || current.showSettings
+        ) return
+        val isTap = xNorm != null && yNorm != null
+        val x = xNorm?.coerceIn(0f, 1f) ?: 0.5f
+        val y = yNorm?.coerceIn(0f, 1f) ?: 0.5f
+
+        afJob?.cancel()
+        afJob = scope.launch {
+            state.update {
+                it.copy(afStatus = AfStatus.FOCUSING, afIndicator = if (isTap) AfIndicatorState(x, y, AfStatus.FOCUSING) else null)
+            }
+            val st = when (camera.triggerFocus(x, y)) {
+                FocusResult.SUCCESS -> AfStatus.SUCCESS
+                FocusResult.FAILED -> AfStatus.FAILED
+                FocusResult.FIXED_FOCUS -> AfStatus.FIXED_FOCUS
+            }
+            state.update { it.copy(afStatus = st, afIndicator = if (isTap) AfIndicatorState(x, y, st) else null) }
+            delay(1000)
+            state.update { it.copy(afStatus = null, afIndicator = null) }
+        }
+    }
+
+    private fun beep(isAccent: Boolean) {
+        if (!screen().settings.soundEnabled) return
+        sound.playCountdownBeep(isAccent)
+    }
+
+    companion object {
+        private const val TAG = "CaptureSession"
+        /** Head room for one full-quality collage or boomerang plus temp files. */
+        internal const val MIN_FREE_STORAGE_BYTES = 200L * 1024 * 1024
+        /** Below this the settings show a storage warning. */
+        internal const val LOW_STORAGE_BYTES = 1024L * 1024 * 1024
+
+        /**
+         * Longest a running capture may go without any event (shot, countdown, result) before it
+         * is aborted, so a wedged provider/encoder can never leave the booth "busy" all night.
+         * Above the slowest legit gap: Sony shot timeout (30 s) + download/processing.
+         */
+        internal const val CAPTURE_IDLE_TIMEOUT_MS = 120_000L
+
+        /** Long side of immersive bases: sharp when one slot of a 3×3 recap fills the view. */
+        internal const val IMMERSIVE_BASE_MAX_PX = 2560
+        internal const val IMMERSIVE_RESULT_MAX_PX = 2048
+        /** The frozen shot stays framed this long before the view travels on. */
+        internal const val IMMERSIVE_FREEZE_HOLD_MS = 420L
+        internal const val CAPTURE_WATCHDOG_TICK_MS = 1_000L
+
+        internal fun realFramePool(frames: List<FrameOption>): List<String> =
+            frames.asSequence()
+                .map { it.id }
+                .filter { it != "none" && it != FrameStore.RANDOM_FRAME_ID }
+                .toList()
+
+        internal fun resolveActiveFrameId(selectedId: String, realFramePool: List<String>): String {
+            if (selectedId != FrameStore.RANDOM_FRAME_ID) return selectedId
+            return realFramePool.randomOrNull() ?: "none"
+        }
+
+        /** User-facing text for a failed capture: actionable cause instead of a generic error. */
+        internal fun captureErrorMessage(err: Throwable): UiText = when {
+            err is PtpTransportException -> UiText.Res(R.string.banner_capture_connection_lost)
+            err is LocalizedException -> UiText.Res(R.string.banner_capture_failed_reason, UiText.Res(err.textRes))
+            err.message.isNullOrBlank() -> UiText.Res(R.string.banner_capture_failed)
+            else -> UiText.Res(R.string.banner_capture_failed_reason, err.message.orEmpty())
+        }
+    }
+}
+
+/** Renders an immersive base for [shots] (empty = the template with holes only). */
+internal fun interface CollageBaseRenderer {
+    suspend fun render(
+        shots: List<ByteArray>,
+        mode: CaptureMode,
+        mirror: Boolean,
+        frameId: String,
+        frameText: String,
+        config: CollageConfig
+    ): CollagePreviewResult?
+}
+
+/** A capture made no progress for too long and was aborted. */
+internal class CaptureTimeoutException : LocalizedException(R.string.capture_error_timeout, "capture made no progress")
+
+/** Real-time ticker of capture watchdogs (one daemon thread for the process). */
+private val captureWatchdogTimer: ScheduledExecutorService by lazy {
+    Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "capture-watchdog").apply { isDaemon = true } }
+}
+
+/**
+ * Emits like [this] but fails with [CaptureTimeoutException] once no element arrived for
+ * [timeoutMs] of real time; time while [isPaused] does not count. The upstream is cancelled on
+ * timeout. Measured on the wall clock (not coroutine delays), so virtual-time tests that keep a
+ * capture open are unaffected.
+ */
+internal fun <T> Flow<T>.withInactivityTimeout(
+    timeoutMs: Long,
+    tickMs: Long,
+    nanoTime: () -> Long = System::nanoTime,
+    isPaused: () -> Boolean
+): Flow<T> = channelFlow {
+    val lastProgress = AtomicLong(nanoTime())
+    val expired = CompletableDeferred<Unit>()
+    val ticker = captureWatchdogTimer.scheduleWithFixedDelay({
+        val now = nanoTime()
+        if (isPaused()) {
+            lastProgress.set(now)
+        } else if (now - lastProgress.get() >= timeoutMs * 1_000_000) {
+            expired.completeExceptionally(CaptureTimeoutException())
+        }
+    }, tickMs, tickMs, TimeUnit.MILLISECONDS)
+    val guard = launch { expired.await() } // fails this flow (and cancels upstream) on timeout
+    try {
+        collect {
+            lastProgress.set(nanoTime())
+            send(it)
+        }
+    } finally {
+        ticker.cancel(false)
+        guard.cancel()
+    }
+}

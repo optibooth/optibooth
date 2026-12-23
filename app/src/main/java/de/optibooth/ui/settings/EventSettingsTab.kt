@@ -1,0 +1,324 @@
+package de.optibooth.ui.settings
+
+import de.optibooth.ui.SettingsTransform
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Slideshow
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import de.optibooth.R
+import de.optibooth.settings.OptiboothSettings
+import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.GlassBorder
+import de.optibooth.ui.SettingsSectionCard
+import de.optibooth.ui.SettingsSubLabel
+import de.optibooth.ui.SettingsSwitchRow
+import de.optibooth.ui.SurfaceElevated
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.SaveAs
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import de.optibooth.settings.EventProfile
+import de.optibooth.settings.EventProfileArchive
+import de.optibooth.settings.EventProfilesState
+import de.optibooth.settings.EventSettings
+import de.optibooth.ui.OptiboothAction
+import de.optibooth.ui.StatusRed
+import de.optibooth.ui.SurfaceCard
+import de.optibooth.ui.TextSecondary
+import de.optibooth.ui.components.ConfirmDeleteDialog
+
+/** Idle delays offered for the attract slideshow (seconds). */
+internal val ATTRACT_IDLE_CHOICES = listOf(15, 30, 60, 120, 300)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (SettingsTransform) -> Unit) {
+    SettingsSectionCard(
+        icon = Icons.Rounded.Slideshow,
+        title = stringResource(R.string.settings_attract_section),
+        summary = if (settings.attractModeEnabled) {
+            stringResource(R.string.settings_attract_summary, attractIdleLabel(settings.attractIdleSec))
+        } else {
+            stringResource(R.string.common_off)
+        }
+    ) {
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_attract),
+            subtitle = stringResource(R.string.settings_attract_hint),
+            checked = settings.attractModeEnabled,
+            onCheckedChange = { onUpdate { s -> s.copy(attractModeEnabled = it) } }
+        )
+        AnimatedVisibility(visible = settings.attractModeEnabled) {
+            Column {
+                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                    SettingsSubLabel(stringResource(R.string.settings_attract_idle))
+                    val selected = ATTRACT_IDLE_CHOICES.minBy { kotlin.math.abs(it - settings.attractIdleSec) }
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+                        ATTRACT_IDLE_CHOICES.forEachIndexed { idx, sec ->
+                            SegmentedButton(
+                                selected = sec == selected,
+                                onClick = { onUpdate { s -> s.copy(attractIdleSec = sec) } },
+                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = ATTRACT_IDLE_CHOICES.size),
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = AccentChampagne,
+                                    activeContentColor = Color.Black,
+                                    inactiveContainerColor = SurfaceElevated,
+                                    inactiveContentColor = Color.White
+                                ),
+                                icon = {}
+                            ) {
+                                Text(
+                                    attractIdleLabel(sec),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_attract_photos),
+                    subtitle = stringResource(
+                        if (settings.attractShowPhotos) R.string.settings_attract_photos_on else R.string.settings_attract_photos_off
+                    ),
+                    checked = settings.attractShowPhotos,
+                    onCheckedChange = { onUpdate { s -> s.copy(attractShowPhotos = it) } }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun attractIdleLabel(sec: Int): String =
+    if (sec < 60) stringResource(R.string.settings_attract_idle_sec, sec)
+    else stringResource(R.string.settings_attract_idle_min, sec / 60)
+
+/**
+ * Event profiles: pick the event (applies look, templates, texts, timing), save the current setup
+ * as a new profile, write changes back, export/import as a file (incl. own frames).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun EventProfilesSection(
+    settings: OptiboothSettings,
+    profiles: EventProfilesState,
+    textFieldColors: TextFieldColors,
+    onAction: (OptiboothAction) -> Unit
+) {
+    var nameDialog by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    val current = EventSettings.of(settings)
+    val active = profiles.active
+    val modified = active != null && active.settings != current
+
+    SettingsSectionCard(icon = Icons.Rounded.Celebration, title = stringResource(R.string.settings_profiles_section)) {
+        Text(
+            text = stringResource(R.string.settings_profiles_intro),
+            color = TextSecondary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+        )
+        Spacer(modifier = Modifier.padding(top = 6.dp))
+        profiles.all.forEachIndexed { idx, profile ->
+            ProfileRow(
+                profile = profile,
+                active = profile.id == profiles.activeId,
+                modified = profile.id == profiles.activeId && modified,
+                onApply = { onAction(OptiboothAction.ApplyProfile(profile.id)) },
+                onExport = { onAction(OptiboothAction.ExportProfile(profile.id)) },
+                onRename = { renameId = profile.id; nameDialog = profile.name },
+                onDelete = { pendingDelete = profile.id }
+            )
+            if (idx < profiles.all.lastIndex) HorizontalDivider(color = GlassBorder)
+        }
+        Spacer(modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (modified && !active.builtIn) {
+                Button(
+                    onClick = { onAction(OptiboothAction.UpdateActiveProfile) },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentChampagne, contentColor = Color.Black)
+                ) {
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_profiles_update, active.name))
+                }
+            }
+            OutlinedButton(onClick = { renameId = null; nameDialog = "" }) {
+                Icon(Icons.Rounded.SaveAs, contentDescription = null, tint = AccentChampagne, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_profiles_save_as), color = AccentChampagne)
+            }
+            OutlinedButton(onClick = { onAction(OptiboothAction.ImportProfile) }) {
+                Icon(Icons.Rounded.FileDownload, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_profiles_import), color = Color.White)
+            }
+        }
+    }
+
+    nameDialog?.let { initial ->
+        var text by rememberSaveable(initial) { mutableStateOf(initial) }
+        val editing = renameId
+        AlertDialog(
+            onDismissRequest = { nameDialog = null },
+            containerColor = SurfaceCard,
+            titleContentColor = Color.White,
+            title = { Text(stringResource(if (editing != null) R.string.settings_profiles_rename_title else R.string.settings_profiles_save_title)) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(EventProfileArchive.MAX_NAME) },
+                    label = { Text(stringResource(R.string.settings_profiles_name)) },
+                    singleLine = true,
+                    colors = textFieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = text.isNotBlank(),
+                    onClick = {
+                        if (editing != null) onAction(OptiboothAction.RenameProfile(editing, text))
+                        else onAction(OptiboothAction.SaveProfileAs(text))
+                        nameDialog = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentChampagne, contentColor = Color.Black)
+                ) { Text(stringResource(R.string.common_save)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { nameDialog = null }) { Text(stringResource(R.string.common_cancel), color = Color.White) }
+            }
+        )
+    }
+    pendingDelete?.let { id ->
+        val name = profiles.all.firstOrNull { it.id == id }?.name.orEmpty()
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.settings_profiles_delete_title, name),
+            onConfirm = {
+                pendingDelete = null
+                onAction(OptiboothAction.DeleteProfile(id))
+            },
+            onDismiss = { pendingDelete = null }
+        )
+    }
+}
+
+@Composable
+private fun ProfileRow(
+    profile: EventProfile,
+    active: Boolean,
+    modified: Boolean,
+    onApply: () -> Unit,
+    onExport: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.RadioButton, onClick = onApply)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            if (active) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (active) AccentChampagne else TextSecondary,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    profile.name,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (profile.builtIn) ProfileBadge(stringResource(R.string.settings_profiles_builtin), AccentChampagne)
+                if (modified) ProfileBadge(stringResource(R.string.settings_profiles_modified), Color(0xFFFBBF24))
+            }
+            Text(profileSummary(profile), color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onExport) {
+            Icon(Icons.Rounded.IosShare, contentDescription = stringResource(R.string.settings_profiles_export, profile.name), tint = AccentChampagne)
+        }
+        if (!profile.builtIn) {
+            IconButton(onClick = onRename) {
+                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.settings_profiles_rename, profile.name), tint = Color.White)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.common_delete), tint = StatusRed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileBadge(text: String, color: Color) {
+    Surface(shape = RoundedCornerShape(50), color = color.copy(alpha = 0.16f), modifier = Modifier.padding(start = 8.dp)) {
+        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    }
+}
+
+@Composable
+private fun profileSummary(p: EventProfile): String =
+    listOf(stringResource(p.settings.captureMode.labelRes), stringResource(p.settings.photoLook.labelRes), p.settings.frameText)
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")

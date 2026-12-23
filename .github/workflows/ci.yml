@@ -1,0 +1,89 @@
+name: CI
+
+# Budget (GitHub Free, private repo: 2,000 Linux minutes/month): one job of ~8–10 min per PR push
+# and per push to main; superseded runs are cancelled, docs-only changes are skipped.
+# release.yml adds ~8 min per push to main (signed APK).
+on:
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "fastlane/**", "store/**"]
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "fastlane/**", "store/**"]
+  workflow_dispatch:
+    inputs:
+      record:
+        description: Re-record screenshot baselines (download the `screenshots` artifact and commit it)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Unit tests, screenshots, lint, debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Only main writes the cache; PRs reuse it.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # Baselines live in app/src/test/screenshots. Missing baselines or `record` → record a set
+      # (artifact) instead of verifying; commit it to update the baselines.
+      - name: Unit + screenshot tests
+        env:
+          RECORD: ${{ inputs.record }}
+        run: |
+          if [[ "$RECORD" != "true" ]] && ls app/src/test/screenshots/*.png >/dev/null 2>&1; then
+            ./gradlew verifyRoborazziDebug --stacktrace
+          else
+            echo "::notice::Recording screenshot baselines instead of verifying."
+            ./gradlew recordRoborazziDebug --stacktrace
+          fi
+
+      - name: Lint
+        run: ./gradlew lintDebug
+
+      - name: Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: |
+            app/src/test/screenshots/
+            app/build/outputs/roborazzi/
+          if-no-files-found: ignore
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+          if-no-files-found: ignore
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: optibooth-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7

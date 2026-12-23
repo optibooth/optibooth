@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # Actions are pinned to commit SHAs (`# vX` comment); Dependabot bumps SHA and comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      gradle:
+        patterns: ["*"]
+    ignore:
+      # Hilt (2.61, latest) cannot read Kotlin 2.5 metadata: hiltJavaCompileDebug fails with
+      # "maximum supported version is 2.4.0". Patches of 2.4 still arrive. Remove this block once a
+      # Hilt release supports Kotlin 2.5 (watch the Hilt updates Dependabot opens).
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "org.jetbrains.kotlin:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]

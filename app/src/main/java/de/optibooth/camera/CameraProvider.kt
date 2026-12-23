@@ -1,0 +1,155 @@
+package de.optibooth.camera
+
+import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import de.optibooth.settings.LiveViewQuality
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+
+enum class FocusResult {
+    SUCCESS,
+    FAILED,
+    FIXED_FOCUS
+}
+
+sealed interface CameraState {
+    data object Disconnected : CameraState
+    data object Connecting : CameraState
+    data class Ready(val model: String, val traits: CameraTraits = CameraTraits()) : CameraState
+    data object Capturing : CameraState
+    data class Error(
+        val message: String,
+        val reason: CameraErrorReason = CameraErrorReason.GENERIC,
+        /** What the operator has to change on this camera (e.g. the vendor's USB menu path). */
+        @param:StringRes val hintRes: Int? = null
+    ) : CameraState
+}
+
+/** What the connected body can do, as far as the UI has to know. */
+data class CameraTraits(
+    /** False for bodies driven by standard PTP only: photos work, but there is no viewfinder. */
+    val hasLiveView: Boolean = true,
+    val support: CameraSupport = CameraSupport.TESTED
+)
+
+/** How well the app knows the connected body; decided by the driver lookup (model, vendor, generic). */
+enum class CameraSupport {
+    /** Checked on real hardware. */
+    TESTED,
+
+    /** The vendor's protocol is known, this model has not been checked. */
+    VENDOR,
+
+    /** Unknown vendor: standard PTP only. */
+    GENERIC
+}
+
+/** Machine-readable cause so the UI can offer the one action that resolves it. */
+enum class CameraErrorReason {
+    GENERIC,
+    CAMERA_PERMISSION,
+    USB_PERMISSION_DENIED,
+    USB_WRONG_MODE,
+    NOT_FOUND
+}
+
+/** What kind of camera a provider drives; the UI picks icons and wording from this, never from ids. */
+enum class CameraKind { USB_PTP, FRONT, BACK }
+
+data class CameraProviderInfo(
+    val id: String,
+    val displayName: String,
+    val requiresUsb: Boolean,
+    val requiresCameraPermission: Boolean,
+    val kind: CameraKind,
+    /**
+     * Preference when the booth picks a camera on its own (lower = preferred): provider order,
+     * startup fallback and picker lists sort by it instead of relying on DI set order.
+     */
+    val priority: Int
+) {
+    companion object {
+        const val PRIORITY_EXTERNAL = 0
+        const val PRIORITY_FRONT = 10
+        const val PRIORITY_BACK = 20
+    }
+}
+
+/**
+ * Abstraction layer for any camera source (USB-PTP, On-Board Camera2, future UVC/IP/etc.).
+ * Providers only supply Live-View frames, AF/Diagnostics, and raw single-shot JPEG bytes;
+ * multi-shot collages, overlays, mirroring, and storage are handled uniformly by CameraRepository.
+ */
+private val NO_EXPOSURE: StateFlow<ExposureState?> = kotlinx.coroutines.flow.MutableStateFlow(null)
+
+interface CameraProvider {
+    val info: CameraProviderInfo
+    val cameraState: StateFlow<CameraState>
+    val liveViewBitmap: StateFlow<Bitmap?>
+    val exposureSummary: StateFlow<String?>
+
+    fun start()
+    fun stop()
+    fun forceReconnect()
+
+    /**
+     * Self-healing reconnect requested by the repository's watchdog (stalled live view, stuck
+     * connecting). Unlike [forceReconnect] it is not a user action: it must not re-open a
+     * permission dialog the user declined.
+     */
+    fun recoverStalled() = forceReconnect()
+
+    /**
+     * Idempotent wake-up: if the provider is running but not currently [CameraState.Ready] /
+     * [CameraState.Capturing], trigger a fresh reconnect. Safe to call repeatedly from
+     * lifecycle callbacks (e.g. Activity.onStart, gallery close). Does nothing when the
+     * provider is already streaming healthy frames or has not been started yet.
+     */
+    fun wakeUpIfStale() {
+        when (cameraState.value) {
+            is CameraState.Ready, is CameraState.Capturing -> Unit
+            else -> forceReconnect()
+        }
+    }
+
+    /** Controllable exposure parameters; null while unknown or unsupported. */
+    val exposureControls: StateFlow<ExposureState?> get() = NO_EXPOSURE
+
+    /** Requests a new value for [param] (one of [ExposureControl.options]); applied asynchronously. */
+    fun setExposure(param: ExposureParam, value: Long) {}
+
+    fun setDownloadQuality(original: Boolean)
+    fun setLiveViewQuality(quality: LiveViewQuality)
+
+    /**
+     * Stops producing live-view frames while keeping the camera session open (power-saver
+     * blackout, fullscreen overlays). Capture/AF requests keep working.
+     */
+    fun setLiveViewPaused(paused: Boolean) {}
+    fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit)
+    fun requestDiagnostics(onResult: (String) -> Unit)
+    fun onUsbAttachedIntent() {}
+
+    /**
+     * True iff the underlying hardware is currently detectable (USB device enumerated,
+     * lens-facing camera exists). Independent of whether the provider is active/started.
+     */
+    fun isPhysicallyConnected(): Boolean = true
+
+    /**
+     * Captures one raw JPEG frame. Suspends until the shot is finished or cancellation
+     * aborts the underlying request. Throws on failure.
+     */
+    suspend fun captureRawShot(
+        useAf: Boolean,
+        onAfState: (Boolean?) -> Unit,
+        onShutterFired: () -> Unit
+    ): ByteArray
+
+    /**
+     * Keeps live view flowing during pauses between multi-shot collage captures.
+     */
+    suspend fun pauseBetweenShots(durationMs: Long) {
+        delay(durationMs)
+    }
+}

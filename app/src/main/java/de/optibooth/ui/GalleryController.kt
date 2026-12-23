@@ -1,0 +1,103 @@
+package de.optibooth.ui
+
+import de.optibooth.R
+import de.optibooth.camera.CameraController
+import de.optibooth.core.DispatcherProvider
+import de.optibooth.share.PhotoShareCoordinator
+import de.optibooth.storage.PhotoLibrary
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Gallery grid + photo detail: listing, selection with its share QR, deletion. All IO off Main. */
+internal class GalleryController(
+    private val library: PhotoLibrary,
+    private val camera: CameraController,
+    private val shareCoordinator: PhotoShareCoordinator,
+    private val scope: CoroutineScope,
+    private val dispatchers: DispatcherProvider,
+    private val state: SubState<GalleryUiState>,
+    private val httpShareEnabled: () -> Boolean,
+    private val onBanner: (text: UiText, isError: Boolean) -> Unit
+) {
+    private var selectJob: Job? = null
+
+    fun open() {
+        selectJob?.cancel()
+        state.update { it.copy(isOpen = true, selectedFile = null, selectedQr = null, selectedUrl = null) }
+        refreshFiles()
+    }
+
+    /** Opens the gallery directly on [file] (review preview tap, saved collage, import). */
+    fun openWith(file: File) {
+        state.update { it.copy(isOpen = true) }
+        scope.launch {
+            refreshFilesNow()
+            select(file)
+        }
+    }
+
+    fun close() {
+        selectJob?.cancel()
+        state.update { it.copy(isOpen = false, selectedFile = null, selectedQr = null, selectedUrl = null) }
+        // Heavy bitmap work during gallery browsing can starve the USB bulk-transfer loop and
+        // kick the Sony session into a reconnecting state. Nudge the stack back to Ready.
+        camera.wakeUpIfStale()
+    }
+
+    fun refreshFiles() {
+        scope.launch { refreshFilesNow() }
+    }
+
+    suspend fun refreshFilesNow(): List<File> {
+        val (files, versions) = withContext(dispatchers.io) {
+            val list = library.listPhotos()
+            list to list.associate { it.absolutePath to it.lastModified() }
+        }
+        state.update { it.copy(files = files.toImmutableList(), versions = versions) }
+        return files
+    }
+
+    fun select(file: File?) {
+        // Only the latest selection may win; an older QR build finishing late must not
+        // overwrite the photo the guest is currently looking at.
+        selectJob?.cancel()
+        state.update { it.copy(selectedFile = file, selectedQr = null, selectedUrl = null) }
+        if (file == null) return
+        selectJob = scope.launch {
+            val shareInfo = shareCoordinator.buildPhotoShareInfo(
+                fileName = file.name,
+                httpShareEnabled = httpShareEnabled()
+            )
+            state.update {
+                if (it.selectedFile?.absolutePath != file.absolutePath) it
+                else it.copy(selectedQr = shareInfo.qr, selectedUrl = shareInfo.url)
+            }
+        }
+    }
+
+    /** Deletes exactly [file] (the photo on screen), then selects its neighbour. */
+    fun delete(file: File) {
+        val oldIdx = state.value.files.indexOfFirst { it.absolutePath == file.absolutePath }
+        scope.launch {
+            val deleted = withContext(dispatchers.io) { library.deletePhoto(file) }
+            val updated = if (deleted) refreshFilesNow() else null
+            if (updated == null) {
+                onBanner(UiText.Res(R.string.banner_photo_delete_failed), true)
+                return@launch
+            }
+            val next = if (updated.isEmpty()) null else updated[oldIdx.coerceIn(0, updated.lastIndex)]
+            select(next)
+        }
+    }
+
+    fun deleteAll() {
+        selectJob?.cancel()
+        state.update { it.copy(files = persistentListOf(), versions = emptyMap(), selectedFile = null, selectedQr = null, selectedUrl = null) }
+        scope.launch { withContext(dispatchers.io) { library.deleteAllPhotos() } }
+    }
+}

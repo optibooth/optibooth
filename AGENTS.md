@@ -1,0 +1,34 @@
+# Optibooth
+
+Offline photo booth `de.optibooth`: Sony PTP/USB · CameraX · Ktor LAN share. Repo language EN (code, docs, commits, PRs).
+
+## Languages
+- App texts: `res/values` (EN, default) + `res/values-de`. Guest web pages: `assets/web/i18n/{en,de}.json`. Always add both; no texts in Kotlin/JS (`SourceLanguageTest`, `WebTextsTest`, lint).
+- Errors the operator reads: `LocalizedException` (EN message for logs, string resource for the UI).
+
+## Invariants
+- New invariant → test with an actionable failure message, not here.
+- Persisted = API: never rename/remove enum entries or `@Serializable` field names (pinned by tests).
+- Files (photos, MP4, derivatives) only via `storage/PhotoStorage`; writes via `AtomicFiles`.
+- `OptiboothViewModel` orchestrates; state lives in slice controllers (`ui/UiState.kt`). No I/O on Main (`DispatcherProvider`).
+- USB cameras: lookup model → vendor → generic PTP (`camera/driver/CameraDrivers`). New model = one `Model(...)` entry in `driver/<vendor>/<Vendor>Vendor.kt` (`tested = true` only after a real hardware run); new vendor = `CameraVendor` + `CameraDriver` in `driver/<vendor>/`, listed in `CameraDrivers.VENDORS`. No vendor code outside `driver/<vendor>/`.
+- Packages: `camera/ ptp/ usb/` hardware · `render/` image/frames/collage · `collage/` editor models · `storage/ io/` files · `share/` LAN server · `ui/` Compose+slices · `core/` base. Layering: `PackageDependencyTest`. Non-UI model in Compose → `app/compose-stability.conf`.
+- UX: native OS mechanisms, icons instead of bare text, no workaround prose in the UI.
+
+## Tests
+- Iterate: `./gradlew testDebugUnitTest --tests '<FQCN>'`; full suite + `lintDebug` once before a PR.
+- Failed CI runs mail the user: run `testDebugUnitTest lintDebug` locally before pushing or dispatching CI. On the proot host, `export LD_PRELOAD=$HOME/.local/lib/libprootnet.so` first ("usable wildcard IP" error otherwise).
+- Roborazzi runs in CI only (excluded on arm64 Linux). New baseline: `gh workflow run ci.yml --ref <branch> -f record=true`, commit the `screenshots` artifact.
+- Touch: `performTouchInput { down(); moveBy(); up() }`, not `click()` (adb taps without MOVE hide bugs).
+- On-device tests: start `MainActivity` in `@Before` (Honor PowerGenie freezes the app otherwise).
+
+## Git
+- `main` via PR only. Releases only via tag `vX.Y.Z`.
+
+## Booth tablet (only if `adb` is connected)
+- Deploy: `scripts/pad-deploy.sh [--no-build] [--usb] [--logs s]`; never `adb install`/`am start` by hand.
+- Automation only inside `scripts/pad-session.sh run LABEL -- cmd | begin LABEL … end`; never bare `adb-unlock`.
+- Camera changes: `scripts/pad-camera-check.py [--only NAME] [--replug]` (hardware regression run, camera attached, ~7 min).
+- UI tests: `scripts/pad-uitest.sh --class FQCN`; never `connectedDebugAndroidTest` (deletes photos).
+- USB replug → `adb-grant-usb de.optibooth`. Gradle via `perf-wrap -n <label>`.
+- Baseline profile: `scripts/pad-baseline.sh` (`generateBaselineProfile`/`BaselineProfileRule` hang on Honor).

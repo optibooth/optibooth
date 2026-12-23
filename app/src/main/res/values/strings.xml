@@ -1,0 +1,599 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Optibooth</string>
+
+    <!-- Common actions / labels shared across screens -->
+    <string name="common_retry">Try again</string>
+    <!-- System status -->
+    <string name="banner_storage_full">Storage almost full – please back up and delete photos</string>
+    <string name="banner_restarted_after_crash">The photo booth was restarted after an error</string>
+    <string name="settings_status_section">System status</string>
+    <string name="settings_status_storage">Free storage</string>
+    <string name="settings_status_storage_value">%1$s free · %2$s</string>
+    <string name="settings_status_storage_low">Running low – back up and delete photos</string>
+    <string name="settings_status_storage_full">Full – new captures are blocked</string>
+    <string name="settings_status_storage_ok">Plenty of space</string>
+    <string name="settings_status_crash">Last crash</string>
+    <string name="settings_status_no_crash">No crashes recorded</string>
+    <string name="settings_status_crash_share">Share report</string>
+    <string name="settings_status_crash_dismiss">Dismiss</string>
+    <string name="settings_status_watchdog">Self-healing is on: if the live view stalls for more than 12 s, the camera reconnects.</string>
+    <!-- About -->
+    <string name="settings_about_section">About</string>
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_privacy">Privacy</string>
+    <string name="settings_about_privacy_summary">Photos, clips and settings stay on this device. Guests download their pictures directly over the local network – no cloud, account, ads or tracking. Face detection for cropping runs on the device; Google ML Kit sends technical diagnostics (device model, error codes) when an internet connection is available.</string>
+    <string name="settings_about_privacy_open">Privacy policy</string>
+    <string name="settings_about_privacy_qr">QR code for the privacy policy</string>
+    <string name="settings_about_licenses">Open-source licenses</string>
+    <string name="licenses_count">%1$d libraries</string>
+    <!-- Share sheet target label (Share → …) -->
+    <string name="share_target_label">Add to photo booth</string>
+    <!-- Boomerang -->
+    <string name="capture_boomerang_recording">Boomerang running – move!</string>
+    <string name="capture_boomerang_processing">Creating boomerang …</string>
+    <string name="detail_boomerang_badge">Boomerang</string>
+    <string name="detail_delete_clip">Delete boomerang</string>
+    <string name="template_clip_label">Clip · 2 s</string>
+    <string name="template_no_live_view">No live view</string>
+    <!-- Exposure -->
+    <string name="settings_exposure_section">Exposure</string>
+    <string name="settings_exposure_unavailable">Connect a camera to control the exposure</string>
+    <string name="settings_exposure_locked">Set by the camera (mode dial / auto)</string>
+    <string name="exposure_mode">Mode</string>
+    <string name="exposure_aperture">Aperture</string>
+    <string name="exposure_shutter">Shutter speed</string>
+    <string name="exposure_iso">ISO</string>
+    <string name="exposure_ev">Exposure compensation</string>
+    <string name="exposure_wb">White balance</string>
+    <string name="exposure_flash">Flash</string>
+    <!-- Event profiles -->
+    <string name="settings_profiles_section">Event profiles</string>
+    <string name="settings_profiles_intro">A profile remembers template, frame, title, look, timer and attract mode. Device, PIN, Wi-Fi and sharing stay untouched.</string>
+    <string name="settings_profiles_builtin">Built-in</string>
+    <string name="settings_profiles_modified">Modified</string>
+    <string name="settings_profiles_update">Save to “%1$s”</string>
+    <string name="settings_profiles_save_as">Save as new profile</string>
+    <string name="settings_profiles_import">Import</string>
+    <string name="settings_profiles_export">Export %1$s</string>
+    <string name="settings_profiles_rename">Rename %1$s</string>
+    <string name="settings_profiles_rename_title">Rename profile</string>
+    <string name="settings_profiles_save_title">Current settings as profile</string>
+    <string name="settings_profiles_name">Name</string>
+    <string name="settings_profiles_delete_title">Delete profile “%1$s”?</string>
+    <string name="banner_profile_applied">Profile “%1$s” active</string>
+    <string name="banner_profile_saved">Profile “%1$s” saved</string>
+    <string name="banner_profile_updated">Profile “%1$s” updated</string>
+    <string name="banner_profile_exported">Profile “%1$s” exported</string>
+    <string name="banner_profile_export_failed">Export failed</string>
+    <string name="banner_profile_import_failed">Not a valid profile file</string>
+    <!-- Attract mode -->
+    <string name="attract_cta">Tap for your photo</string>
+    <string name="cd_attract_dismiss">Go to live view</string>
+    <string name="settings_tab_event">Event</string>
+    <string name="settings_attract_section">Attract mode</string>
+    <string name="settings_attract">Slideshow when idle</string>
+    <string name="settings_attract_hint">Attracts guests while nobody uses the photo booth; a tap starts the next photo. Power saving only kicks in afterwards.</string>
+    <string name="settings_attract_idle">Starts after</string>
+    <string name="settings_attract_summary">Starts after %1$s</string>
+    <string name="settings_attract_idle_sec">%1$d s</string>
+    <string name="settings_attract_idle_min">%1$d min</string>
+    <string name="settings_attract_photos">Show guest photos</string>
+    <string name="settings_attract_photos_on">The latest photos run as a slideshow</string>
+    <string name="settings_attract_photos_off">Only an animated hint over the live view</string>
+    <!-- Guest Wi-Fi -->
+    <string name="settings_wifi_section">Guest Wi-Fi</string>
+    <string name="settings_wifi_intro">A Wi-Fi QR code appears before the photo QR code: guests join with one scan and then download their photo.</string>
+    <string name="settings_wifi_mode_off">Off</string>
+    <string name="settings_wifi_mode_manual">Own Wi-Fi</string>
+    <string name="settings_wifi_mode_hotspot">App hotspot</string>
+    <string name="settings_wifi_ssid">Wi-Fi name (SSID)</string>
+    <string name="settings_wifi_password">Password</string>
+    <string name="settings_wifi_password_invalid">WPA needs 8 to 63 characters</string>
+    <string name="settings_wifi_security">Security</string>
+    <string name="settings_wifi_security_wpa">WPA2</string>
+    <string name="settings_wifi_security_wpa3">WPA3</string>
+    <string name="settings_wifi_security_open">Open</string>
+    <string name="cd_settings_wifi_show_password">Show password</string>
+    <string name="cd_settings_wifi_hide_password">Hide password</string>
+    <string name="settings_wifi_hotspot_off">Hotspot off</string>
+    <string name="settings_wifi_hotspot_starting">Starting hotspot …</string>
+    <string name="settings_wifi_hotspot_active">Hotspot on · no internet, name and password change on every start</string>
+    <string name="settings_wifi_hotspot_failed_permission">“Nearby devices” permission missing</string>
+    <string name="settings_wifi_hotspot_failed_mode">Hotspot unavailable while the system hotspot is running</string>
+    <string name="settings_wifi_hotspot_failed_channel">Hotspot unavailable: Wi-Fi off or no free channel</string>
+    <string name="settings_wifi_hotspot_failed">Could not start the hotspot</string>
+    <string name="settings_wifi_qr_title">Wi-Fi QR code for guests</string>
+    <string name="settings_wifi_qr_hint">Shown as step 1 before every photo QR code</string>
+    <string name="cd_wifi_qr">QR code to join the Wi-Fi %1$s</string>
+    <string name="detail_qr_step_wifi">Wi-Fi</string>
+    <string name="detail_qr_step_photo">Photo</string>
+    <string name="detail_qr_wifi_caption">Scan to join “%1$s”</string>
+    <!-- Photo wall -->
+    <string name="settings_wall">Photo wall</string>
+    <string name="settings_wall_on">Live slideshow of all photos in a browser, e.g. on a TV or laptop</string>
+    <string name="settings_wall_off">Off · slideshow for a TV or laptop</string>
+    <string name="settings_wall_open">Open on the screen</string>
+    <string name="settings_wall_renew">Create new link</string>
+    <string name="cd_settings_qr_wall">Photo wall QR code</string>
+    <string name="banner_wall_link_renewed">New photo wall link active – old screens go blank</string>
+    <string name="settings_tab_system">System</string>
+    <string name="common_off">Off</string>
+    <string name="settings_share_section_links">Remote &amp; more links</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_close">Close</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_reset">Reset</string>
+    <string name="common_back">Back</string>
+    <string name="common_discard">Discard</string>
+    <string name="common_share">Share</string>
+    <string name="common_done">Done</string>
+    <string name="common_settings">Settings</string>
+    <string name="common_reconnect">Reconnect</string>
+    <string name="common_supported_devices">Supported devices</string>
+    <string name="common_import_image">Import picture</string>
+    <string name="common_frame">Frame</string>
+    <string name="common_camera">Camera</string>
+    <string name="common_random">Random</string>
+    <string name="common_none">None</string>
+    <string name="common_mirror">Mirror</string>
+    <string name="common_shuffle">Shuffle</string>
+
+    <!-- Capture session -->
+    <string name="capture_in_progress">Capturing…</string>
+    <string name="capture_shot_progress">Photo %1$d / %2$d</string>
+
+    <!-- Banner messages (controllers / ViewModel) -->
+    <string name="banner_photo_decode_failed">Could not decode the photo</string>
+    <string name="banner_capture_connection_lost">Lost connection to the camera – please try again</string>
+    <string name="banner_capture_failed">Capture failed</string>
+    <string name="banner_capture_failed_reason">Capture failed: %1$s</string>
+    <string name="banner_photo_delete_failed">Could not delete the photo</string>
+    <string name="banner_frame_analyze_failed">Could not analyze the frame</string>
+    <string name="banner_frame_redetect_failed">Could not re-detect the frame</string>
+    <string name="banner_collage_saved">Collage saved</string>
+    <string name="banner_image_import_failed">Could not import the picture</string>
+    <string name="banner_image_imported">Picture saved to the gallery</string>
+    <string name="banner_admin_pin_removed">Admin PIN removed</string>
+    <string name="banner_admin_pin_saved">Admin PIN saved</string>
+    <string name="banner_frame_import_failed">Could not load the frame (PNG/SVG)</string>
+
+    <!-- Shared labels -->
+    <string name="common_collage_studio">Collage Studio</string>
+    <string name="common_connected_cameras">Connected cameras</string>
+    <string name="common_gallery_count">Gallery (%1$d)</string>
+    <string name="common_photo_look">Photo look</string>
+    <string name="common_provider_disconnected">%1$s • disconnected</string>
+    <string name="common_show_footer_text">Show title / event text</string>
+    <string name="common_smart_crop">Smart crop (face detection)</string>
+    <string name="common_template">Template</string>
+
+    <!-- MainActivity, shutter, AF, power saver -->
+    <string name="main_blocked_camera_title">Camera access disabled</string>
+    <string name="main_blocked_network_title">Wi-Fi sharing disabled</string>
+    <string name="main_blocked_camera_text">The app needs camera access to use the device camera. You can allow it again in the app settings.</string>
+    <string name="main_blocked_network_text">Guests download their photos via QR code over the local network. You can allow access again in the app settings.</string>
+    <string name="main_share_photo_chooser">Share photo</string>
+    <string name="main_share_failed">Sharing failed</string>
+    <string name="main_share_failed_long">Sharing failed.</string>
+    <string name="main_prompt_copied">Prompt copied</string>
+    <string name="powersave_tap_to_wake">Tap to wake</string>
+    <string name="cd_powersave_blackout">Power saving active – tap to wake</string>
+    <string name="shutter_pick_template">Choose template</string>
+    <string name="shutter_action_capture">Take photo</string>
+    <string name="shutter_group_single">Single photo</string>
+    <string name="shutter_group_christmas">Christmas templates</string>
+    <string name="shutter_group_mosaics">Photo mosaics</string>
+    <string name="shutter_group_collages">Collages &amp; strips</string>
+    <string name="shutter_group_recap">Recap · Magazine</string>
+    <string name="cd_shutter_template">Template: %1$s</string>
+    <string name="cd_shutter_capture">Take photo (%1$s)</string>
+    <string name="af_focusing">Focusing…</string>
+    <string name="af_success">In focus</string>
+    <string name="af_failed">No focus</string>
+    <string name="af_fixed_focus">Fixed focus</string>
+    <string name="camera_status_connecting">Connecting…</string>
+    <string name="camera_status_disconnected">Disconnected</string>
+    <string name="camera_untested">Untested model</string>
+    <string name="cd_camera_menu">Camera menu</string>
+
+    <!-- Main screen: status, look quick control, capture overlays -->
+    <string name="booth_brand_title" translatable="false">OPTIBOOTH</string>
+    <string name="booth_usb_wrong_mode_hint">Camera menu › Network › USB connection › PC Remote</string>
+    <string name="booth_usb_mode_hint">Set the USB mode of the camera to PTP or remote control</string>
+    <string name="booth_connecting_to">Connecting to %1$s…</string>
+    <string name="booth_disconnected_usb">Camera disconnected – waiting for USB-C connection…</string>
+    <string name="booth_provider_disconnected">%1$s disconnected</string>
+    <string name="booth_available_cameras">Available cameras</string>
+    <string name="booth_allow_usb_access">Allow USB access</string>
+    <string name="booth_grant_camera_permission">Grant camera permission</string>
+    <string name="booth_pin_prompt_title">Enter admin PIN</string>
+    <string name="booth_pin_unlock">Unlock</string>
+    <string name="capture_shot_of_total">Photo %1$d of %2$d</string>
+    <string name="capture_look_at_camera">Look at the camera</string>
+    <string name="capture_resume">Resume</string>
+    <string name="capture_pause">Pause</string>
+    <string name="capture_retake_last">Retake last picture</string>
+    <string name="capture_crop_guide_label">Crop %1$s · Photo %2$d/%3$d</string>
+    <string name="look_panel_title">Look · Frame</string>
+    <string name="preview_tap_countdown">Tap (%1$ds)</string>
+    <string name="cd_live_view">Live view</string>
+    <string name="cd_capture_preview">Preview</string>
+    <string name="cd_immersive_stage">Collage with the live view in the current photo</string>
+    <string name="cd_countdown_remaining">%1$d to go</string>
+    <string name="cd_countdown_resume">Resume countdown</string>
+    <string name="cd_countdown_pause">Pause countdown</string>
+    <string name="cd_countdown_cancel">Cancel countdown</string>
+    <string name="cd_af_focusing">Autofocus running</string>
+    <string name="cd_af_success">Focus found</string>
+    <string name="cd_af_failed">No focus – focus again</string>
+    <string name="cd_af_fixed">Fixed focus</string>
+    <string name="cd_af_idle">Autofocus</string>
+    <string name="cd_gallery">Gallery</string>
+    <string name="cd_look_quick_control">Look and frame</string>
+
+    <!-- Gallery, photo detail, frame adjust, dialogs -->
+    <string name="gallery_collage_short">Collage</string>
+    <string name="cd_gallery_open_collage_studio">Open Collage Studio</string>
+    <string name="gallery_import_short">Import</string>
+    <string name="gallery_empty_title">No photos yet</string>
+    <string name="gallery_empty_body">Take a photo or import a picture from the device.</string>
+    <string name="detail_date_pattern">MMM d, yyyy • HH:mm</string>
+    <string name="detail_page_counter">%1$d / %2$d</string>
+    <string name="detail_qr_code">QR code</string>
+    <string name="cd_detail_show_qr">Show QR code</string>
+    <string name="cd_detail_previous_photo">Previous picture</string>
+    <string name="cd_detail_next_photo">Next picture</string>
+    <string name="cd_detail_captured_photo">Captured photo</string>
+    <string name="detail_ai_effect">AI effect</string>
+    <string name="detail_collage">Collage</string>
+    <string name="detail_edit_in_collage">Edit in collage</string>
+    <string name="detail_delete_photo">Delete photo</string>
+    <string name="detail_qr_sheet_title">Share or download photo</string>
+    <string name="detail_delete_confirm_title">Delete this photo?</string>
+    <string name="detail_delete_confirm_body">The picture is permanently removed from the device.</string>
+    <string name="cd_detail_qr_download">Download QR code</string>
+    <string name="detail_qr_share_and_load">Share &amp; download</string>
+    <string name="frame_adjust_title">Adapt frame to all formats</string>
+    <string name="frame_adjust_redetect">Detect again</string>
+    <string name="cd_frame_adjust_preview">Preview %1$s</string>
+    <string name="frame_adjust_part_summary">%1$s · %2$s</string>
+    <string name="frame_adjust_behavior">Behavior</string>
+    <string name="frame_adjust_anchor">Anchor</string>
+    <string name="cd_frame_adjust_anchor">Anchor %1$s</string>
+    <string name="pin_wrong">Wrong PIN</string>
+    <string name="diagnostics_reading">Reading camera properties…</string>
+    <string name="crash_report_subject">Optibooth crash report</string>
+    <string name="diagnostics_share_subject">Optibooth camera diagnostics: %1$s</string>
+    <string name="pin_locked">Too many failed attempts – try again in %1$s</string>
+    <string name="pin_digits_hint">%1$d–%2$d digits</string>
+    <string name="dialog_open_app_settings">App settings</string>
+    <string name="dialog_later">Later</string>
+
+    <!-- Collage editor -->
+    <string name="cd_editor_close">Close editor</string>
+    <plurals name="editor_session_photo_count">
+        <item quantity="one">Session • %1$d/%2$d photo</item>
+        <item quantity="other">Session • %1$d/%2$d photos</item>
+    </plurals>
+    <plurals name="editor_photo_count_filled">
+        <item quantity="one">%1$d/%2$d photo placed</item>
+        <item quantity="other">%1$d/%2$d photos placed</item>
+    </plurals>
+    <string name="editor_auto_fill">Auto-fill</string>
+    <string name="cd_editor_auto_fill">Fill empty slots automatically</string>
+    <string name="cd_editor_shuffle">Shuffle pictures</string>
+    <string name="editor_undo">Undo</string>
+    <string name="cd_editor_undo">Undo</string>
+    <string name="editor_saving">Saving…</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_message">You have unsaved changes in Collage Studio.</string>
+    <string name="editor_keep_editing">Keep editing</string>
+    <string name="editor_save_title">Save collage</string>
+    <string name="editor_save_message">Update the original or save a new copy to the gallery?</string>
+    <string name="editor_save_overwrite">Update original</string>
+    <string name="editor_save_copy">Save as copy</string>
+    <string name="cd_editor_preview">Collage preview</string>
+    <string name="editor_empty_hint">Tap a slot to choose a photo</string>
+    <string name="editor_swap_hint">Tap another picture to swap</string>
+    <string name="editor_slot_photo">Picture</string>
+    <string name="editor_slot_swap">Swap</string>
+    <string name="cd_editor_remove_photo">Remove photo</string>
+    <string name="cd_editor_slot">Slot %1$d</string>
+    <string name="cd_editor_add_photo">Add picture</string>
+    <string name="cd_editor_mirrored">Mirrored</string>
+    <string name="editor_import_frame">Import PNG / SVG frame</string>
+    <string name="editor_export_quality">Export quality</string>
+    <string name="editor_file_format">File format</string>
+    <string name="editor_frame_overlay">Frame (overlay)</string>
+    <string name="editor_frames_on_collages">Frames on collage photos</string>
+    <string name="editor_frames_on_collages_desc">One frame per photo – adapts to every format (mosaics stay frameless)</string>
+    <string name="editor_show_footer_desc">The template sets the text in its own style</string>
+    <string name="editor_frame_text">Title / event text</string>
+    <string name="editor_frame_target_slot">Picture %1$d</string>
+    <string name="editor_frame_target_all">All pictures</string>
+    <string name="editor_look_filter">Color look &amp; filter</string>
+    <string name="editor_smart_crop_desc">Centers faces in the slot automatically</string>
+    <string name="editor_picker_title">Choose picture for slot %1$d</string>
+    <string name="editor_picker_import">Import</string>
+    <string name="editor_picker_sources">Originals (%1$d)</string>
+    <string name="editor_picker_empty">No photos yet.</string>
+
+    <!-- Settings -->
+    <string name="settings_tab_capture">Capture</string>
+    <string name="settings_tab_share">Sharing</string>
+    <string name="settings_footer_qr_active">QR download active · %1$s</string>
+    <plurals name="settings_photo_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <string name="cd_settings_decrease">Decrease %1$s</string>
+    <string name="cd_settings_increase">Increase %1$s</string>
+    <string name="cd_settings_template">Template %1$s, %2$s</string>
+    <string name="settings_mosaic_grid">Grid</string>
+    <string name="cd_settings_mosaic_grid_option">Grid %1$d</string>
+    <string name="settings_mosaic_grid_hint_1">Coarse: one photo fills the whole shape · 1 photo</string>
+    <string name="settings_mosaic_grid_hint_2">Four large tiles, each with its own photo · 4 photos</string>
+    <string name="settings_mosaic_grid_hint_n">%1$d columns – higher is finer · 4 photos, never the same side by side</string>
+    <string name="settings_camera_none_connected">No camera connected</string>
+    <string name="settings_camera_live_quality">Live view quality</string>
+    <string name="settings_camera_photo_quality">Photo &amp; collage quality</string>
+    <string name="settings_camera_file_format">File format &amp; size optimization</string>
+    <string name="settings_camera_section_live">Live view &amp; diagnostics</string>
+    <string name="settings_camera_reconnect">Reconnect camera</string>
+    <string name="settings_camera_diagnostics_open">Camera diagnostics (PTP)</string>
+    <string name="settings_camera_diagnostics_close">Close diagnostics</string>
+    <string name="settings_camera_diagnostics_live">Camera diagnostics (live)</string>
+    <string name="cd_diagnostics_share">Share diagnostics</string>
+    <string name="settings_capture_section_timing">Timing</string>
+    <string name="settings_capture_countdown">Countdown before capture</string>
+    <string name="settings_capture_review">Preview time after capture</string>
+    <string name="settings_capture_inter_shot">Pause between collage photos</string>
+    <string name="settings_capture_section_trigger">Shutter &amp; feedback</string>
+    <string name="settings_capture_immersive">Immersive collage (experimental)</string>
+    <string name="settings_capture_immersive_hint">Live view right inside the collage frame, camera move to the next photo</string>
+    <string name="settings_capture_af">Autofocus before shutter</string>
+    <string name="settings_capture_af_hint">Off = instant release (tripod / MF)</string>
+    <string name="settings_capture_sound">Countdown &amp; shutter sound</string>
+    <string name="settings_capture_sound_hint">Audible signal while counting down and on release</string>
+    <string name="settings_capture_section_power">Power saving (OLED blackout)</string>
+    <string name="settings_capture_blackout">Automatic blackout</string>
+    <string name="settings_capture_blackout_hint">Turns the display black after inactivity – tap to wake it</string>
+    <string name="settings_capture_idle">Inactivity until blackout</string>
+    <string name="settings_capture_idle_seconds">%1$d s</string>
+    <string name="settings_capture_idle_minutes">%1$d min</string>
+    <string name="settings_capture_dim">Also dim the brightness</string>
+    <string name="settings_capture_dim_hint">Lowers the display brightness further during blackout</string>
+    <string name="settings_capture_min_brightness">Minimum brightness during blackout</string>
+    <string name="settings_system_section_access">Access</string>
+    <string name="settings_capture_kiosk">Kiosk mode</string>
+    <string name="settings_capture_kiosk_hint">The app stays in the foreground, the back button has no effect</string>
+    <string name="settings_capture_remote">Remote shutter &amp; keys</string>
+    <string name="settings_capture_remote_hint">Bluetooth shutter, volume or camera key take a photo</string>
+    <string name="settings_capture_admin_pin">Admin PIN</string>
+    <string name="settings_capture_pin_protected">Settings are protected</string>
+    <string name="settings_capture_pin_open">Settings are open to everyone</string>
+    <string name="cd_settings_pin_remove">Remove PIN</string>
+    <string name="settings_capture_pin_change">Change</string>
+    <string name="settings_capture_pin_set">Set</string>
+    <string name="settings_capture_pin_new">New admin PIN</string>
+    <string name="settings_frames_delete_title">Delete frame?</string>
+    <string name="settings_frames_section_overlay">Photo frame (overlay)</string>
+    <string name="settings_frames_import">Import PNG / SVG</string>
+    <string name="settings_frames_adjust">Adapt to formats</string>
+    <string name="cd_settings_frame_remove">Remove frame</string>
+    <string name="settings_frames_remove">Remove</string>
+    <string name="settings_frames_text_label">Title / event text (empty = no text)</string>
+    <string name="settings_frames_on_collages">Frames on collages</string>
+    <string name="settings_frames_on_collages_hint">Every collage photo gets the frame (except mosaics)</string>
+    <string name="settings_frames_mix_label">Collage frame mix (random per picture, optional)</string>
+    <plurals name="settings_frames_mix_count">
+        <item quantity="one">%d frame in the random mix</item>
+        <item quantity="other">%d frames in the random mix</item>
+    </plurals>
+    <string name="settings_frames_section_collage">Collage text &amp; cropping</string>
+    <string name="settings_frames_show_text_hint">Every template sets the text in its own style (font, position, color)</string>
+    <string name="settings_frames_smart_crop_hint">Centers collage crops on faces automatically</string>
+    <string name="settings_share_section_wifi">Wi-Fi &amp; QR download</string>
+    <string name="settings_share_qr_download">QR download over Wi-Fi</string>
+    <string name="settings_share_active_in_network">Active on the network: %1$s</string>
+    <string name="settings_share_no_wifi">No Wi-Fi/hotspot active</string>
+    <string name="settings_share_guest_gallery">Guests may view all photos</string>
+    <string name="settings_share_guest_gallery_on">The download page shows “View all photos”</string>
+    <string name="settings_share_guest_gallery_off">Off = guests only see their own photo</string>
+    <string name="settings_remote_trigger">Remote shutter via smartphone</string>
+    <string name="settings_remote_trigger_off">Off = photos can only be taken at the photo booth</string>
+    <string name="settings_remote_trigger_qr_only">Only whoever scans the QR code below</string>
+    <string name="settings_remote_trigger_everyone">Linked on every download page + QR code below</string>
+    <string name="settings_remote_trigger_everyone_no_share">QR download is off – access only via the QR code below</string>
+    <string name="settings_remote_trigger_option_off">Off</string>
+    <string name="settings_remote_trigger_option_qr">Via QR</string>
+    <string name="settings_remote_trigger_option_everyone">Everyone</string>
+    <string name="settings_remote_trigger_open_phone">Open the remote shutter on a smartphone</string>
+    <string name="settings_remote_trigger_renew">Create new link (the old QR code stops working)</string>
+    <string name="cd_settings_qr_remote_trigger">Remote shutter QR code</string>
+    <string name="banner_remote_link_renewed">New remote shutter link – old QR code blocked</string>
+    <string name="settings_share_frame_upload_browser">Upload frames via browser</string>
+    <string name="settings_share_frame_upload_off">Off = upload page disabled</string>
+    <string name="cd_settings_qr_frame_upload">Frame upload QR code</string>
+    <string name="settings_share_frame_upload_phone">Upload frames from a smartphone</string>
+    <string name="settings_share_enable_wifi_hint">Please turn on Wi-Fi or the hotspot.</string>
+    <string name="settings_share_gallery_browser">Operator gallery in the browser</string>
+    <string name="settings_share_gallery_operator_only">Operators only – access via the QR code below</string>
+    <string name="settings_share_gallery_off">Off = no operator gallery</string>
+    <string name="settings_share_gallery_open_phone">Open the gallery on a smartphone</string>
+    <string name="cd_settings_qr_gallery">Photo gallery QR code</string>
+    <string name="settings_share_section_presets">AI presets</string>
+    <string name="settings_share_preset_editing">%1$s (editing)</string>
+    <string name="settings_share_preset_form_close">Close form</string>
+    <string name="settings_share_preset_new_button">+ New preset</string>
+    <string name="settings_share_preset_defaults">Default presets</string>
+    <string name="settings_share_preset_add">Add</string>
+    <string name="settings_share_section_storage">Gallery storage</string>
+    <string name="settings_share_system_gallery">Copy to system gallery</string>
+    <string name="settings_share_system_gallery_hint">Also save photos to Pictures › Optibooth</string>
+    <string name="settings_share_storage_summary">%1$s · %2$s</string>
+    <string name="settings_share_storage_gb">%1$s GB used</string>
+    <string name="settings_share_storage_mb">%1$s MB used</string>
+    <string name="settings_share_delete_all">Delete all</string>
+    <string name="settings_share_reset_presets_title">Restore default presets?</string>
+    <string name="settings_share_reset_presets_text">All your own AI presets are replaced by the defaults.</string>
+    <plurals name="settings_share_delete_all_title">
+        <item quantity="one">Delete %d photo?</item>
+        <item quantity="other">Delete all %d photos?</item>
+    </plurals>
+    <string name="settings_share_delete_all_text">All saved photos and collages are permanently removed from the device.</string>
+
+    <!-- AI presets, supported devices -->
+    <string name="preset_sheet_title">AI effect (Gemini)</string>
+    <string name="preset_delete_confirm_title">Delete preset “%1$s”?</string>
+    <string name="preset_edit">Edit</string>
+    <string name="preset_new">New preset</string>
+    <string name="preset_form_title_new">Create new preset</string>
+    <string name="preset_form_title_edit">Edit preset</string>
+    <string name="preset_name_label">Preset name</string>
+    <string name="preset_prompt_label">Prompt</string>
+    <string name="preset_save">Save preset</string>
+    <string name="preset_active_prompt_label">Active prompt</string>
+    <string name="preset_unsaved_prompt">Unsaved change to the prompt</string>
+    <string name="preset_save_into">Save to \'%1$s\'</string>
+    <string name="preset_launch_gemini">Open in Gemini</string>
+    <string name="preset_choose_app">Choose app</string>
+    <string name="preset_delete">Delete preset</string>
+    <string name="preset_share_image_only">Share picture only</string>
+    <string name="preset_unsaved_title">Unsaved changes</string>
+    <string name="preset_unsaved_message">You edited a preset but have not saved it yet.</string>
+    <string name="devices_status_connected">Connected</string>
+    <string name="devices_status_disconnected">Not connected</string>
+    <string name="devices_help_usb">Connect via USB-C, turn the camera on, USB mode “PC Remote”</string>
+    <string name="devices_help_camera_permission">Camera permission required</string>
+    <string name="devices_help_not_detected">Hardware not detected.</string>
+    <!-- Debug automation indicator (scripts/pad-*.sh). %1$s = session label, e.g. "UI tests". -->
+    <string name="automation_banner">Automated test running · %1$s · please do not touch</string>
+
+    <!-- Template names (CaptureMode) -->
+    <string name="mode_single">Single photo</string>
+    <string name="mode_filmstrip_3">Film strip · Merry Christmas</string>
+    <string name="mode_grid_4_gold">2×2 borderless · Gold title</string>
+    <string name="mode_hero_polaroids_4">Large picture + 3 polaroids</string>
+    <string name="mode_polaroid_fan_3">3 polaroids · Winter forest</string>
+    <string name="mode_shape_heart">Heart mosaic</string>
+    <string name="mode_shape_tree">Christmas tree mosaic</string>
+    <string name="mode_shape_bauble">Bauble mosaic</string>
+    <string name="mode_shape_star">Star mosaic</string>
+    <string name="mode_collage_4">Grid of 4 · Fir green &amp; gold</string>
+    <string name="mode_polaroid_4">Polaroid mix · Festive red</string>
+    <string name="mode_strip_3">Photo strip · Ice blue</string>
+    <string name="mode_collage_2">Duo · Fir green</string>
+    <string name="mode_story_3">Story 9:16 · Winter night</string>
+    <string name="mode_collage_3">Trio · Classic white</string>
+    <string name="mode_strip_double">Double strip · Classic</string>
+    <string name="mode_collage_5">Mosaic of 5 · Champagne</string>
+    <string name="mode_recap_hero_4">Recap · Magazine hero</string>
+    <string name="mode_recap_year_6">Recap · Looking back</string>
+    <string name="mode_recap_grid_9">Recap · Year in review</string>
+    <string name="mode_boomerang">Boomerang · Endless loop</string>
+
+    <!-- Looks, formats and quality levels -->
+    <string name="look_none">Original</string>
+    <string name="look_warm_gold">Warm &amp; gold</string>
+    <string name="look_vintage_film">Vintage film</string>
+    <string name="look_bw_high_contrast">B/W contrast</string>
+    <string name="look_soft_glow">Soft glow</string>
+    <string name="format_jpeg">JPEG (universal)</string>
+    <string name="format_webp">WebP (compact)</string>
+    <string name="max_size_unlimited">Unlimited · Print (recommended)</string>
+    <string name="max_size_4mb">Max 4 MB</string>
+    <string name="max_size_2mb">Max 2 MB</string>
+    <string name="max_size_1mb">Max 1 MB (quick share)</string>
+    <string name="max_size_500kb">Max 500 KB (compact)</string>
+    <string name="quality_low">Low (fast)</string>
+    <string name="quality_medium">Medium</string>
+    <string name="quality_full">Full (max)</string>
+
+    <!-- Adaptive frame parts -->
+    <string name="anchor_top_left">Top left</string>
+    <string name="anchor_top">Top</string>
+    <string name="anchor_top_right">Top right</string>
+    <string name="anchor_left">Left</string>
+    <string name="anchor_center">Center</string>
+    <string name="anchor_right">Right</string>
+    <string name="anchor_bottom_left">Bottom left</string>
+    <string name="anchor_bottom">Bottom</string>
+    <string name="anchor_bottom_right">Bottom right</string>
+    <string name="fit_fixed">Fixed</string>
+    <string name="fit_stretch">Stretch ±15 %</string>
+    <string name="fit_repeat">Repeat</string>
+    <string name="fit_distribute">Distribute</string>
+    <string name="fit_ends_tile">Fixed ends, tiled middle</string>
+    <string name="frame_part_motif">Motif · %1$s</string>
+    <string name="frame_part_row">Row of %2$d · %1$s</string>
+    <string name="frame_part_band">Band · %1$s</string>
+    <string name="frame_none">No frame</string>
+    <string name="frame_custom_unnamed">Custom #%1$d</string>
+
+    <!-- Symbolic exposure values -->
+    <string name="exposure_mode_scene">Scene</string>
+    <string name="wb_daylight">Daylight</string>
+    <string name="wb_shade">Shade</string>
+    <string name="wb_cloudy">Cloudy</string>
+    <string name="wb_incandescent">Incandescent</string>
+    <string name="wb_fluorescent">Fluorescent</string>
+    <string name="wb_flash">Flash</string>
+    <string name="wb_color_temperature">Color temp.</string>
+    <string name="wb_custom">Custom</string>
+    <string name="wb_underwater">Underwater</string>
+    <string name="flash_off">Off</string>
+    <string name="flash_fill">Fill flash</string>
+    <string name="flash_red_eye">Red-eye</string>
+    <string name="flash_slow_sync">Slow sync</string>
+    <string name="flash_rear_sync">Rear curtain</string>
+    <string name="flash_wireless">Wireless</string>
+
+    <!-- Camera names and errors -->
+    <string name="camera_usb">USB camera</string>
+    <string name="camera_front">Device camera (front)</string>
+    <string name="camera_back">Device camera (back)</string>
+    <string name="camera_error_usb_denied">USB access to the camera was denied</string>
+    <string name="camera_error_wrong_mode">Camera is not in remote control mode</string>
+    <string name="camera_error_not_found">Camera not found</string>
+    <string name="camera_error_start_failed">Could not start the device camera</string>
+
+    <!-- Causes shown in banner_capture_failed_reason -->
+    <string name="capture_error_not_ready">camera not ready</string>
+    <string name="capture_error_busy">another capture is still running</string>
+    <string name="capture_error_timeout">timed out</string>
+    <string name="capture_error_disconnected">camera disconnected</string>
+    <string name="capture_error_not_fired">the camera did not release the shutter</string>
+    <string name="capture_error_download">photo download failed</string>
+    <string name="capture_error_no_jpeg">no JPEG received – set the camera quality to JPEG or RAW+JPEG</string>
+    <string name="capture_error_boomerang_frames">too few live pictures for a boomerang</string>
+    <string name="capture_error_boomerang_encode">the boomerang video took too long to create</string>
+
+    <!-- Collage editor messages -->
+    <string name="editor_error_gallery_empty">No pictures in the gallery</string>
+    <string name="editor_error_no_picture">Add at least one picture to the collage</string>
+    <string name="editor_error_save">Could not save the collage</string>
+    <string name="editor_tab_layout">Layout</string>
+    <string name="editor_tab_frame">Frame</string>
+    <string name="editor_tab_look">Look &amp; FX</string>
+    <string name="settings_status_crash_time_pattern">MMM d, HH:mm</string>
+
+    <!-- Printed on the recap template -->
+    <string name="recap_kicker">— CHRISTMAS RECAP —</string>
+    <string name="recap_title">The best moments</string>
+
+    <!-- Default AI presets (copied into the user's presets on first start) -->
+    <string name="ai_preset_christmas_name">Christmas magic</string>
+    <string name="ai_preset_christmas_prompt">Turn this photo into a festive Christmas scene with warm fairy lights, gentle snowfall and a cozy holiday mood; keep the faces and people exactly as they are.</string>
+    <string name="ai_preset_cartoon_name">3D cartoon look</string>
+    <string name="ai_preset_cartoon_prompt">Stylize the people in this photo as charming 3D animated film characters with soft cinematic lighting, vivid colors and recognizable facial features.</string>
+    <string name="ai_preset_vintage_name">Vintage film glam</string>
+    <string name="ai_preset_vintage_prompt">Give this photo a refined analog 35mm film look with warm skin tones, light film grain and stylish party lighting.</string>
+    <string name="ai_preset_winter_name">Winter wonderland</string>
+    <string name="ai_preset_winter_prompt">Place the people in a fairytale snowy winter forest at sunset with sparkling lights; leave the people unchanged.</string>
+    <string name="ai_preset_neon_name">Neon cyberpunk</string>
+    <string name="ai_preset_neon_prompt">Turn the background into a futuristic neon party scene with magenta and cyan light accents; keep the people realistic.</string>
+</resources>

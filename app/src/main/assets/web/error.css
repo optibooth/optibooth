@@ -1,0 +1,5 @@
+.center{align-items:center;justify-content:center;text-align:center;gap:14px}
+.err-ico{width:92px;height:92px;border-radius:30px;display:grid;place-items:center;color:var(--gold);background:rgba(232,207,160,.1);border:1px solid rgba(232,207,160,.25);margin-bottom:6px}
+.err-ico svg{width:44px;height:44px;animation:float 3.4s ease-in-out infinite}
+.center h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.center p{max-width:340px;font-size:16px}

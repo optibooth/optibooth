@@ -1,0 +1,23 @@
+html.viewer-lock,html.viewer-lock body{overflow:hidden}
+.viewer{position:fixed;inset:0;z-index:60;-webkit-user-select:none;user-select:none;touch-action:none}
+.viewer-bg{position:absolute;inset:0;background:rgba(5,6,9,.97);opacity:0;transition:opacity .35s var(--ease)}
+.viewer.open .viewer-bg{opacity:1}
+.viewer.dragging .viewer-bg{transition:none}
+.viewer-track{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x}
+.viewer-track::-webkit-scrollbar{display:none}
+.viewer.zoomed .viewer-track{overflow:hidden;touch-action:none}
+.slide{transition:padding .35s var(--ease);flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:calc(70px + env(safe-area-inset-top)) 10px calc(100px + env(safe-area-inset-bottom))}
+.viewer.chrome-off .slide{padding:0}
+.slide img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;-webkit-user-drag:none;will-change:transform;box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
+.viewer-bar{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px 16px;transition:opacity .3s var(--ease),transform .45s var(--ease)}
+.viewer-bar.top{top:0;padding-top:calc(12px + env(safe-area-inset-top));justify-content:space-between;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+.viewer-bar.bottom{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom));justify-content:center;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.viewer-bar.bottom .btn{max-width:360px}
+.viewer:not(.open) .viewer-bar.top,.viewer.chrome-off .viewer-bar.top{opacity:0;transform:translateY(-100%);pointer-events:none}
+.viewer:not(.open) .viewer-bar.bottom,.viewer.chrome-off .viewer-bar.bottom{opacity:0;transform:translateY(100%);pointer-events:none}
+.viewer-count{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.09)}
+.viewer.single .viewer-count,.viewer.single .nav{visibility:hidden}
+.viewer .nav{position:absolute;top:50%;z-index:2;display:none;width:52px;height:52px;margin-top:-26px;transition:opacity .3s,transform .35s var(--spring)}
+.viewer .nav.prev{left:18px}.viewer .nav.next{right:18px}
+@media (hover:hover) and (pointer:fine){.viewer .nav{display:grid}}
+.viewer:not(.open) .nav,.viewer.chrome-off .nav{opacity:0;pointer-events:none}

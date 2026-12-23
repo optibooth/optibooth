@@ -1,0 +1,82 @@
+package de.optibooth.share
+
+import java.io.File
+import java.security.SecureRandom
+import java.util.Base64
+
+/** Booth state as the web remote shows it; [wire] is the JSON value the page switches on. */
+enum class RemoteShutterState(val wire: String) {
+    READY("ready"),
+    COUNTDOWN("countdown"),
+    PAUSED("paused"),
+    CAPTURING("capturing"),
+    /** Settings, gallery, an editor or a dialog is in front of the live view. */
+    BUSY("busy"),
+    NO_CAMERA("no_camera")
+}
+
+data class RemoteShutterStatus(
+    val state: RemoteShutterState,
+    val countdown: Int? = null,
+    /** 1-based shot of a multi-photo template; 0 for single photos. */
+    val shot: Int = 0,
+    val total: Int = 0
+)
+
+/** Bridge from the share server to the booth's capture session (implemented by the ViewModel). */
+interface RemoteShutter {
+    /** Cheap, thread-safe snapshot; polled by every open remote page. */
+    fun status(): RemoteShutterStatus
+
+    /**
+     * Starts a session exactly like the on-screen shutter. Returns false if the booth isn't
+     * [RemoteShutterState.READY]. [onResult] is called once with the saved photo, or null if the
+     * session failed or was cancelled.
+     */
+    suspend fun trigger(onResult: (File?) -> Unit): Boolean
+}
+
+/**
+ * Outcome of remote-triggered sessions by ticket. A ticket is an unguessable id handed only to the
+ * phone that pressed the button, so with an open remote guests can't fetch each other's photos.
+ */
+internal class RemoteTickets(private val capacity: Int = 32) {
+
+    sealed interface Outcome {
+        data object Pending : Outcome
+        data class Done(val fileName: String) : Outcome
+        data object Failed : Outcome
+    }
+
+    private val outcomes = object : LinkedHashMap<String, Outcome>(capacity, 0.75f, false) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Outcome>?): Boolean = size > capacity
+    }
+
+    @Synchronized
+    fun open(): String = newId().also { outcomes[it] = Outcome.Pending }
+
+    @Synchronized
+    fun complete(id: String, file: File?) {
+        if (id in outcomes) outcomes[id] = file?.let { Outcome.Done(it.name) } ?: Outcome.Failed
+    }
+
+    @Synchronized
+    fun discard(id: String) {
+        outcomes.remove(id)
+    }
+
+    @Synchronized
+    fun outcome(id: String?): Outcome? = id?.let { outcomes[it] }
+
+    @Synchronized
+    fun clear() = outcomes.clear()
+
+    private fun newId(): String {
+        val bytes = ByteArray(16).also { random.nextBytes(it) }
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    private companion object {
+        val random = SecureRandom()
+    }
+}

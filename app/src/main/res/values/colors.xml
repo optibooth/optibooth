@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon background, splash and window background share one brand tone. -->
+    <color name="brand_background">#121419</color>
+</resources>

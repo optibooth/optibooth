@@ -1,0 +1,496 @@
+package de.optibooth.ui
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import de.optibooth.R
+import de.optibooth.camera.CameraState
+import de.optibooth.render.CollageTemplates
+import de.optibooth.render.frame.FrameAnchor
+import de.optibooth.render.frame.FrameFit
+import de.optibooth.settings.AiPreset
+import de.optibooth.settings.CaptureMode
+import de.optibooth.ui.components.AdminPinDialog
+import de.optibooth.ui.components.CaptureAndCountdownOverlays
+import de.optibooth.ui.components.ImmersiveCollageLayer
+import de.optibooth.ui.components.LicensesDialog
+import de.optibooth.ui.components.LiveViewStage
+import de.optibooth.ui.components.LookAndFxQuickControl
+import de.optibooth.ui.components.MiniPreviewAndFlyOverlay
+import de.optibooth.ui.components.StatusBannerOverlay
+import de.optibooth.ui.components.SupportedDevicesDialog
+import de.optibooth.ui.components.TopStatusAndQuickMenu
+import de.optibooth.ui.components.inertUnderModal
+import java.io.File
+import kotlinx.coroutines.flow.StateFlow
+
+sealed interface OptiboothAction {
+    data object ShutterClick : OptiboothAction
+    data object CancelCountdown : OptiboothAction
+    data object ToggleCapturePause : OptiboothAction
+    data object RetakeLastShot : OptiboothAction
+    data class SelectCaptureMode(val mode: CaptureMode) : OptiboothAction
+    data object AfClick : OptiboothAction
+    /** Tap on the live image, normalized to the displayed (possibly mirrored) image, 0..1. */
+    data class LiveViewTap(val xNorm: Float, val yNorm: Float) : OptiboothAction
+    data object ToggleMirror : OptiboothAction
+    data object MiniPreviewClick : OptiboothAction
+    data object OpenSettings : OptiboothAction
+    data object CloseSettings : OptiboothAction
+    data object OpenSupportedDevices : OptiboothAction
+    data object CloseSupportedDevices : OptiboothAction
+    data object OpenLicenses : OptiboothAction
+    data object CloseLicenses : OptiboothAction
+    data object OpenPtpDiagnostics : OptiboothAction
+    data object ClosePtpDiagnostics : OptiboothAction
+    data object SharePtpDiagnostics : OptiboothAction
+    /** Settings change as a transform of the latest settings (never a full, possibly stale copy). */
+    data class UpdateSettings(val transform: SettingsTransform) : OptiboothAction
+    /** New operator link for the web remote shutter; the old QR stops working. */
+    data object RenewRemoteTriggerLink : OptiboothAction
+    /** New photo-wall link; screens with the old QR stop updating. */
+    data object RenewWallLink : OptiboothAction
+    /** Restart the app-owned guest hotspot after a failure. */
+    data object RetryGuestHotspot : OptiboothAction
+    data class ApplyProfile(val id: String) : OptiboothAction
+    data class SaveProfileAs(val name: String) : OptiboothAction
+    data object UpdateActiveProfile : OptiboothAction
+    data class RenameProfile(val id: String, val name: String) : OptiboothAction
+    data class DeleteProfile(val id: String) : OptiboothAction
+    data class ExportProfile(val id: String) : OptiboothAction
+    data object ImportProfile : OptiboothAction
+    data object ShareCrashReport : OptiboothAction
+    data object DismissCrashReport : OptiboothAction
+    data class SetExposure(val param: de.optibooth.camera.ExposureParam, val value: Long) : OptiboothAction
+    /** The operator asked for the camera permission (button on the camera-error screen). */
+    data object RequestCameraPermission : OptiboothAction
+    /** Explicit camera choice: switches now and is reopened on later starts while plugged in. */
+    data class SelectCamera(val providerId: String) : OptiboothAction
+    data object PickCustomOverlay : OptiboothAction
+    data class DeleteCustomOverlay(val frameId: String) : OptiboothAction
+    data object ForceReconnect : OptiboothAction
+    data object OpenGallery : OptiboothAction
+    data object CloseGallery : OptiboothAction
+    data object ImportGalleryPhoto : OptiboothAction
+    data class SelectGalleryPhoto(val file: File?) : OptiboothAction
+    data class DeletePhoto(val file: File) : OptiboothAction
+    data class SharePhoto(val file: File) : OptiboothAction
+    data class SubmitAdminPin(val pin: String) : OptiboothAction
+    data object DismissAdminPin : OptiboothAction
+    /** null removes the PIN. */
+    data class SetAdminPin(val pin: String?) : OptiboothAction
+    data object DeleteAllPhotos : OptiboothAction
+    data class LaunchGeminiShare(val file: File, val prompt: String, val preferApp: Boolean) : OptiboothAction
+    data class SaveAiPreset(val preset: AiPreset) : OptiboothAction
+    data class DeleteAiPreset(val id: String) : OptiboothAction
+    data object ResetAiPresets : OptiboothAction
+    data class OpenCollageEditor(val initialPhoto: File? = null) : OptiboothAction
+    data class CollageEditor(val action: CollageEditorAction) : OptiboothAction
+    data class OpenFrameEditor(val frameId: String) : OptiboothAction
+    data object CloseFrameEditor : OptiboothAction
+    data class SelectFramePart(val partId: String) : OptiboothAction
+    data class UpdateFramePart(val partId: String, val anchor: FrameAnchor?, val fit: FrameFit?) : OptiboothAction
+    data object RedetectFrame : OptiboothAction
+}
+
+@Composable
+fun OptiboothScreen(
+    state: OptiboothUiState,
+    liveViewBitmapFlow: StateFlow<Bitmap?>,
+    onAction: (OptiboothAction) -> Unit,
+    onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
+    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
+    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null }
+) {
+    var rootW by remember { mutableFloatStateOf(1920f) }
+    var rootH by remember { mutableFloatStateOf(1080f) }
+    var galleryTargetX by remember { mutableFloatStateOf(1600f) }
+    var galleryTargetY by remember { mutableFloatStateOf(60f) }
+    var miniPreviewX by remember { mutableFloatStateOf(1650f) }
+    var miniPreviewY by remember { mutableFloatStateOf(900f) }
+    var modeExpanded by remember { mutableStateOf(false) }
+    var statusMenuExpanded by remember { mutableStateOf(false) }
+    var fxExpanded by remember { mutableStateOf(false) }
+
+    val density = LocalDensity.current
+    val isCompactWidth = with(density) { rootW < 600.dp.toPx() }
+
+    // Kiosk: Back on the live view must not leave the booth. Registered first = lowest priority,
+    // so every overlay's own handler still wins.
+    BackHandler(enabled = state.settings.kioskModeEnabled) {}
+
+    BackHandler(enabled = !state.collageEditor.isOpen && (fxExpanded || statusMenuExpanded || modeExpanded || state.countdown != null || state.showGallery || state.showSettings || state.showSupportedDevices || state.showLicenses)) {
+        when {
+            state.countdown != null -> onAction(OptiboothAction.CancelCountdown)
+            fxExpanded -> fxExpanded = false
+            statusMenuExpanded -> statusMenuExpanded = false
+            modeExpanded -> modeExpanded = false
+            state.showLicenses -> onAction(OptiboothAction.CloseLicenses)
+            state.showSupportedDevices -> onAction(OptiboothAction.CloseSupportedDevices)
+            state.showSettings -> onAction(OptiboothAction.CloseSettings)
+            state.showGallery -> onAction(OptiboothAction.CloseGallery)
+        }
+    }
+
+    // In-window overlays stack in this order; everything below the topmost one is removed from
+    // the accessibility tree so screen readers can't wander behind it.
+    val frameEditorOpen = state.frameEditor != null
+    val aboveSettings = frameEditorOpen || state.showSupportedDevices || state.showLicenses
+    val aboveEditors = state.showSettings || aboveSettings
+    val aboveGallery = state.collageEditor.isOpen || aboveEditors
+    val aboveLiveView = state.showGallery || aboveGallery
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onGloballyPositioned { coords ->
+                rootW = coords.size.width.toFloat()
+                rootH = coords.size.height.toFloat()
+            }
+    ) {
+        Box(modifier = Modifier.fillMaxSize().inertUnderModal(aboveLiveView)) {
+            val settings = state.boothSettings
+            val hasLiveView = state.cameraTraits.hasLiveView
+            val liveFrameId = remember(settings, state.availableFrames) {
+                CollageTemplates.liveFrameId(
+                    mode = settings.captureMode,
+                    selectedFrameId = settings.selectedFrameId,
+                    framesOnCollages = settings.framesOnCollages,
+                    collageFramePool = settings.collageFramePool,
+                    availableFrameIds = state.availableFrames.filter { it.file != null }.map { it.id }.toSet()
+                )
+            }
+            LiveViewStage(
+                liveViewBitmapFlow = liveViewBitmapFlow,
+                cameraState = state.cameraState,
+                hasLiveView = hasLiveView,
+                countdownRunning = state.capture.countdown != null,
+                isMirrored = state.isMirrored,
+                photoLook = settings.photoLook,
+                liveFrameId = liveFrameId,
+                frameText = settings.frameText,
+                frameRevision = state.frameRevision,
+                onLoadFrameOverlay = onLoadFrameOverlay,
+                afStatus = state.capture.afStatus,
+                afIndicator = state.capture.afIndicator,
+                captureMode = settings.captureMode,
+                collageShotIndex = state.capture.collageShotIndex,
+                photoTotal = settings.photoCount(),
+                mosaicGrid = settings.mosaicGrid,
+                modeExpanded = modeExpanded,
+                statusMenuExpanded = statusMenuExpanded,
+                fxExpanded = fxExpanded,
+                onDismissPopups = {
+                    statusMenuExpanded = false
+                    modeExpanded = false
+                    fxExpanded = false
+                },
+                onLiveViewTap = { x, y -> onAction(OptiboothAction.LiveViewTap(x, y)) }
+            )
+
+            ImmersiveCollageLayer(
+                immersive = state.capture.immersive,
+                liveViewBitmapFlow = liveViewBitmapFlow,
+                isMirrored = state.isMirrored,
+                photoLook = settings.photoLook,
+                reviewInteractive = state.capture.miniPreviewInteractive,
+                reviewRemainingSec = state.capture.miniPreviewRemainingSec,
+                reviewSec = settings.reviewSec,
+                onOpenResult = { onAction(OptiboothAction.MiniPreviewClick) }
+            )
+
+            val cameraPicker = remember(state.availableProviders, state.connectedProviderIds, state.activeProviderInfo) {
+                cameraPicker(state.availableProviders, state.connectedProviderIds, state.activeProviderInfo?.id)
+            }
+            TopStatusAndQuickMenu(
+                cameraState = state.cameraState,
+                hasLiveView = hasLiveView,
+                untestedCamera = state.cameraTraits.isUntested,
+                afStatus = state.capture.afStatus,
+                savedCount = state.savedCount,
+                isPhotoFlying = state.capture.flyingPhotoBitmap != null,
+                isMirrored = state.isMirrored,
+                settings = settings,
+                cameraPicker = cameraPicker,
+                exposureSummary = state.exposureSummary,
+                serverIp = state.serverIp,
+                quickMenuAllowed = !state.showSettings && !state.gallery.isOpen && state.capture.countdown == null,
+                isCompactWidth = isCompactWidth,
+                statusMenuExpanded = statusMenuExpanded,
+                onToggleStatusMenu = {
+                    modeExpanded = false
+                    fxExpanded = false
+                    statusMenuExpanded = !statusMenuExpanded
+                },
+                onDismissMenus = {
+                    modeExpanded = false
+                    statusMenuExpanded = false
+                    fxExpanded = false
+                },
+                onGalleryTargetPositioned = { x, y ->
+                    galleryTargetX = x
+                    galleryTargetY = y
+                },
+                onAfClick = { onAction(OptiboothAction.AfClick) },
+                onOpenGallery = { onAction(OptiboothAction.OpenGallery) },
+                onToggleMirror = { onAction(OptiboothAction.ToggleMirror) },
+                onOpenSettings = { onAction(OptiboothAction.OpenSettings) },
+                onOpenSupportedDevices = { onAction(OptiboothAction.OpenSupportedDevices) },
+                onSelectCamera = { onAction(OptiboothAction.SelectCamera(it)) },
+                onForceReconnect = { onAction(OptiboothAction.ForceReconnect) }
+            )
+
+            CaptureAndCountdownOverlays(
+                cameraState = state.cameraState,
+                hasLiveView = hasLiveView,
+                capture = state.capture,
+                settings = settings,
+                cameraPicker = cameraPicker,
+                savedCount = state.savedCount,
+                showGallery = state.gallery.isOpen,
+                showSettings = state.showSettings,
+                isCompactWidth = isCompactWidth,
+                modeExpanded = modeExpanded,
+                onToggleModeMenu = {
+                    fxExpanded = false
+                    statusMenuExpanded = false
+                    modeExpanded = !modeExpanded
+                },
+                onDismissModeMenu = { modeExpanded = false },
+                onSelectCaptureMode = {
+                    onAction(OptiboothAction.SelectCaptureMode(it))
+                    modeExpanded = false
+                },
+                onLoadTemplatePreview = onLoadTemplatePreview,
+                onSetMosaicGrid = { onAction(OptiboothAction.UpdateSettings { s -> s.copy(mosaicGrid = it) }) },
+                onShutterClick = {
+                    modeExpanded = false
+                    fxExpanded = false
+                    statusMenuExpanded = false
+                    onAction(OptiboothAction.ShutterClick)
+                },
+                onCancelCountdown = { onAction(OptiboothAction.CancelCountdown) },
+                onToggleCapturePause = { onAction(OptiboothAction.ToggleCapturePause) },
+                onRetakeLastShot = { onAction(OptiboothAction.RetakeLastShot) },
+                onRequestCameraPermission = { onAction(OptiboothAction.RequestCameraPermission) },
+                onOpenGallery = { onAction(OptiboothAction.OpenGallery) },
+                onOpenSettings = { onAction(OptiboothAction.OpenSettings) },
+                onForceReconnect = { onAction(OptiboothAction.ForceReconnect) },
+                onSelectCameraProvider = { onAction(OptiboothAction.SelectCamera(it)) }
+            )
+
+            LookAndFxQuickControl(
+                canShow = state.cameraState is CameraState.Ready &&
+                    !state.capture.isCaptureActive &&
+                    state.capture.immersive == null &&
+                    state.capture.countdown == null &&
+                    !state.gallery.isOpen &&
+                    !state.showSettings,
+                settings = settings,
+                availableFrames = state.availableFrames,
+                isCompactWidth = isCompactWidth,
+                fxExpanded = fxExpanded,
+                onToggleFxMenu = {
+                    modeExpanded = false
+                    statusMenuExpanded = false
+                    fxExpanded = !fxExpanded
+                },
+                onDismissFxMenu = { fxExpanded = false },
+                onUpdateSettings = { onAction(OptiboothAction.UpdateSettings(it)) }
+            )
+
+            MiniPreviewAndFlyOverlay(
+                // the immersive stage is its own (full-screen) review
+                miniPreviewBitmap = state.capture.miniPreviewBitmap.takeIf { state.capture.immersive == null },
+                miniPreviewInteractive = state.capture.miniPreviewInteractive,
+                miniPreviewRemainingSec = state.capture.miniPreviewRemainingSec,
+                reviewSec = settings.reviewSec,
+                flyingPhotoBitmap = state.capture.flyingPhotoBitmap,
+                flyingFromFullscreen = state.capture.flyingFromFullscreen,
+                isCompactWidth = isCompactWidth,
+                rootW = rootW,
+                rootH = rootH,
+                miniPreviewX = miniPreviewX,
+                miniPreviewY = miniPreviewY,
+                galleryTargetX = galleryTargetX,
+                galleryTargetY = galleryTargetY,
+                onMiniPreviewPositioned = { x, y ->
+                    miniPreviewX = x
+                    miniPreviewY = y
+                },
+                onMiniPreviewClick = { onAction(OptiboothAction.MiniPreviewClick) }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.showGallery,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.inertUnderModal(aboveGallery)
+        ) {
+            GalleryOverlay(
+                files = state.galleryFiles,
+                selectedFile = state.selectedGalleryFile,
+                selectedQr = state.selectedGalleryQr,
+                selectedUrl = state.selectedGalleryUrl,
+                wifiQr = state.guestWifi.qr,
+                wifiSsid = state.guestWifi.credentials?.ssid,
+                aiPresets = state.aiPresets,
+                onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
+                onSelectPhoto = { onAction(OptiboothAction.SelectGalleryPhoto(it)) },
+                onDeletePhoto = { onAction(OptiboothAction.DeletePhoto(it)) },
+                onSharePhoto = { onAction(OptiboothAction.SharePhoto(it)) },
+                versions = state.galleryVersions,
+                onLaunchGeminiShare = { file, prompt, preferApp ->
+                    onAction(OptiboothAction.LaunchGeminiShare(file, prompt, preferApp))
+                },
+                onSaveAiPreset = { onAction(OptiboothAction.SaveAiPreset(it)) },
+                onDeleteAiPreset = { onAction(OptiboothAction.DeleteAiPreset(it)) },
+                onOpenCollageEditor = { file -> onAction(OptiboothAction.OpenCollageEditor(file)) },
+                onClose = { onAction(OptiboothAction.CloseGallery) }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.collageEditor.isOpen,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.inertUnderModal(aboveEditors)
+        ) {
+            CollageEditorOverlay(
+                state = state.collageEditor,
+                availableFrames = state.availableFrames,
+                onAction = { onAction(OptiboothAction.CollageEditor(it)) },
+                onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
+                onPickCustomOverlay = { onAction(OptiboothAction.PickCustomOverlay) },
+                onLoadFramePreview = onLoadFramePreview,
+                onLoadTemplatePreview = onLoadTemplatePreview
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.showSettings,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = tween(200)),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.95f),
+            modifier = Modifier.inertUnderModal(aboveSettings)
+        ) {
+            SettingsOverlay(
+                settings = state.settings,
+                cameraPicker = cameraPicker(state.availableProviders, state.connectedProviderIds, state.activeProviderInfo?.id),
+                availableFrames = state.availableFrames,
+                aiPresets = state.aiPresets,
+                serverIp = state.serverIp,
+                frameUploadQr = state.frameUploadQr,
+                frameUploadUrl = state.frameUploadUrl,
+                galleryQr = state.galleryQr,
+                galleryUrl = state.galleryUrl,
+                remoteTriggerQr = state.remoteTriggerQr,
+                remoteTriggerUrl = state.remoteTriggerUrl,
+                exposureSummary = state.exposureSummary,
+                savedCount = state.savedCount,
+                storageUsageBytes = state.storageUsageBytes,
+                ptpDiagnosticsText = state.ptpDiagnostics?.asString(),
+                canShareDiagnostics = state.canShareDiagnostics,
+                onUpdate = { onAction(OptiboothAction.UpdateSettings(it)) },
+                onRenewRemoteTriggerLink = { onAction(OptiboothAction.RenewRemoteTriggerLink) },
+                guestWifi = state.guestWifi,
+                wallQr = state.wallQr,
+                wallUrl = state.wallUrl,
+                onRenewWallLink = { onAction(OptiboothAction.RenewWallLink) },
+                onRetryHotspot = { onAction(OptiboothAction.RetryGuestHotspot) },
+                profiles = state.profiles,
+                exposureControls = state.exposureControls,
+                systemStatus = state.systemStatus,
+                onAction = onAction,
+                onPickCustomOverlay = { onAction(OptiboothAction.PickCustomOverlay) },
+                onDeleteCustomOverlay = { onAction(OptiboothAction.DeleteCustomOverlay(it)) },
+                onSaveAiPreset = { onAction(OptiboothAction.SaveAiPreset(it)) },
+                onDeleteAiPreset = { onAction(OptiboothAction.DeleteAiPreset(it)) },
+                onResetAiPresets = { onAction(OptiboothAction.ResetAiPresets) },
+                onForceReconnect = { onAction(OptiboothAction.ForceReconnect) },
+                onOpenPtpDiagnostics = { onAction(OptiboothAction.OpenPtpDiagnostics) },
+                onClosePtpDiagnostics = { onAction(OptiboothAction.ClosePtpDiagnostics) },
+                onOpenSupportedDevices = { onAction(OptiboothAction.OpenSupportedDevices) },
+                onDeleteAllPhotos = { onAction(OptiboothAction.DeleteAllPhotos) },
+                onLoadFramePreview = onLoadFramePreview,
+                onAdjustFrame = { onAction(OptiboothAction.OpenFrameEditor(it)) },
+                onSetAdminPin = { onAction(OptiboothAction.SetAdminPin(it)) },
+                onClose = { onAction(OptiboothAction.CloseSettings) }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = frameEditorOpen,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.inertUnderModal(state.showSupportedDevices || state.showLicenses)
+        ) {
+            state.frameEditor?.let { editor ->
+                FrameAdjustOverlay(
+                    state = editor,
+                    onSelectPart = { onAction(OptiboothAction.SelectFramePart(it)) },
+                    onUpdatePart = { id, anchor, fit -> onAction(OptiboothAction.UpdateFramePart(id, anchor, fit)) },
+                    onRedetect = { onAction(OptiboothAction.RedetectFrame) },
+                    onClose = { onAction(OptiboothAction.CloseFrameEditor) }
+                )
+            }
+        }
+
+        state.pinPrompt?.let { prompt ->
+            AdminPinDialog(
+                title = stringResource(R.string.booth_pin_prompt_title),
+                confirmLabel = stringResource(R.string.booth_pin_unlock),
+                wrongAttempts = prompt.wrongAttempts,
+                lockedUntilMs = prompt.lockedUntilMs,
+                onSubmit = { onAction(OptiboothAction.SubmitAdminPin(it)) },
+                onDismiss = { onAction(OptiboothAction.DismissAdminPin) }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.showSupportedDevices,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(140))
+        ) {
+            SupportedDevicesDialog(
+                providers = state.availableProviders,
+                connectedIds = state.connectedProviderIds,
+                onClose = { onAction(OptiboothAction.CloseSupportedDevices) }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.showLicenses,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(140))
+        ) {
+            LicensesDialog(onClose = { onAction(OptiboothAction.CloseLicenses) })
+        }
+
+        StatusBannerOverlay(
+            bannerMessage = state.bannerMessage,
+            isCapturing = state.cameraState is CameraState.Capturing
+        )
+    }
+}

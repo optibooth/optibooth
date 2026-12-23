@@ -1,0 +1,149 @@
+package de.optibooth.settings
+
+import java.util.Locale
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.json.jsonObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class EventProfilesTest {
+
+    @Test
+    fun applyingAProfileOnlyTouchesEventFields() {
+        val device = OptiboothSettings(
+            cameraProviderId = "onboard_front",
+            adminPinHash = "hash",
+            guestWifiPassword = "secret123",
+            kioskModeEnabled = true,
+            photoQuality = PhotoQuality.FULL
+        )
+        val event = EventSettings(captureMode = CaptureMode.FILMSTRIP_3, frameText = "Silvester", photoLook = PhotoLook.VINTAGE_FILM)
+        val applied = event.applyTo(device)
+        assertEquals(CaptureMode.FILMSTRIP_3, applied.captureMode)
+        assertEquals("Silvester", applied.frameText)
+        assertEquals("onboard_front", applied.cameraProviderId)
+        assertEquals("hash", applied.adminPinHash)
+        assertEquals("secret123", applied.guestWifiPassword)
+        assertTrue(applied.kioskModeEnabled)
+        assertEquals(PhotoQuality.FULL, applied.photoQuality)
+        assertEquals(event, EventSettings.of(applied))
+    }
+
+    @Test
+    fun everySettingsFieldIsEitherEventOrDevice() {
+        val all = OptiboothSettings.serializer().descriptor.elementNames.toSet()
+        val event = EventSettings.serializer().descriptor.elementNames.toSet()
+        val device = EventSettings.DEVICE_FIELDS
+        val unclassified = all - event - device
+        assertTrue(
+            "OptiboothSettings fields $unclassified are neither in EventSettings nor in EventSettings.DEVICE_FIELDS. " +
+                "Event look/timing → add to EventSettings (+ of/applyTo); anything device-, security- or " +
+                "privacy-related (sharing, PINs, networks, guest access) → add to DEVICE_FIELDS.",
+            unclassified.isEmpty()
+        )
+        val both = event intersect device
+        assertTrue("fields $both are in EventSettings AND DEVICE_FIELDS; keep exactly one", both.isEmpty())
+        val stale = (event + device) - all
+        assertTrue("$stale are classified but no OptiboothSettings field (renamed?) – fix the lists", stale.isEmpty())
+    }
+
+    @Test
+    fun ofAndApplyToCarryEveryEventField() {
+        // Non-default value for every event field: a field missing in of()/applyTo() would come back as default.
+        val event = EventSettings(
+            captureMode = CaptureMode.STRIP_3, mosaicGrid = 2, selectedFrameId = "custom_a", collageFramePool = setOf("custom_b"),
+            framesOnCollages = false, frameText = "X", collageShowFooter = false, photoLook = PhotoLook.SOFT_GLOW,
+            smartCropEnabled = false, countdownSec = 7, reviewSec = 9, interShotSec = 4, soundEnabled = false,
+            afBeforeShutter = false, outputFormat = OutputFormat.WEBP, maxFileSizePreset = MaxFileSizePreset.MB_2,
+            attractModeEnabled = false, attractIdleSec = 99, attractShowPhotos = false, immersiveCollage = true
+        )
+        val defaults = EventSettings()
+        val sameAsDefault = EventSettings.serializer().descriptor.elementNames.filter { name ->
+            val a = SettingsStore.json.encodeToJsonElement(EventSettings.serializer(), event).jsonObject[name]
+            val b = SettingsStore.json.encodeToJsonElement(EventSettings.serializer(), defaults).jsonObject[name]
+            a == b
+        }
+        assertTrue("extend this test: $sameAsDefault use default values", sameAsDefault.isEmpty())
+        assertEquals(event, EventSettings.of(event.applyTo(OptiboothSettings())))
+    }
+
+    @Test
+    fun profilesNeverSwitchOnGuestGalleryOrPhotoWall() {
+        // Profile JSON written by older builds still carries both switches.
+        val legacy = SettingsStore.json.decodeFromString<EventSettings>(
+            """{"captureMode":"STRIP_3","guestGalleryEnabled":true,"photoWallEnabled":true}"""
+        )
+        assertEquals(CaptureMode.STRIP_3, legacy.captureMode)
+        val applied = legacy.applyTo(OptiboothSettings(guestGalleryEnabled = false, photoWallEnabled = false))
+        assertFalse(applied.guestGalleryEnabled)
+        assertFalse(applied.photoWallEnabled)
+        // ... and the tablet's own choice survives applying a profile.
+        val kept = legacy.applyTo(OptiboothSettings(guestGalleryEnabled = true, photoWallEnabled = true))
+        assertTrue(kept.guestGalleryEnabled)
+        assertTrue(kept.photoWallEnabled)
+    }
+
+    @Test
+    fun applyClampsOutOfRangeValuesFromForeignFiles() {
+        val applied = EventSettings(countdownSec = 99, reviewSec = 0, mosaicGrid = 42, attractIdleSec = 1).applyTo(OptiboothSettings())
+        assertEquals(10, applied.countdownSec)
+        assertEquals(2, applied.reviewSec)
+        assertEquals(MOSAIC_GRID_MAX, applied.mosaicGrid)
+        assertEquals(ATTRACT_IDLE_MIN_SEC, applied.attractIdleSec)
+    }
+
+    @Test
+    fun christmasIsTheFirstBuiltInAndActiveByDefault() {
+        val state = EventProfilesState()
+        assertEquals(BuiltInProfiles.CHRISTMAS_ID, state.all.first().id)
+        assertEquals(BuiltInProfiles.CHRISTMAS_ID, state.active?.id)
+        assertTrue(state.active!!.builtIn)
+        assertEquals("Merry Christmas 2031", BuiltInProfiles.christmas(2031, Locale.US).settings.frameText)
+        val german = BuiltInProfiles.christmas(2031, Locale.GERMANY)
+        assertEquals("Weihnachten" to "Frohe Weihnachten 2031", german.name to german.settings.frameText)
+    }
+
+    @Test
+    fun frameReferencesAndRemapping() {
+        val s = EventSettings(selectedFrameId = "custom_a.png", collageFramePool = setOf("custom_a.png", "custom_b.svg", "random"))
+        assertEquals(setOf("custom_a.png", "custom_b.svg"), s.referencedFrameIds())
+        val remapped = s.remapFrames(mapOf("custom_a.png" to "custom_x.png"))
+        assertEquals("custom_x.png", remapped.selectedFrameId)
+        assertEquals(setOf("custom_x.png", "random"), remapped.collageFramePool)
+        assertEquals("none", EventSettings(selectedFrameId = "custom_gone.png").remapFrames(emptyMap()).selectedFrameId)
+    }
+
+    @Test
+    fun archiveRoundTripCarriesSettingsAndFrames() {
+        val profile = EventProfile(name = "Anna's wedding", settings = EventSettings(selectedFrameId = "custom_a.png", frameText = "Just married"))
+        val frame = ArchiveFrame("custom_a.png", "Gold", "png", byteArrayOf(1, 2, 3, 4))
+        val out = ByteArrayOutputStream()
+        EventProfileArchive.write(out, profile, listOf(frame))
+        val parsed = EventProfileArchive.read(ByteArrayInputStream(out.toByteArray()))
+        assertEquals("Anna's wedding", parsed.name)
+        assertEquals(profile.settings, parsed.settings)
+        assertEquals(1, parsed.frames.size)
+        assertEquals("custom_a.png", parsed.frames[0].id)
+        assertEquals("Gold", parsed.frames[0].label)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), parsed.frames[0].bytes)
+    }
+
+    @Test
+    fun archiveIgnoresUnexpectedEntriesAndRejectsMissingManifest() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("../../evil.sh")); zip.write("x".toByteArray()); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("frames/../x.png")); zip.write("y".toByteArray()); zip.closeEntry()
+        }
+        val failed = runCatching { EventProfileArchive.read(ByteArrayInputStream(out.toByteArray())) }
+        assertTrue(failed.isFailure)
+        assertFalse(runCatching { EventProfileArchive.read(ByteArrayInputStream(byteArrayOf(1, 2, 3))) }.isSuccess)
+    }
+}
