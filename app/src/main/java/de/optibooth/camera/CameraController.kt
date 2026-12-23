@@ -41,6 +41,9 @@ interface CameraController {
     val cameraState: StateFlow<CameraState>
     val liveViewBitmap: StateFlow<Bitmap?>
     val exposureSummary: StateFlow<String?>
+
+    /** Faces the active camera follows in the live view; empty if it sees none or does not tell. */
+    val faces: StateFlow<List<FocusArea>> get() = NO_FACES
     val activeProviderInfo: StateFlow<CameraProviderInfo>
     val capturePaused: StateFlow<Boolean>
 

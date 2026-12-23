@@ -71,12 +71,14 @@ class CollageFocusScreenshotTest {
         var areas by mutableStateOf<ImmutableList<FocusArea>>(persistentListOf())
         val state = ImmersiveCaptureState(CaptureMode.COLLAGE_4, 4, CollagePreviewResult(template(), 1600, 1120, slots), focusShot = 1)
         val live = MutableStateFlow<Bitmap?>(liveImage())
+        val faces = MutableStateFlow<List<FocusArea>>(emptyList())
         compose.mainClock.autoAdvance = false // the ring pulses forever
         compose.setContent {
             BoothTheme {
                 ImmersiveCollageLayer(
                     immersive = state,
                     liveViewBitmapFlow = live,
+                    facesFlow = faces,
                     afStatus = status,
                     focusAreas = areas,
                     isMirrored = true,
@@ -95,6 +97,10 @@ class CollageFocusScreenshotTest {
             compose.mainClock.advanceTimeBy(600)
             compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
         }
+        faces.value = listOf(FocusArea(0.3f, 0.4f, 0.12f, 0.18f))
+        snap("collage_face_followed", null, persistentListOf())
+        snap("collage_face_locked", AfStatus.SUCCESS, persistentListOf(FocusArea(0.29f, 0.38f, 0.025f, 0.0375f)))
+        faces.value = emptyList()
         snap("collage_focus_searching", AfStatus.FOCUSING, persistentListOf(FocusArea.at(0.5f, 0.5f)))
         snap("collage_focus_locked", AfStatus.SUCCESS, persistentListOf(FocusArea(0.3f, 0.4f, 0.08f, 0.12f), FocusArea(0.62f, 0.45f, 0.08f, 0.12f)))
         snap("collage_focus_locked_unknown_position", AfStatus.SUCCESS, persistentListOf())

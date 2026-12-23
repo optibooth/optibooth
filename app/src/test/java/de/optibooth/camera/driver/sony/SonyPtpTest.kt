@@ -131,16 +131,9 @@ class SonyPtpTest {
 
     // --- touch focus -------------------------------------------------------------------------
 
-    /** Property set with the one-byte property 0xD285 (touch focus can be cancelled) = [value]. */
-    private fun touchCancelEnabled(value: Int): ByteArray = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
-        .putLong(1)
-        .putShort(SonyPtp.PROP_REMOTE_TOUCH_CANCEL_ENABLED.toShort()).putShort(2) // UINT8
-        .put(0).put(1).put(0).put(value.toByte()).put(0)
-        .let { it.array().copyOf(it.position()) }
-
-    private fun cancelTouch(value: Int): List<Int?> {
+    private fun cancelTouch(held: Boolean): List<Int?> {
         val camera = FakePtpCamera().apply {
-            dataFor = { if (it.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS) touchCancelEnabled(value) else null }
+            dataFor = { if (it.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS) FakePtpCamera.sonyTouchFocus(held) else null }
         }
         sony(camera).cancelRemoteTouch()
         return camera.controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL)
@@ -148,7 +141,34 @@ class SonyPtpTest {
 
     @Test
     fun touchFocusIsCancelledOnlyWhileTheBodyHoldsOne() {
-        assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), cancelTouch(1))
-        assertEquals(emptyList<Int?>(), cancelTouch(0))
+        assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), cancelTouch(held = true))
+        assertEquals(emptyList<Int?>(), cancelTouch(held = false))
+    }
+
+    // --- faces ---------------------------------------------------------------------------------
+
+    private fun settingsSentFor(choices: Map<Int, Pair<Int, List<Int>>>): Map<Int, Int> {
+        val camera = FakePtpCamera().apply {
+            dataFor = { if (it.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS) FakePtpCamera.sonyChoices(choices) else null }
+        }
+        sony(camera).followFaces()
+        return camera.commands.filter { it.opcode == SonyPtp.OP_SDIO_SET_EXT_PROP }.associate { it.params.first() to it.controlValue!! }
+    }
+
+    @Test
+    fun aCameraLeftOnAnimalsFollowsPeopleInTheBooth() {
+        val sent = settingsSentFor(
+            mapOf(
+                SonyPtp.PROP_SUBJECT_RECOGNITION to (2 to listOf(2, 1)),
+                SonyPtp.PROP_RECOGNITION_TARGET to (3 to listOf(1, 3, 4)),
+                SonyPtp.PROP_FACE_FRAME_DISPLAY to (1 to listOf(2, 1))
+            )
+        )
+        assertEquals("only what differs is set", mapOf(SonyPtp.PROP_RECOGNITION_TARGET to 1, SonyPtp.PROP_FACE_FRAME_DISPLAY to 2), sent)
+    }
+
+    @Test
+    fun aBodyWithoutTheseChoicesIsLeftAlone() {
+        assertEquals(emptyMap<Int, Int>(), settingsSentFor(mapOf(SonyPtp.PROP_RECOGNITION_TARGET to (3 to listOf(3, 4)))))
     }
 }

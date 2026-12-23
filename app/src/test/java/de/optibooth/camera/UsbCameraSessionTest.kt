@@ -90,7 +90,8 @@ class UsbCameraSessionTest {
         }
     }
 
-    private val liveFrame: ByteArray = run {
+    @Volatile
+    private var liveFrame: ByteArray = run {
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(12) { 7 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
         java.nio.ByteBuffer.allocate(8 + jpeg.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(8).putInt(jpeg.size).put(jpeg).array()
     }
@@ -105,6 +106,9 @@ class UsbCameraSessionTest {
 
     @Volatile
     private var haltNewCameras = false
+
+    /** A touched focus point left over from an earlier session. */
+    private var holdsTouchFocus = false
 
     private var deviceInfo = FakePtpCamera.deviceInfo("ILCE-7M4")
 
@@ -126,6 +130,7 @@ class UsbCameraSessionTest {
             when {
                 cmd.opcode == PtpSession.OP_GET_DEVICE_INFO -> deviceInfo
                 cmd.opcode == SonyPtp.OP_SDIO_GET_EXT_DEVICE_INFO -> FakePtpCamera.sonyExtInfo()
+                cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && holdsTouchFocus -> FakePtpCamera.sonyTouchFocus(holds = true)
                 cmd.opcode == PtpSession.OP_GET_OBJECT && cmd.params.first() == SonyPtp.HANDLE_LIVE_VIEW -> liveFrame
                 else -> null
             }
@@ -454,6 +459,32 @@ class UsbCameraSessionTest {
 
         assertEquals(FocusResult.FAILED, first.get())
         camera.stallIn = false
+    }
+
+    @Test
+    fun aFaceFromTheLiveViewIsPublishedAndEndsWithTheSession() {
+        val data = javaClass.getResource("/sony_ilce7m4_focus_frames.hex")!!.readText().lines().first()
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray().copyOf(512)
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(12) { 7 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+        liveFrame = java.nio.ByteBuffer.allocate(16 + data.size + jpeg.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(16 + data.size).putInt(jpeg.size).putInt(16).putInt(data.size).put(data).put(jpeg).array()
+        provider.start()
+        awaitReady()
+        awaitState(what = "face") { provider.faces.value.size == 1 }
+
+        link.detach()
+        awaitState(what = "face gone with the camera") { provider.faces.value.isEmpty() }
+    }
+
+    @Test
+    fun aFocusPointLeftOnTheBodyIsDroppedOnConnect() {
+        holdsTouchFocus = true
+        provider.start()
+        awaitReady()
+        val camera = link.active!!.camera
+        fun cancels() = camera.controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL)
+        awaitState(what = "touch focus cancelled") { cancels().size >= 2 }
+        assertEquals("an old tap would decide where every photo is sharp", listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), cancels())
     }
 
     @Test

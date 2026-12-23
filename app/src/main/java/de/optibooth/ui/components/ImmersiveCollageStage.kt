@@ -125,6 +125,7 @@ private const val SNAP_MS = 520
 fun ImmersiveCollageLayer(
     immersive: ImmersiveCaptureState?,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
+    facesFlow: StateFlow<List<FocusArea>>,
     afStatus: AfStatus?,
     focusAreas: ImmutableList<FocusArea>,
     isMirrored: Boolean,
@@ -146,6 +147,7 @@ fun ImmersiveCollageLayer(
             ImmersiveCollageStage(
                 immersive = it,
                 liveViewBitmapFlow = liveViewBitmapFlow,
+                facesFlow = facesFlow,
                 afStatus = afStatus,
                 focusAreas = focusAreas,
                 isMirrored = isMirrored,
@@ -163,6 +165,7 @@ fun ImmersiveCollageLayer(
 private fun ImmersiveCollageStage(
     immersive: ImmersiveCaptureState,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
+    facesFlow: StateFlow<List<FocusArea>>,
     afStatus: AfStatus?,
     focusAreas: ImmutableList<FocusArea>,
     isMirrored: Boolean,
@@ -303,7 +306,7 @@ private fun ImmersiveCollageStage(
         )
 
         // autofocus: marks where it is known, and the ring turns green once the shot is sharp
-        val focusMarks = rememberFocusMarks(afStatus, focusAreas)
+        val focusMarks = rememberFocusMarks(afStatus, focusAreas, facesFlow)
         val ringColor by animateColorAsState(
             targetValue = if (afStatus == AfStatus.SUCCESS) StatusGreen else AccentChampagne,
             animationSpec = tween(180),
@@ -436,14 +439,17 @@ private fun ImmersiveCollageStage(
                         }
                     }
                 }
-                // they belong to the shot being left, not to the slot the view travels to
-                if (spotFrom == spotTo || t < 0.5f) {
+                // the focus belongs to the shot being left, the faces to the live image
+                val showsFocus = spotFrom == spotTo || t < 0.5f
+                val showsFaces = spotShot == liveShot && !immersive.frozen.containsKey(spotShot)
+                if (showsFocus || showsFaces) {
                     for (s in spot) {
                         val image = ViewfinderCrop.imageRect(s.width.toFloat(), s.height.toFloat(), liveAspect)
                         val onCanvas = floatArrayOf(image[0] + s.left, image[1] + s.top, image[2] + s.left, image[3] + s.top)
                         clipPath(cutoutOf(s).asComposePath()) {
                             rotate(s.rotationDeg, pivot = Offset((s.left + s.right) / 2f, (s.top + s.bottom) / 2f)) {
-                                focusMarks.draw(this, onCanvas, isMirrored, px)
+                                if (showsFocus) focusMarks.drawFocus(this, onCanvas, isMirrored, px)
+                                if (showsFaces) focusMarks.drawFaces(this, onCanvas, isMirrored, px, visibility = spotAlpha)
                             }
                         }
                     }

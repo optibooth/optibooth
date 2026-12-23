@@ -118,6 +118,9 @@ class CameraRepository(
     private val _liveViewBitmap = MutableStateFlow<Bitmap?>(null)
     override val liveViewBitmap: StateFlow<Bitmap?> = _liveViewBitmap.asStateFlow()
 
+    private val _faces = MutableStateFlow<List<FocusArea>>(emptyList())
+    override val faces: StateFlow<List<FocusArea>> = _faces.asStateFlow()
+
     override val savedPhotoCount: StateFlow<Int> get() = storage.savedCount
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
@@ -340,6 +343,7 @@ class CameraRepository(
         activeProvider = target
         _activeProviderInfo.value = target.info
         _liveViewBitmap.value = null
+        _faces.value = emptyList()
         _exposureSummary.value = null
         _exposureControls.value = null
         _cameraState.value = CameraState.Disconnected
@@ -368,6 +372,7 @@ class CameraRepository(
             }
         }
         liveViewCollectJob = scope.launch {
+            launch { provider.faces.collect { _faces.value = it } }
             provider.liveViewBitmap.collect {
                 if (it != null) lastLiveFrameAt = android.os.SystemClock.elapsedRealtime()
                 _liveViewBitmap.value = it

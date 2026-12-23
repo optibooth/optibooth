@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.optibooth.R
 import de.optibooth.camera.CameraState
+import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollageTemplates
 import de.optibooth.render.frame.FrameAnchor
 import de.optibooth.render.frame.FrameFit
@@ -119,6 +120,7 @@ sealed interface OptiboothAction {
 fun OptiboothScreen(
     state: OptiboothUiState,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
+    facesFlow: StateFlow<List<FocusArea>>,
     onAction: (OptiboothAction) -> Unit,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
@@ -185,6 +187,7 @@ fun OptiboothScreen(
             }
             LiveViewStage(
                 liveViewBitmapFlow = liveViewBitmapFlow,
+                facesFlow = facesFlow,
                 cameraState = state.cameraState,
                 hasLiveView = hasLiveView,
                 countdownRunning = state.capture.countdown != null,
@@ -215,6 +218,7 @@ fun OptiboothScreen(
             ImmersiveCollageLayer(
                 immersive = state.capture.immersive,
                 liveViewBitmapFlow = liveViewBitmapFlow,
+                facesFlow = facesFlow,
                 afStatus = state.capture.afStatus,
                 focusAreas = state.capture.focusAreas,
                 isMirrored = state.isMirrored,

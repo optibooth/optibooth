@@ -34,6 +34,7 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
 
     override fun open() {
         sony.handshake()
+        sony.followFaces()
     }
 
     override fun setDownloadQuality(original: Boolean) {
@@ -41,6 +42,8 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     }
 
     override fun liveViewFrame(): ByteArray? = sony.getLiveViewJpeg()
+
+    override val faces: List<FocusArea> get() = sony.faces
 
     override val liveViewStatus: String get() = "rc=0x${sony.lastLiveViewRc.toString(16)}"
 

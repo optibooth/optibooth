@@ -337,6 +337,7 @@ class MainActivity : ComponentActivity() {
                                 OptiboothScreen(
                                     state = uiState,
                                     liveViewBitmapFlow = viewModel.liveViewBitmap,
+                                    facesFlow = viewModel.faces,
                                     onAction = viewModel::onAction,
                                     onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
                                     onLoadTemplatePreview = { mode, mosaicCount, text -> viewModel.loadTemplatePreview(mode, mosaicCount, text) },

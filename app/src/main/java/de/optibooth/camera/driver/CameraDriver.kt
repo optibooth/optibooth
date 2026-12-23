@@ -3,6 +3,7 @@ package de.optibooth.camera.driver
 import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
+import de.optibooth.camera.FocusArea
 
 /**
  * Speaks one camera protocol over an open PTP session. Lives as long as the session and is called
@@ -25,6 +26,9 @@ interface CameraDriver {
 
     /** Next live-view JPEG, or null if the body has none right now. */
     fun liveViewFrame(): ByteArray? = null
+
+    /** Faces the body follows in the last [liveViewFrame]; empty if it sees none or does not tell. */
+    val faces: List<FocusArea> get() = emptyList()
 
     /** Why [liveViewFrame] returned null, for the log. */
     val liveViewStatus: String get() = ""

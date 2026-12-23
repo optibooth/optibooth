@@ -140,6 +140,7 @@ fun LiveViewBackground(
 @Composable
 fun BoxScope.LiveViewStage(
     liveViewBitmapFlow: StateFlow<Bitmap?>,
+    facesFlow: StateFlow<List<FocusArea>>,
     cameraState: CameraState,
     /** False: the camera has no viewfinder, a placeholder takes its place. */
     hasLiveView: Boolean,
@@ -300,10 +301,17 @@ fun BoxScope.LiveViewStage(
         }
     }
 
-    // Collage: small marks where the camera focuses, if it tells; else the bracket in the middle.
-    val marksFocus = hasLiveView && captureMode.isComposite && focusMarksVisible(afStatus, focusAreas)
-    val focusMarks = rememberFocusMarks(afStatus.takeIf { marksFocus }, focusAreas)
-    Canvas(modifier = Modifier.fillMaxSize()) { focusMarks.draw(this, displayRect, isMirrored) }
+    // Marks on the face the camera follows and where it focuses, if it tells; else the bracket in the middle.
+    val faces = facesFlow.collectAsStateWithLifecycle()
+    val seesFaces by remember(faces) { derivedStateOf { faces.value.isNotEmpty() } }
+    val marksFocus = hasLiveView && (seesFaces || captureMode.isComposite && focusMarksVisible(afStatus, focusAreas))
+    val focusMarks = rememberFocusMarks(afStatus.takeIf { marksFocus }, focusAreas, facesFlow)
+    if (hasLiveView) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            focusMarks.drawFocus(this, displayRect, isMirrored)
+            focusMarks.drawFaces(this, displayRect, isMirrored)
+        }
+    }
 
     AnimatedVisibility(
         visible = hasLiveView && afStatus != null && afIndicator == null && !marksFocus,

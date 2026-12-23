@@ -129,6 +129,25 @@ class FakePtpCamera : PtpTransport {
             ByteBuffer.allocate(6 + codes.size * 2).order(ByteOrder.LITTLE_ENDIAN).putShort(version.toShort()).putInt(codes.size)
                 .apply { codes.forEach { putShort(it.toShort()) } }.array()
 
+        /** Sony property set with only 0xD285: whether the body [holds] a touch focus that can be cancelled. */
+        fun sonyTouchFocus(holds: Boolean): ByteArray = ByteBuffer.allocate(17).order(ByteOrder.LITTLE_ENDIAN)
+            .putLong(1)
+            .putShort(SonyPtp.PROP_REMOTE_TOUCH_CANCEL_ENABLED.toShort()).putShort(2) // UINT8
+            .put(0).put(1).put(0).put(if (holds) 1 else 0).put(0)
+            .array()
+
+        /** Sony property set (protocol 300) of writable 16-bit choices: code to (current value, selectable values). */
+        fun sonyChoices(choices: Map<Int, Pair<Int, List<Int>>>): ByteArray {
+            val bb = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN).putLong(choices.size.toLong())
+            for ((code, choice) in choices) {
+                val (current, values) = choice
+                bb.putShort(code.toShort()).putShort(4) // UINT16
+                    .put(1).put(1).putShort(0).putShort(current.toShort()).put(2) // writable, enabled, default, current, list
+                repeat(2) { bb.putShort(values.size.toShort()); values.forEach { bb.putShort(it.toShort()) } }
+            }
+            return bb.array().copyOf(bb.position())
+        }
+
         /** Minimal GetDeviceInfo dataset with [model]. */
         fun deviceInfo(model: String, manufacturer: String = "Sony Corporation", operations: List<Int> = emptyList()): ByteArray {
             val bb = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)

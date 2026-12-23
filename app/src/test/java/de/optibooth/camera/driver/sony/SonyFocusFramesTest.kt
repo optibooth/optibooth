@@ -6,6 +6,7 @@ import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
 import de.optibooth.ptp.FakePtpCamera
 import de.optibooth.ptp.PtpSession
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +28,7 @@ class SonyFocusFramesTest {
         buf.putShort(reserved.toShort()).position(16 + 56 + reserved * 24)
         buf.putInt(640).putInt(480).putShort(count.toShort()).put(ByteArray(6))
         for (f in frames) {
-            buf.putShort(3).putShort(f.state.toShort()).putInt(1).putInt(f.x).putInt(f.y).putInt(64).putInt(48)
+            buf.putShort(3).putShort(f.state.toShort()).putInt(1).putInt(f.x).putInt(f.y).putInt(48).putInt(64)
         }
         return buf.put(jpeg).array()
     }
@@ -35,16 +36,46 @@ class SonyFocusFramesTest {
     @Test
     fun onlyFramesInFocusAreReported() {
         val data = liveView(listOf(Frame(1, 100, 100), Frame(2, 160, 120), Frame(3, 5, 5)), reserved = 2)
-        assertEquals(listOf(FocusArea(0.25f, 0.25f, 0.1f, 0.1f)), SonyFocusFrames.focused(data))
+        assertEquals(listOf(FocusArea(0.25f, 0.25f, 0.1f, 0.1f)), SonyFocusFrames.parse(data).inFocus)
     }
 
     @Test
     fun unreadableFocusDataMarksNothingInsteadOfBreakingTheShot() {
         val good = liveView(listOf(Frame(2, 160, 120)))
-        assertTrue("no focus data", SonyFocusFrames.focused(ByteArray(16) + jpeg).isEmpty())
-        assertTrue("more frames than sent", SonyFocusFrames.focused(liveView(listOf(Frame(2, 1, 1)), count = 60_000)).isEmpty())
-        assertTrue("outside the picture", SonyFocusFrames.focused(liveView(listOf(Frame(2, 9_000, 1)))).isEmpty())
-        for (n in good.indices) SonyFocusFrames.focused(good.copyOf(n)) // must not throw
+        assertTrue("no focus data", SonyFocusFrames.parse(ByteArray(16) + jpeg).inFocus.isEmpty())
+        assertTrue("more frames than sent", SonyFocusFrames.parse(liveView(listOf(Frame(2, 1, 1)), count = 60_000)).inFocus.isEmpty())
+        assertTrue("outside the picture", SonyFocusFrames.parse(liveView(listOf(Frame(2, 9_000, 1)))).inFocus.isEmpty())
+        for (n in good.indices) SonyFocusFrames.parse(good.copyOf(n)) // must not throw
+    }
+
+    /** Focus data recorded from an ILCE-7M4 (firmware 6.01): line 0 a face in the live view, line 1 at the focus lock. */
+    private fun recorded(line: Int): ByteArray {
+        val data = javaClass.getResource("/sony_ilce7m4_focus_frames.hex")!!.readText().lines()[line]
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray().copyOf(512)
+        return ByteBuffer.allocate(16 + data.size).order(ByteOrder.LITTLE_ENDIAN).putInt(16 + data.size).putInt(0).putInt(16).putInt(data.size).put(data).array()
+    }
+
+    private fun assertArea(what: String, expected: List<Float>, actual: FocusArea) =
+        assertArrayEquals(what, expected.toFloatArray(), floatArrayOf(actual.x, actual.y, actual.width, actual.height), 0.002f)
+
+    @Test
+    fun theFaceTheBodyFollowsIsReadBeforeItIsInFocus() {
+        val frames = SonyFocusFrames.parse(recorded(0))
+        assertArea("face", FACE, frames.faces.single())
+        assertEquals("faces are square on the 3:2 picture", frames.faces.single().height, frames.faces.single().width * 1.5f, 0.005f)
+        assertTrue("a face that is only seen must not be shown as sharp", frames.inFocus.isEmpty())
+    }
+
+    @Test
+    fun theFocusedEyeCountsMoreThanTheFocusField() {
+        val inFocus = SonyFocusFrames.parse(recorded(1)).inFocus.single()
+        assertArea("the body also reports the touched field in the middle, but focused on the eye", EYE, inFocus)
+    }
+
+    @Test
+    fun manyFocusFieldsBecomeOneArea() {
+        val area = SonyFocusFrames.parse(liveView(listOf(Frame(2, 160, 120), Frame(2, 224, 120)))).inFocus.single()
+        assertArea("two fields side by side", listOf(0.3f, 0.25f, 0.2f, 0.1f), area)
     }
 
     private val photoInfo = ByteBuffer.allocate(53).order(ByteOrder.LITTLE_ENDIAN)
@@ -91,5 +122,10 @@ class SonyFocusFramesTest {
         val (_, updates) = capture(emptyList(), tapped = FocusPoint(0.3f, 0.7f))
         assertEquals(List(2) { listOf(FocusArea.at(0.3f, 0.7f)) }, updates.map { it.areas })
         assertTrue("an unknown position must not be made up", capture(emptyList(), tapped = null).second.all { it.areas.isEmpty() })
+    }
+
+    private companion object {
+        val FACE = listOf(0.4547f, 0.55f, 0.0781f, 0.1167f)
+        val EYE = listOf(0.5062f, 0.4208f, 0.025f, 0.0375f)
     }
 }

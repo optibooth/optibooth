@@ -9,6 +9,7 @@ import de.optibooth.R
 import de.optibooth.audio.SoundFeedback
 import de.optibooth.camera.CameraProviderInfo
 import de.optibooth.camera.CameraState
+import de.optibooth.camera.FocusArea
 import de.optibooth.camera.CameraController
 import de.optibooth.collage.CollageService
 import de.optibooth.core.DefaultDispatcherProvider
@@ -79,6 +80,7 @@ class OptiboothViewModel @Inject constructor(
     val uiState: StateFlow<OptiboothUiState> = _uiState.asStateFlow()
 
     val liveViewBitmap: StateFlow<Bitmap?> = camera.liveViewBitmap
+    val faces: StateFlow<List<FocusArea>> = camera.faces
 
     private val _events = Channel<OptiboothEvent>(
         capacity = Channel.BUFFERED,

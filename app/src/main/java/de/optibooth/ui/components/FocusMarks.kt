@@ -19,22 +19,41 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.camera.FocusArea
 import de.optibooth.render.ViewfinderCrop
 import de.optibooth.ui.AfStatus
 import de.optibooth.ui.StatusGreen
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.StateFlow
 
-/** Small corner marks where the camera focuses: white while it searches, green once it is sharp. */
+/**
+ * Corner marks on the live image. White: the face the camera follows, or where it searches.
+ * Green: this is sharp.
+ */
 @Stable
-internal class FocusMarks(private val shown: State<ImmutableList<FocusArea>>, private val color: State<Color>, private val alpha: State<Float>) {
+internal class FocusMarks(
+    private val shown: State<ImmutableList<FocusArea>>,
+    private val color: State<Color>,
+    private val alpha: State<Float>,
+    private val faces: State<List<FocusArea>>,
+    private val faceColor: State<Color>
+) {
     /**
+     * Autofocus of the running shot.
      * @param imageRect the whole camera image in drawing coordinates (left, top, right, bottom)
      * @param px drawing units per screen pixel, so the marks keep their size in a zoomed view
      */
-    fun draw(scope: DrawScope, imageRect: FloatArray, mirrored: Boolean, px: Float = 1f) {
+    fun drawFocus(scope: DrawScope, imageRect: FloatArray, mirrored: Boolean, px: Float = 1f) {
         if (alpha.value <= 0f) return
         for (area in shown.value) scope.drawMark(area.rectOn(imageRect, mirrored), color.value, alpha.value, px)
+    }
+
+    /** Faces in the running live image; they give way to the marks of [drawFocus]. */
+    fun drawFaces(scope: DrawScope, imageRect: FloatArray, mirrored: Boolean, px: Float = 1f, visibility: Float = 1f) {
+        val a = (1f - alpha.value) * visibility
+        if (a <= 0f) return
+        for (face in faces.value) scope.drawMark(face.rectOn(imageRect, mirrored), faceColor.value, a, px)
     }
 }
 
@@ -43,7 +62,7 @@ internal fun focusMarksVisible(status: AfStatus?, areas: List<FocusArea>): Boole
     areas.isNotEmpty() && (status == AfStatus.FOCUSING || status == AfStatus.SUCCESS)
 
 @Composable
-internal fun rememberFocusMarks(status: AfStatus?, areas: ImmutableList<FocusArea>): FocusMarks {
+internal fun rememberFocusMarks(status: AfStatus?, areas: ImmutableList<FocusArea>, facesFlow: StateFlow<List<FocusArea>>): FocusMarks {
     val visible = focusMarksVisible(status, areas)
     // the last marks stay while they fade out
     val shown = remember { mutableStateOf(areas) }
@@ -54,7 +73,10 @@ internal fun rememberFocusMarks(status: AfStatus?, areas: ImmutableList<FocusAre
     }
     val color = animateColorAsState(if (sharp) StatusGreen else Color.White, tween(120), label = "focusMarkColor")
     val alpha = animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 120 else 220), label = "focusMarkAlpha")
-    return remember(shown, color, alpha) { FocusMarks(shown, color, alpha) }
+    // read while drawing only: faces move with every live frame
+    val faces = facesFlow.collectAsStateWithLifecycle()
+    val faceColor = animateColorAsState(if (status == AfStatus.SUCCESS) StatusGreen else Color.White, tween(120), label = "faceMarkColor")
+    return remember(shown, color, alpha, faces, faceColor) { FocusMarks(shown, color, alpha, faces, faceColor) }
 }
 
 /** This area on the camera image drawn at [imageRect]. */
@@ -66,10 +88,10 @@ internal fun FocusArea.rectOn(imageRect: FloatArray, mirrored: Boolean): Rect {
 }
 
 private fun DrawScope.drawMark(area: Rect, color: Color, alpha: Float, px: Float) {
-    val min = 18.dp.toPx() * px
+    val min = 44.dp.toPx() * px // an eye far away is a dot
     val halfW = maxOf(area.width, min) / 2f
     val halfH = maxOf(area.height, min) / 2f
-    val arm = minOf(12.dp.toPx() * px, minOf(halfW, halfH) * 0.6f)
+    val arm = minOf(16.dp.toPx() * px, minOf(halfW, halfH) * 0.6f)
     val c = area.center
     val corners = Path().apply {
         for ((sx, sy) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)) {
@@ -80,6 +102,6 @@ private fun DrawScope.drawMark(area: Rect, color: Color, alpha: Float, px: Float
         }
     }
     fun stroke(widthDp: Float) = Stroke(widthDp.dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    drawPath(corners, Color.Black.copy(alpha = 0.35f * alpha), style = stroke(4f)) // readable on bright pictures
-    drawPath(corners, color.copy(alpha = 0.9f * alpha), style = stroke(2f))
+    drawPath(corners, Color.Black.copy(alpha = 0.35f * alpha), style = stroke(5f)) // readable on bright pictures
+    drawPath(corners, color.copy(alpha = 0.9f * alpha), style = stroke(3f))
 }
