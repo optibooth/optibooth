@@ -127,6 +127,9 @@ interface CameraProvider {
      */
     fun setLiveViewPaused(paused: Boolean) {}
     fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit)
+
+    /** Forgets the point of the last [triggerFocus]: the next guests stand somewhere else. */
+    fun clearFocusPoint() {}
     fun requestDiagnostics(onResult: (String) -> Unit)
     fun onUsbAttachedIntent() {}
 

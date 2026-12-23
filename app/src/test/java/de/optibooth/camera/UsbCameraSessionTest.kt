@@ -455,4 +455,32 @@ class UsbCameraSessionTest {
         assertEquals(FocusResult.FAILED, first.get())
         camera.stallIn = false
     }
+
+    @Test
+    fun aClearedFocusPointIsNotUsedForTheNextGuests() {
+        provider.start()
+        awaitReady()
+        val camera = link.active!!.camera
+        fun touches() = camera.commands.count { it.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE && it.params.first() == SonyPtp.CTRL_REMOTE_TOUCH }
+        fun shoot() = scope.launch(Dispatchers.IO) { runCatching { provider.captureRawShot(useAf = true, onAfState = {}, onShutterFired = {}) } }
+        fun shutters() = camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2).count { it == SonyPtp.CTRL_DOWN }
+        fun awaitShutters(n: Int) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (shutters() < n) {
+                assertTrue("shutter $n not released", System.currentTimeMillis() < deadline)
+                Thread.sleep(5)
+            }
+        }
+        val focused = CountDownLatch(1)
+        provider.triggerFocus(0.1f, 0.1f) { focused.countDown() }
+        assertTrue(focused.await(5, TimeUnit.SECONDS))
+        assertEquals(1, touches())
+
+        provider.clearFocusPoint()
+        val shot = shoot()
+        awaitShutters(1)
+        shot.cancel()
+
+        assertEquals("the camera must choose the focus again", 1, touches())
+    }
 }

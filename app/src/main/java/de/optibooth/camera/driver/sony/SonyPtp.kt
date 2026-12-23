@@ -24,6 +24,7 @@ class SonyPtp(private val ptp: PtpSession) {
         const val CTRL_SHUTTER_S2 = 0xD2C2
         const val CTRL_AF_ON = 0xD2C4
         const val CTRL_REMOTE_TOUCH = 0xD2E4
+        const val CTRL_REMOTE_TOUCH_CANCEL = 0xD2E5
         const val CTRL_UP = 1
         const val CTRL_DOWN = 2
 
@@ -31,6 +32,7 @@ class SonyPtp(private val ptp: PtpSession) {
         const val PROP_FOCUS_FOUND = 0xD213
         const val PROP_PHOTOS_IN_RAM = 0xD215 // high bit set: a photo is ready
         const val PROP_LIVE_VIEW_STATUS = 0xD221
+        const val PROP_REMOTE_TOUCH_CANCEL_ENABLED = 0xD285
         const val PROP_PC_SAVE_IMAGE_SIZE = 0xD268 // Sony ver 300 (ILCE-7M4): UINT8 (1=Original, 2=2M)
         const val PROP_PC_SAVE_IMAGE_SIZE_LEGACY = 0xD220 // Older Sony models: UINT16
         const val PC_SAVE_ORIGINAL = 1
@@ -201,6 +203,18 @@ class SonyPtp(private val ptp: PtpSession) {
         val respTouch = ptp.transceive(OP_SDIO_CONTROL_DEVICE, intArrayOf(CTRL_REMOTE_TOUCH), dataOut = data)
         Log.i(TAG, "REMOTE_TOUCH_AF_D2E4 x=$x y=$y rc=0x${respTouch.code.toString(16)}")
         return respTouch.code == PtpSession.RC_OK
+    }
+
+    /** Ends the touch focus, which the body may otherwise hold on the last touched point. */
+    fun cancelRemoteTouch() {
+        // Only bodies that hold a touch focus right now offer to cancel it.
+        if (readAllExtProps()?.get(PROP_REMOTE_TOUCH_CANCEL_ENABLED)?.current != 1L) return
+        try {
+            controlDevice(CTRL_REMOTE_TOUCH_CANCEL, CTRL_DOWN)
+        } finally {
+            val rc = controlDevice(CTRL_REMOTE_TOUCH_CANCEL, CTRL_UP)
+            Log.i(TAG, "REMOTE_TOUCH_CANCEL rc=0x${rc.toString(16)}")
+        }
     }
 
     fun buildPtpDiagnostics(): String {

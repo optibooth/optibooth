@@ -49,6 +49,8 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
         return sony.triggerAfOnly(profile.afTimeoutMs)
     }
 
+    override fun clearFocusPoint() = sony.cancelRemoteTouch()
+
     override fun readExposure(): ExposureState? {
         val props = sony.readAllExtProps() ?: return null
         lastProps = props

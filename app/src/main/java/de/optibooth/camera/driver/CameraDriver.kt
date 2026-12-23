@@ -32,6 +32,9 @@ interface CameraDriver {
     /** @return true once the focus is confirmed. */
     fun focus(point: FocusPoint?): Boolean = false
 
+    /** Hands the choice of the focus point back to the body after [focus] or a shot with a point. */
+    fun clearFocusPoint() {}
+
     /** Takes one photo and returns its JPEG; throws if there is none. */
     fun capture(request: ShotRequest): ByteArray
 

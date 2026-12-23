@@ -129,6 +129,7 @@ class UsbCameraProvider internal constructor(
 
     private val running = AtomicBoolean(false)
     private val focusRequested = AtomicBoolean(false)
+    private val focusClearRequested = AtomicBoolean(false)
     private val diagRequested = AtomicBoolean(false)
 
     /**
@@ -162,7 +163,7 @@ class UsbCameraProvider internal constructor(
     @Volatile
     private var liveViewPaused = false
 
-    /** Last tap in the viewfinder, reused by the next photo; null = the body decides. */
+    /** Last tap in the viewfinder, used until [clearFocusPoint]; null = the body decides. */
     @Volatile
     private var focusPoint: FocusPoint? = null
 
@@ -408,6 +409,12 @@ class UsbCameraProvider internal constructor(
         }
     }
 
+    override fun clearFocusPoint() {
+        if (focusPoint == null) return
+        focusPoint = null
+        focusClearRequested.set(true)
+    }
+
     override fun requestDiagnostics(onResult: (String) -> Unit) {
         if (_cameraState.value !is CameraState.Ready) {
             val stateLabel = when (val st = _cameraState.value) {
@@ -619,6 +626,8 @@ class UsbCameraProvider internal constructor(
                 cb?.invoke(text)
                 continue
             }
+            // Before a newer tap, which must not be cancelled with the old one.
+            if (focusClearRequested.getAndSet(false)) tolerant("FOCUS_CLEAR") { driver.clearFocusPoint() }
             if (focusRequested.getAndSet(false)) {
                 val cb = focusCallback.getAndSet(null)
                 val result = try {
