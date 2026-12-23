@@ -391,8 +391,8 @@ class SonyPtp(private val ptp: PtpSession) {
         private set
 
     /**
-     * Lets the body find and follow faces by itself. It keeps the target (a camera left on "animal"
-     * ignores people) but forgets the frame display with every connection.
+     * Lets the body find and follow faces by itself, whatever it was set to before: left on
+     * "animal" it ignores people, and without the frame display it reports faces only once focused.
      */
     fun followFaces() {
         if (isLegacy) return
@@ -424,7 +424,11 @@ class SonyPtp(private val ptp: PtpSession) {
 
     fun getLiveViewJpeg(): ByteArray? {
         val raw = readLiveViewObject() ?: return null
-        if (!isLegacy) faces = SonyFocusFrames.parse(raw).faces
+        if (!isLegacy) {
+            val now = SonyFocusFrames.parse(raw).faces
+            if (now.isEmpty() != faces.isEmpty()) Log.i(TAG, "FACES n=${now.size}")
+            faces = now
+        }
         val hdr = ByteBuffer.wrap(raw, 0, 8).order(ByteOrder.LITTLE_ENDIAN)
         val jpegOffset = hdr.int
         val jpegSize = hdr.int
