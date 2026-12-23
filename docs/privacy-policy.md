@@ -35,7 +35,8 @@ The app excludes all data from Android cloud backups and device transfers. Unins
 
 If sharing via QR code is switched on, the app provides photos on the local network (Wi-Fi) through a built-in web server:
 
-- Guests download their photo directly from the tablet using a QR code with a random link that cannot be guessed.
+- Guests download their photo directly from the tablet using a QR code with a random link that cannot be guessed. The operator can revoke all links at any time.
+- The operator can switch this link protection off for trusted networks; then every device on the local network can open the enabled pages.
 - Optional (switched on by the operator): guest gallery, photo wall for a screen, remote shutter via smartphone, upload of own frames.
 - The server only answers devices on the same local network; nothing is transmitted over the internet.
 - Optionally the app opens its own local Wi-Fi (hotspot without internet access) for guests.

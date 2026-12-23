@@ -23,7 +23,9 @@ import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.RemoteTriggerAccess
 import de.optibooth.settings.SettingsRepository
 import de.optibooth.share.GuestHotspot
+import de.optibooth.share.LanNetworkMonitor
 import de.optibooth.share.NoGuestHotspot
+import de.optibooth.share.NoLanNetworkMonitor
 import de.optibooth.share.PhotoShareCoordinator
 import de.optibooth.share.RemoteShutter
 import de.optibooth.share.RemoteShutterState
@@ -62,6 +64,7 @@ class OptiboothViewModel @Inject constructor(
     photoServerFactory: PhotoServerFactory,
     private val soundFeedback: SoundFeedback,
     guestHotspot: GuestHotspot = NoGuestHotspot,
+    lanNetwork: LanNetworkMonitor = NoLanNetworkMonitor,
     profileStore: de.optibooth.settings.EventProfileRepository = de.optibooth.settings.InMemoryEventProfiles(),
     documentIo: de.optibooth.settings.DocumentIo = de.optibooth.settings.NoDocumentIo,
     private val diagnostics: de.optibooth.diagnostics.Diagnostics = de.optibooth.diagnostics.NoDiagnostics,
@@ -217,8 +220,16 @@ class OptiboothViewModel @Inject constructor(
             guestHotspot.state.collect { hs ->
                 if (hs is de.optibooth.share.AppHotspotState.Active || hs == de.optibooth.share.AppHotspotState.Off) {
                     if (settings.isLoaded) shareLinks.refreshAll(settings.value)
+                    gallery.refreshShareLink()
                 }
             }
+        }
+        viewModelScope.launch {
+            shareLinks.followNetwork(
+                addresses = lanNetwork.addresses,
+                settings = { settings.value.takeIf { settings.isLoaded } },
+                onRefreshed = gallery::refreshShareLink
+            )
         }
         shareCoordinator.registerRemoteShutter(remoteShutter)
         viewModelScope.launch {
@@ -302,6 +313,8 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.SharePtpDiagnostics -> sharePtpDiagnostics()
             is OptiboothAction.UpdateSettings -> settings.mutate(action.transform)
             OptiboothAction.RenewRemoteTriggerLink -> shareLinks.renewRemoteTrigger(settings.value)
+            OptiboothAction.RenewFrameUploadLink -> shareLinks.renewFrameUpload(settings.value)
+            OptiboothAction.RevokeAllLinks -> shareLinks.revokeAll(settings.value)
             OptiboothAction.RenewWallLink -> shareLinks.renewWall(settings.value)
             OptiboothAction.RetryGuestHotspot -> guestWifi.retryHotspot()
             is OptiboothAction.ApplyProfile -> profiles.apply(action.id)

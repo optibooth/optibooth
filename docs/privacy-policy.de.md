@@ -34,7 +34,8 @@ Die App schließt alle Daten von Android-Cloud-Backups und Geräteübertragungen
 
 Ist die Freigabe per QR-Code eingeschaltet, stellt die App Fotos über einen eingebauten Webserver im lokalen Netzwerk (WLAN) bereit:
 
-- Gäste laden ihr Foto über einen QR-Code mit einem zufälligen, nicht erratbaren Link direkt vom Tablet.
+- Gäste laden ihr Foto über einen QR-Code mit einem zufälligen, nicht erratbaren Link direkt vom Tablet. Der Betreiber kann jederzeit alle Links widerrufen.
+- Der Betreiber kann diesen Zugriffsschutz für vertrauenswürdige Netze ausschalten; dann kann jedes Gerät im lokalen Netz die eingeschalteten Seiten öffnen.
 - Optional (vom Betreiber eingeschaltet): Gäste-Galerie, Foto-Wand für einen Bildschirm, Fernauslöser per Smartphone, Upload eigener Rahmen.
 - Der Server antwortet nur Geräten im selben lokalen Netz; es findet keine Übertragung über das Internet statt.
 - Optional öffnet die App ein eigenes lokales WLAN (Hotspot ohne Internetzugang) für Gäste.

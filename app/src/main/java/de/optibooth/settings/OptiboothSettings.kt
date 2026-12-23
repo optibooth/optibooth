@@ -216,6 +216,8 @@ data class OptiboothSettings(
     val photoQuality: PhotoQuality = PhotoQuality.LOW,
     val liveViewQuality: LiveViewQuality = LiveViewQuality.MEDIUM,
     val frameUploadWebEnabled: Boolean = false,
+    /** Every enabled web page works without the token from its QR for everyone in the same network. */
+    val shareOpenAccess: Boolean = false,
     /**
      * Camera the operator explicitly picked; "" = automatic (last connected, else first available
      * by priority, see `startupCamera`). Never written by automatic picks: the camera that last

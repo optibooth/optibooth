@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import de.optibooth.R
 import de.optibooth.audio.SoundFeedback
@@ -38,7 +39,9 @@ import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoQuality
 import de.optibooth.settings.SettingsRepository
 import de.optibooth.settings.RemoteTriggerAccess
+import de.optibooth.share.LanNetworkMonitor
 import de.optibooth.share.LocalPhotoServer
+import de.optibooth.share.NoLanNetworkMonitor
 import de.optibooth.share.RemoteShutterState
 import de.optibooth.share.RemoteShutterStatus
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +95,7 @@ class OptiboothViewModelTest {
         viewModel = newViewModel()
     }
 
-    private fun newViewModel() = OptiboothViewModel(
+    private fun newViewModel(lanNetwork: LanNetworkMonitor = NoLanNetworkMonitor) = OptiboothViewModel(
             camera = fakeRepo,
             library = fakeRepo,
             collages = fakeRepo,
@@ -108,6 +111,7 @@ class OptiboothViewModelTest {
                 )
             },
             soundFeedback = fakeSound,
+            lanNetwork = lanNetwork,
             frameCoordinator = FramePreviewCoordinator(fakeRepo.overlayRenderer, testDispatchers),
             presetController = AiPresetController(fakeSettings),
             dispatchers = testDispatchers,
@@ -131,6 +135,19 @@ class OptiboothViewModelTest {
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
         advanceUntilIdle()
         assertEquals(CameraState.Ready("TestCam"), viewModel.uiState.value.cameraState)
+    }
+
+    @Test
+    fun theNetworkIsWatchedOnceAndReleasedWithTheScreen() = runTest {
+        val network = object : LanNetworkMonitor {
+            override val addresses = MutableSharedFlow<Set<String>>()
+        }
+        val store = ViewModelStore().apply { put("booth", newViewModel(network)) }
+        advanceUntilIdle()
+        assertEquals("the operator links follow the network", 1, network.addresses.subscriptionCount.value)
+        store.clear()
+        advanceUntilIdle()
+        assertEquals("the system callback must not leak", 0, network.addresses.subscriptionCount.value)
     }
 
     @Test

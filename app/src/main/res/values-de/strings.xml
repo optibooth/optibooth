@@ -415,8 +415,20 @@
     <string name="settings_share_frame_upload_browser">Rahmen per Browser hochladen</string>
     <string name="settings_share_frame_upload_off">Aus = Upload-Seite deaktiviert</string>
     <string name="cd_settings_qr_frame_upload">QR-Code Rahmen-Upload</string>
-    <string name="settings_share_frame_upload_phone">Rahmen per Smartphone hochladen</string>
+    <string name="settings_share_frame_upload_phone">Rahmen vom Smartphone oder Rechner hochladen</string>
+    <string name="settings_share_frame_renew">Neuen Link erzeugen (der alte QR-Code gilt dann nicht mehr)</string>
+    <string name="banner_frame_link_renewed">Neuer Rahmen-Link – alte Links gesperrt</string>
     <string name="settings_share_enable_wifi_hint">Bitte WLAN oder Hotspot aktivieren.</string>
+    <string name="settings_share_section_protection">Linkschutz</string>
+    <string name="settings_share_open">Zugriffsschutz ausschalten</string>
+    <string name="settings_share_open_on">Achtung: Alle in diesem Netzwerk öffnen ohne Code sämtliche eingeschalteten Seiten – Fotos, Galerien, Fernauslöser und Rahmenverwaltung</string>
+    <string name="settings_share_open_off">Nur für Netzwerke, in denen du allen vertraust. Normalerweise enthält jeder Link einen Zugangscode</string>
+    <string name="settings_share_revoke_all">Alle Links widerrufen</string>
+    <string name="settings_share_revoke_all_message">Alle bisher verteilten QR-Codes und Links werden ungültig, auch die der Gäste zu ihren Fotos. Neue QR-Codes funktionieren sofort.</string>
+    <string name="settings_share_revoke_all_confirm">Widerrufen</string>
+    <string name="banner_all_links_revoked">Alle bisherigen Links widerrufen</string>
+    <string name="settings_share_link_enlarge">Groß anzeigen</string>
+    <string name="settings_share_link_same_wifi">Gleiches WLAN wie die Fotobox</string>
     <string name="settings_share_gallery_browser">Betreiber-Galerie im Browser</string>
     <string name="settings_share_gallery_operator_only">Nur für Betreiber – Zugang per QR-Code unten</string>
     <string name="settings_share_gallery_off">Aus = keine Betreiber-Galerie</string>

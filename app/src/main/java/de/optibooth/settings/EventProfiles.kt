@@ -115,6 +115,7 @@ data class EventSettings(
          */
         val DEVICE_FIELDS: Set<String> = setOf(
             "httpShareEnabled", "photoQuality", "liveViewQuality", "frameUploadWebEnabled",
+            "shareOpenAccess",
             "cameraProviderId", "powerSavingEnabled", "powerSavingIdleSec",
             "powerSavingMinBrightnessPercent", "powerSavingDimBrightnessEnabled",
             "exportToSystemGallery", "galleryIndexEnabled", "guestGalleryEnabled",
