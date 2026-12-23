@@ -1,5 +1,6 @@
 package de.optibooth.ui.components
 
+import de.optibooth.settings.isComposite
 import de.optibooth.settings.isSingleFrame
 
 import androidx.compose.ui.res.stringResource
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.camera.CameraState
+import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollageLayout
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.settings.CaptureMode
@@ -83,6 +85,7 @@ import de.optibooth.ui.AfBracket
 import de.optibooth.ui.AfIndicatorState
 import de.optibooth.ui.AfStatus
 import de.optibooth.ui.SurfaceDark
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
@@ -151,6 +154,7 @@ fun BoxScope.LiveViewStage(
     onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
     afStatus: AfStatus?,
     afIndicator: AfIndicatorState?,
+    focusAreas: ImmutableList<FocusArea>,
     captureMode: CaptureMode = CaptureMode.SINGLE,
     collageShotIndex: Int = 0,
     /** Photos of the current template: `OptiboothSettings.photoCount()` (mosaics depend on the grid). */
@@ -296,8 +300,13 @@ fun BoxScope.LiveViewStage(
         }
     }
 
+    // Collage: small marks where the camera focuses, if it tells; else the bracket in the middle.
+    val marksFocus = hasLiveView && captureMode.isComposite && focusMarksVisible(afStatus, focusAreas)
+    val focusMarks = rememberFocusMarks(afStatus.takeIf { marksFocus }, focusAreas)
+    Canvas(modifier = Modifier.fillMaxSize()) { focusMarks.draw(this, displayRect, isMirrored) }
+
     AnimatedVisibility(
-        visible = hasLiveView && afStatus != null && afIndicator == null,
+        visible = hasLiveView && afStatus != null && afIndicator == null && !marksFocus,
         enter = fadeIn(tween(150)) + scaleIn(initialScale = 1.18f, animationSpec = tween(220)),
         exit = fadeOut(tween(200)),
         modifier = Modifier.align(Alignment.Center)

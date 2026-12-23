@@ -17,6 +17,7 @@ import de.optibooth.camera.CameraTraits
 import de.optibooth.camera.CaptureEvent
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollageSlotData
+import de.optibooth.camera.FocusArea
 import de.optibooth.camera.FocusResult
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.FramePreviewStore
@@ -426,8 +427,13 @@ class OptiboothViewModelTest {
         assertEquals(CaptureSessionController.IMMERSIVE_BASE_MAX_PX, fakeRepo.lastCollageBaseMaxPx)
 
         fakeRepo.captureEventFlow.emit(CaptureEvent.ShotProgress(1, 3))
+        val area = FocusArea.at(0.4f, 0.3f)
+        fakeRepo.captureEventFlow.emit(CaptureEvent.AfState(true, listOf(area)))
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf(area), viewModel.uiState.value.capture.focusAreas)
         fakeRepo.captureEventFlow.emit(CaptureEvent.ShutterFired)
         advanceUntilIdle()
+        assertTrue("the marks must not stay for the next photo", viewModel.uiState.value.capture.focusAreas.isEmpty())
         assertEquals("view travels to the next slot after the shutter", 1, viewModel.uiState.value.capture.immersive?.focusShot)
 
         fakeRepo.captureEventFlow.emit(CaptureEvent.CollageProgress(fakeRepo.fakeBase(1), 1))

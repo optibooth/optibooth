@@ -249,7 +249,7 @@ class UsbCameraProvider internal constructor(
 
     private class CaptureRequest(
         val useAf: Boolean,
-        val onAfState: (Boolean?) -> Unit,
+        val onAfState: (AfUpdate) -> Unit,
         val onShutterFired: () -> Unit,
         val deferred: CompletableDeferred<ByteArray>
     )
@@ -427,7 +427,7 @@ class UsbCameraProvider internal constructor(
 
     override suspend fun captureRawShot(
         useAf: Boolean,
-        onAfState: (Boolean?) -> Unit,
+        onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
     ): ByteArray {
         val request = CaptureRequest(useAf, onAfState, onShutterFired, CompletableDeferred())

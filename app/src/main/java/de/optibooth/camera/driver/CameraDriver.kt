@@ -1,5 +1,6 @@
 package de.optibooth.camera.driver
 
+import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 
@@ -53,8 +54,8 @@ class ShotRequest(
     /** False: release at once, without waiting for the focus. */
     val useAf: Boolean,
     val focusPoint: FocusPoint?,
-    /** null = focusing, true/false = result. Not called without [useAf] or remote focus. */
-    val onAfState: (Boolean?) -> Unit,
+    /** Start and result of the focusing, the result before the release. Not called without [useAf] or remote focus. */
+    val onAfState: (AfUpdate) -> Unit,
     /** Called right when the shutter is released (flash and sound of the booth). */
     val onShutterFired: () -> Unit,
     /** How long to wait for the photo after the release. */

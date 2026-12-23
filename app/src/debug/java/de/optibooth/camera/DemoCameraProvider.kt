@@ -113,7 +113,7 @@ class DemoCameraProvider(
 
     override suspend fun captureRawShot(
         useAf: Boolean,
-        onAfState: (Boolean?) -> Unit,
+        onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
     ): ByteArray {
         val file = images.getOrNull(index) ?: throw IllegalStateException("no demo pictures")
