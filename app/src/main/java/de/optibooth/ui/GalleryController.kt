@@ -67,7 +67,16 @@ internal class GalleryController(
         // overwrite the photo the guest is currently looking at.
         selectJob?.cancel()
         state.update { it.copy(selectedFile = file, selectedQr = null, selectedUrl = null) }
-        if (file == null) return
+        if (file != null) loadShareLink(file)
+    }
+
+    /** The booth's address changed: the QR of the photo on screen has to follow. */
+    fun refreshShareLink() {
+        state.value.selectedFile?.let(::loadShareLink)
+    }
+
+    private fun loadShareLink(file: File) {
+        selectJob?.cancel()
         selectJob = scope.launch {
             val shareInfo = shareCoordinator.buildPhotoShareInfo(
                 fileName = file.name,

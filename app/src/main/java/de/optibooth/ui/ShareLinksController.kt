@@ -7,14 +7,18 @@ import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.RemoteTriggerAccess
 import de.optibooth.share.PhotoShareCoordinator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * Share server switches and the operator links/QRs that point at it (frame upload, gallery, web
  * remote, photo wall) plus the footer address. Links follow the preferred network interface, so
- * they are rebuilt whenever sharing settings or the guest hotspot change.
+ * they are rebuilt whenever sharing settings, the guest hotspot or the device's network change.
  */
 internal class ShareLinksController(
     private val share: PhotoShareCoordinator,
@@ -63,6 +67,24 @@ internal class ShareLinksController(
         }
     }
 
+    /**
+     * Rebuilds every link once the device has settled on other LAN [addresses] (Wi-Fi switched, new
+     * IP). [settings] is null until they are loaded; [configure] builds the first links then.
+     */
+    @OptIn(FlowPreview::class)
+    suspend fun followNetwork(
+        addresses: Flow<Set<String>>,
+        settings: () -> OptiboothSettings?,
+        onRefreshed: () -> Unit
+    ) {
+        addresses.debounce(NETWORK_SETTLE_MS).distinctUntilChanged().collect {
+            settings()?.let { current ->
+                refreshAll(current)
+                onRefreshed()
+            }
+        }
+    }
+
     /** Revokes the frame-management link (devices that opened the old one) and shows the new QR. */
     fun renewFrameUpload(settings: OptiboothSettings) {
         if (!settings.frameUploadWebEnabled) return
@@ -100,7 +122,7 @@ internal class ShareLinksController(
         }
         launchLatest("upload") {
             val info = share.buildFrameUploadShareInfo(enabled = true)
-            state.update { it.copy(frameUploadUrl = info.url, frameUploadQr = info.qr, serverIp = info.serverIp) }
+            state.update { it.copy(frameUploadUrl = info.url, frameUploadQr = info.qr) }
         }
     }
 
@@ -144,5 +166,10 @@ internal class ShareLinksController(
     private fun launchLatest(key: String, block: suspend () -> Unit) {
         jobs.remove(key)?.cancel()
         jobs[key] = scope.launch { block() }
+    }
+
+    companion object {
+        /** A Wi-Fi switch reports several steps (lost, connected, DHCP lease); wait for the last one. */
+        internal const val NETWORK_SETTLE_MS = 1_000L
     }
 }

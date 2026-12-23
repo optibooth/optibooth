@@ -301,6 +301,7 @@ internal fun PhotoWallSetting(
     settings: OptiboothSettings,
     wallQr: Bitmap?,
     wallUrl: String?,
+    network: GuestWifiCredentials?,
     onUpdate: (SettingsTransform) -> Unit,
     onRenewLink: () -> Unit
 ) {
@@ -317,6 +318,7 @@ internal fun PhotoWallSetting(
             title = stringResource(R.string.settings_wall_open),
             url = wallUrl,
             contentDescription = stringResource(R.string.cd_settings_qr_wall),
+            network = network,
             trailing = {
                 IconButton(onClick = onRenewLink, enabled = wallUrl != null && !settings.shareOpenAccess) {
                     Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.settings_wall_renew), tint = AccentChampagne)

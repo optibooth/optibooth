@@ -430,6 +430,8 @@
     <string name="settings_share_revoke_all_message">All QR codes and links handed out so far stop working, including those guests have to their photos. New QR codes work right away.</string>
     <string name="settings_share_revoke_all_confirm">Revoke</string>
     <string name="banner_all_links_revoked">All previous links revoked</string>
+    <string name="settings_share_link_enlarge">Show large</string>
+    <string name="settings_share_link_same_wifi">Same Wi-Fi as the photo booth</string>
     <string name="settings_share_gallery_browser">Operator gallery in the browser</string>
     <string name="settings_share_gallery_operator_only">Operators only – access via the QR code below</string>
     <string name="settings_share_gallery_off">Off = no operator gallery</string>
