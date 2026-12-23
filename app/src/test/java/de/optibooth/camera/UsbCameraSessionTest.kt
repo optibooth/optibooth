@@ -106,6 +106,9 @@ class UsbCameraSessionTest {
     @Volatile
     private var haltNewCameras = false
 
+    /** A touched focus point left over from an earlier session. */
+    private var holdsTouchFocus = false
+
     private var deviceInfo = FakePtpCamera.deviceInfo("ILCE-7M4")
 
     /** The body does not know Sony's operations (other vendor, or a Sony in MTP mode). */
@@ -126,6 +129,7 @@ class UsbCameraSessionTest {
             when {
                 cmd.opcode == PtpSession.OP_GET_DEVICE_INFO -> deviceInfo
                 cmd.opcode == SonyPtp.OP_SDIO_GET_EXT_DEVICE_INFO -> FakePtpCamera.sonyExtInfo()
+                cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && holdsTouchFocus -> FakePtpCamera.sonyTouchFocus(holds = true)
                 cmd.opcode == PtpSession.OP_GET_OBJECT && cmd.params.first() == SonyPtp.HANDLE_LIVE_VIEW -> liveFrame
                 else -> null
             }
@@ -454,6 +458,17 @@ class UsbCameraSessionTest {
 
         assertEquals(FocusResult.FAILED, first.get())
         camera.stallIn = false
+    }
+
+    @Test
+    fun aFocusPointLeftOnTheBodyIsDroppedOnConnect() {
+        holdsTouchFocus = true
+        provider.start()
+        awaitReady()
+        val camera = link.active!!.camera
+        fun cancels() = camera.controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL)
+        awaitState(what = "touch focus cancelled") { cancels().size >= 2 }
+        assertEquals("an old tap would decide where every photo is sharp", listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), cancels())
     }
 
     @Test

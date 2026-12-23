@@ -205,7 +205,7 @@ class SonyPtp(private val ptp: PtpSession) {
         return respTouch.code == PtpSession.RC_OK
     }
 
-    /** Ends the touch focus, which the body may otherwise hold on the last touched point. */
+    /** Ends the touch focus, which the body otherwise holds on the last touched point, even across app restarts (ILCE-7M4). */
     fun cancelRemoteTouch() {
         // Only bodies that hold a touch focus right now offer to cancel it.
         if (readAllExtProps()?.get(PROP_REMOTE_TOUCH_CANCEL_ENABLED)?.current != 1L) return
