@@ -264,7 +264,7 @@ internal object WebPages {
   <section class="card rise" style="--d:1">
     <h2>${t.html("frames.new")}</h2>
     <label id="drop" class="drop" for="frameFile">
-      <input id="frameFile" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp">
+      <input id="frameFile" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" multiple>
       <span id="dropEmpty" class="drop-empty">
         <span class="drop-ico">${Icons.UPLOAD}</span>
         <strong>${t.html("frames.pick")}</strong>
@@ -276,17 +276,18 @@ internal object WebPages {
         <span class="drop-change">${t.html("frames.change")}</span>
       </span>
     </label>
-    <div class="field">
+    <div id="nameField" class="field">
       <label for="frameName">${t.html("frames.name")} <span class="muted">${t.html("frames.optional")}</span></label>
       <input id="frameName" type="text" placeholder="${t.html("frames.name_example")}" maxlength="40" autocomplete="off">
     </div>
     <label class="switch">
       <input id="activateNow" type="checkbox" checked>
       <span class="switch-track"><span class="switch-thumb"></span></span>
-      <span>${t.html("frames.activate_now")}</span>
+      <span id="activateText">${t.html("frames.activate_now")}</span>
     </label>
     <button id="uploadBtn" class="btn btn-primary" type="button" disabled>${Icons.UPLOAD}<span>${t.html("frames.upload")}</span><i id="progress" class="progress"></i></button>
     <div id="status" class="status" role="status"></div>
+    <ul id="uploadList" class="upload-list" hidden></ul>
   </section>
   <section class="card rise" style="--d:2">
     <div class="card-head"><h2>${t.html("frames.saved")}</h2><span id="frameCount" class="count"></span></div>

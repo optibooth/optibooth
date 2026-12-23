@@ -32,10 +32,21 @@
 .progress{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--on-gold);opacity:.55;transform-origin:left;transform:scaleX(0);transition:transform .2s linear}
 .status{font-size:14px;min-height:20px;font-weight:600}
 .status.err{color:var(--danger)}
+.upload-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.upload-list li{display:flex;gap:10px}
+.upload-list div{flex:1;min-width:0;display:flex;flex-direction:column}
+.upload-list strong{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-list small{color:var(--muted);font-size:13px}
+.upload-list .now small{color:var(--gold)}
+.upload-list .err small,.upload-list .err .up-ico{color:var(--danger)}
+.up-ico{width:20px;height:20px;flex-shrink:0;color:var(--ok)}
+.up-ico svg{width:20px;height:20px}
 .frame-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(42%,200px),1fr));gap:12px}
 .frame-card{position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:rgba(10,12,17,.5);transition:border-color .3s,box-shadow .3s,transform .4s var(--spring),opacity .3s;animation:rise .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 60ms)}
 .frame-card.ghost{min-height:190px}
 .frame-card.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 12px 40px -14px rgba(232,207,160,.55)}
+.frame-card.pop{animation:pop .6s var(--spring) backwards}
+.frame-card.still{animation:none}
 .frame-card.leaving{animation:leave .4s var(--ease) forwards}
 @keyframes leave{to{opacity:0;transform:scale(.85)}}
 .frame-prev{aspect-ratio:3/2;display:grid;place-items:center;background:repeating-conic-gradient(#262a34 0% 25%,#1c1f27 0% 50%) 50%/14px 14px;color:var(--muted)}
@@ -47,3 +58,4 @@
 .badge svg{width:14px;height:14px}
 .icon-btn.danger{color:#fca5a5;border-color:rgba(248,113,113,.35)}
 .icon-btn.go{color:var(--gold);border-color:rgba(232,207,160,.4)}
+@media(min-width:960px){.frames{max-width:1180px;display:grid;grid-template-columns:380px minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}.frames .topbar{grid-column:1/-1}}
