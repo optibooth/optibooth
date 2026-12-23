@@ -166,6 +166,7 @@ class CameraRepositoryTest {
 
         val progresses = events.filterIsInstance<CaptureEvent.ShotProgress>()
         assertEquals(listOf(1, 2, 3), progresses.map { it.index })
+        assertEquals("every photo of a collage must focus anew", listOf(true, true, true), primaryProvider.afRequested)
         assertTrue(events.any { it is CaptureEvent.InterShotCountdown && it.seconds == 1 })
         assertTrue(events.any { it is CaptureEvent.InterShotCountdown && it.seconds == null })
         assertTrue(events.last() is CaptureEvent.Completed)
@@ -525,6 +526,7 @@ class CameraRepositoryTest {
         var lastOriginalQuality: Boolean? = null
         var lastLiveViewQuality: LiveViewQuality? = null
         var forceReconnectCount: Int = 0
+        val afRequested = mutableListOf<Boolean>()
 
         var pausedFlag = false
         override fun setLiveViewPaused(paused: Boolean) { pausedFlag = paused }
@@ -549,10 +551,11 @@ class CameraRepositoryTest {
 
         override suspend fun captureRawShot(
             useAf: Boolean,
-            onAfState: (Boolean?) -> Unit,
+            onAfState: (AfUpdate) -> Unit,
             onShutterFired: () -> Unit
         ): ByteArray {
-            onAfState(true)
+            afRequested += useAf
+            onAfState(AfUpdate(true))
             onShutterFired()
             return byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
         }

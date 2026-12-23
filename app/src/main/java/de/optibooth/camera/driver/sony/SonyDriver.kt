@@ -2,8 +2,10 @@ package de.optibooth.camera.driver.sony
 
 import android.util.Log
 import de.optibooth.R
+import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
+import de.optibooth.camera.FocusArea
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
@@ -94,13 +96,19 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
         // Better no photo than somebody else's: the next attempt goes on emptying the buffer.
         if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
         val fired = if (request.useAf) {
-            request.onAfState(null)
+            val requested = listOfNotNull(request.focusPoint?.let { FocusArea.at(it.x, it.y) })
+            request.onAfState(AfUpdate(null, requested))
             request.focusPoint?.let { sony.setRemoteTouchFocus(it.x, it.y) }
-            val res = sony.triggerAfAndShutter(profile.afTimeoutMs, profile.shutterHoldMs, fireWithoutLock = true) {
-                request.onShutterFired()
-            }
-            request.onAfState(res.afLocked)
-            res.fired
+            sony.triggerAfAndShutter(
+                profile.afTimeoutMs,
+                profile.shutterHoldMs,
+                fireWithoutLock = true,
+                onAfResult = { locked ->
+                    val areas = if (locked) sony.readFocusAreas().ifEmpty { requested } else requested
+                    request.onAfState(AfUpdate(locked, areas))
+                },
+                onShutterDown = request.onShutterFired
+            ).fired
         } else {
             request.onShutterFired()
             sony.triggerShutterOnly(profile.shutterHoldMs)

@@ -1,6 +1,7 @@
 package de.optibooth.camera.driver.sony
 
 import android.util.Log
+import de.optibooth.camera.FocusArea
 import de.optibooth.core.LogTags
 import de.optibooth.ptp.PtpResponseException
 import de.optibooth.ptp.PtpSession
@@ -320,6 +321,8 @@ class SonyPtp(private val ptp: PtpSession) {
         afTimeoutMs: Long = 1500L,
         shutterHoldMs: Long = 120,
         fireWithoutLock: Boolean = true,
+        /** Called with the button still half-pressed: the body shows its focus only until then. */
+        onAfResult: ((locked: Boolean) -> Unit)? = null,
         onShutterDown: (() -> Unit)? = null
     ): ShutterResult {
         var rcAfDown = -1
@@ -332,6 +335,7 @@ class SonyPtp(private val ptp: PtpSession) {
             rcAfDown = controlDevice(CTRL_AF_S1, CTRL_DOWN)
             controlDevice(CTRL_AF_ON, CTRL_DOWN)
             locked = waitForFocusLock(afTimeoutMs)
+            onAfResult?.invoke(locked)
             if (!locked && !fireWithoutLock) {
                 return ShutterResult(fired = false, afLocked = false)
             }
@@ -362,7 +366,15 @@ class SonyPtp(private val ptp: PtpSession) {
     var lastLiveViewRc = PtpSession.RC_OK
         private set
 
-    fun getLiveViewJpeg(): ByteArray? {
+    /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */
+    fun readFocusAreas(): List<FocusArea> {
+        if (isLegacy) return emptyList()
+        val areas = readLiveViewObject()?.let(SonyFocusFrames::focused).orEmpty()
+        Log.i(TAG, "AF_AREAS n=${areas.size} first=${areas.firstOrNull()}")
+        return areas
+    }
+
+    private fun readLiveViewObject(): ByteArray? {
         val infoResp = ptp.transceive(PtpSession.OP_GET_OBJECT_INFO, intArrayOf(HANDLE_LIVE_VIEW))
         lastLiveViewRc = infoResp.code
         if (!infoResp.isOk) {
@@ -370,10 +382,11 @@ class SonyPtp(private val ptp: PtpSession) {
         }
         val objResp = ptp.transceive(PtpSession.OP_GET_OBJECT, intArrayOf(HANDLE_LIVE_VIEW))
         lastLiveViewRc = objResp.code
-        if (!objResp.isOk || objResp.data == null || objResp.data.size < 16) {
-            return null
-        }
-        val raw = objResp.data
+        return objResp.data?.takeIf { objResp.isOk && it.size >= 16 }
+    }
+
+    fun getLiveViewJpeg(): ByteArray? {
+        val raw = readLiveViewObject() ?: return null
         val hdr = ByteBuffer.wrap(raw, 0, 8).order(ByteOrder.LITTLE_ENDIAN)
         val jpegOffset = hdr.int
         val jpegSize = hdr.int

@@ -11,6 +11,8 @@ import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.isComposite
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CancellationException
 import de.optibooth.camera.FocusResult
@@ -201,13 +203,13 @@ internal class CaptureSessionController(
         var sec = countdownSec
         while (sec >= 1) {
             if (isPaused) {
-                state.update { it.copy(countdown = countdownSec, afStatus = null, afIndicator = null) }
+                state.update { it.copy(countdown = countdownSec, afStatus = null, afIndicator = null, focusAreas = persistentListOf()) }
                 camera.capturePaused.first { !it }
                 sec = countdownSec
                 continue
             }
             onClearBanner()
-            state.update { it.copy(countdown = sec, afStatus = null, afIndicator = null) }
+            state.update { it.copy(countdown = sec, afStatus = null, afIndicator = null, focusAreas = persistentListOf()) }
             beep(isAccent = sec == 1)
             val pausedMidSecond = withTimeoutOrNull(1000L) { camera.capturePaused.first { it } } != null
             if (!pausedMidSecond) sec--
@@ -253,11 +255,11 @@ internal class CaptureSessionController(
                     true -> AfStatus.SUCCESS
                     false -> AfStatus.FAILED
                 }
-                state.update { it.copy(afStatus = st, afIndicator = it.afIndicator?.copy(status = st)) }
+                state.update { it.copy(afStatus = st, afIndicator = it.afIndicator?.copy(status = st), focusAreas = event.areas.toImmutableList()) }
                 if (event.locked != null) {
                     scope.launch {
                         delay(600)
-                        state.update { it.copy(afStatus = null, afIndicator = it.afIndicator?.copy(status = AfStatus.IDLE)) }
+                        state.update { it.copy(afStatus = null, afIndicator = it.afIndicator?.copy(status = AfStatus.IDLE), focusAreas = persistentListOf()) }
                     }
                 }
             }

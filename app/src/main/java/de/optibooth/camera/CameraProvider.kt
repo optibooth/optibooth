@@ -142,7 +142,7 @@ interface CameraProvider {
      */
     suspend fun captureRawShot(
         useAf: Boolean,
-        onAfState: (Boolean?) -> Unit,
+        onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
     ): ByteArray
 
