@@ -593,6 +593,9 @@ class UsbCameraProvider internal constructor(
         if (!publishIfCurrent(ep, ready)) return
         Log.i(TAG, "CAM_SESSION_READY model=$model driver=${active.name} support=${active.support} liveView=${driver.hasLiveView} fw=${info.deviceVersion}")
 
+        // The body keeps a touched point beyond our session (app restart, crash): start without one.
+        if (focusPoint == null) focusClearRequested.set(true)
+
         tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
         var lastExposureRead = System.currentTimeMillis()
 

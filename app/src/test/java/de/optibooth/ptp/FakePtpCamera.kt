@@ -129,6 +129,13 @@ class FakePtpCamera : PtpTransport {
             ByteBuffer.allocate(6 + codes.size * 2).order(ByteOrder.LITTLE_ENDIAN).putShort(version.toShort()).putInt(codes.size)
                 .apply { codes.forEach { putShort(it.toShort()) } }.array()
 
+        /** Sony property set with only 0xD285: whether the body [holds] a touch focus that can be cancelled. */
+        fun sonyTouchFocus(holds: Boolean): ByteArray = ByteBuffer.allocate(17).order(ByteOrder.LITTLE_ENDIAN)
+            .putLong(1)
+            .putShort(SonyPtp.PROP_REMOTE_TOUCH_CANCEL_ENABLED.toShort()).putShort(2) // UINT8
+            .put(0).put(1).put(0).put(if (holds) 1 else 0).put(0)
+            .array()
+
         /** Minimal GetDeviceInfo dataset with [model]. */
         fun deviceInfo(model: String, manufacturer: String = "Sony Corporation", operations: List<Int> = emptyList()): ByteArray {
             val bb = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)
