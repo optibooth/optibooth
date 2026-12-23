@@ -1,7 +1,7 @@
 package de.optibooth.ui
 
 import de.optibooth.core.LogTags
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.R
 import androidx.annotation.StringRes
 import android.graphics.Bitmap

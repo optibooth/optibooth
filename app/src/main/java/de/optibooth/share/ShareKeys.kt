@@ -1,6 +1,6 @@
 package de.optibooth.share
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.core.LogTags
 import de.optibooth.io.AtomicFiles
 import kotlinx.serialization.Serializable

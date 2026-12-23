@@ -136,6 +136,8 @@ data class OptiboothUiState(
     val activeProviderInfo: CameraProviderInfo? = null,
     val showSupportedDevices: Boolean = false,
     val showLicenses: Boolean = false,
+    /** Newest lines of the app log, oldest first; null = viewer closed. */
+    val appLog: ImmutableList<String>? = null,
     val collageEditor: CollageEditorUiState = CollageEditorUiState(),
     /** Free space and last crash; loaded when settings open. */
     val systemStatus: SystemStatus? = null,
@@ -155,7 +157,7 @@ data class OptiboothUiState(
     /** True when the live view is the screen in front (no overlay, dialog or editor). The diagnostics are part of the settings. */
     val isLiveViewInFront: Boolean
         get() = !showSettings && !gallery.isOpen && !collageEditor.isOpen && frameEditor == null &&
-            pinPrompt == null && !showSupportedDevices && !showLicenses
+            pinPrompt == null && !showSupportedDevices && !showLicenses && appLog == null
 
     /** The attract slideshow only replaces a running viewfinder, never the connection dialog or settings. */
     val isAttractAllowed: Boolean

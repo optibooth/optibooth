@@ -1,7 +1,7 @@
 package de.optibooth.storage
 
 import android.content.Context
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.core.LogTags
 import de.optibooth.io.AtomicFiles
 import de.optibooth.collage.PhotoSourceStore

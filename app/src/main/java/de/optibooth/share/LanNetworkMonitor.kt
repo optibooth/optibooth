@@ -6,7 +6,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.core.LogTags
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow

@@ -1,6 +1,6 @@
 package de.optibooth.camera.driver.sony
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.camera.FocusArea
 import de.optibooth.core.LogTags
 import de.optibooth.ptp.PtpResponseException

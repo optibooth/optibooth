@@ -1,7 +1,7 @@
 package de.optibooth.ptp
 
 import de.optibooth.core.LogTags
-import android.util.Log
+import de.optibooth.core.Log
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

@@ -11,6 +11,7 @@ import dagger.hilt.android.HiltAndroidApp
 class OptiboothApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        de.optibooth.diagnostics.EventLog.install(this)
         de.optibooth.diagnostics.CrashLog.install(this)
     }
 

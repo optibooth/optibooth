@@ -1,7 +1,7 @@
 package de.optibooth.ui
 
 import android.net.Uri
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.render.frame.FrameOverlayStore
 import de.optibooth.core.DispatcherProvider

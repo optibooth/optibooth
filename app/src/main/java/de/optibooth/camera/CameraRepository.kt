@@ -9,7 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.hardware.camera2.CameraCharacteristics
 import android.net.Uri
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.collage.CollageEditorConfig
 import de.optibooth.collage.CollageEditorSnapshot
 import de.optibooth.collage.CollageService

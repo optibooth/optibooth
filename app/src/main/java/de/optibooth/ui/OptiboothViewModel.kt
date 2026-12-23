@@ -31,6 +31,7 @@ import de.optibooth.share.PhotoShareCoordinator
 import de.optibooth.share.RemoteShutter
 import de.optibooth.share.RemoteShutterState
 import de.optibooth.share.RemoteShutterStatus
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
@@ -333,6 +334,13 @@ class OptiboothViewModel @Inject constructor(
                 viewModelScope.launch(dispatchers.io) { diagnostics.clearCrashes() }
                 _uiState.update { it.copy(systemStatus = it.systemStatus?.copy(lastCrash = null)) }
             }
+            OptiboothAction.OpenAppLog -> loadAppLog()
+            OptiboothAction.CloseAppLog -> _uiState.update { it.copy(appLog = null) }
+            OptiboothAction.ShareAppLog -> shareAppLog()
+            OptiboothAction.ClearAppLog -> {
+                _uiState.update { it.copy(appLog = persistentListOf()) }
+                viewModelScope.launch(dispatchers.io) { diagnostics.clearLog() }
+            }
             is OptiboothAction.SetExposure -> camera.setExposure(action.param, action.value)
             OptiboothAction.RequestCameraPermission -> _events.trySend(OptiboothEvent.RequestCameraPermission(userInitiated = true))
             is OptiboothAction.SelectCamera -> selectCamera(action.providerId)
@@ -453,7 +461,7 @@ class OptiboothViewModel @Inject constructor(
     }
 
     fun closeSettings() {
-        _uiState.update { it.copy(showSettings = false, ptpDiagnostics = null) }
+        _uiState.update { it.copy(showSettings = false, ptpDiagnostics = null, appLog = null) }
     }
 
     private fun requestCameraPermissionIfNeeded(providerId: String, userInitiated: Boolean) {
@@ -599,7 +607,7 @@ class OptiboothViewModel @Inject constructor(
         viewModelScope.launch {
             settings.awaitLoaded()
             if (settings.value.kioskModeEnabled) {
-                android.util.Log.i(TAG, "SHARED_IMAGE_IGNORED kiosk")
+                de.optibooth.core.Log.i(TAG, "SHARED_IMAGE_IGNORED kiosk")
                 return@launch
             }
             importPhotoToGallery(uri)
@@ -619,6 +627,19 @@ class OptiboothViewModel @Inject constructor(
             // Closed while the camera was still answering: the next visit starts without old diagnostics.
             _uiState.update { if (it.ptpDiagnostics == null) it else it.copy(ptpDiagnostics = UiText.Plain(text)) }
         }
+    }
+
+    private fun loadAppLog() {
+        viewModelScope.launch {
+            val lines = withContext(dispatchers.io) { diagnostics.recentLog(APP_LOG_LINES) }
+            _uiState.update { it.copy(appLog = lines.toImmutableList()) }
+        }
+    }
+
+    private fun shareAppLog() {
+        // The share sheet carries the text itself; Android refuses more than about 1 MB.
+        val text = _uiState.value.appLog.orEmpty().joinToString("\n").takeLast(APP_LOG_SHARE_CHARS)
+        if (text.isNotEmpty()) _events.trySend(OptiboothEvent.ShareText(UiText.Res(R.string.app_log_subject), text))
     }
 
     private fun sharePtpDiagnostics() {
@@ -673,6 +694,8 @@ class OptiboothViewModel @Inject constructor(
         const val BANNER_DURATION_MS = 3200L
         const val ATTRACT_PHOTO_LIMIT = 30
         private const val TAG = "OptiboothViewModel"
+        private const val APP_LOG_LINES = 3_000
+        private const val APP_LOG_SHARE_CHARS = 200_000
 
         internal fun captureErrorMessage(err: Throwable): UiText = CaptureSessionController.captureErrorMessage(err)
 

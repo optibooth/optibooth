@@ -2,7 +2,7 @@ package de.optibooth.ui
 
 import de.optibooth.core.LocalizedException
 import android.graphics.Bitmap
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.audio.SoundFeedback
 import de.optibooth.camera.CameraState

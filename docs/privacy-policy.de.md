@@ -27,6 +27,7 @@ Wer die App auf einer Veranstaltung betreibt (der **Betreiber**, z. B. Gastgeber
 | Einstellungen, Event-Profile, eigene Rahmen | Konfiguration der Fotobox | bis zur Änderung bzw. Deinstallation |
 | Admin-PIN (nur als gesalzener Hash) | Schutz der Einstellungen | bis zur Änderung bzw. Deinstallation |
 | Absturzprotokoll (Fehlermeldung, App- und Android-Version) | Fehlersuche durch den Betreiber | bis der Betreiber es verwirft; wird nur geteilt, wenn der Betreiber es aktiv über „Bericht teilen“ versendet |
+| App-Protokoll (was App, Kamera und lokales Netz getan haben; Dateinamen von Fotos, keine Bilder, keine von Gästen eingegebenen Texte) | Fehlersuche durch den Betreiber | wird laufend überschrieben (höchstens etwa 2 MB) oder bis der Betreiber es löscht; wird nur geteilt, wenn der Betreiber es aktiv über „Protokoll teilen“ versendet |
 
 Die App schließt alle Daten von Android-Cloud-Backups und Geräteübertragungen aus. Bei der Deinstallation werden alle Daten außer der öffentlichen Kopie gelöscht. Andere Apps mit Zugriff auf Fotos können diese Kopie lesen; je nach Einstellung des Geräts lädt eine Galerie- oder Backup-App sie in ihre eigene Cloud hoch.
 
@@ -50,7 +51,7 @@ ML Kit sendet, sofern das Gerät mit dem Internet verbunden ist, technische Diag
 
 ## 6. Teilen an andere Apps
 
-Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App ein Foto über die Android-Teilen-Funktion an eine andere App (z. B. Google Gemini zur Bildbearbeitung). Ebenso kann der Betreiber das Absturzprotokoll und die Kamera-Diagnose teilen (technische Daten der angeschlossenen Kamera wie Modell, Firmware und unterstützte Funktionen; keine Seriennummer, keine Bilder). Für die Verarbeitung in der Ziel-App gelten deren Datenschutzbestimmungen. Umgekehrt können Bilder aus anderen Apps über „Teilen → Zur Fotobox hinzufügen“ in die Galerie übernommen werden (im Kiosk-Modus gesperrt).
+Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App ein Foto über die Android-Teilen-Funktion an eine andere App (z. B. Google Gemini zur Bildbearbeitung). Ebenso kann der Betreiber das Absturzprotokoll, das App-Protokoll und die Kamera-Diagnose teilen (technische Daten der angeschlossenen Kamera wie Modell, Firmware und unterstützte Funktionen; keine Seriennummer, keine Bilder). Für die Verarbeitung in der Ziel-App gelten deren Datenschutzbestimmungen. Umgekehrt können Bilder aus anderen Apps über „Teilen → Zur Fotobox hinzufügen“ in die Galerie übernommen werden (im Kiosk-Modus gesperrt).
 
 ## 7. Berechtigungen
 

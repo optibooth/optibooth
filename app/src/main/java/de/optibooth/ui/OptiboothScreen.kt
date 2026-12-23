@@ -31,6 +31,7 @@ import de.optibooth.render.frame.FrameAnchor
 import de.optibooth.render.frame.FrameFit
 import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
+import de.optibooth.ui.components.AppLogDialog
 import de.optibooth.ui.components.AdminPinDialog
 import de.optibooth.ui.components.CaptureAndCountdownOverlays
 import de.optibooth.ui.components.ImmersiveCollageLayer
@@ -43,6 +44,7 @@ import de.optibooth.ui.components.SupportedDevicesDialog
 import de.optibooth.ui.components.TopStatusAndQuickMenu
 import de.optibooth.ui.components.inertUnderModal
 import java.io.File
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface OptiboothAction {
@@ -84,6 +86,12 @@ sealed interface OptiboothAction {
     data object ImportProfile : OptiboothAction
     data object ShareCrashReport : OptiboothAction
     data object DismissCrashReport : OptiboothAction
+
+    /** Also refreshes an open viewer. */
+    data object OpenAppLog : OptiboothAction
+    data object CloseAppLog : OptiboothAction
+    data object ShareAppLog : OptiboothAction
+    data object ClearAppLog : OptiboothAction
     data class SetExposure(val param: de.optibooth.camera.ExposureParam, val value: Long) : OptiboothAction
     /** The operator asked for the camera permission (button on the camera-error screen). */
     data object RequestCameraPermission : OptiboothAction
@@ -143,12 +151,13 @@ fun OptiboothScreen(
     // so every overlay's own handler still wins.
     BackHandler(enabled = state.settings.kioskModeEnabled) {}
 
-    BackHandler(enabled = !state.collageEditor.isOpen && (fxExpanded || statusMenuExpanded || modeExpanded || state.countdown != null || state.showGallery || state.showSettings || state.showSupportedDevices || state.showLicenses)) {
+    BackHandler(enabled = !state.collageEditor.isOpen && (fxExpanded || statusMenuExpanded || modeExpanded || state.countdown != null || state.showGallery || state.showSettings || state.showSupportedDevices || state.showLicenses || state.appLog != null)) {
         when {
             state.countdown != null -> onAction(OptiboothAction.CancelCountdown)
             fxExpanded -> fxExpanded = false
             statusMenuExpanded -> statusMenuExpanded = false
             modeExpanded -> modeExpanded = false
+            state.appLog != null -> onAction(OptiboothAction.CloseAppLog)
             state.showLicenses -> onAction(OptiboothAction.CloseLicenses)
             state.showSupportedDevices -> onAction(OptiboothAction.CloseSupportedDevices)
             state.showSettings -> onAction(OptiboothAction.CloseSettings)
@@ -159,7 +168,7 @@ fun OptiboothScreen(
     // In-window overlays stack in this order; everything below the topmost one is removed from
     // the accessibility tree so screen readers can't wander behind it.
     val frameEditorOpen = state.frameEditor != null
-    val aboveSettings = frameEditorOpen || state.showSupportedDevices || state.showLicenses
+    val aboveSettings = frameEditorOpen || state.showSupportedDevices || state.showLicenses || state.appLog != null
     val aboveEditors = state.showSettings || aboveSettings
     val aboveGallery = state.collageEditor.isOpen || aboveEditors
     val aboveLiveView = state.showGallery || aboveGallery
@@ -455,7 +464,7 @@ fun OptiboothScreen(
             visible = frameEditorOpen,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(150)),
-            modifier = Modifier.inertUnderModal(state.showSupportedDevices || state.showLicenses)
+            modifier = Modifier.inertUnderModal(state.showSupportedDevices || state.showLicenses || state.appLog != null)
         ) {
             state.frameEditor?.let { editor ->
                 FrameAdjustOverlay(
@@ -497,6 +506,14 @@ fun OptiboothScreen(
             exit = fadeOut(tween(140))
         ) {
             LicensesDialog(onClose = { onAction(OptiboothAction.CloseLicenses) })
+        }
+
+        AnimatedVisibility(
+            visible = state.appLog != null,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(140))
+        ) {
+            AppLogDialog(lines = state.appLog ?: persistentListOf(), onAction = onAction)
         }
 
         StatusBannerOverlay(

@@ -6,7 +6,7 @@ import de.optibooth.core.LogTags
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Log
+import de.optibooth.core.Log
 import androidx.annotation.StringRes
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.CameraDrivers

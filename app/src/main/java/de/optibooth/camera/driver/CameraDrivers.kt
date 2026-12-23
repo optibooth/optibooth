@@ -1,6 +1,6 @@
 package de.optibooth.camera.driver
 
-import android.util.Log
+import de.optibooth.core.Log
 import androidx.annotation.StringRes
 import de.optibooth.camera.CameraSupport
 import de.optibooth.camera.driver.generic.GenericPtpDriver

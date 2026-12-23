@@ -1,6 +1,6 @@
 package de.optibooth.ui
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.kiosk.PinThrottle
 import de.optibooth.settings.AiPreset

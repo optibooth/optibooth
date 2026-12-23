@@ -1,6 +1,6 @@
 package de.optibooth.camera.driver.sony
 
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam

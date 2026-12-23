@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.SdStorage
@@ -92,6 +93,15 @@ internal fun SystemStatusSection(status: SystemStatus?, savedCount: Int, onActio
             }
             HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                StatusRow(Icons.Rounded.Description, AccentChampagne, stringResource(R.string.app_log_title), stringResource(R.string.app_log_hint), null)
+            }
+            OutlinedButton(onClick = { onAction(OptiboothAction.OpenAppLog) }) {
+                Text(stringResource(R.string.app_log_open), color = AccentChampagne)
+            }
+        }
+        HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         Text(
             stringResource(R.string.settings_status_watchdog),
             color = TextSecondary,

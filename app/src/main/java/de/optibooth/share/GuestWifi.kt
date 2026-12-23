@@ -7,7 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import de.optibooth.core.Log
 import de.optibooth.settings.GuestWifiMode
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.WifiSecurity

@@ -4,7 +4,7 @@ import java.util.Locale
 import de.optibooth.R
 import androidx.annotation.StringRes
 import android.content.Context
-import android.util.Log
+import de.optibooth.core.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
