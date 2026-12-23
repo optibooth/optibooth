@@ -125,6 +125,7 @@ class UsbCameraProvider internal constructor(
     private val _faces = MutableStateFlow<List<FocusArea>>(emptyList())
     override val faces: StateFlow<List<FocusArea>> = _faces.asStateFlow()
     private var facesSeenAt = 0L
+    private val pace = LiveViewPace()
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
     override val exposureSummary: StateFlow<String?> = _exposureSummary.asStateFlow()
@@ -597,6 +598,8 @@ class UsbCameraProvider internal constructor(
         val driver = active.driver
         onDriver(driver)
         if (!isCurrent(ep)) return
+        pace.pause()
+        driver.onWaiting { if (!liveViewPaused) showFrame(driver, ep) }
 
         fun applyQuality() {
             qualityUpdatePending = false
@@ -620,6 +623,7 @@ class UsbCameraProvider internal constructor(
         while (isCurrent(ep)) {
             val exposureRequest = pendingExposure.poll()
             if (exposureRequest != null) {
+                pace.during("exposure")
                 tolerant("EXPOSURE_SET") { driver.setExposure(exposureRequest.first, exposureRequest.second) }
                 // The body needs a moment before the new value shows in the dataset.
                 Thread.sleep(60)
@@ -629,10 +633,12 @@ class UsbCameraProvider internal constructor(
             }
             if (pendingCapture.get() == null && System.currentTimeMillis() - lastExposureRead > timings.exposurePollMs) {
                 lastExposureRead = System.currentTimeMillis()
+                pace.during("exposure read")
                 tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
             }
             if (qualityUpdatePending) applyQuality()
             if (diagRequested.getAndSet(false)) {
+                pace.during("diagnostics")
                 val cb = diagCallback.getAndSet(null)
                 val text = try {
                     describe(ep, info, active)
@@ -646,8 +652,12 @@ class UsbCameraProvider internal constructor(
                 continue
             }
             // Before a newer tap, which must not be cancelled with the old one.
-            if (focusClearRequested.getAndSet(false)) tolerant("FOCUS_CLEAR") { driver.clearFocusPoint() }
+            if (focusClearRequested.getAndSet(false)) {
+                pace.during("focus clear")
+                tolerant("FOCUS_CLEAR") { driver.clearFocusPoint() }
+            }
             if (focusRequested.getAndSet(false)) {
+                pace.during("focus")
                 val cb = focusCallback.getAndSet(null)
                 val result = try {
                     when {
@@ -672,7 +682,12 @@ class UsbCameraProvider internal constructor(
                     break
                 }
                 try {
-                    val shot = ShotRequest(req.useAf, focusPoint, req.onAfState, req.onShutterFired, timings.photoWaitMs)
+                    pace.during("focus")
+                    val fired = {
+                        pace.during(LiveViewPace.PHOTO)
+                        req.onShutterFired()
+                    }
+                    val shot = ShotRequest(req.useAf, focusPoint, req.onAfState, fired, timings.photoWaitMs)
                     req.deferred.complete(driver.capture(shot))
                     tolerant("CAPTURE_CLEANUP") { driver.afterCapture() }
                 } catch (t: Throwable) {
@@ -688,23 +703,19 @@ class UsbCameraProvider internal constructor(
 
             if (liveViewPaused || !driver.hasLiveView) {
                 tolerant("FOCUS_RELEASE") { driver.followFocus(false) }
+                pace.pause()
                 emptySince = null
                 Thread.sleep(100)
                 continue
             }
 
-            val jpeg = driver.liveViewFrame()
-            if (jpeg != null && jpeg.size > 4) {
+            if (showFrame(driver, ep)) {
                 emptySince = null
                 if (gapLogged) Log.i(TAG, "LIVE_VIEW_BACK")
                 gapLogged = false
-                val lvq = liveViewQuality
-                decodeLiveView(jpeg, lvq)?.let { if (isCurrent(ep)) _liveViewBitmap.value = it }
-                if (isCurrent(ep)) publishFaces(driver.faces)
                 tolerant("FOCUS_FOLLOW") { driver.followFocus(System.currentTimeMillis() - facesSeenAt < FOCUS_HOLD_MS) }
-                if (lvq.frameDelayMs > 0) {
-                    Thread.sleep(lvq.frameDelayMs)
-                }
+                val delayMs = liveViewQuality.frameDelayMs
+                if (delayMs > 0) Thread.sleep(delayMs)
             } else {
                 val now = System.currentTimeMillis()
                 val status = driver.liveViewStatus
@@ -720,6 +731,15 @@ class UsbCameraProvider internal constructor(
                 Thread.sleep(25)
             }
         }
+    }
+
+    /** Shows the next live-view frame with its faces. @return false if the body has none right now. */
+    private fun showFrame(driver: CameraDriver, ep: UsbLink.Handle): Boolean {
+        val jpeg = driver.liveViewFrame()?.takeIf { it.size > 4 } ?: return false
+        pace.frame()?.let { Log.w(TAG, "LIVE_VIEW_STALL ms=${it.ms} during=${it.during}") }
+        decodeLiveView(jpeg, liveViewQuality)?.let { if (isCurrent(ep)) _liveViewBitmap.value = it }
+        if (isCurrent(ep)) publishFaces(driver.faces)
+        return true
     }
 
     /** The body loses a face for single frames (turned head, blink): the marks must not flicker with it. */
@@ -748,6 +768,8 @@ class UsbCameraProvider internal constructor(
         appendLine("${info.manufacturer} ${info.model} fw=${info.deviceVersion}")
         appendLine("USB ${"%04x:%04x".format(Locale.US, ep.vendorId, ep.productId)} driver=${active.name} support=${active.support}")
         appendLine("Extension 0x${info.vendorExtensionId.toString(16)} v${info.vendorExtensionVersion} ${info.vendorExtensionDesc}".trimEnd())
+        val clock = java.text.SimpleDateFormat("HH:mm:ss", Locale.US)
+        appendLine("Live view stalls: " + pace.stalls.joinToString { "${clock.format(java.util.Date(it.atWallClockMs))} ${it.ms} ms (${it.during})" }.ifEmpty { "none" })
         active.driver.diagnostics().takeIf { it.isNotBlank() }?.let(::appendLine)
         appendLine("Operations: ${hex(info.operationsSupported)}")
         appendLine("Events: ${hex(info.eventsSupported)}")

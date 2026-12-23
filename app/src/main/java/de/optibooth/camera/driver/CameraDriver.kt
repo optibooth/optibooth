@@ -18,6 +18,12 @@ interface CameraDriver {
     /** False: the body focuses on its own, a tap in the viewfinder has no effect. */
     val hasRemoteFocus: Boolean
 
+    /**
+     * [showFrame] fetches and shows one live-view frame. A driver that waits for the body (focus)
+     * calls it meanwhile, or the viewfinder stands still.
+     */
+    fun onWaiting(showFrame: () -> Unit) {}
+
     /** Vendor handshake, right after OpenSession. */
     fun open()
 

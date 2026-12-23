@@ -558,4 +558,20 @@ class UsbCameraSessionTest {
 
         assertEquals("the camera must choose the focus again", 1, touches())
     }
+
+    @Test
+    fun theLiveViewKeepsRunningWhileTheBodySearchesTheFocus() {
+        provider.start()
+        awaitReady()
+        val before = AtomicReference(0)
+        val answered = CountDownLatch(1)
+        val focusing = AtomicBoolean(false)
+        onCommand = { cmd ->
+            if (cmd.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE && cmd.params.first() == SonyPtp.CTRL_AF_S1 && focusing.compareAndSet(false, true)) before.set(liveFramesServed())
+        }
+        provider.triggerFocus(0.5f, 0.5f) { answered.countDown() } // this body never confirms: full timeout
+        assertTrue(answered.await(5, TimeUnit.SECONDS))
+        val served = liveFramesServed() - before.get()
+        assertTrue("the picture froze during the focus: only $served frames in 1.5 s", served > 15)
+    }
 }

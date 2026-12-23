@@ -32,6 +32,10 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     override val hasLiveView: Boolean get() = sony.offersLiveView
     override val hasRemoteFocus = true
 
+    override fun onWaiting(showFrame: () -> Unit) {
+        sony.whileWaiting = showFrame
+    }
+
     override fun open() {
         sony.handshake()
         sony.followFaces()

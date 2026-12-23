@@ -49,6 +49,7 @@ class SonyPtp(private val ptp: PtpSession) {
         private const val INIT_TIMEOUT_MS = 25_000
         private const val LEGACY_HOLD_MS = 3_000L
         private const val FOCUS_RELEASE_MS = 800L
+        private const val WAIT_STEP_MS = 10L
 
         /** Values of [PROP_FOCUS_FOUND]: single and continuous AF. */
         private val FOCUS_LOCKED = setOf(2, 6)
@@ -273,6 +274,9 @@ class SonyPtp(private val ptp: PtpSession) {
         return prop[7].toInt() and 0xFF
     }
 
+    /** Keeps the viewfinder running while the body focuses, see [de.optibooth.camera.driver.CameraDriver.onWaiting]. */
+    var whileWaiting: () -> Unit = {}
+
     private fun waitForFocusLock(timeoutMs: Long = 1500L): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
@@ -281,7 +285,8 @@ class SonyPtp(private val ptp: PtpSession) {
                 Log.i(TAG, "AF_LOCKED focusFound=$state")
                 return true
             }
-            Thread.sleep(45)
+            whileWaiting()
+            Thread.sleep(WAIT_STEP_MS)
         }
         val last = readFocusFound()
         Log.w(TAG, "AF_LOCK_TIMEOUT focusFound=$last")
@@ -304,7 +309,10 @@ class SonyPtp(private val ptp: PtpSession) {
      */
     private fun awaitFocusReleased() {
         val deadline = System.currentTimeMillis() + FOCUS_RELEASE_MS
-        while (readFocusFound() in FOCUS_LOCKED && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        while (readFocusFound() in FOCUS_LOCKED && System.currentTimeMillis() < deadline) {
+            whileWaiting()
+            Thread.sleep(WAIT_STEP_MS)
+        }
     }
 
     fun triggerAfOnly(timeoutMs: Long = 1500L): Boolean {
