@@ -22,7 +22,7 @@ class LiveViewPaceTest {
         val stall = frameAfter(405)!!
         assertEquals(405L, stall.ms)
         assertEquals("focus", stall.during)
-        assertEquals("nothing else was going on: the body sent none", "camera", frameAfter(300)!!.during)
+        assertEquals("nothing else was going on: late from the body or a busy tablet", "waiting for the frame", frameAfter(300)!!.during)
         assertEquals(listOf(405L, 300L), pace.stalls.map { it.ms })
     }
 

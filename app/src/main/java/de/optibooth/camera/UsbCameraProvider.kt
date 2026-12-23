@@ -736,7 +736,7 @@ class UsbCameraProvider internal constructor(
     /** Shows the next live-view frame with its faces. @return false if the body has none right now. */
     private fun showFrame(driver: CameraDriver, ep: UsbLink.Handle): Boolean {
         val jpeg = driver.liveViewFrame()?.takeIf { it.size > 4 } ?: return false
-        pace.frame()?.let { Log.w(TAG, "LIVE_VIEW_STALL ms=${it.ms} during=${it.during}") }
+        pace.frame()?.let { Log.w(TAG, "LIVE_VIEW_LAG ms=${it.ms} during=${it.during}") }
         decodeLiveView(jpeg, liveViewQuality)?.let { if (isCurrent(ep)) _liveViewBitmap.value = it }
         if (isCurrent(ep)) publishFaces(driver.faces)
         return true
@@ -769,7 +769,7 @@ class UsbCameraProvider internal constructor(
         appendLine("USB ${"%04x:%04x".format(Locale.US, ep.vendorId, ep.productId)} driver=${active.name} support=${active.support}")
         appendLine("Extension 0x${info.vendorExtensionId.toString(16)} v${info.vendorExtensionVersion} ${info.vendorExtensionDesc}".trimEnd())
         val clock = java.text.SimpleDateFormat("HH:mm:ss", Locale.US)
-        appendLine("Live view stalls: " + pace.stalls.joinToString { "${clock.format(java.util.Date(it.atWallClockMs))} ${it.ms} ms (${it.during})" }.ifEmpty { "none" })
+        appendLine("Live view lags: " + pace.stalls.joinToString { "${clock.format(java.util.Date(it.atWallClockMs))} ${it.ms} ms (${it.during})" }.ifEmpty { "none" })
         active.driver.diagnostics().takeIf { it.isNotBlank() }?.let(::appendLine)
         appendLine("Operations: ${hex(info.operationsSupported)}")
         appendLine("Events: ${hex(info.eventsSupported)}")

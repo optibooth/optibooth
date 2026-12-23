@@ -20,7 +20,7 @@ internal class LiveViewPace(private val nowMs: () -> Long = { System.nanoTime() 
     fun frame(wallClockMs: Long = System.currentTimeMillis()): Stall? {
         val now = nowMs()
         val gap = lastFrameAt?.let { now - it } ?: 0
-        val during = steps.joinToString("+").ifEmpty { "camera" }
+        val during = steps.joinToString("+").ifEmpty { "waiting for the frame" }
         val expected = PHOTO in steps // the body sends no live view while it takes and transfers a photo
         lastFrameAt = now
         steps.clear()
