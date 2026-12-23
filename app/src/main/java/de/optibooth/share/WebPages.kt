@@ -256,7 +256,7 @@ internal object WebPages {
 
     // region frames (operator)
 
-    fun frames(assets: WebAssets, t: WebTexts, maxUploadBytes: Int, maxSidePx: Int, maxMegapixels: Int): String {
+    fun frames(assets: WebAssets, t: WebTexts, query: String, maxUploadBytes: Int, maxSidePx: Int, maxMegapixels: Int): String {
         val maxMb = maxUploadBytes / (1024 * 1024)
         val body = """
 <main class="wrap frames">
@@ -304,6 +304,8 @@ internal object WebPages {
             style = "frames.css",
             script = "frames.js",
             dataAttrs = mapOf(
+                // Access for the page's own requests ("?token=…", empty without access protection).
+                "q" to query,
                 "max-bytes" to maxUploadBytes.toString(),
                 "max-side" to maxSidePx.toString(),
                 "max-mp" to maxMegapixels.toString(),

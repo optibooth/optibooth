@@ -1144,6 +1144,7 @@ class LocalPhotoServer(
     private fun buildFramesPageHtml(t: WebTexts): String = WebPages.frames(
         assets = webAssets,
         t = t,
+        query = "?$ADMIN_TOKEN_PARAM=${tokens.framesToken}",
         maxUploadBytes = MAX_UPLOAD_BYTES,
         maxSidePx = ImageHeaderParser.MAX_SIDE_PX,
         maxMegapixels = (ImageHeaderParser.MAX_PIXELS / 1_000_000).toInt()
