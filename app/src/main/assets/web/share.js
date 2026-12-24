@@ -26,7 +26,7 @@
     }, 650);
   });
   if (photo) photo.addEventListener('click', function () {
-    PB.viewer.open([{ thumb: img.currentSrc || img.src, full: data.full, dl: downloadBtn.href }], 0, function () { return img; });
+    PB.viewer.open([{ thumb: img.currentSrc || img.src, view: data.view, full: data.full, dl: downloadBtn.href }], 0, function () { return img; });
   });
   var qrBtn = document.getElementById('qrBtn'), qrSheet = document.getElementById('qrSheet');
   if (qrBtn && !qrSheet.showModal) qrBtn.hidden = true;

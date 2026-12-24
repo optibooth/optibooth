@@ -43,7 +43,7 @@ PB.viewer = (function () {
   var EASE = 'cubic-bezier(.22,1,.36,1)';
   var root, bg, track, countEl, dlBtn, prevBtn, nextBtn;
   var items = [], index = 0, originFor = null, isOpen = false, pushed = false, lastFocus = null, raf = 0;
-  var z = { s: 1, x: 0, y: 0 }, zImg = null;
+  var z = { s: 1, x: 0, y: 0 }, zImg = null, front = null;
   var pts = new Map(), g = null, lastTap = 0, tapX = 0, tapY = 0, tapTimer = 0;
 
   function build() {
@@ -90,6 +90,13 @@ PB.viewer = (function () {
     track.addEventListener('pointermove', move);
     track.addEventListener('pointerup', up);
     track.addEventListener('pointercancel', up);
+    // Two fingers, or one on a zoomed photo, are ours: otherwise the browser takes the gesture over
+    // as a swipe to the next photo as soon as they move sideways.
+    ['touchstart', 'touchmove'].forEach(function (type) {
+      track.addEventListener(type, function (e) {
+        if (e.cancelable && (e.touches.length > 1 || z.s > 1.01)) e.preventDefault();
+      }, { passive: false });
+    });
     document.addEventListener('keydown', function (e) {
       if (!isOpen || PB.saving()) return;
       if (e.key === 'Escape') close(false);
@@ -117,13 +124,14 @@ PB.viewer = (function () {
     if (tile && tile.naturalWidth) size(img, tile.naturalWidth, tile.naturalHeight);
     else img.addEventListener('load', function () { size(img, img.naturalWidth, img.naturalHeight); }, { once: true });
     img.src = it.thumb || it.full;
-    if (it.full && it.full !== it.thumb) {
+    var big = it.view || it.full;
+    if (big && big !== it.thumb) {
       var hi = new Image();
-      hi.src = it.full;
+      hi.src = big;
       (hi.decode ? hi.decode() : Promise.resolve()).then(function () {
         return new Promise(function (r) { setTimeout(r, Math.max(0, settled - performance.now())); });
       }).then(function () {
-        img.src = it.full;
+        img.src = big;
         img.setAttribute('data-state', 'full');
       }).catch(function () {});
     }
@@ -132,6 +140,10 @@ PB.viewer = (function () {
   function setIndex(i) {
     resetZoom(false);
     index = Math.max(0, Math.min(items.length - 1, i));
+    // Only the picture on screen gets a layer of its own, not hundreds of them.
+    if (front) front.style.willChange = '';
+    front = imgAt(index);
+    if (front) hold(front);
     load(index);
     var at = index, near = function () { if (index === at) { load(at + 1); load(at - 1); } };
     var wait = settled - performance.now();
@@ -256,22 +268,45 @@ PB.viewer = (function () {
     setTimeout(function () { if (!finished) { anim.cancel(); img.style.transform = ''; finish(); } }, 900);
   }
 
+  function place(img) {
+    img.style.transform = (z.s === 1 && !z.x && !z.y) ? '' : 'translate3d(' + z.x + 'px,' + z.y + 'px,0) scale(' + z.s + ')';
+  }
+
   function apply(img, animate) {
     img.style.transition = animate ? 'transform .32s cubic-bezier(.22,1,.36,1)' : 'none';
-    img.style.transform = (z.s === 1 && !z.x && !z.y) ? '' : 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')';
-    root.classList.toggle('zoomed', z.s > 1.01);
+    place(img);
+    setZoomed(z.s > 1.01);
   }
+
+  // With will-change the browser moves the picture it has already drawn, however far it is zoomed.
+  // Without it, it draws the visible part again in full sharpness: only once the fingers are off.
+  var sharpTimer = 0;
+  function hold(img) { clearTimeout(sharpTimer); img.style.willChange = 'transform'; }
+  function sharpen(img) {
+    clearTimeout(sharpTimer);
+    sharpTimer = setTimeout(function () { if (img === front && z.s > 1.01 && !pts.size && !gliding) img.style.willChange = 'auto'; }, 360);
+  }
+
+  // Changes the layout of the track, so only when it really changes and never per frame.
+  function setZoomed(on) { if (root && root.classList.contains('zoomed') !== on) root.classList.toggle('zoomed', on); }
 
   function resetZoom(animate) {
+    stopGlide();
     if (zImg) { z = { s: 1, x: 0, y: 0 }; apply(zImg, animate); zImg = null; }
-    if (root) root.classList.remove('zoomed');
+    setZoomed(false);
   }
 
+  /** How far the photo may be moved at scale [s]; [box] is measured once per gesture. */
+  function limits(box, s) { return { x: Math.max(0, (box.w * s - box.vw) / 2), y: Math.max(0, (box.h * s - box.vh) / 2) }; }
+  function measure(img) { return { w: img.offsetWidth, h: img.offsetHeight, vw: window.innerWidth, vh: window.innerHeight }; }
+  function within(v, max) { return Math.min(max, Math.max(-max, v)); }
+  /** Beyond the edge the photo follows more slowly. */
+  function soft(v, max) { var c = within(v, max); return c + (v - c) * 0.35; }
+
   function clamp(img) {
-    var mx = Math.max(0, (img.offsetWidth * z.s - window.innerWidth) / 2);
-    var my = Math.max(0, (img.offsetHeight * z.s - window.innerHeight) / 2);
-    z.x = Math.min(mx, Math.max(-mx, z.x));
-    z.y = Math.min(my, Math.max(-my, z.y));
+    var max = limits(measure(img), z.s);
+    z.x = within(z.x, max.x);
+    z.y = within(z.y, max.y);
   }
 
   function center(img) {
@@ -281,13 +316,78 @@ PB.viewer = (function () {
 
   function two() { var v = Array.from(pts.values()); return [v[0], v[1]]; }
 
+  // Fingers report more often than the screen draws, two fingers separately: moves are only noted
+  // down, and drawn once per frame.
+  var frame = 0;
+  function draw() { if (!frame) frame = requestAnimationFrame(function () { frame = 0; render(); }); }
+  function flush() { if (frame) { cancelAnimationFrame(frame); frame = 0; render(); } }
+
+  function render() {
+    if (!g) return;
+    if (g.type === 'pinch') {
+      if (pts.size < 2) return;
+      var p = two(), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+      var ns = Math.max(0.8, Math.min(5, g.s0 * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d0));
+      z.s = ns; z.x = mx - g.cx - ns * g.ux; z.y = my - g.cy - ns * g.uy;
+      place(g.img);
+    } else if (g.type === 'pan') {
+      z.x = soft(g.zx + g.dx, g.max.x); z.y = soft(g.zy + g.dy, g.max.y);
+      place(g.img);
+    } else if (g.type === 'dismiss') {
+      var k = Math.min(Math.abs(g.dy) / window.innerHeight, 1);
+      g.img.style.transform = 'translate3d(' + (g.dx * 0.35) + 'px,' + g.dy + 'px,0) scale(' + (1 - k * 0.35) + ')';
+      bg.style.opacity = String(1 - Math.min(1, k * 1.6) * 0.85);
+    }
+  }
+
+  // After letting go the photo glides on and slows down; a touch catches it where it is.
+  var gliding = 0;
+  function glide(img, vx, vy) {
+    var max = limits(measure(img), z.s), last = performance.now();
+    function step(now) {
+      var dt = Math.min(40, now - last), slow = Math.exp(-dt / 260);
+      last = now;
+      z.x += vx * dt; z.y += vy * dt;
+      vx *= slow; vy *= slow;
+      if (Math.abs(z.x) >= max.x) { z.x = within(z.x, max.x); vx = 0; }
+      if (Math.abs(z.y) >= max.y) { z.y = within(z.y, max.y); vy = 0; }
+      place(img);
+      gliding = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0;
+      if (!gliding) sharpen(img);
+    }
+    gliding = requestAnimationFrame(step);
+  }
+  function stopGlide() {
+    if (gliding) { cancelAnimationFrame(gliding); gliding = 0; }
+    if (!zImg || zImg.style.transition === 'none' || !zImg.style.transition || !window.DOMMatrixReadOnly) return;
+    // Still springing back: continue from what is on screen, not from where it was going.
+    var m = new DOMMatrixReadOnly(getComputedStyle(zImg).transform);
+    z = { s: m.a, x: m.e, y: m.f };
+    zImg.style.transition = 'none';
+    place(zImg);
+  }
+
+  function pan(img, p) {
+    zImg = img;
+    img.style.transition = 'none';
+    return { type: 'pan', sx: p.x, sy: p.y, zx: z.x, zy: z.y, dx: 0, dy: 0, img: img, max: limits(measure(img), z.s), trail: [] };
+  }
+
   function down(e) {
     var img = imgAt(index);
     if (!img) return;
+    flush();
+    hold(img);
+    stopGlide();
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) {
-      g = { type: 'tap', sx: e.clientX, sy: e.clientY, zx: z.x, zy: z.y, img: img, dy: 0 };
+      g = { type: 'tap', sx: e.clientX, sy: e.clientY, img: img, dx: 0, dy: 0 };
     } else if (pts.size === 2) {
+      if (g && g.type === 'dismiss') { root.classList.remove('dragging'); bg.style.opacity = ''; }
+      zImg = img;
+      img.style.transition = 'none';
+      place(img);
+      setZoomed(true);
       var p = two(), c = center(img), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
       g = { type: 'pinch', img: img, d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, s0: z.s,
         cx: c.x, cy: c.y, ux: (mx - c.x - z.x) / z.s, uy: (my - c.y - z.y) / z.s };
@@ -298,48 +398,48 @@ PB.viewer = (function () {
   function move(e) {
     if (!g || !pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (g.type === 'pinch') {
-      if (pts.size < 2) return;
-      var p = two(), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
-      var ns = Math.max(0.8, Math.min(5, g.s0 * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d0));
-      z.s = ns; z.x = mx - g.cx - ns * g.ux; z.y = my - g.cy - ns * g.uy;
-      zImg = g.img; apply(g.img, false);
-      return;
+    if (g.type !== 'pinch') {
+      g.dx = e.clientX - g.sx; g.dy = e.clientY - g.sy;
+      if (g.type === 'tap' && Math.hypot(g.dx, g.dy) > 8) {
+        if (z.s > 1.01) g = pan(g.img, { x: e.clientX, y: e.clientY });
+        else if (Math.abs(g.dy) > Math.abs(g.dx)) {
+          g.type = 'dismiss';
+          g.img.style.transition = 'none';
+          root.classList.add('dragging');
+        } else g.type = 'none';
+      }
+      if (g.trail) {
+        g.trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+        if (g.trail.length > 12) g.trail.shift();
+      }
     }
-    var dx = e.clientX - g.sx, dy = e.clientY - g.sy;
-    if (g.type === 'tap' && Math.hypot(dx, dy) > 8) {
-      g.type = z.s > 1.01 ? 'pan' : (Math.abs(dy) > Math.abs(dx) ? 'dismiss' : 'none');
-    }
-    if (g.type === 'pan') {
-      z.x = g.zx + dx; z.y = g.zy + dy; zImg = g.img; apply(g.img, false);
-    } else if (g.type === 'dismiss') {
-      g.dy = dy;
-      var k = Math.min(Math.abs(dy) / window.innerHeight, 1);
-      g.img.style.transition = 'none';
-      g.img.style.transform = 'translate(' + (dx * 0.35) + 'px,' + dy + 'px) scale(' + (1 - k * 0.35) + ')';
-      root.classList.add('dragging');
-      bg.style.opacity = String(1 - Math.min(1, k * 1.6) * 0.85);
-    }
+    draw();
+  }
+
+  /** Speed of the finger over the last moments, px per ms. */
+  function speed(trail, now) {
+    var end = trail[trail.length - 1], from = end;
+    for (var i = trail.length - 1; i >= 0 && now - trail[i].t < 130; i--) from = trail[i];
+    var dt = end ? end.t - from.t : 0;
+    return dt > 8 && now - end.t < 80 ? { x: (end.x - from.x) / dt, y: (end.y - from.y) / dt } : { x: 0, y: 0 };
   }
 
   function up(e) {
+    if (!pts.has(e.pointerId)) return;
+    flush();
     pts.delete(e.pointerId);
     if (!g) return;
     var img = g.img;
     if (g.type === 'pinch') {
-      if (pts.size === 1) {
-        var p = Array.from(pts.values())[0];
-        g = { type: 'pan', sx: p.x, sy: p.y, zx: z.x, zy: z.y, img: img, dy: 0 };
-        return;
-      }
-      if (pts.size === 0) {
-        if (z.s < 1.05) z = { s: 1, x: 0, y: 0 }; else clamp(img);
-        apply(img, true); g = null;
-      }
+      if (pts.size === 1) { g = pan(img, Array.from(pts.values())[0]); return; }
+      if (pts.size === 0) release(img);
       return;
     }
-    if (g.type === 'pan') { clamp(img); apply(img, true); }
-    else if (g.type === 'dismiss') {
+    if (g.type === 'pan') {
+      var max = limits(measure(img), z.s), v = speed(g.trail, e.timeStamp);
+      if (z.s < 1.05 || Math.abs(z.x) > max.x + 0.5 || Math.abs(z.y) > max.y + 0.5 || Math.hypot(v.x, v.y) < 0.12) release(img);
+      else glide(img, v.x, v.y);
+    } else if (g.type === 'dismiss') {
       root.classList.remove('dragging');
       if (e.type !== 'pointercancel' && Math.abs(g.dy) > 110) { bg.style.opacity = ''; close(false); }
       else {
@@ -348,6 +448,14 @@ PB.viewer = (function () {
         img.style.transform = '';
       }
     } else if (g.type === 'tap' && e.type === 'pointerup') tap(e, img);
+    g = null;
+  }
+
+  /** End of a zoom: back to the edges, or to the whole photo. */
+  function release(img) {
+    if (z.s < 1.05) z = { s: 1, x: 0, y: 0 }; else clamp(img);
+    apply(img, true);
+    sharpen(img);
     g = null;
   }
 
@@ -362,7 +470,7 @@ PB.viewer = (function () {
         z.s = 2.6; z.x = e.clientX - c.x - z.s * ux; z.y = e.clientY - c.y - z.s * uy;
         clamp(img);
       }
-      zImg = img; apply(img, true); PB.buzz(8);
+      zImg = img; apply(img, true); sharpen(img); PB.buzz(8);
       return;
     }
     lastTap = now; tapX = e.clientX; tapY = e.clientY;

@@ -510,7 +510,7 @@ class LocalPhotoServerTest {
             assertEquals(200, conn.responseCode)
             assertNull("guest share page must not set cookies", conn.getHeaderField("Set-Cookie"))
             val html = conn.bodyText()
-            assertTrue(html.contains("src=\"/photo/$PHOTO_A?t=$t\""))
+            assertTrue(html.contains("src=\"/view/$PHOTO_A?t=$t\""))
             assertTrue(html.contains("href=\"/photo/$PHOTO_A?t=$t&amp;download=1\""))
             assertTrue(html.contains("id=\"downloadBtn\" class=\"btn btn-primary\""))
             assertTrue("share button hidden until capability-checked", html.contains("type=\"button\" hidden"))
@@ -767,6 +767,21 @@ class LocalPhotoServerTest {
             assertNotEquals(oldGuest, env.guestRemote)
             assertEquals(401, open(env.port, "/remote/status?r=$oldGuest").responseCode)
             assertEquals(200, open(env.port, "/remote/status?r=${env.guestRemote}").responseCode)
+        }
+    }
+
+    @Test
+    fun viewSizeIsCachedNextToTheThumbnailAndNeedsThePhotoToken() {
+        withServer { env ->
+            val small = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 7)
+            env.server.thumbEncoder = { byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1) }
+            env.server.viewEncoder = { small }
+            assertEquals(401, open(env.port, "/view/$PHOTO_A").responseCode)
+            val link = "/view/$PHOTO_A?t=${env.t(PHOTO_A)}"
+            assertArrayEquals(small, open(env.port, link).inputStream.readBytes())
+            assertEquals(3, open(env.port, "/thumb/$PHOTO_A?t=${env.t(PHOTO_A)}").inputStream.readBytes().size)
+            env.server.viewEncoder = { error("must come from the cache, the thumbnail must not remove it") }
+            assertArrayEquals(small, open(env.port, link).inputStream.readBytes())
         }
     }
 

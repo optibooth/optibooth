@@ -11,6 +11,8 @@ internal data class WebPhoto(
     val id: String,
     val share: String,
     val thumb: String,
+    /** Large enough for the screen and for zooming; [full] is the original. */
+    val view: String,
     val full: String,
     val dl: String,
     /** Boomerang clip (MP4): pages use a looping <video> instead of an <img>. */
@@ -82,7 +84,7 @@ internal object WebPages {
                 "autoplay loop muted playsinline aria-label=\"${t.html("share.your_clip")}\"></video></div>"
         } else {
             """<button id="openViewer" class="photo skel" type="button" aria-label="${t.html("share.open_fullscreen")}">
-      <img id="previewImg" class="develop" src="${escapeHtml(photo.full)}" alt="${t.html("common.your_photo")}">
+      <img id="previewImg" class="develop" src="${escapeHtml(photo.view)}" alt="${t.html("common.your_photo")}">
       <span class="photo-zoom" aria-hidden="true">${Icons.EXPAND}</span>
     </button>"""
         }
@@ -124,7 +126,7 @@ ${saveSheet(t)}
             script = "share.js",
             bodyClass = "shell",
             icons = mapOf("photos" to Icons.PHOTOS),
-            dataAttrs = mapOf("thumb" to photo.thumb, "full" to photo.full, "key" to photo.id, "file" to downloadName, "mime" to mime, "video" to photo.video.toString()) + extra,
+            dataAttrs = mapOf("thumb" to photo.thumb, "view" to photo.view, "full" to photo.full, "key" to photo.id, "file" to downloadName, "mime" to mime, "video" to photo.video.toString()) + extra,
             viewer = true
         )
     }
@@ -185,7 +187,7 @@ ${saveSheet(t)}
     private fun tile(t: WebTexts, p: WebPhoto, i: Int): String {
         // Above-the-fold tiles load eagerly; the rest lazily (thumb decodes are throttled server-side).
         val loading = if (i < 12) "eager" else "lazy"
-        return "<a class='tile skel${if (p.video) " clip" else ""}' id='${escapeHtml(p.id)}' href='${escapeHtml(p.share)}' data-full='${escapeHtml(p.full)}' " +
+        return "<a class='tile skel${if (p.video) " clip" else ""}' id='${escapeHtml(p.id)}' href='${escapeHtml(p.share)}' data-view='${escapeHtml(p.view)}' data-full='${escapeHtml(p.full)}' " +
             "data-dl='${escapeHtml(p.dl)}' aria-label='${t.html(if (p.video) "gallery.open_clip" else "gallery.open_photo", i + 1)}'>" +
             "<img src='${escapeHtml(p.thumb)}' loading='$loading' decoding='async' alt=''>" +
             (if (p.video) "<span class='clip-badge' aria-hidden='true'>${Icons.LOOP}</span>" else "") + "</a>"

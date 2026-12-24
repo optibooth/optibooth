@@ -152,6 +152,17 @@ class LocalPhotoServer(
         maxConcurrentDecodes = MAX_CONCURRENT_THUMB_DECODES
     )
 
+    @Volatile
+    internal var viewEncoder: (File) -> ByteArray? = ::encodeViewJpeg
+
+    /** For looking and zooming on a phone; next to the thumbnails, so deleting a photo removes it as well. */
+    private val viewCache = ThumbnailCache(
+        cacheDir = thumbCacheDir ?: ShareThumbnails.dirFor(photosDir),
+        encoder = { viewEncoder(it) },
+        maxConcurrentDecodes = 1,
+        suffix = ".view.jpg"
+    )
+
     fun registerCallbacks(
         onFramesUpdated: (activateFrameId: String?) -> Unit,
         getActiveFrameId: () -> String
@@ -423,6 +434,14 @@ class LocalPhotoServer(
                     call.response.header(HttpHeaders.ContentDisposition, ContentDisposition.Inline.toString())
                     // Fallback to the original only when no thumbnail can be produced (e.g. undecodable file).
                     call.respondFile(cached ?: file)
+                }
+                get(VIEW_PREFIX + "{name...}") {
+                    val file = authorizedPhoto(call, VIEW_PREFIX) ?: return@get
+                    val view = if (de.optibooth.io.MediaFiles.isVideoName(file.name)) null else viewCache.getOrCreate(file)
+                    call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
+                    call.response.header(HttpHeaders.ContentDisposition, ContentDisposition.Inline.withParameter(ContentDisposition.Parameters.FileName, downloadName(file)).toString())
+                    // The original if it is small enough already, or cannot be decoded.
+                    call.respondFile(view ?: file)
                 }
                 get("/share/{name...}") {
                     val file = authorizedPhoto(call, "/share/", html = true) ?: return@get
@@ -1151,6 +1170,7 @@ class LocalPhotoServer(
             id = photoAnchorId(name),
             share = "/share/$enc?$q",
             thumb = "/thumb/$enc?$q",
+            view = "$VIEW_PREFIX$enc?$q",
             full = "/photo/$enc?$q",
             dl = "/photo/$enc?$q&download=1",
             video = de.optibooth.io.MediaFiles.isVideoName(name)
@@ -1294,6 +1314,12 @@ class LocalPhotoServer(
     )
 
     companion object {
+        private const val VIEW_PREFIX = "/view/"
+        /**
+         * Sharp up to about three times on a phone screen, at a quarter of the pixels of a 24 MP photo.
+         * Decoding halves the size until it fits: 6000 px become 3000, but would be 1500 below that.
+         */
+        private const val VIEW_MAX_DIM = 3072
         private const val HELLO_PATH = "/hello"
         private const val MAX_UPLOAD_BYTES = 15 * 1024 * 1024
         private const val MAX_CONCURRENT_UPLOADS = 2
@@ -1331,11 +1357,21 @@ class LocalPhotoServer(
             "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; " +
                 "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
-        private fun encodeThumbJpeg(file: File): ByteArray? {
-            val bmp = OverlayRenderer.decodeSampledBitmap(file, THUMB_MAX_DIM) ?: return null
+        private fun encodeThumbJpeg(file: File): ByteArray? = encodeJpeg(file, THUMB_MAX_DIM, quality = 82)
+
+        /** Null if the photo is not larger anyway. */
+        private fun encodeViewJpeg(file: File): ByteArray? {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+            if (maxOf(bounds.outWidth, bounds.outHeight) <= VIEW_MAX_DIM) return null
+            return encodeJpeg(file, VIEW_MAX_DIM, quality = 88)
+        }
+
+        private fun encodeJpeg(file: File, maxDim: Int, quality: Int): ByteArray? {
+            val bmp = OverlayRenderer.decodeSampledBitmap(file, maxDim) ?: return null
             return try {
                 val baos = ByteArrayOutputStream(32 * 1024)
-                if (!bmp.compress(Bitmap.CompressFormat.JPEG, 82, baos)) return null
+                if (!bmp.compress(Bitmap.CompressFormat.JPEG, quality, baos)) return null
                 baos.toByteArray()
             } finally {
                 bmp.recycle()

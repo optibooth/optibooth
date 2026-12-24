@@ -40,7 +40,7 @@
     var list = tiles().filter(function (x) { return !x.classList.contains('clip'); }), i = list.indexOf(t);
     PB.viewer.open(list.map(function (x) {
       var im = x.querySelector('img');
-      return { thumb: im.currentSrc || im.src, full: x.dataset.full, dl: x.dataset.dl };
+      return { thumb: im.currentSrc || im.src, view: x.dataset.view, full: x.dataset.full, dl: x.dataset.dl };
     }), i, function (k) { return list[k] && list[k].querySelector('img'); });
   });
 
@@ -55,6 +55,7 @@
     a.className = 'tile skel' + (p.video ? ' clip' : '');
     a.id = p.id;
     a.href = p.share;
+    a.dataset.view = p.view;
     a.dataset.full = p.full;
     a.dataset.dl = p.dl;
     a.setAttribute('aria-label', PB.t('js.gallery.open'));

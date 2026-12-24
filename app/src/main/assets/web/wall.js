@@ -44,13 +44,13 @@
     };
     if (p.video) img.addEventListener('loadeddata', ready, { once: true }); else img.onload = ready;
     img.onerror = function () { if (layer === next) schedule(1500); };
-    img.src = p.full;
+    img.src = p.video ? p.full : p.view;
     schedule(LOAD_MS);
   }
   function preload(i) {
     if (photos.length < 2) return;
     var p = photos[(i + photos.length) % photos.length];
-    if (!p.video) { var im = new Image(); im.src = p.full; }
+    if (!p.video) { var im = new Image(); im.src = p.view; }
   }
   function schedule(ms) { clearTimeout(timer); if (!paused) timer = setTimeout(function () { show(idx + 1); }, ms); }
 
