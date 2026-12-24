@@ -325,7 +325,7 @@ class SonyPtp(private val ptp: PtpSession) {
         var rcShUp = -1
         try {
             rcShDown = controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
-            holdShutter(shutterHoldMs)
+            waitWhilePressed(shutterHoldMs)
         } finally {
             rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)
         }
@@ -337,13 +337,28 @@ class SonyPtp(private val ptp: PtpSession) {
      * Older bodies release only once the focus is found, and not at all if the button is let go
      * before that: hold it until the photo is there.
      */
-    private fun holdShutter(holdMs: Long) {
+    private fun waitWhilePressed(holdMs: Long) {
         if (!isLegacy) {
             Thread.sleep(holdMs)
             return
         }
         val deadline = System.currentTimeMillis() + LEGACY_HOLD_MS
         while (!mayHavePhoto() && System.currentTimeMillis() < deadline) Thread.sleep(40)
+    }
+
+    /** Keeps the shutter pressed while [whileDown] runs. [afTimeoutMs] 0: without waiting for the focus. */
+    fun holdShutter(afTimeoutMs: Long, whileDown: () -> Unit) {
+        try {
+            controlDevice(CTRL_AF_S1, CTRL_DOWN)
+            if (afTimeoutMs > 0) {
+                controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
+                waitForFocusLock(afTimeoutMs)
+            }
+            controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
+            whileDown()
+        } finally {
+            for (button in listOf(CTRL_SHUTTER_S2, CTRL_AF_LOCK, CTRL_AF_S1)) if (button in pressed) runCatching { controlDevice(button, CTRL_UP) }
+        }
     }
 
     data class ShutterResult(val fired: Boolean, val afLocked: Boolean?)
@@ -378,7 +393,7 @@ class SonyPtp(private val ptp: PtpSession) {
             onShutterDown?.invoke()
             shutterPressed = true
             rcShDown = controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
-            holdShutter(shutterHoldMs)
+            waitWhilePressed(shutterHoldMs)
         } finally {
             if (shutterPressed) {
                 rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)

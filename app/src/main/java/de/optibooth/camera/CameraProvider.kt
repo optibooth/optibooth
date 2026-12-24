@@ -31,7 +31,9 @@ sealed interface CameraState {
 data class CameraTraits(
     /** False for bodies driven by standard PTP only: photos work, but there is no viewfinder. */
     val hasLiveView: Boolean = true,
-    val support: CameraSupport = CameraSupport.TESTED
+    val support: CameraSupport = CameraSupport.TESTED,
+    /** Takes many photos a second, see [CameraProvider.captureBurst]. */
+    val canBurst: Boolean = false
 )
 
 /** How well the app knows the connected body; decided by the driver lookup (model, vendor, generic). */
@@ -167,6 +169,14 @@ interface CameraProvider {
         onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
     ): ByteArray
+
+    /**
+     * Photos in quick succession for [durationMs], handed over one by one as they arrive (called on
+     * the camera thread). Only with [CameraTraits.canBurst].
+     */
+    suspend fun captureBurst(durationMs: Long, useAf: Boolean, onShutterFired: () -> Unit, onPhoto: (ByteArray) -> Unit) {
+        throw UnsupportedOperationException("no burst")
+    }
 
     /**
      * Keeps live view flowing during pauses between multi-shot collage captures.

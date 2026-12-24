@@ -38,6 +38,8 @@ import de.optibooth.ui.joinSummary
 @Composable
 internal fun CaptureSettingsTab(
     settings: OptiboothSettings,
+    /** The camera takes many photos a second. */
+    canBurst: Boolean,
     chipColors: SelectableChipColors,
     onUpdate: (SettingsTransform) -> Unit
 ) {
@@ -122,6 +124,15 @@ internal fun CaptureSettingsTab(
             onCheckedChange = { onUpdate { s -> s.copy(afBeforeShutter = it) } }
         )
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+        if (canBurst) {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_capture_burst),
+                subtitle = stringResource(R.string.settings_capture_burst_hint),
+                checked = settings.burstBoomerang,
+                onCheckedChange = { onUpdate { s -> s.copy(burstBoomerang = it) } }
+            )
+            HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+        }
         SettingsSwitchRow(
             title = stringResource(R.string.settings_capture_sound),
             subtitle = stringResource(R.string.settings_capture_sound_hint),

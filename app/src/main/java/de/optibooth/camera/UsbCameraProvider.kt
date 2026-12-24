@@ -10,6 +10,7 @@ import de.optibooth.core.Log
 import androidx.annotation.StringRes
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.CameraDrivers
+import de.optibooth.camera.driver.FileBodyMemory
 import de.optibooth.camera.driver.CameraNotControllableException
 import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
 import java.util.Locale
 import java.util.concurrent.ExecutorService
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -49,7 +51,7 @@ class UsbCameraProvider internal constructor(
     private val sessionFactory: (PtpTransport) -> PtpSession = { PtpSession(it) }
 ) : CameraProvider {
 
-    constructor(context: Context, drivers: CameraDrivers = CameraDrivers()) :
+    constructor(context: Context, drivers: CameraDrivers = CameraDrivers(memory = FileBodyMemory(File(context.filesDir, "camera_restore.json")))) :
         this(UsbCameraConnection(context, drivers.usbVendorIds), context.getString(R.string.camera_usb), drivers)
 
     /** Delays of the session/reconnect state machine (shortened in JVM tests). */
@@ -285,7 +287,9 @@ class UsbCameraProvider internal constructor(
         val useAf: Boolean,
         val onAfState: (AfUpdate) -> Unit,
         val onShutterFired: () -> Unit,
-        val deferred: CompletableDeferred<ByteArray>
+        /** Takes the photo(s) with the driver; the answer of a burst is empty. */
+        val take: (CameraDriver, ShotRequest) -> ByteArray,
+        val deferred: CompletableDeferred<ByteArray> = CompletableDeferred()
     )
 
     private val pendingCapture = AtomicReference<CaptureRequest?>(null)
@@ -492,11 +496,20 @@ class UsbCameraProvider internal constructor(
         useAf: Boolean,
         onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
-    ): ByteArray {
-        val request = CaptureRequest(useAf, onAfState, onShutterFired, CompletableDeferred())
+    ): ByteArray = capture(CaptureRequest(useAf, onAfState, onShutterFired, { driver, shot -> driver.capture(shot) }), timings.captureTimeoutMs)
+
+    override suspend fun captureBurst(durationMs: Long, useAf: Boolean, onShutterFired: () -> Unit, onPhoto: (ByteArray) -> Unit) {
+        val take = { driver: CameraDriver, shot: ShotRequest ->
+            driver.burst(shot, durationMs, onPhoto)
+            ByteArray(0)
+        }
+        capture(CaptureRequest(useAf, {}, onShutterFired, take), durationMs + timings.captureTimeoutMs)
+    }
+
+    private suspend fun capture(request: CaptureRequest, timeoutMs: Long): ByteArray {
         pendingCapture.getAndSet(request)?.deferred?.cancel()
         try {
-            return withTimeout(timings.captureTimeoutMs) { request.deferred.await() }
+            return withTimeout(timeoutMs) { request.deferred.await() }
         } catch (e: TimeoutCancellationException) {
             throw LocalizedException(R.string.capture_error_timeout, "timed out while taking the photo", e)
         } finally {
@@ -661,7 +674,7 @@ class UsbCameraProvider internal constructor(
         }
         applyLook()
         val model = info.model.ifBlank { info.manufacturer }.ifBlank { this.info.displayName }
-        val ready = CameraState.Ready(model, CameraTraits(driver.hasLiveView, active.support))
+        val ready = CameraState.Ready(model, CameraTraits(driver.hasLiveView, active.support, driver.canBurst))
         // Re-checked atomically with the write: a detach during the handshake wins.
         if (!publishIfCurrent(ep, ready)) return
         Log.i(TAG, "CAM_SESSION_READY model=$model driver=${active.name} support=${active.support} liveView=${driver.hasLiveView} fw=${info.deviceVersion}")
@@ -748,7 +761,7 @@ class UsbCameraProvider internal constructor(
                         req.onShutterFired()
                     }
                     val shot = ShotRequest(req.useAf, focusPoint, req.onAfState, fired, timings.photoWaitMs)
-                    req.deferred.complete(driver.capture(shot))
+                    req.deferred.complete(req.take(driver, shot))
                     tolerant("CAPTURE_CLEANUP") { driver.afterCapture() }
                 } catch (t: Throwable) {
                     req.deferred.completeExceptionally(t)

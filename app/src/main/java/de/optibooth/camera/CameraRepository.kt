@@ -28,6 +28,10 @@ import de.optibooth.settings.SkinSmoothing
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.PhotoQuality
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -84,6 +88,10 @@ class CameraRepository(
         private const val INTER_SHOT_SECOND_MS = 900L
         private const val INTER_SHOT_TICK_MS = 100L
         private const val MIN_BOOMERANG_FRAMES = 4
+
+        /** Fewer photos make a jerky clip: then the live view is recorded instead. */
+        private const val MIN_BURST_PHOTOS = 8
+        private const val BURST_PREVIEW_SHORT_SIDE = 480
         private const val WATCHDOG_TICK_MS = 2_000L
 
         /** A provider callback (AF, diagnostics) that never answers must not hang the UI. */
@@ -556,7 +564,8 @@ class CameraRepository(
         outputFormat: OutputFormat,
         maxFileSizeBytes: Int,
         interShotSec: Int,
-        collageBaseMaxPx: Int
+        collageBaseMaxPx: Int,
+        burstBoomerang: Boolean
     ): Flow<CaptureEvent> = channelFlow {
         if (_cameraState.value !is CameraState.Ready) {
             send(CaptureEvent.Completed(Result.failure(LocalizedException(R.string.capture_error_not_ready, "camera not ready"))))
@@ -574,7 +583,9 @@ class CameraRepository(
         if (mode == CaptureMode.BOOMERANG) {
             try {
                 val result = runCatchingCancellable {
-                    captureBoomerang(mirrorPhoto, frameId, frameText, collageConfig.photoLook) { send(it) }
+                    val burst = burstBoomerang && (_cameraState.value as? CameraState.Ready)?.traits?.canBurst == true
+                    val clip = (if (burst) burstClip(provider, afBeforeShutter) { send(it) } else null) ?: liveViewClip { send(it) }
+                    saveBoomerang(clip, mirrorPhoto, frameId, frameText, collageConfig.photoLook)
                 }
                 send(CaptureEvent.Completed(result))
             } finally {
@@ -693,18 +704,71 @@ class CameraRepository(
         }
     }.flowOn(captureDispatcher)
 
+    /** Recorded frames of a boomerang, not yet turned into a video. */
+    private class Clip(
+        val count: Int,
+        val durationMs: Long,
+        val source: String,
+        val videoSize: Pair<Int, Int>,
+        /** The encoder frees each frame, otherwise [close] does. */
+        val singleUse: Boolean,
+        val frames: Sequence<Bitmap>,
+        val close: () -> Unit = {}
+    )
+
     /**
-     * Records ~2 s of live view, then encodes a forward/backward loop as MP4 with the same look,
-     * mirroring and frame as a single photo. Frames are sampled at up to 15 fps and kept as small
-     * RGB_565 copies (the provider reuses its live-view bitmaps).
+     * ~2 s of photos in quick succession: sharp, unlike the live view. The photos appear on screen
+     * as they arrive, because the camera sends no live view meanwhile.
+     * @return null if the camera did not deliver: the guests get a clip of the live view instead.
      */
-    private suspend fun captureBoomerang(
-        mirror: Boolean,
-        frameId: String,
-        frameText: String,
-        look: de.optibooth.settings.PhotoLook,
-        emit: suspend (CaptureEvent) -> Unit
-    ): File {
+    private suspend fun burstClip(provider: CameraProvider, useAf: Boolean, emit: suspend (CaptureEvent) -> Unit): Clip? {
+        val photos = java.util.Collections.synchronizedList(ArrayList<ByteArray>())
+        runCatchingCancellable {
+            coroutineScope {
+                val started = CompletableDeferred<Unit>()
+                val preview = Channel<ByteArray>(Channel.CONFLATED)
+                val progress = launch {
+                    emit(CaptureEvent.Recording(0f))
+                    started.await()
+                    val steps = 20
+                    for (i in 1..steps) {
+                        delay(BoomerangMath.CAPTURE_MS / steps)
+                        emit(CaptureEvent.Recording(i / steps.toFloat()))
+                    }
+                    emit(CaptureEvent.Recording(null))
+                }
+                val show = launch(dispatchers.default) {
+                    for (jpeg in preview) BitmapCodec.decodeUnrotated(jpeg, BURST_PREVIEW_SHORT_SIDE)?.let {
+                        lastLiveFrameAt = android.os.SystemClock.elapsedRealtime()
+                        _liveViewBitmap.value = it
+                    }
+                }
+                try {
+                    provider.captureBurst(BoomerangMath.CAPTURE_MS, useAf, onShutterFired = { started.complete(Unit) }) { jpeg ->
+                        photos += jpeg
+                        preview.trySend(jpeg)
+                    }
+                } finally {
+                    preview.close()
+                    show.cancel()
+                    progress.cancel()
+                }
+            }
+        }.onFailure { Log.w(TAG, "BOOMERANG_BURST_FAIL", it) }
+        val taken = photos.toList()
+        if (taken.size < MIN_BURST_PHOTOS) {
+            Log.w(TAG, "BOOMERANG_FALLBACK photos=${taken.size}")
+            return null
+        }
+        emit(CaptureEvent.Recording(null))
+        val (w, h) = withContext(dispatchers.default) { BitmapCodec.orientedSize(taken.first()) } ?: return null
+        val size = BoomerangMath.videoSize(w, h, BoomerangMath.PHOTO_LONG_SIDE)
+        val frames = taken.asSequence().mapNotNull { BitmapCodec.decodeSampledBytes(it, minOf(size.first, size.second)) }
+        return Clip(taken.size, BoomerangMath.CAPTURE_MS, "burst", size, singleUse = true, frames)
+    }
+
+    /** ~2 s of live view, sampled at up to 15 fps and kept as small RGB_565 copies (the provider reuses its bitmaps). */
+    private suspend fun liveViewClip(emit: suspend (CaptureEvent) -> Unit): Clip {
         check(!liveViewPaused) { "Live-Ansicht pausiert" }
         val frames = ArrayList<Bitmap>()
         try {
@@ -726,29 +790,49 @@ class CameraRepository(
             if (frames.size < MIN_BOOMERANG_FRAMES) {
                 throw LocalizedException(R.string.capture_error_boomerang_frames, "too few live frames for a boomerang (${frames.size})")
             }
+            val size = BoomerangMath.videoSize(frames[0].width, frames[0].height)
+            return Clip(frames.size, duration, "live", size, singleUse = false, frames.asSequence()) { frames.forEach { it.recycle() } }
+        } catch (t: Throwable) {
+            frames.forEach { it.recycle() }
+            throw t
+        }
+    }
 
-            val (w, h) = BoomerangMath.videoSize(frames[0].width, frames[0].height)
-            val fps = BoomerangMath.playbackFps(frames.size, duration)
-            val overlay = runCatching { overlayRenderer.renderFrameOverlay(frameId, w, h, frameText) }.getOrNull()
+    /** Encodes a forward/backward loop as MP4 with the same look, mirroring and frame as a single photo. */
+    private suspend fun saveBoomerang(
+        clip: Clip,
+        mirror: Boolean,
+        frameId: String,
+        frameText: String,
+        look: de.optibooth.settings.PhotoLook
+    ): File {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val (w, h) = clip.videoSize
+        val fps = BoomerangMath.playbackFps(clip.count, clip.durationMs)
+        var overlay: Bitmap? = null
+        var tmp: File? = null
+        try {
+            overlay = runCatching { overlayRenderer.renderFrameOverlay(frameId, w, h, frameText) }.getOrNull()
             val outFile = storage.newOutputFile("BOOM_", MediaFiles.VIDEO_EXTENSION)
             // Temp next to the target (AtomicFiles naming): swept by PhotoStorage.prepare() after a crash.
-            val tmp = storage.newTempFile(outFile)
+            val temp = storage.newTempFile(outFile).also { tmp = it }
             val job = currentCoroutineContext()[Job]
-            try {
-                BoomerangEncoder(w, h, fps).encode(frames, mirror, tmp, checkpoint = { job?.ensureActive() }) { composed ->
-                    val looked = GpuEffectsRenderer.applyPhotoLook(composed, look)
-                    if (overlay != null) android.graphics.Canvas(looked).drawBitmap(overlay, 0f, 0f, null)
-                    looked
-                }
-                storage.publishFile(tmp, outFile, MediaFiles.VIDEO_MIME)
-                Log.i(TAG, "BOOMERANG_SAVED file=${outFile.name} frames=${frames.size} durationMs=$duration fps=$fps size=${w}x$h bytes=${outFile.length()}")
-                return outFile
-            } finally {
-                tmp.delete()
-                overlay?.recycle()
+            BoomerangEncoder(w, h, fps).encode(clip.frames, mirror, temp, clip.singleUse, checkpoint = { job?.ensureActive() }) { composed ->
+                val looked = GpuEffectsRenderer.applyPhotoLook(composed, look)
+                overlay?.let { android.graphics.Canvas(looked).drawBitmap(it, 0f, 0f, null) }
+                looked
             }
+            storage.publishFile(temp, outFile, MediaFiles.VIDEO_MIME)
+            Log.i(
+                TAG,
+                "BOOMERANG_SAVED file=${outFile.name} source=${clip.source} frames=${clip.count} durationMs=${clip.durationMs} fps=$fps " +
+                    "size=${w}x$h bytes=${outFile.length()} encodeMs=${android.os.SystemClock.elapsedRealtime() - started}"
+            )
+            return outFile
         } finally {
-            frames.forEach { it.recycle() }
+            clip.close()
+            tmp?.delete()
+            overlay?.recycle()
         }
     }
 

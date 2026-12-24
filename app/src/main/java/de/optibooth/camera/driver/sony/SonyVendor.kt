@@ -1,6 +1,7 @@
 package de.optibooth.camera.driver.sony
 
 import de.optibooth.R
+import de.optibooth.camera.driver.BodyMemory
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.CameraVendor
 import de.optibooth.ptp.PtpSession
@@ -22,5 +23,6 @@ object SonyVendor : CameraVendor<SonyProfile>(
     ),
     usbModeHintRes = R.string.booth_usb_wrong_mode_hint
 ) {
-    override fun createDriver(ptp: PtpSession, profile: SonyProfile): CameraDriver = SonyDriver(ptp, profile)
+    override fun createDriver(ptp: PtpSession, profile: SonyProfile, model: String, memory: BodyMemory): CameraDriver =
+        SonyDriver(ptp, profile, memory, model)
 }

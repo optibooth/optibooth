@@ -263,6 +263,8 @@ data class OptiboothSettings(
     val photoLook: PhotoLook = PhotoLook.NONE,
     /** null: never touched here, the camera keeps what is set on its body. */
     val cameraLook: CameraLook? = null,
+    /** Boomerangs of photos in quick succession instead of the live view, if the camera can. */
+    val burstBoomerang: Boolean = true,
     val skinSmoothing: SkinSmoothing? = null,
     val powerSavingEnabled: Boolean = false,
     val powerSavingIdleSec: Int = 120,

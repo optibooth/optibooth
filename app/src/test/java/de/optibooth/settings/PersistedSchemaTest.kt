@@ -31,7 +31,7 @@ class PersistedSchemaTest {
             "guestGalleryEnabled", "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled",
             "remoteTriggerAccess", "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
-            "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing"
+            "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
         // decode, the values are ignored (EventProfilesTest.profilesNeverSwitchOnGuestGalleryOrPhotoWall).

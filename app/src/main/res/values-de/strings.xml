@@ -377,6 +377,8 @@
     <string name="settings_capture_immersive_hint">Live-Bild direkt im Collage-Rahmen, Kamerafahrt zum nächsten Foto</string>
     <string name="settings_capture_af">Autofokus vor Auslösen</string>
     <string name="settings_capture_af_hint">Aus = Sofort-Auslösung (Stativ / MF)</string>
+    <string name="settings_capture_burst">Scharfer Boomerang</string>
+    <string name="settings_capture_burst_hint">Aus Serienfotos statt Live-Bild – der Verschluss rattert, ein Blitz kommt nicht mit</string>
     <string name="settings_capture_sound">Countdown- &amp; Auslöse-Ton</string>
     <string name="settings_capture_sound_hint">Akustisches Signal beim Zählen &amp; Auslösen</string>
     <string name="settings_capture_section_power">Energiesparen (OLED-Blackout)</string>

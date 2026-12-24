@@ -380,6 +380,8 @@
     <string name="settings_capture_immersive_hint">Live view right inside the collage frame, camera move to the next photo</string>
     <string name="settings_capture_af">Autofocus before shutter</string>
     <string name="settings_capture_af_hint">Off = instant release (tripod / MF)</string>
+    <string name="settings_capture_burst">Sharp boomerang</string>
+    <string name="settings_capture_burst_hint">Made of burst photos instead of the live view – the shutter rattles, a flash cannot keep up</string>
     <string name="settings_capture_sound">Countdown &amp; shutter sound</string>
     <string name="settings_capture_sound_hint">Audible signal while counting down and on release</string>
     <string name="settings_capture_section_power">Power saving (OLED blackout)</string>

@@ -9,6 +9,7 @@ import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
 import de.optibooth.camera.FocusProblem
+import de.optibooth.camera.driver.BodyMemory
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
@@ -23,12 +24,16 @@ import java.time.ZonedDateTime
 class SonyDriver(
     private val ptp: PtpSession,
     private val profile: SonyProfile,
+    memory: BodyMemory = BodyMemory.InMemory(),
+    model: String = "",
     private val now: () -> ZonedDateTime = ZonedDateTime::now
 ) : CameraDriver {
 
     internal companion object {
         private const val TAG = LogTags.APP
         private const val DRAIN_BUDGET_MS = 10_000L
+        private const val RESTORE_ON_CONNECT_MS = 1_500L
+        private const val RESTORE_BEFORE_PHOTO_MS = 3_000L
 
         fun isJpeg(bytes: ByteArray): Boolean =
             bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
@@ -37,6 +42,8 @@ class SonyDriver(
     private val sony = SonyPtp(ptp)
     private val focusSetup = SonyFocusSetup(sony)
     private val look = SonyLook(sony)
+    private val burst = SonyBurst(ptp, sony, memory, model)
+    private var originalSize = true
 
     /** Last decoded property set (data types for writes). */
     private var lastProps: Map<Int, SonyDeviceProp> = emptyMap()
@@ -53,9 +60,11 @@ class SonyDriver(
         sony.releaseLeftoverFocus()
         focusSetup.check(pointWanted = true) // a leftover point is up to clearFocusPoint
         SonyClock.set(sony, now())
+        burst.restore(RESTORE_ON_CONNECT_MS)
     }
 
     override fun setDownloadQuality(original: Boolean) {
+        originalSize = original
         sony.holdFocus(false)
         sony.setPcSaveImageSize(original)
     }
@@ -112,6 +121,7 @@ class SonyDriver(
     /** From the properties just read for the exposure and focus settings: no transfer of its own. */
     override fun readHealth(): CameraHealth {
         look.apply()
+        burst.restore(timeoutMs = 0) // in case the body was still busy after the burst
         return SonyHealth.toHealth(sony.props)
     }
 
@@ -136,6 +146,19 @@ class SonyDriver(
         return true
     }
 
+    override val canBurst: Boolean get() = burst.available
+
+    override fun burst(request: ShotRequest, durationMs: Long, onPhoto: (ByteArray) -> Unit) {
+        if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
+        sony.readAllExtProps()
+        SonyTrouble.blocking(sony.props)?.let { throw it }
+        try {
+            burst.shoot(request, durationMs, profile.afTimeoutMs, onPhoto)
+        } finally {
+            sony.setPcSaveImageSize(originalSize) // the body forgets it while it saves to the host only
+        }
+    }
+
     /** A self-timer or burst set on the body would delay or multiply every photo. */
     private fun ensureSingleShot() {
         if (sony.isLegacy) return
@@ -155,6 +178,7 @@ class SonyDriver(
         if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
         sony.readAllExtProps()
         SonyTrouble.blocking(sony.props)?.let { throw it }
+        if (!burst.restore(RESTORE_BEFORE_PHOTO_MS)) throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
         ensureSingleShot()
         var focused: Boolean? = null
         val fired = if (request.useAf) {

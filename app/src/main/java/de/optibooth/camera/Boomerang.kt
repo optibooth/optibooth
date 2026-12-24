@@ -25,6 +25,9 @@ object BoomerangMath {
     const val LOOPS = 3
     const val TARGET_LONG_SIDE = 1024
 
+    /** Clip made of photos instead of live-view frames. */
+    const val PHOTO_LONG_SIDE = 1600
+
     /** Frame indices of the clip: forward, then backward without repeating the turning points. */
     fun sequence(frameCount: Int, loops: Int = LOOPS): List<Int> {
         if (frameCount <= 0) return emptyList()
@@ -86,24 +89,26 @@ class BoomerangEncoder(
     private val fps: Int
 ) {
     /**
-     * @param frames captured live frames (any size/config); recycled by the caller afterwards
+     * @param frames captured frames (any size/config), taken one at a time
+     * @param recycle frees each frame after use; otherwise that is up to the caller
      * @param checkpoint throws to abort (coroutine cancellation); polled per frame and codec step
      * @param timeoutMs upper bound for the whole encode
      * @param decorate draws look and frame overlay onto the composed ARGB frame in place
      */
     fun encode(
-        frames: List<Bitmap>,
+        frames: Sequence<Bitmap>,
         mirror: Boolean,
         out: File,
+        recycle: Boolean = false,
         checkpoint: () -> Unit = {},
         timeoutMs: Long = ENCODE_TIMEOUT_MS,
         decorate: (Bitmap) -> Bitmap
     ) {
-        require(frames.isNotEmpty()) { "no frames for the boomerang" }
         val budget = EncodeBudget(timeoutMs, checkpoint)
         val yuv = frames.map { src ->
             budget.check()
             val composed = compose(src, mirror)
+            if (recycle) src.recycle()
             val finished = decorate(composed)
             if (finished !== composed) composed.recycle()
             try {
@@ -111,7 +116,8 @@ class BoomerangEncoder(
             } finally {
                 finished.recycle()
             }
-        }
+        }.toList()
+        require(yuv.isNotEmpty()) { "no frames for the boomerang" }
         val order = BoomerangMath.sequence(yuv.size)
         writeMp4(order.map { yuv[it] }, out, budget)
     }

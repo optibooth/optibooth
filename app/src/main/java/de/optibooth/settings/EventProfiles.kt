@@ -128,7 +128,7 @@ data class EventSettings(
             "exportToSystemGallery", "galleryIndexEnabled", "guestGalleryEnabled",
             "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled", "remoteTriggerAccess",
             "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
-            "photoWallEnabled"
+            "photoWallEnabled", "burstBoomerang"
         )
     }
 }

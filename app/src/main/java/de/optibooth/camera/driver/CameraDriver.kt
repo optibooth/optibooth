@@ -70,6 +70,14 @@ interface CameraDriver {
     /** Takes one photo and returns its JPEG; throws if there is none. */
     fun capture(request: ShotRequest): ByteArray
 
+    /** [burst] works on this body. Known after [open]. */
+    val canBurst: Boolean get() = false
+
+    /** Several photos a second for [durationMs], small enough to arrive while it runs; none stays on the card. */
+    fun burst(request: ShotRequest, durationMs: Long, onPhoto: (ByteArray) -> Unit) {
+        throw UnsupportedOperationException("no burst")
+    }
+
     /** Housekeeping after a photo was handed over; the next guest is not waiting yet. */
     fun afterCapture() {}
 

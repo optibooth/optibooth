@@ -97,7 +97,7 @@ class CameraDriversTest {
         val vendor = object : CameraVendor<Profile>(
             "acme", setOf(UNKNOWN), Profile(1), listOf(Model("X1", Profile(2), tested = true), Model("X2", Profile(3), tested = false))
         ) {
-            override fun createDriver(ptp: PtpSession, profile: Profile) = FakeDriver(profile)
+            override fun createDriver(ptp: PtpSession, profile: Profile, model: String, memory: BodyMemory) = FakeDriver(profile)
         }
         val drivers = CameraDrivers(listOf(vendor))
         fun profileOf(model: String) = open(UNKNOWN, model, drivers = drivers).let { (it.driver as FakeDriver).profile.delay to it.support }
