@@ -4,7 +4,7 @@ name: CI
 # and per push to main; superseded runs are cancelled, docs-only changes skip the build.
 # release.yml adds ~8 min per push to main (signed APK).
 #
-# The ruleset of main requires the check of the job `build` by its name: rename both together.
+# The ruleset of main requires the check of the job `result` by its name: rename both together.
 on:
   # No paths-ignore: a run that never starts leaves the required check open and blocks the PR.
   pull_request:
@@ -48,10 +48,9 @@ jobs:
           if [[ -n "$files" && -z "$code" ]]; then echo "code=false"; else echo "code=true"; fi | tee -a "$GITHUB_OUTPUT"
 
   build:
-    # A recording checks nothing, so it must not count as the required check.
-    name: ${{ inputs.record && 'Record screenshots' || 'Unit tests, screenshots, lint, debug APK' }}
+    name: Build and test
     needs: changes
-    # Skipped (counts as passed) only if the files say so, not if `changes` failed.
+    # Also if `changes` failed: then nobody knows that there is nothing to build.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -114,3 +113,20 @@ jobs:
           name: optibooth-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
+
+  # The required check. Always runs, because a skipped job reports its name unresolved.
+  result:
+    # A recording verifies nothing and must not stand in for the required check.
+    name: ${{ inputs.record && 'Screenshots recorded' || 'Unit tests, screenshots, lint, debug APK' }}
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          BUILD: ${{ needs.build.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+        run: |
+          echo "build: $BUILD, code changed: $CODE"
+          [[ "$BUILD" == success || ( "$BUILD" == skipped && "$CODE" == false ) ]]
