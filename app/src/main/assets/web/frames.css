@@ -1,6 +1,6 @@
 .frames{max-width:760px}
 .tag{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border:1px solid var(--line-2);border-radius:999px}
-.card{background:rgba(20,23,32,.72);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;display:flex;flex-direction:column;gap:16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--shadow)}
+.card{background:rgba(20,23,32,.72);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--shadow)}
 .card h2{font-size:18px;font-weight:750}
 .card-head{display:flex;align-items:center;gap:10px}
 .count{min-width:30px;padding:4px 10px;border-radius:999px;background:rgba(232,207,160,.13);color:var(--gold);font-weight:750;font-size:13px;text-align:center}

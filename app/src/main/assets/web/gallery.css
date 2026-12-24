@@ -1,5 +1,5 @@
 .gallery .wrap{max-width:1240px;gap:14px}
-.topbar.sticky{position:sticky;top:0;z-index:20;margin:calc(-16px - env(safe-area-inset-top)) -18px 0;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:linear-gradient(rgba(10,12,17,.9),rgba(10,12,17,.65));-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid transparent;transition:border-color .3s}
+.topbar.sticky{position:sticky;top:0;z-index:20;margin:calc(-16px - env(safe-area-inset-top)) -18px 0;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:rgba(10,12,17,.96);border-bottom:1px solid transparent;transition:border-color .3s}
 .scrolled .topbar.sticky{border-color:var(--line)}
 .count{min-width:36px;padding:5px 11px;border-radius:999px;background:rgba(232,207,160,.13);color:var(--gold);font-weight:750;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
 .count.bump{animation:bump .55s var(--spring)}
@@ -8,25 +8,28 @@
 .live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ok);animation:ping 1.9s var(--ease) infinite}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,170px),1fr));gap:10px}
 @media (min-width:720px){.grid{gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
-.tile{position:relative;display:block;aspect-ratio:3/2;border-radius:16px;overflow:hidden;border:1px solid var(--line);scroll-margin:96px 0 24px;transition:transform .45s var(--spring),box-shadow .35s var(--ease),border-color .3s}
-.tile.backdrop::before{content:"";position:absolute;inset:-24px;background:var(--bg) center/cover no-repeat;filter:blur(18px) brightness(.5) saturate(1.4);animation:fadeIn .8s var(--ease) backwards}
-@keyframes fadeIn{from{opacity:0}}
-.tile img{position:relative;width:100%;height:100%;object-fit:contain;display:block;transition:transform .9s var(--ease),opacity .6s var(--ease),filter 1s var(--ease)}
+/* The picture is out of the flow and nothing leaves the tile, so the gaps between tiles never change. */
+.tile{position:relative;display:block;aspect-ratio:3/2;border-radius:16px;overflow:hidden;isolation:isolate;contain:paint;box-shadow:0 0 0 1px var(--line);scroll-margin:96px 0 24px;transition:transform .3s var(--ease)}
+/* Blurred at a quarter of the size and scaled up: looks the same at a fraction of the work. */
+.tile.backdrop::before{content:"";position:absolute;left:37.5%;top:37.5%;width:25%;height:25%;background:var(--bg) center/cover no-repeat;filter:blur(4px) brightness(.5) saturate(1.4);transform:scale(4.6)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;transition:opacity .35s var(--ease)}
 .tile.cover img{object-fit:cover}
-.js .tile img:not(.loaded){opacity:0;filter:blur(12px);transform:scale(1.08)}
+.js .tile img:not(.loaded){opacity:0}
 .js .tile:not(.in){opacity:0}
-.tile.in{animation:rise .7s var(--ease) backwards;animation-delay:calc(min(var(--i,0),10) * 55ms)}
-.tile:active{transform:scale(.96)}
-@media(hover:hover){.tile:hover{transform:translateY(-4px);border-color:rgba(232,207,160,.4);box-shadow:0 20px 40px -18px rgba(0,0,0,.9)}.tile:hover img.loaded{transform:scale(1.06)}}
-.tile:target,.tile.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 36px -6px rgba(232,207,160,.7)}
-.tile.focus{animation:focusPulse 1.4s ease-in-out 2}
-@keyframes focusPulse{50%{box-shadow:0 0 0 5px rgba(232,207,160,.5),0 0 60px -4px rgba(232,207,160,.8)}}
-.tile.fresh{animation:fresh .9s var(--spring) backwards}
-.tile.fresh::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--gold);animation:freshRing 2.4s var(--ease) forwards;pointer-events:none}
-@keyframes fresh{0%{opacity:0;transform:scale(.55) rotate(-5deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+.tile.in{animation:tileIn .35s var(--ease) backwards;animation-delay:calc(min(var(--i,0),10) * 25ms)}
+@keyframes tileIn{from{opacity:0}}
+.tile:active{transform:scale(.97)}
+@media(hover:hover){.tile:hover{transform:translateY(-3px)}}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--gold);opacity:0;pointer-events:none}
+.tile:target::after,.tile.focus::after{opacity:1}
+.tile.focus::after{animation:ringPulse .7s ease-in-out 4 alternate}
+@keyframes ringPulse{from{opacity:1}to{opacity:.25}}
+.tile.fresh{animation:fresh .45s var(--ease) backwards}
+.tile.fresh::after{animation:freshRing 2.4s var(--ease)}
+@keyframes fresh{from{opacity:0;transform:scale(.9)}}
 @keyframes freshRing{0%,40%{opacity:1}100%{opacity:0}}
-.tile.leaving{animation:leave .45s var(--ease) forwards;pointer-events:none}
-@keyframes leave{to{opacity:0;transform:scale(.8)}}
+.tile.leaving{animation:leave .3s var(--ease) forwards;pointer-events:none}
+@keyframes leave{to{opacity:0;transform:scale(.9)}}
 .tile.landed{animation:bump .55s var(--spring)}
 .clip-badge{position:absolute;left:8px;top:8px;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff}
 .clip-badge svg{width:18px;height:18px}

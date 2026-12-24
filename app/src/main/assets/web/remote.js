@@ -278,7 +278,8 @@
         render(s);
         var active = s.state === 'countdown' || s.state === 'capturing' || s.state === 'paused' ||
           (s.result && s.result.state === 'pending');
-        schedule(active ? 300 : 1500);
+        // The countdown ticks with the booth: ask more often, or its steps come unevenly.
+        schedule(s.state === 'countdown' ? 150 : active ? 300 : 1500);
       })
       .catch(function () { render({ state: 'offline' }); schedule(3000); });
   }

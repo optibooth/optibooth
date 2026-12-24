@@ -58,6 +58,7 @@ PB.viewer = (function () {
 
   function imgAt(i) { var s = track.children[i]; return s ? s.firstChild : null; }
 
+  var settled = 0; // time the opening animation ends; large photos are swapped in after it
   function load(i) {
     var it = items[i], img = imgAt(i);
     if (!it || !img || img.getAttribute('data-state')) return;
@@ -67,6 +68,8 @@ PB.viewer = (function () {
       var hi = new Image();
       hi.src = it.full;
       (hi.decode ? hi.decode() : Promise.resolve()).then(function () {
+        return new Promise(function (r) { setTimeout(r, Math.max(0, settled - performance.now())); });
+      }).then(function () {
         img.src = it.full;
         img.setAttribute('data-state', 'full');
       }).catch(function () {});
@@ -76,7 +79,10 @@ PB.viewer = (function () {
   function setIndex(i) {
     resetZoom(false);
     index = Math.max(0, Math.min(items.length - 1, i));
-    load(index); load(index + 1); load(index - 1);
+    load(index);
+    var at = index, near = function () { if (index === at) { load(at + 1); load(at - 1); } };
+    var wait = settled - performance.now();
+    if (wait > 0) setTimeout(near, wait); else near();
     countEl.textContent = (index + 1) + ' / ' + items.length;
     dlBtn.href = items[index].dl;
     prevBtn.disabled = index === 0;
@@ -137,6 +143,7 @@ PB.viewer = (function () {
     root.hidden = false;
     document.documentElement.classList.add('viewer-lock');
     index = -1;
+    settled = performance.now() + 520;
     track.scrollLeft = i * track.clientWidth;
     setIndex(i);
     isOpen = true;
@@ -147,7 +154,7 @@ PB.viewer = (function () {
       root.classList.add('open');
       if (PB.reduced || !img.animate) return;
       if (from && visible(from.rect) && img.complete && img.naturalWidth) {
-        img.animate([{ transform: morph(from, baseRect(img)), borderRadius: '18px' }, { transform: 'none', borderRadius: '6px' }],
+        img.animate([{ transform: morph(from, baseRect(img)) }, { transform: 'none' }],
           { duration: 460, easing: EASE });
       } else {
         img.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: EASE });
@@ -185,7 +192,7 @@ PB.viewer = (function () {
     var cur = img.style.transform || 'none', anim;
     img.style.transition = 'none';
     if (to && visible(to.rect)) {
-      anim = img.animate([{ transform: cur }, { transform: morph(to, baseRect(img)), borderRadius: '16px' }],
+      anim = img.animate([{ transform: cur }, { transform: morph(to, baseRect(img)) }],
         { duration: 380, easing: EASE, fill: 'forwards' });
     } else {
       anim = img.animate([{ transform: cur, opacity: 1 }, { transform: cur + ' scale(.85)', opacity: 0 }],
@@ -306,7 +313,14 @@ PB.viewer = (function () {
       return;
     }
     lastTap = now; tapX = e.clientX; tapY = e.clientY;
-    tapTimer = setTimeout(function () { root.classList.toggle('chrome-off'); }, 300);
+    tapTimer = setTimeout(function () { toggleChrome(e.target.closest('.slide') ? imgAt(index) : null); }, 300);
+  }
+
+  function toggleChrome(img) {
+    var from = img && !img.style.transform && img.getBoundingClientRect();
+    root.classList.toggle('chrome-off');
+    if (!from || PB.reduced || !img.animate) return;
+    img.animate([{ transform: morph({ rect: from }, img.getBoundingClientRect()) }, { transform: 'none' }], { duration: 300, easing: EASE });
   }
 
   return { open: open, close: close };

@@ -11,7 +11,7 @@
     tab.removeAttribute('aria-current');
     tab.hidden = true;
   }
-  if (glow) PB.develop(glow);
+  if (glow) PB.develop(glow, function () { if (photo) photo.style.setProperty('--r', glow.naturalWidth / glow.naturalHeight); });
   if (img) PB.develop(img, function () {
     var key = 'pb-confetti-' + data.key;
     try {

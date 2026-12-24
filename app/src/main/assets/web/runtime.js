@@ -51,9 +51,11 @@ var PB = (function () {
       if (box) box.classList.add('loaded');
       if (onLoad) onLoad(img);
     }
-    if (img.complete && img.naturalWidth) requestAnimationFrame(done);
+    // Decoded before it is shown: unpacking a large photo would otherwise stall the running animation.
+    function ready() { if (img.decode) img.decode().then(done, done); else done(); }
+    if (img.complete && img.naturalWidth) ready();
     else {
-      img.addEventListener('load', done, { once: true });
+      img.addEventListener('load', ready, { once: true });
       img.addEventListener('error', function () { img.classList.add('loaded'); var box = img.closest('.skel'); if (box) box.classList.add('loaded'); }, { once: true });
     }
   }
@@ -77,13 +79,13 @@ var PB = (function () {
     var c = document.createElement('canvas');
     c.className = 'confetti';
     document.body.appendChild(c);
-    var ctx = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var ctx = c.getContext('2d'), dpr = Math.min(1.5, window.devicePixelRatio || 1);
     var W = window.innerWidth, H = window.innerHeight;
     c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
     var colors = ['#fbe9c6', '#e8cfa0', '#c7a467', '#ffffff', '#f4a6b8', '#a5b4fc', '#86efac'];
     var ox = at && at.x != null ? at.x : W / 2, oy = at && at.y != null ? at.y : H * 0.35;
     var parts = [];
-    for (var i = 0; i < 150; i++) {
+    for (var i = 0; i < 90; i++) {
       var a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 10;
       parts.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7, w: 5 + Math.random() * 6, h: 8 + Math.random() * 9,
         r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35, c: colors[i % colors.length], round: Math.random() < 0.28 });

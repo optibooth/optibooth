@@ -77,16 +77,31 @@
 
   if (!FEED) return;
   var timer = 0;
+  // Tiles glide to their new place instead of jumping when photos come or go.
+  function glide(change) {
+    var before = PB.reduced || !grid.animate ? [] : tiles().map(function (t) { return { t: t, r: t.getBoundingClientRect() }; })
+      .filter(function (x) { return x.r.bottom > -200 && x.r.top < window.innerHeight + 200; });
+    change();
+    var moves = before.map(function (x) {
+      var r = x.t.getBoundingClientRect();
+      return { t: x.t, dx: x.r.left - r.left, dy: x.r.top - r.top };
+    });
+    moves.forEach(function (m) {
+      if (m.t.isConnected && (m.dx || m.dy)) {
+        m.t.animate([{ transform: 'translate(' + m.dx + 'px,' + m.dy + 'px)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' });
+      }
+    });
+  }
   function sync(list) {
     var ids = {};
     list.forEach(function (p) { ids[p.id] = true; });
     tiles().forEach(function (t) {
       if (ids[t.id]) return;
       t.classList.add('leaving');
-      setTimeout(function () { t.remove(); }, 460);
+      setTimeout(function () { glide(function () { t.remove(); }); }, 300);
     });
     var prev = null, added = 0;
-    list.forEach(function (p) {
+    glide(function () { list.forEach(function (p) {
       var t = document.getElementById(p.id);
       if (!t || t.classList.contains('leaving')) {
         t = makeTile(p);
@@ -96,7 +111,7 @@
         added++;
       }
       prev = t;
-    });
+    }); });
     setCount(list.length);
     empty.hidden = list.length > 0;
     if (added) {
