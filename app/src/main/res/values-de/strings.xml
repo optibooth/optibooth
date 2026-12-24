@@ -535,6 +535,21 @@
     <string name="look_vintage_film">Vintage Film</string>
     <string name="look_bw_high_contrast">S/W Kontrast</string>
     <string name="look_soft_glow">Soft Glow</string>
+    <string name="camera_warn_movie_mode">Modusrad der Kamera steht auf Film</string>
+    <string name="look_skin">Haut weichzeichnen</string>
+    <string name="cd_look_from_camera">Look der Kamera</string>
+    <string name="camera_look_portrait">Porträt</string>
+    <string name="camera_look_neutral">Neutral</string>
+    <string name="camera_look_vivid">Kräftig</string>
+    <string name="camera_look_vivid_bright">Kräftig &amp; hell</string>
+    <string name="camera_look_film">Film</string>
+    <string name="camera_look_instant">Matt</string>
+    <string name="camera_look_soft_bright">Hell &amp; weich</string>
+    <string name="camera_look_black_white">Schwarzweiß</string>
+    <string name="camera_look_sepia">Sepia</string>
+    <string name="skin_low">Leicht</string>
+    <string name="skin_medium">Mittel</string>
+    <string name="skin_high">Stark</string>
     <string name="format_jpeg">JPEG (Universal)</string>
     <string name="format_webp">WebP (Kompakt)</string>
     <string name="max_size_unlimited">Unbegrenzt · Druck (Empfohlen)</string>
@@ -602,6 +617,15 @@
     <string name="capture_error_not_fired">Kamera hat nicht ausgelöst</string>
     <string name="capture_error_download">Foto-Download fehlgeschlagen</string>
     <string name="capture_error_no_jpeg">kein JPEG empfangen – Bildqualität der Kamera auf JPEG oder RAW+JPEG stellen</string>
+    <string name="capture_error_movie_mode">die Kamera steht auf Film – Modusrad auf Foto drehen</string>
+    <string name="capture_error_card_only">die Kamera speichert nur auf die Karte – Speicherziel auf PC + Kamera stellen</string>
+    <string name="capture_error_playback">die Kamera zeigt gerade Bilder an – Auslöser an der Kamera antippen</string>
+    <string name="capture_error_no_card">keine Speicherkarte in der Kamera</string>
+    <string name="capture_error_card">die Speicherkarte der Kamera ist nicht nutzbar</string>
+    <string name="capture_error_card_full">die Speicherkarte der Kamera ist voll</string>
+    <string name="capture_error_hot">die Kamera ist zu heiß – abkühlen lassen</string>
+    <string name="capture_error_camera_message">die Kamera zeigt einen Fehler auf ihrem Display</string>
+    <string name="capture_error_no_focus">die Kamera findet keinen Fokus – mehr Licht oder mehr Abstand</string>
     <string name="capture_error_boomerang_frames">zu wenige Live-Bilder für einen Boomerang</string>
     <string name="capture_error_boomerang_encode">Boomerang-Video konnte nicht rechtzeitig erstellt werden</string>
 

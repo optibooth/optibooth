@@ -246,6 +246,7 @@ class OptiboothViewModel @Inject constructor(
             ).orEmpty()
             camera.setDownloadQuality(loaded.photoQuality.cameraOriginal)
             camera.setLiveViewQuality(loaded.liveViewQuality)
+            camera.setCameraLook(loaded.cameraLook, loaded.skinSmoothing)
             library.setSystemGalleryExport(loaded.exportToSystemGallery)
             camera.start(initialProviderId)
             requestCameraPermissionIfNeeded(initialProviderId, userInitiated = false)
@@ -288,6 +289,9 @@ class OptiboothViewModel @Inject constructor(
         }
         viewModelScope.launch {
             camera.cameraHealth.collect { health -> _uiState.update { it.copy(cameraHealth = health) } }
+        }
+        viewModelScope.launch {
+            camera.cameraLooks.collect { looks -> _uiState.update { it.copy(cameraLooks = looks) } }
         }
         viewModelScope.launch {
             camera.exposureSummary.collect { exp -> _uiState.update { it.copy(exposureSummary = exp) } }
@@ -494,6 +498,9 @@ class OptiboothViewModel @Inject constructor(
         }
         if (newSettings.liveViewQuality != prev.liveViewQuality) {
             camera.setLiveViewQuality(newSettings.liveViewQuality)
+        }
+        if (newSettings.cameraLook != prev.cameraLook || newSettings.skinSmoothing != prev.skinSmoothing) {
+            camera.setCameraLook(newSettings.cameraLook, newSettings.skinSmoothing)
         }
         if (newSettings.exportToSystemGallery != prev.exportToSystemGallery) {
             library.setSystemGalleryExport(newSettings.exportToSystemGallery)

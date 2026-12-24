@@ -16,7 +16,9 @@ import de.optibooth.camera.driver.ShotRequest
 import de.optibooth.ptp.PtpSession
 import de.optibooth.ptp.PtpTransport
 import de.optibooth.ptp.PtpTransportException
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.usb.UsbCameraConnection
 import de.optibooth.usb.UsbConnectException
 import de.optibooth.usb.UsbLink
@@ -136,6 +138,14 @@ class UsbCameraProvider internal constructor(
 
     private val _health = MutableStateFlow(CameraHealth.UNKNOWN)
     override val health: StateFlow<CameraHealth> = _health.asStateFlow()
+
+    private val _looks = MutableStateFlow(CameraLooks.NONE)
+    override val looks: StateFlow<CameraLooks> = _looks.asStateFlow()
+
+    /** Set by the operator, sent to every body that connects. */
+    @Volatile
+    private var desiredLook: Pair<CameraLook?, SkinSmoothing?> = null to null
+    private val lookChanged = AtomicBoolean(false)
     private val pace = LiveViewPace()
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
@@ -267,6 +277,7 @@ class UsbCameraProvider internal constructor(
         _exposureControls.value = null
         _focusProblems.value = emptySet()
         _health.value = CameraHealth.UNKNOWN
+        _looks.value = CameraLooks.NONE
         scheduleReconnect(timings.errorRetryMs)
     }
 
@@ -335,6 +346,7 @@ class UsbCameraProvider internal constructor(
         _exposureControls.value = null
         _focusProblems.value = emptySet()
         _health.value = CameraHealth.UNKNOWN
+        _looks.value = CameraLooks.NONE
         pendingExposure.clear()
         _cameraState.value = CameraState.Disconnected
     }
@@ -397,6 +409,11 @@ class UsbCameraProvider internal constructor(
     override fun setDownloadQuality(original: Boolean) {
         desiredOriginalQuality = original
         qualityUpdatePending = true
+    }
+
+    override fun setLook(look: CameraLook?, skin: SkinSmoothing?) {
+        desiredLook = look to skin
+        lookChanged.set(true)
     }
 
     override fun setLiveViewQuality(quality: LiveViewQuality) {
@@ -587,6 +604,7 @@ class UsbCameraProvider internal constructor(
             _exposureControls.value = null
             _focusProblems.value = emptySet()
             _health.value = CameraHealth.UNKNOWN
+            _looks.value = CameraLooks.NONE
             scheduleReconnect(failure?.let { retryDelayFor(it, timings) } ?: timings.errorRetryMs)
         } else {
             Log.i(TAG, "CAM_STALE_SESSION_EXIT: ${failure?.message}")
@@ -637,6 +655,11 @@ class UsbCameraProvider internal constructor(
             tolerant("QUALITY_SET") { driver.setDownloadQuality(desiredOriginalQuality) }
         }
         applyQuality()
+        fun applyLook() {
+            lookChanged.set(false)
+            tolerant("LOOK_SET") { desiredLook.let { (look, skin) -> driver.setLook(look, skin) } }
+        }
+        applyLook()
         val model = info.model.ifBlank { info.manufacturer }.ifBlank { this.info.displayName }
         val ready = CameraState.Ready(model, CameraTraits(driver.hasLiveView, active.support))
         // Re-checked atomically with the write: a detach during the handshake wins.
@@ -648,6 +671,7 @@ class UsbCameraProvider internal constructor(
 
         tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
         tolerant("HEALTH_READ") { refreshHealth(driver, ep) }
+        if (isCurrent(ep)) _looks.value = driver.looks
         var lastExposureRead = System.currentTimeMillis()
 
         var emptySince: Long? = null
@@ -671,6 +695,7 @@ class UsbCameraProvider internal constructor(
                 tolerant("HEALTH_READ") { refreshHealth(driver, ep) }
             }
             if (qualityUpdatePending) applyQuality()
+            if (lookChanged.get()) applyLook()
             if (diagRequested.getAndSet(false)) {
                 pace.during("diagnostics")
                 val cb = diagCallback.getAndSet(null)

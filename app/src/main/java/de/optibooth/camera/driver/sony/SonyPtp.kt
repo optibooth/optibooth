@@ -45,6 +45,8 @@ class SonyPtp(private val ptp: PtpSession) {
         const val PROP_LIVE_VIEW_STATUS = 0xD221
         const val PROP_REMOTE_TOUCH_CANCEL_ENABLED = 0xD285
         const val PROP_PC_SAVE_IMAGE_SIZE = 0xD268 // Sony ver 300 (ILCE-7M4): UINT8 (1=Original, 2=2M)
+        const val PROP_DRIVE_MODE = 0x5013
+        const val DRIVE_SINGLE = 1L
         const val PC_SAVE_ORIGINAL = 1
         const val PC_SAVE_2M = 2
 
@@ -192,6 +194,14 @@ class SonyPtp(private val ptp: PtpSession) {
         val payload = SonyDeviceProps.encodeValue(dataType, value) ?: return -1
         val resp = ptp.transceive(OP_SDIO_SET_EXT_PROP, intArrayOf(propCode), dataOut = payload)
         Log.i(TAG, "SET_EXT_PROP code=0x${propCode.toString(16)} type=0x${dataType.toString(16)} val=$value rc=0x${resp.code.toString(16)}")
+        return resp.code
+    }
+
+    fun setExtPropertyText(propCode: Int, text: String): Int {
+        val chars = text + '\u0000'
+        val data = byteArrayOf(chars.length.toByte()) + chars.toByteArray(Charsets.UTF_16LE)
+        val resp = ptp.transceive(OP_SDIO_SET_EXT_PROP, intArrayOf(propCode), dataOut = data)
+        Log.i(TAG, "SET_EXT_PROP code=0x${propCode.toString(16)} text rc=0x${resp.code.toString(16)}")
         return resp.code
     }
 

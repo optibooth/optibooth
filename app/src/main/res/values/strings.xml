@@ -538,6 +538,21 @@
     <string name="look_vintage_film">Vintage film</string>
     <string name="look_bw_high_contrast">B/W contrast</string>
     <string name="look_soft_glow">Soft glow</string>
+    <string name="camera_warn_movie_mode">Mode dial of the camera is on movie</string>
+    <string name="look_skin">Smooth skin</string>
+    <string name="cd_look_from_camera">Look of the camera</string>
+    <string name="camera_look_portrait">Portrait</string>
+    <string name="camera_look_neutral">Neutral</string>
+    <string name="camera_look_vivid">Vivid</string>
+    <string name="camera_look_vivid_bright">Vivid &amp; bright</string>
+    <string name="camera_look_film">Film</string>
+    <string name="camera_look_instant">Matte</string>
+    <string name="camera_look_soft_bright">Bright &amp; soft</string>
+    <string name="camera_look_black_white">Black &amp; white</string>
+    <string name="camera_look_sepia">Sepia</string>
+    <string name="skin_low">Low</string>
+    <string name="skin_medium">Medium</string>
+    <string name="skin_high">High</string>
     <string name="format_jpeg">JPEG (universal)</string>
     <string name="format_webp">WebP (compact)</string>
     <string name="max_size_unlimited">Unlimited · Print (recommended)</string>
@@ -605,6 +620,15 @@
     <string name="capture_error_not_fired">the camera did not release the shutter</string>
     <string name="capture_error_download">photo download failed</string>
     <string name="capture_error_no_jpeg">no JPEG received – set the camera quality to JPEG or RAW+JPEG</string>
+    <string name="capture_error_movie_mode">the camera is set to movie – turn its mode dial to photo</string>
+    <string name="capture_error_card_only">the camera saves to its card only – set the save destination to PC + camera</string>
+    <string name="capture_error_playback">the camera is showing its pictures – half-press its shutter button</string>
+    <string name="capture_error_no_card">no memory card in the camera</string>
+    <string name="capture_error_card">the memory card of the camera cannot be used</string>
+    <string name="capture_error_card_full">the memory card of the camera is full</string>
+    <string name="capture_error_hot">the camera is too hot – let it cool down</string>
+    <string name="capture_error_camera_message">the camera shows an error on its display</string>
+    <string name="capture_error_no_focus">the camera found no focus – more light or more distance</string>
     <string name="capture_error_boomerang_frames">too few live pictures for a boomerang</string>
     <string name="capture_error_boomerang_encode">the boomerang video took too long to create</string>
 

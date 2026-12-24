@@ -22,7 +22,9 @@ import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DefaultDispatcherProvider
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.PhotoQuality
 import kotlinx.coroutines.CancellationException
@@ -129,6 +131,9 @@ class CameraRepository(
 
     private val _cameraHealth = MutableStateFlow(CameraHealth.UNKNOWN)
     override val cameraHealth: StateFlow<CameraHealth> = _cameraHealth.asStateFlow()
+
+    private val _cameraLooks = MutableStateFlow(CameraLooks.NONE)
+    override val cameraLooks: StateFlow<CameraLooks> = _cameraLooks.asStateFlow()
     private var focusPointJob: Job? = null
 
     override val savedPhotoCount: StateFlow<Int> get() = storage.savedCount
@@ -162,6 +167,7 @@ class CameraRepository(
 
     @Volatile
     private var desiredOriginalQuality = true
+    private var desiredLook: Pair<CameraLook?, SkinSmoothing?> = null to null
 
     @Volatile
     private var desiredLiveViewQuality = LiveViewQuality.MEDIUM
@@ -357,11 +363,13 @@ class CameraRepository(
         _faces.value = emptyList()
         _focusProblems.value = emptySet()
         _cameraHealth.value = CameraHealth.UNKNOWN
+        _cameraLooks.value = CameraLooks.NONE
         _exposureSummary.value = null
         _exposureControls.value = null
         _cameraState.value = CameraState.Disconnected
 
         target.setDownloadQuality(desiredOriginalQuality)
+        desiredLook.let { (look, skin) -> target.setLook(look, skin) }
         target.setLiveViewQuality(desiredLiveViewQuality)
         target.setLiveViewPaused(liveViewPaused)
         bindProviderFlows(target)
@@ -388,6 +396,7 @@ class CameraRepository(
             launch { provider.faces.collect { _faces.value = it } }
             launch { provider.focusProblems.collect { _focusProblems.value = it } }
             launch { provider.health.collect { _cameraHealth.value = it } }
+            launch { provider.looks.collect { _cameraLooks.value = it } }
             provider.liveViewBitmap.collect {
                 if (it != null) lastLiveFrameAt = android.os.SystemClock.elapsedRealtime()
                 _liveViewBitmap.value = it
@@ -402,6 +411,11 @@ class CameraRepository(
     override fun setDownloadQuality(original: Boolean) {
         desiredOriginalQuality = original
         activeProvider.setDownloadQuality(original)
+    }
+
+    override fun setCameraLook(look: CameraLook?, skin: SkinSmoothing?) {
+        desiredLook = look to skin
+        activeProvider.setLook(look, skin)
     }
 
     override fun setLiveViewQuality(quality: LiveViewQuality) {
@@ -479,6 +493,7 @@ class CameraRepository(
         activeProvider = target
         _activeProviderInfo.value = target.info
         target.setDownloadQuality(desiredOriginalQuality)
+        desiredLook.let { (look, skin) -> target.setLook(look, skin) }
         target.setLiveViewQuality(desiredLiveViewQuality)
         target.setLiveViewPaused(liveViewPaused)
         bindProviderFlows(target)

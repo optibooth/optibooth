@@ -2,10 +2,13 @@ package de.optibooth.camera.driver
 
 import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.CameraHealth
+import de.optibooth.camera.CameraLooks
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
 import de.optibooth.camera.FocusProblem
+import de.optibooth.settings.CameraLook
+import de.optibooth.settings.SkinSmoothing
 
 /**
  * Speaks one camera protocol over an open PTP session. Lives as long as the session and is called
@@ -74,6 +77,12 @@ interface CameraDriver {
     fun readExposure(): ExposureState? = null
 
     fun setExposure(param: ExposureParam, value: Long) {}
+
+    /** Looks the body can develop itself. Known after [open]. */
+    val looks: CameraLooks get() = CameraLooks.NONE
+
+    /** null = leave it as it is set on the body. */
+    fun setLook(look: CameraLook?, skin: SkinSmoothing?) {}
 
     /** Battery, temperature and memory card. Called every few seconds, right after [readExposure]. */
     fun readHealth(): CameraHealth = CameraHealth.UNKNOWN

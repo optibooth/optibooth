@@ -3,6 +3,7 @@ package de.optibooth.ui
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import de.optibooth.camera.CameraHealth
+import de.optibooth.camera.CameraLooks
 import de.optibooth.camera.CameraProviderInfo
 import de.optibooth.camera.CameraState
 import de.optibooth.camera.CameraTraits
@@ -128,6 +129,8 @@ data class OptiboothUiState(
     val focusProblems: ImmutableSet<FocusProblem> = persistentSetOf(),
     /** Battery, temperature and memory card of the camera. */
     val cameraHealth: CameraHealth = CameraHealth.UNKNOWN,
+    /** Looks the camera can develop itself. */
+    val cameraLooks: CameraLooks = CameraLooks.NONE,
     /** Live exposure controls of the active camera (null = not available). */
     val exposureControls: de.optibooth.camera.ExposureState? = null,
     /** Camera diagnostics panel: null = closed; a placeholder while the camera is queried. */

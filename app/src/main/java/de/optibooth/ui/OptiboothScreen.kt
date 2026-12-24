@@ -329,6 +329,7 @@ fun OptiboothScreen(
                     !state.showSettings,
                 settings = settings,
                 availableFrames = state.availableFrames,
+                cameraLooks = state.cameraLooks,
                 isCompactWidth = isCompactWidth,
                 fxExpanded = fxExpanded,
                 onToggleFxMenu = {

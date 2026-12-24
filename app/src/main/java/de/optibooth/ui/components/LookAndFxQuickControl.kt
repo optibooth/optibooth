@@ -28,10 +28,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FilterFrames
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +42,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,9 +68,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
+import de.optibooth.camera.CameraLooks
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.GlassBg
 import de.optibooth.ui.SHUTTER_SIZE
@@ -81,6 +88,7 @@ fun BoxScope.LookAndFxQuickControl(
     canShow: Boolean,
     settings: OptiboothSettings,
     availableFrames: List<FrameOption>,
+    cameraLooks: CameraLooks,
     isCompactWidth: Boolean,
     fxExpanded: Boolean,
     onToggleFxMenu: () -> Unit,
@@ -88,7 +96,7 @@ fun BoxScope.LookAndFxQuickControl(
     onUpdateSettings: (SettingsTransform) -> Unit
 ) {
     val randomLabel = stringResource(R.string.common_random)
-    val summary = LookQuickControlState.pillSummary(settings, availableFrames, randomLabel)
+    val summary = LookQuickControlState.pillSummary(settings, availableFrames, randomLabel, cameraLooks)
 
     if (isCompactWidth && fxExpanded && canShow) {
         val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -108,6 +116,7 @@ fun BoxScope.LookAndFxQuickControl(
                 LookAndFxPanelContent(
                     settings = settings,
                     availableFrames = availableFrames,
+                    cameraLooks = cameraLooks,
                     summary = summary,
                     onUpdateSettings = onUpdateSettings
                 )
@@ -152,6 +161,7 @@ fun BoxScope.LookAndFxQuickControl(
                         LookAndFxPanelContent(
                             settings = settings,
                             availableFrames = availableFrames,
+                            cameraLooks = cameraLooks,
                             summary = summary,
                             onUpdateSettings = onUpdateSettings
                         )
@@ -238,6 +248,7 @@ private fun Modifier.leftOfShutter(start: Dp): Modifier = layout { measurable, c
 private fun LookAndFxPanelContent(
     settings: OptiboothSettings,
     availableFrames: List<FrameOption>,
+    cameraLooks: CameraLooks,
     summary: LookQuickControlState.PillSummary,
     onUpdateSettings: (SettingsTransform) -> Unit
 ) {
@@ -277,18 +288,45 @@ private fun LookAndFxPanelContent(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        val cameraLook = LookQuickControlState.activeCameraLook(settings, cameraLooks)
         PhotoLook.entries.forEach { look ->
-            FilterChip(
-                selected = settings.photoLook == look,
-                onClick = { onUpdateSettings { s -> s.copy(photoLook = look) } },
-                label = { Text(stringResource(look.labelRes), fontSize = 12.sp) },
-                modifier = Modifier.heightIn(min = 44.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = AccentChampagne,
-                    selectedLabelColor = Color.Black,
-                    labelColor = Color.White
-                )
+            LookChip(
+                label = stringResource(look.labelRes),
+                selected = settings.photoLook == look && cameraLook == null,
+                onClick = { onUpdateSettings { s -> LookQuickControlState.withPhotoLook(s, look) } }
             )
+        }
+        val fromCamera = stringResource(R.string.cd_look_from_camera)
+        LookQuickControlState.cameraLookChoices(cameraLooks).forEach { look ->
+            LookChip(
+                label = stringResource(look.labelRes),
+                selected = cameraLook == look,
+                onClick = { onUpdateSettings { s -> LookQuickControlState.withCameraLook(s, look) } },
+                leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = fromCamera, modifier = Modifier.size(16.dp)) }
+            )
+        }
+    }
+
+    if (cameraLooks.skin.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(12.dp))
+        SectionHeader(icon = Icons.Rounded.Face, title = stringResource(R.string.look_skin))
+        Spacer(modifier = Modifier.height(6.dp))
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            cameraLooks.skin.forEachIndexed { i, level ->
+                SegmentedButton(
+                    selected = (settings.skinSmoothing ?: SkinSmoothing.OFF) == level,
+                    onClick = { onUpdateSettings { s -> s.copy(skinSmoothing = level) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, cameraLooks.skin.size),
+                    icon = {},
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = AccentChampagne,
+                        activeContentColor = Color.Black,
+                        inactiveContainerColor = Color.Transparent,
+                        inactiveContentColor = Color.White
+                    ),
+                    label = { Text(stringResource(level.labelRes), fontSize = 12.sp, maxLines = 1) }
+                )
+            }
         }
     }
 
@@ -330,6 +368,24 @@ private fun LookAndFxPanelContent(
             )
         }
     }
+}
+
+@Composable
+private fun LookChip(label: String, selected: Boolean, onClick: () -> Unit, leadingIcon: (@Composable () -> Unit)? = null) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        leadingIcon = leadingIcon,
+        label = { Text(label, fontSize = 12.sp) },
+        modifier = Modifier.heightIn(min = 44.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = AccentChampagne,
+            selectedLabelColor = Color.Black,
+            selectedLeadingIconColor = Color.Black,
+            labelColor = Color.White,
+            iconColor = Color.White.copy(alpha = 0.85f)
+        )
+    )
 }
 
 @Composable

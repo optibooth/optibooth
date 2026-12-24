@@ -96,6 +96,7 @@
   "js.remote.warn_battery_low": "Camera battery is almost empty",
   "js.remote.warn_overheating": "Camera is getting too hot",
   "js.remote.warn_not_sent": "Camera saves to its card only – no photo reaches the booth",
+  "js.remote.warn_movie_mode": "Mode dial of the camera is on movie",
   "js.remote.warn_no_card": "No memory card in the camera",
   "js.remote.warn_card_full": "Memory card is full",
   "js.remote.warn_card_error": "Memory card cannot be used",

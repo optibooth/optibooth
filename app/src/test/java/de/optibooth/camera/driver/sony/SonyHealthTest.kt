@@ -21,7 +21,7 @@ class SonyHealthTest {
 
     @Test
     fun readsTheIlce7m4() {
-        assertEquals(CameraHealth(99, false, savesToCard = true, sendsPhotos = true, CameraHealth.Card.READY, 1561), SonyHealth.toHealth(body))
+        assertEquals(CameraHealth(99, false, savesToCard = true, sendsPhotos = true, card = CameraHealth.Card.READY, photosLeftOnCard = 1561), SonyHealth.toHealth(body))
         assertEquals(emptyList<CameraWarning>(), warnings())
     }
 

@@ -2,7 +2,9 @@ package de.optibooth.camera
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
+import de.optibooth.settings.SkinSmoothing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -97,6 +99,9 @@ interface CameraProvider {
     /** Battery, temperature and memory card of the camera body. */
     val health: StateFlow<CameraHealth> get() = NO_CAMERA_HEALTH
 
+    /** Looks the camera body can develop itself. */
+    val looks: StateFlow<CameraLooks> get() = NO_CAMERA_LOOKS
+
     fun start()
     fun stop()
     fun forceReconnect()
@@ -129,6 +134,9 @@ interface CameraProvider {
 
     fun setDownloadQuality(original: Boolean)
     fun setLiveViewQuality(quality: LiveViewQuality)
+
+    /** One of [looks]; null = leave it as it is set on the body. Kept for later connections. */
+    fun setLook(look: CameraLook?, skin: SkinSmoothing?) {}
 
     /**
      * Stops producing live-view frames while keeping the camera session open (power-saver

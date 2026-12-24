@@ -125,6 +125,30 @@ enum class PhotoLook(@param:StringRes val labelRes: Int) {
     SOFT_GLOW(R.string.look_soft_glow)
 }
 
+/** Developed by the camera body into the photo, instead of a [PhotoLook]. Names are persisted. */
+@Serializable
+enum class CameraLook(@param:StringRes val labelRes: Int) {
+    STANDARD(R.string.look_none),
+    PORTRAIT(R.string.camera_look_portrait),
+    NEUTRAL(R.string.camera_look_neutral),
+    VIVID(R.string.camera_look_vivid),
+    VIVID_BRIGHT(R.string.camera_look_vivid_bright),
+    FILM(R.string.camera_look_film),
+    INSTANT(R.string.camera_look_instant),
+    SOFT_BRIGHT(R.string.camera_look_soft_bright),
+    BLACK_WHITE(R.string.camera_look_black_white),
+    SEPIA(R.string.camera_look_sepia)
+}
+
+/** Soft skin effect of the camera body. Names are persisted. */
+@Serializable
+enum class SkinSmoothing(@param:StringRes val labelRes: Int) {
+    OFF(R.string.common_off),
+    LOW(R.string.skin_low),
+    MEDIUM(R.string.skin_medium),
+    HIGH(R.string.skin_high)
+}
+
 @Serializable
 enum class OutputFormat(@param:StringRes val labelRes: Int, val extension: String, val mimeType: String) {
     JPEG(R.string.format_jpeg, "jpg", "image/jpeg"),
@@ -237,6 +261,9 @@ data class OptiboothSettings(
     /** Experimental: collages are shot inside the template (live view in the current slot). */
     val immersiveCollage: Boolean = false,
     val photoLook: PhotoLook = PhotoLook.NONE,
+    /** null: never touched here, the camera keeps what is set on its body. */
+    val cameraLook: CameraLook? = null,
+    val skinSmoothing: SkinSmoothing? = null,
     val powerSavingEnabled: Boolean = false,
     val powerSavingIdleSec: Int = 120,
     val powerSavingMinBrightnessPercent: Int = 0,
