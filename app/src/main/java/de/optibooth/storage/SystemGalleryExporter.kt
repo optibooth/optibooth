@@ -37,6 +37,12 @@ class SystemGalleryExporter(private val context: Context) : PublicGallery {
         private val RELATIVE_DIR = "${Environment.DIRECTORY_PICTURES}/Optibooth/"
         private val VIDEO_RELATIVE_DIR = "${Environment.DIRECTORY_MOVIES}/Optibooth/"
 
+        /**
+         * LIKE ignores the letter case: Android may report the folder as `pictures/Optibooth/`, and with
+         * `=` the public copies would then outlive every delete in the app.
+         */
+        internal const val IN_DIR = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+
         private fun isVideo(name: String) = de.optibooth.io.MediaFiles.isVideoName(name)
     }
 
@@ -80,7 +86,7 @@ class SystemGalleryExporter(private val context: Context) : PublicGallery {
         runCatching {
             resolver.delete(
                 collection(displayName),
-                "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+                "$IN_DIR AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
                 arrayOf(dir(displayName), displayName)
             )
         }.onFailure { Log.w(TAG, "MEDIASTORE_DELETE_FAIL: ${it.message}") }
@@ -91,12 +97,12 @@ class SystemGalleryExporter(private val context: Context) : PublicGallery {
         runCatching {
             resolver.delete(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                "${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                IN_DIR,
                 arrayOf(RELATIVE_DIR)
             )
             resolver.delete(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                "${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                IN_DIR,
                 arrayOf(VIDEO_RELATIVE_DIR)
             )
         }.onFailure { Log.w(TAG, "MEDIASTORE_DELETE_ALL_FAIL: ${it.message}") }
