@@ -1,6 +1,4 @@
 .gallery .wrap{max-width:1240px;gap:14px}
-.topbar.sticky{position:sticky;top:0;z-index:20;margin:calc(-16px - env(safe-area-inset-top)) -18px 0;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:rgba(10,12,17,.96);border-bottom:1px solid transparent;transition:border-color .3s}
-.scrolled .topbar.sticky{border-color:var(--line)}
 .count{min-width:36px;padding:5px 11px;border-radius:999px;background:rgba(232,207,160,.13);color:var(--gold);font-weight:750;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
 .count.bump{animation:bump .55s var(--spring)}
 .live{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -14,7 +12,7 @@
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,170px),1fr));gap:10px}
 @media (min-width:720px){.grid{gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
 /* The picture is out of the flow and nothing leaves the tile, so the gaps between tiles never change. */
-.tile{position:relative;display:block;aspect-ratio:3/2;border-radius:16px;overflow:hidden;isolation:isolate;contain:paint;box-shadow:0 0 0 1px var(--line);scroll-margin:96px 0 24px;transition:transform .3s var(--ease)}
+.tile{position:relative;display:block;aspect-ratio:3/2;border-radius:16px;overflow:hidden;isolation:isolate;contain:paint;box-shadow:0 0 0 1px var(--line);scroll-margin:16px 0;transition:transform .3s var(--ease)}
 /* Blurred at a quarter of the size and scaled up: looks the same at a fraction of the work. */
 .tile.backdrop::before{content:"";position:absolute;left:37.5%;top:37.5%;width:25%;height:25%;background:var(--bg) center/cover no-repeat;filter:blur(4px) brightness(.5) saturate(1.4);transform:scale(4.6)}
 .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;transition:opacity .35s var(--ease)}

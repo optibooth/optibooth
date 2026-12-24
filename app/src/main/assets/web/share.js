@@ -10,6 +10,7 @@
     var tab = document.querySelector('.tab[data-tab="photo"]');
     tab.removeAttribute('aria-current');
     tab.hidden = true;
+    document.querySelector('.brand-text').textContent = PB.t('js.share.other');
   }
   if (glow) PB.develop(glow, function () { if (photo) photo.style.setProperty('--r', glow.naturalWidth / glow.naturalHeight); });
   if (img) PB.develop(img, function () {

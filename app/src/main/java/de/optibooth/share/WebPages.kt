@@ -28,7 +28,16 @@ internal object WebPages {
 
     // region tab bar
 
-    enum class Tab { PHOTO, GALLERY, REMOTE }
+    /** Name and icon are the same in the tab bar and in the header of the page. */
+    enum class Tab(val textKey: String, val icon: String) {
+        PHOTO("tabs.photo", Icons.PHOTOS),
+        GALLERY("gallery.title", Icons.GRID),
+        REMOTE("tabs.remote", Icons.REMOTE)
+    }
+
+    /** Same place, height and look on every page of the tab bar; [extra] stands on the right. */
+    private fun header(t: WebTexts, tab: Tab, extra: String = ""): String =
+        "<header class=\"topbar\">${WebUi.brand(t[tab.textKey], tab.icon)}<span class=\"spacer\"></span>$extra</header>"
 
     /**
      * Bar at the bottom of the guest pages. Only links the guest may use are in the markup. The
@@ -37,20 +46,20 @@ internal object WebPages {
      * [remoteOff]: nobody may use the remote now, not even with a remembered link.
      */
     fun tabs(t: WebTexts, current: Tab, galleryHref: String?, remoteHref: String?, remoteOff: Boolean = false): String {
-        fun entry(tab: Tab, id: String, href: String?, icon: String, label: String): String {
+        fun entry(tab: Tab, id: String, href: String?): String {
             val state = when {
                 tab == current -> " aria-current=\"page\""
                 href != null -> " id=\"$id\" href=\"${escapeHtml(href)}\""
                 tab == Tab.REMOTE && remoteOff -> " data-off=\"1\" hidden"
                 else -> " hidden"
             }
-            return "<a class=\"tab\" data-tab=\"${tab.name.lowercase()}\"$state><span class=\"tab-ico\">$icon</span><span>${escapeHtml(label)}</span></a>"
+            return "<a class=\"tab\" data-tab=\"${tab.name.lowercase()}\"$state><span class=\"tab-ico\">${tab.icon}</span><span>${t.html(tab.textKey)}</span></a>"
         }
         val known = Tab.entries.count { it == current || (it == Tab.GALLERY && galleryHref != null) || (it == Tab.REMOTE && remoteHref != null) }
         return "<nav id=\"tabs\" class=\"tabs\" aria-label=\"${t.html("tabs.label")}\"${if (known < 2) " hidden" else ""}>" +
-            entry(Tab.PHOTO, "photoBtn", null, Icons.PHOTOS, t["tabs.photo"]) +
-            (if (galleryHref != null || current == Tab.GALLERY) entry(Tab.GALLERY, "galleryBtn", galleryHref, Icons.GRID, t["gallery.title"]) else "") +
-            entry(Tab.REMOTE, "remoteBtn", remoteHref, Icons.REMOTE, t["tabs.remote"]) + "</nav>"
+            entry(Tab.PHOTO, "photoBtn", null) +
+            (if (galleryHref != null || current == Tab.GALLERY) entry(Tab.GALLERY, "galleryBtn", galleryHref) else "") +
+            entry(Tab.REMOTE, "remoteBtn", remoteHref) + "</nav>"
     }
 
     // endregion
@@ -86,8 +95,8 @@ internal object WebPages {
   <p class="qr-hint">${t.html("share.qr_hint")}</p>
 </dialog>"""
         val body = """
+${header(t, Tab.PHOTO, passOn)}
 <div id="scroller" class="scroller"><main class="wrap">
-  <header class="topbar">${WebUi.brand("Optibooth")}<span class="spacer"></span>$passOn</header>
   <section class="hero rise" style="--d:1">
     <h1>${t.html(if (photo.video) "share.clip_ready" else "share.photo_ready")} <span class="spark">${Icons.SPARKLES}</span></h1>
     ${takenAt?.let { "<p>${escapeHtml(it)}</p>" } ?: ""}
@@ -109,7 +118,7 @@ ${saveSheet(t)}
         return WebUi.page(
             assets = assets,
             texts = t,
-            title = t["share.title"],
+            title = "Optibooth – ${t[Tab.PHOTO.textKey]}",
             body = body,
             style = "share.css",
             script = "share.js",
@@ -146,8 +155,8 @@ ${saveSheet(t)}
             "<a class='btn btn-ghost btn-sm' href='${escapeHtml(it)}'>${Icons.FRAME}<span>${t.html("gallery.frames")}</span></a>"
         } ?: ""
         val body = """
+${header(t, Tab.GALLERY, "<span id=\"count\" class=\"count\">${photos.size}</span>$live$frames")}
 <div id="scroller" class="scroller"><main class="wrap">
-  <header class="topbar sticky">${WebUi.brand(t["gallery.title"], Icons.GRID)}<span id="count" class="count">${photos.size}</span>$live<span class="spacer"></span>$frames</header>
   <div id="empty" class="empty"${if (photos.isEmpty()) "" else " hidden"}>
     <div class="empty-ico">${Icons.CAMERA}</div>
     <h2>${t.html("common.no_photos")}</h2>
@@ -194,8 +203,8 @@ ${saveSheet(t)}
      */
     fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?, operator: Boolean, extra: Map<String, String> = emptyMap()): String {
         val body = """
+${header(t, Tab.REMOTE)}
 <div id="scroller" class="scroller"><main class="wrap remote">
-  <header class="topbar">${WebUi.brand(t["remote.title"], Icons.REMOTE)}</header>
   <div class="status-row">
     <div id="status" class="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">${t.html("remote.connecting")}</span></div>
     <div id="shots" class="shots" hidden></div>
@@ -234,7 +243,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
         return WebUi.page(
             assets = assets,
             texts = t,
-            title = "Optibooth – ${t["remote.title"]}",
+            title = "Optibooth – ${t[Tab.REMOTE.textKey]}",
             body = body,
             style = "remote.css",
             script = "remote.js",

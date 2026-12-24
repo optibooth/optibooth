@@ -64,7 +64,10 @@ transition:transform .4s var(--spring),box-shadow .3s var(--ease),background-col
 html:has(>.shell){height:100%;overflow:hidden}
 .shell{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .scroller{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.scroller>.wrap{flex:1 0 auto;min-height:0}
+.scroller>.wrap{flex:1 0 auto;min-height:0;padding-top:16px}
+.shell>.topbar{flex:none;min-height:calc(61px + env(safe-area-inset-top));position:relative;z-index:30;padding:calc(8px + env(safe-area-inset-top)) 18px 8px;background:#0a0c11;border-bottom:1px solid var(--line)}
+.shell .brand{min-width:0}
+.shell .brand-text{white-space:nowrap}
 .tabs{flex:none;position:relative;z-index:40;display:flex;justify-content:center;gap:4px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:#0a0c11;border-top:1px solid var(--line);}
 .tab{flex:1 1 0;min-width:0;max-width:180px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;color:var(--muted);font-size:12px;font-weight:650;text-decoration:none;touch-action:manipulation;transition:background .2s,color .2s}
 .tab:active{background:rgba(255,255,255,.08)}

@@ -25,7 +25,6 @@
 
   var scroller = document.getElementById('scroller');
   scroller.addEventListener('scroll', function () {
-    document.body.classList.toggle('scrolled', scroller.scrollTop > 8);
     if (scroller.scrollTop < 120) pill.classList.remove('show');
   }, { passive: true });
 
