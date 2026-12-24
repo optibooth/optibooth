@@ -58,7 +58,14 @@ transition:transform .4s var(--spring),box-shadow .3s var(--ease),background-col
 @keyframes skel{from{opacity:.55}}
 .js .develop{opacity:0}
 .js .develop.loaded{opacity:1;transition:opacity .45s var(--ease)}
-.tabs{view-transition-name:tabs;position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:4px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:#0a0c11;border-top:1px solid var(--line);}
+/* Pages with the tab bar are built like an app: only the content above the bar scrolls. If the page
+   itself scrolled, the phone's address bar would slide in and out, and browsers move, clip or forget
+   to paint whatever is fixed to the bottom edge meanwhile. */
+html:has(>.shell){height:100%;overflow:hidden}
+.shell{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.scroller{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.scroller>.wrap{flex:1 0 auto;min-height:0}
+.tabs{flex:none;position:relative;z-index:40;display:flex;justify-content:center;gap:4px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:#0a0c11;border-top:1px solid var(--line);}
 .tab{flex:1 1 0;min-width:0;max-width:180px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;color:var(--muted);font-size:12px;font-weight:650;text-decoration:none;touch-action:manipulation;transition:background .2s,color .2s}
 .tab:active{background:rgba(255,255,255,.08)}
 .tab[aria-current]{color:var(--gold)}
@@ -66,7 +73,7 @@ transition:transform .4s var(--spring),box-shadow .3s var(--ease),background-col
 .tab-ico svg{width:24px;height:24px}
 .tab-ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--line-2)}
 .tab[aria-current] .tab-ico img{border-color:var(--gold)}
-.has-tabs .wrap{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+.has-tabs .wrap{padding-bottom:18px}
 .has-tabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 .sheet{width:100%;max-width:560px;max-height:82dvh;margin:auto auto 0;padding:0;border:1px solid var(--line-2);border-bottom:0;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
 .sheet:not([open]){display:none}

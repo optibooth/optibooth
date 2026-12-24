@@ -23,9 +23,10 @@
     requestAnimationFrame(function () { target.scrollIntoView({ block: 'center' }); });
   }
 
-  window.addEventListener('scroll', function () {
-    document.body.classList.toggle('scrolled', window.scrollY > 8);
-    if (window.scrollY < 120) pill.classList.remove('show');
+  var scroller = document.getElementById('scroller');
+  scroller.addEventListener('scroll', function () {
+    document.body.classList.toggle('scrolled', scroller.scrollTop > 8);
+    if (scroller.scrollTop < 120) pill.classList.remove('show');
   }, { passive: true });
 
   grid.addEventListener('click', function (e) {
@@ -75,7 +76,7 @@
 
   pill.addEventListener('click', function () {
     pill.classList.remove('show');
-    window.scrollTo({ top: 0, behavior: PB.reduced ? 'auto' : 'smooth' });
+    scroller.scrollTo({ top: 0, behavior: PB.reduced ? 'auto' : 'smooth' });
   });
 
   if (!FEED) return;
@@ -119,7 +120,7 @@
     empty.hidden = list.length > 0;
     if (added) {
       PB.buzz(15);
-      if (window.scrollY > 160) {
+      if (scroller.scrollTop > 160) {
         pill.lastChild.textContent = added === 1 ? PB.t('js.gallery.new_one') : PB.t('js.gallery.new_many', added);
         pill.classList.add('show');
       }

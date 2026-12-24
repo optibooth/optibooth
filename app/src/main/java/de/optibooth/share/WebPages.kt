@@ -86,7 +86,7 @@ internal object WebPages {
   <p class="qr-hint">${t.html("share.qr_hint")}</p>
 </dialog>"""
         val body = """
-<main class="wrap">
+<div id="scroller" class="scroller"><main class="wrap">
   <header class="topbar">${WebUi.brand("Optibooth")}<span class="spacer"></span>$passOn</header>
   <section class="hero rise" style="--d:1">
     <h1>${t.html(if (photo.video) "share.clip_ready" else "share.photo_ready")} <span class="spark">${Icons.SPARKLES}</span></h1>
@@ -101,7 +101,7 @@ internal object WebPages {
     <a id="downloadBtn" class="btn btn-primary" href="${escapeHtml(photo.dl)}" download="${escapeHtml(downloadName)}">${Icons.DOWNLOAD}<span>${t.html(if (photo.video) "share.save_clip" else "share.save_photo")}</span></a>
     $again
   </div>
-</main>
+</main></div>
 ${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
 $qrSheet
 ${saveSheet(t)}
@@ -113,6 +113,7 @@ ${saveSheet(t)}
             body = body,
             style = "share.css",
             script = "share.js",
+            bodyClass = "shell",
             icons = mapOf("photos" to Icons.PHOTOS),
             dataAttrs = mapOf("thumb" to photo.thumb, "full" to photo.full, "key" to photo.id, "file" to downloadName, "mime" to mime, "video" to photo.video.toString()) + extra,
             viewer = true
@@ -145,7 +146,7 @@ ${saveSheet(t)}
             "<a class='btn btn-ghost btn-sm' href='${escapeHtml(it)}'>${Icons.FRAME}<span>${t.html("gallery.frames")}</span></a>"
         } ?: ""
         val body = """
-<main class="wrap">
+<div id="scroller" class="scroller"><main class="wrap">
   <header class="topbar sticky">${WebUi.brand(t["gallery.title"], Icons.GRID)}<span id="count" class="count">${photos.size}</span>$live<span class="spacer"></span>$frames</header>
   <div id="empty" class="empty"${if (photos.isEmpty()) "" else " hidden"}>
     <div class="empty-ico">${Icons.CAMERA}</div>
@@ -153,7 +154,7 @@ ${saveSheet(t)}
     <p class="muted">${t.html("gallery.empty_hint")}</p>
   </div>
   <div id="grid" class="grid">$tiles</div>
-</main>
+</main></div>
 $tabs
 ${saveSheet(t)}
 <button id="newPill" class="pill" type="button">${Icons.UP}<span></span></button>
@@ -166,7 +167,7 @@ ${saveSheet(t)}
             style = "gallery.css",
             script = "gallery.js",
             icons = mapOf("loop" to Icons.LOOP),
-            bodyClass = "gallery",
+            bodyClass = "shell gallery",
             dataAttrs = (feedUrl?.let { mapOf("feed" to it) } ?: emptyMap()) + extra,
             viewer = true
         )
@@ -193,7 +194,7 @@ ${saveSheet(t)}
      */
     fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?, operator: Boolean, extra: Map<String, String> = emptyMap()): String {
         val body = """
-<main class="wrap remote">
+<div id="scroller" class="scroller"><main class="wrap remote">
   <header class="topbar">${WebUi.brand(t["remote.title"], Icons.REMOTE)}</header>
   <div class="status-row">
     <div id="status" class="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">${t.html("remote.connecting")}</span></div>
@@ -221,7 +222,7 @@ ${saveSheet(t)}
     </a>
     <p id="resultError" class="result-error" hidden>${Icons.ALERT}<span>${t.html("remote.failed")}</span></p>
   </section>
-</main>
+</main></div>
 ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
 <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle">
   <header><h2 id="sheetTitle"></h2><button id="sheetClose" class="icon-btn" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button></header>
@@ -245,7 +246,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
                 RemoteStyleKind.SKIN.wire to Icons.FACE,
                 "none" to Icons.NO_FRAME
             ),
-            bodyClass = "remote-page",
+            bodyClass = "shell remote-page",
             dataAttrs = mapOf("q" to "?$tokenParam=$token", "operator" to operator.toString()) + extra
         )
     }

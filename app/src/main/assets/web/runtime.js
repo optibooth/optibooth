@@ -226,7 +226,21 @@ var PB = (function () {
       location.href = target(path);
     });
   }
+  // Going back returns to the same place; browsers only do that for the page itself, not for the scroller.
+  function keepPlace() {
+    var box = document.getElementById('scroller'), nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (!box) return;
+    var y = (recall('places') || {})[here()];
+    if (nav && (nav.type === 'back_forward' || nav.type === 'reload') && y) box.scrollTop = y;
+    window.addEventListener('pagehide', function () {
+      var places = recall('places') || {}, known = Object.keys(places);
+      if (known.length > 30) delete places[known[0]];
+      places[here()] = Math.round(box.scrollTop);
+      remember('places', places);
+    });
+  }
   document.addEventListener('DOMContentLoaded', tabs);
+  document.addEventListener('DOMContentLoaded', keepPlace);
   document.addEventListener('DOMContentLoaded', useName);
   window.addEventListener('pageshow', function (e) { if (e.persisted) tabs(); });
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
