@@ -92,6 +92,7 @@ class CameraRepository(
         /** Fewer photos make a jerky clip: then the live view is recorded instead. */
         private const val MIN_BURST_PHOTOS = 8
         private const val BURST_PREVIEW_SHORT_SIDE = 480
+        private const val DECODE_AHEAD = 4
         private const val WATCHDOG_TICK_MS = 2_000L
 
         /** A provider callback (AF, diagnostics) that never answers must not hang the UI. */
@@ -763,7 +764,10 @@ class CameraRepository(
         emit(CaptureEvent.Recording(null))
         val (w, h) = withContext(dispatchers.default) { BitmapCodec.orientedSize(taken.first()) } ?: return null
         val size = BoomerangMath.videoSize(w, h, BoomerangMath.PHOTO_LONG_SIDE)
-        val frames = taken.asSequence().mapNotNull { BitmapCodec.decodeSampledBytes(it, minOf(size.first, size.second)) }
+        // A few at a time: decoding takes longer than the rest, all at once would need ~170 MB.
+        val frames = taken.asSequence().chunked(DECODE_AHEAD).flatMap { few ->
+            few.parallelStream().map { BitmapCodec.decodeSampledBytes(it, minOf(size.first, size.second)) }.toList().filterNotNull()
+        }
         return Clip(taken.size, BoomerangMath.CAPTURE_MS, "burst", size, singleUse = true, frames)
     }
 

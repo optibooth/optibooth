@@ -58,7 +58,7 @@ class SonyBurstTest {
             val all = camera.commands
             all.drop(seen).filter { it.opcode == SonyPtp.OP_SDIO_SET_EXT_PROP && it.params.first() in state }.forEach { cmd ->
                 val data = ByteBuffer.wrap(cmd.dataOut!!.copyOf(4)).order(ByteOrder.LITTLE_ENDIAN).int.toLong()
-                if (state[SonyPtp.PROP_DRIVE_MODE] != 1L && ignore > 0) ignore-- else state[cmd.params.first()] = data
+                if (state[SonyPtp.PROP_DRIVE_MODE] != 1L && (buffer.isNotEmpty() || ignore > 0)) ignore-- else state[cmd.params.first()] = data
             }
             seen = all.size
         }
@@ -116,9 +116,12 @@ class SonyBurstTest {
             state[SonyBurst.PROP_IMAGE_SIZE] = 3
             state[SonyHealth.PROP_SAVE_DESTINATION] = 1
             state[SonyPtp.PROP_DRIVE_MODE] = 0x18010
+            repeat(3) { buffer += byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0, 0xFF.toByte(), 0xD9.toByte()) }
         }
         driver(body, FileBodyMemory(file))
         assertEquals("every later photo would be small and part of a burst", usual, body.state)
+        assertEquals("with the shutter still held the body goes on shooting", SonyPtp.CTRL_UP, body.camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2).first())
+        assertEquals("photos of the broken burst belong to nobody", 0, body.buffer.size)
         assertTrue("done: the operator may change the settings again", FileBodyMemory(file).load("ILCE-7M4").isEmpty())
     }
 

@@ -423,9 +423,9 @@ class SonyPtp(private val ptp: PtpSession) {
     var faces: List<FocusArea> = emptyList()
         private set
 
-    /** The button is still held if the app died while following a face. */
-    fun releaseLeftoverFocus() {
-        if (!isLegacy) controlDevice(CTRL_AF_S1, CTRL_UP)
+    /** Buttons are still held if the app died while following a face, or in a burst: then the body goes on shooting. */
+    fun releaseLeftoverButtons() {
+        if (!isLegacy) for (button in listOf(CTRL_SHUTTER_S2, CTRL_AF_LOCK, CTRL_AF_S1)) controlDevice(button, CTRL_UP)
     }
 
     /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */

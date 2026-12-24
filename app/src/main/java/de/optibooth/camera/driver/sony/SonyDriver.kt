@@ -57,10 +57,10 @@ class SonyDriver(
 
     override fun open() {
         sony.handshake()
-        sony.releaseLeftoverFocus()
+        sony.releaseLeftoverButtons()
         focusSetup.check(pointWanted = true) // a leftover point is up to clearFocusPoint
         SonyClock.set(sony, now())
-        burst.restore(RESTORE_ON_CONNECT_MS)
+        restoreBurst(RESTORE_ON_CONNECT_MS)
     }
 
     override fun setDownloadQuality(original: Boolean) {
@@ -121,7 +121,7 @@ class SonyDriver(
     /** From the properties just read for the exposure and focus settings: no transfer of its own. */
     override fun readHealth(): CameraHealth {
         look.apply()
-        burst.restore(timeoutMs = 0) // in case the body was still busy after the burst
+        restoreBurst(timeoutMs = 0) // in case the body was still busy after the burst
         return SonyHealth.toHealth(sony.props)
     }
 
@@ -144,6 +144,13 @@ class SonyDriver(
             ptp.getObjectStreamed(SonyPtp.HANDLE_PHOTO_IN_RAM, { _, _, _ -> })
         }
         return true
+    }
+
+    /** With photos of a broken burst in its buffer the body ignores the change. */
+    private fun restoreBurst(timeoutMs: Long): Boolean {
+        if (burst.isRestored) return true
+        drainStaleObjects()
+        return burst.restore(timeoutMs)
     }
 
     override val canBurst: Boolean get() = burst.available
@@ -178,7 +185,7 @@ class SonyDriver(
         if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
         sony.readAllExtProps()
         SonyTrouble.blocking(sony.props)?.let { throw it }
-        if (!burst.restore(RESTORE_BEFORE_PHOTO_MS)) throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
+        if (!restoreBurst(RESTORE_BEFORE_PHOTO_MS)) throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
         ensureSingleShot()
         var focused: Boolean? = null
         val fired = if (request.useAf) {

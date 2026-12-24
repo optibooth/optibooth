@@ -96,6 +96,8 @@ internal class SonyBurst(private val ptp: PtpSession, private val sony: SonyPtp,
         return ptp.getObject(SonyPtp.HANDLE_PHOTO_IN_RAM)?.takeIf(SonyDriver::isJpeg)
     }
 
+    val isRestored: Boolean get() = memory.load(model).isEmpty()
+
     /**
      * Puts back what [shoot] changed, also after a crash or a lost connection.
      * @return false if the body did not take it (yet): it accepts changes while it is busy, but ignores them.

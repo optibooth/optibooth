@@ -16,10 +16,11 @@ Built for an Android tablet + Sony α7 IV at a Christmas party, written to survi
 
 **Capture**
 - Sony Alpha via pure-Kotlin PTP/USB (live view, tap-to-focus, AF + shutter, JPEG download, RAW+JPEG safe) or the device's front/back camera (CameraX).
-- **Camera health** (Sony): battery, temperature, memory card and save destination, with warnings in the app and on the operator's web remote.
+- **Camera health** (Sony): battery, temperature, memory card and save destination, with warnings in the app and on the operator's web remote. The camera clock follows the tablet, and a refused photo names its reason (movie mode, card, focus …).
+- **Looks of the camera** (Sony Creative Looks) next to those of the app, plus its soft skin effect.
 - **Exposure control**: aperture, shutter, ISO, exposure bias, white balance and flash for the Sony (values the mode dial dictates are shown locked); exposure compensation for device cameras.
 - 19 fixed collage templates (film strips, polaroids, photo mosaics, recap layouts), adaptive frames that re-layout for every format (six Christmas frames ship with the app, own PNG/SVG frames can be added), AGSL photo looks, face-aware smart crop.
-- **Boomerang**: ~2 s of live view become a forward/backward looping MP4 with the same mirror, look and frame as a photo.
+- **Boomerang**: ~2 s of burst photos (Sony, 10 per second, nothing stays on the card) or of live view become a forward/backward looping MP4 with the same mirror, look and frame as a photo.
 - Countdown with pause and retake, hardware shutter keys (Bluetooth remotes, volume keys) and a phone **web remote**.
 
 **Guests**

@@ -14,6 +14,8 @@ import android.media.MediaMuxer
 import de.optibooth.core.Log
 import androidx.core.graphics.createBitmap
 import java.io.File
+import java.nio.ByteBuffer
+import java.util.stream.IntStream
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -104,6 +106,7 @@ class BoomerangEncoder(
         timeoutMs: Long = ENCODE_TIMEOUT_MS,
         decorate: (Bitmap) -> Bitmap
     ) {
+        val started = System.nanoTime()
         val budget = EncodeBudget(timeoutMs, checkpoint)
         val yuv = frames.map { src ->
             budget.check()
@@ -118,8 +121,10 @@ class BoomerangEncoder(
             }
         }.toList()
         require(yuv.isNotEmpty()) { "no frames for the boomerang" }
-        val order = BoomerangMath.sequence(yuv.size)
-        writeMp4(order.map { yuv[it] }, out, budget)
+        val prepared = System.nanoTime()
+        val order = BoomerangMath.sequence(yuv.size, loops = 1).dropLast(1).ifEmpty { listOf(0) }
+        writeMp4(order.map { yuv[it] }, BoomerangMath.LOOPS, out, budget)
+        Log.i(TAG, "ENCODED prepareMs=${(prepared - started) / 1_000_000} codecMs=${(System.nanoTime() - prepared) / 1_000_000} pictures=${order.size}")
     }
 
     private fun compose(src: Bitmap, mirror: Boolean): Bitmap {
@@ -143,10 +148,11 @@ class BoomerangEncoder(
         val argb = IntArray(w * h)
         bmp.getPixels(argb, 0, w, 0, 0, w, h)
         val out = ByteArray(w * h * 3 / 2)
-        var uIndex = w * h
-        var vIndex = uIndex + w * h / 4
-        for (y in 0 until h) {
+        // Rows in parallel: 1.7 million pixels per frame of a burst.
+        IntStream.range(0, h).parallel().forEach { y ->
             val row = y * w
+            var uIndex = w * h + (y / 2) * (w / 2)
+            var vIndex = uIndex + w * h / 4
             for (x in 0 until w) {
                 val c = argb[row + x]
                 val r = (c shr 16) and 0xFF
@@ -162,12 +168,18 @@ class BoomerangEncoder(
         return out
     }
 
-    private fun writeMp4(frames: List<ByteArray>, out: File, budget: EncodeBudget) {
+    private class Sample(val data: ByteArray, val presentationUs: Long, val flags: Int)
+
+    /** Encodes [frames] once and writes the result [loops] times: each round starts with a key frame of its own. */
+    private fun writeMp4(frames: List<ByteArray>, loops: Int, out: File, budget: EncodeBudget) {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             setInteger(MediaFormat.KEY_BIT_RATE, (width * height * fps * 0.25).toInt().coerceIn(2_000_000, 10_000_000))
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            // The guests wait for the clip: as fast as the codec can, not at playback speed.
+            setInteger(MediaFormat.KEY_PRIORITY, 1)
+            setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
         }
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         var muxer: MediaMuxer? = null
@@ -184,11 +196,14 @@ class BoomerangEncoder(
             var inputDone = false
             var outputDone = false
             val frameUs = 1_000_000L / fps
+            val samples = ArrayList<Sample>(frames.size)
             while (!outputDone) {
                 budget.check()
+                var fed = false
                 if (!inputDone) {
-                    val inIndex = codec.dequeueInputBuffer(TIMEOUT_US)
+                    val inIndex = codec.dequeueInputBuffer(0)
                     if (inIndex >= 0) {
+                        fed = true
                         if (next < frames.size) {
                             val image = codec.getInputImage(inIndex) ?: error("encoder provides no input image")
                             writeI420(frames[next], image)
@@ -200,7 +215,7 @@ class BoomerangEncoder(
                         }
                     }
                 }
-                when (val outIndex = codec.dequeueOutputBuffer(info, TIMEOUT_US)) {
+                when (val outIndex = codec.dequeueOutputBuffer(info, if (fed) 0 else TIMEOUT_US)) {
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         track = mux.addTrack(codec.outputFormat)
                         mux.start()
@@ -209,10 +224,10 @@ class BoomerangEncoder(
                     MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
                     else -> if (outIndex >= 0) {
                         val buf = codec.getOutputBuffer(outIndex)
-                        if (buf != null && info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && muxing) {
+                        if (buf != null && info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
-                            mux.writeSampleData(track, buf, info)
+                            samples += Sample(ByteArray(info.size).also(buf::get), info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
                         }
                         codec.releaseOutputBuffer(outIndex, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
@@ -220,7 +235,14 @@ class BoomerangEncoder(
                 }
             }
             // Writes the index: a clip without it cannot be played, so a failure must not be published.
-            check(muxing) { "encoder delivered no video" }
+            check(muxing && samples.isNotEmpty()) { "encoder delivered no video" }
+            fun write(sample: Sample, offsetUs: Long) {
+                info.set(0, sample.data.size, sample.presentationUs + offsetUs, sample.flags)
+                mux.writeSampleData(track, ByteBuffer.wrap(sample.data), info)
+            }
+            val loopUs = frames.size * frameUs
+            for (loop in 0 until loops) samples.forEach { write(it, loop * loopUs) }
+            write(samples.first(), loops * loopUs) // ends where it began, so players that repeat the clip do not jump
             muxing = false
             mux.stop()
         } finally {
@@ -260,7 +282,8 @@ class BoomerangEncoder(
 
     companion object {
         private const val TAG = "Boomerang"
-        private const val TIMEOUT_US = 10_000L
+        /** Wait for output only if the codec takes no more input. */
+        private const val TIMEOUT_US = 5_000L
 
         /** Whole encode (compose + codec); typically a few seconds on the booth tablet. */
         const val ENCODE_TIMEOUT_MS = 45_000L
