@@ -1,5 +1,6 @@
 package de.optibooth.screenshots
 
+import kotlinx.collections.immutable.persistentSetOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -126,6 +127,7 @@ class SettingsScreenshotTest {
                     remoteTriggerQr = null,
                     remoteTriggerUrl = null,
                     exposureSummary = null,
+                    focusProblems = persistentSetOf(),
                     savedCount = 128,
                     storageUsageBytes = 640L * 1024 * 1024,
                     ptpDiagnosticsText = null,

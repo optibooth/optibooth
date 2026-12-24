@@ -105,7 +105,7 @@ class DemoCameraProvider(
     override fun setDownloadQuality(original: Boolean) {}
     override fun setLiveViewQuality(quality: LiveViewQuality) {}
 
-    override fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit) =
+    override fun triggerFocus(xNorm: Float?, yNorm: Float?, onResult: (FocusResult) -> Unit) =
         onResult(FocusResult.FIXED_FOCUS)
 
     override fun requestDiagnostics(onResult: (String) -> Unit) =

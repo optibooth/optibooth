@@ -91,6 +91,9 @@ interface CameraProvider {
     /** Faces the camera follows in the live view, for the marks on it. */
     val faces: StateFlow<List<FocusArea>> get() = NO_FACES
 
+    /** What the operator has to change on the camera so that it focuses on faces. */
+    val focusProblems: StateFlow<Set<FocusProblem>> get() = NO_FOCUS_PROBLEMS
+
     fun start()
     fun stop()
     fun forceReconnect()
@@ -129,7 +132,9 @@ interface CameraProvider {
      * blackout, fullscreen overlays). Capture/AF requests keep working.
      */
     fun setLiveViewPaused(paused: Boolean) {}
-    fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit)
+
+    /** Focuses on a point, or without one where the camera sees fit (faces). */
+    fun triggerFocus(xNorm: Float?, yNorm: Float?, onResult: (FocusResult) -> Unit)
 
     /** Forgets the point of the last [triggerFocus]: the next guests stand somewhere else. */
     fun clearFocusPoint() {}

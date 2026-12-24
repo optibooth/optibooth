@@ -1,5 +1,8 @@
 package de.optibooth.ui.settings
 
+import de.optibooth.ui.components.FocusProblemNotice
+import de.optibooth.camera.FocusProblem
+import kotlinx.collections.immutable.ImmutableSet
 import androidx.annotation.OptIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +70,7 @@ internal fun CameraSettingsTab(
     /** False while the camera is still being read. */
     canShareDiagnostics: Boolean,
     exposure: ExposureState?,
+    focusProblems: ImmutableSet<FocusProblem>,
     onSetExposure: (ExposureParam, Long) -> Unit,
     chipColors: SelectableChipColors,
     onUpdate: (SettingsTransform) -> Unit,
@@ -106,6 +110,10 @@ internal fun CameraSettingsTab(
                     )
                 }
             }
+        }
+        if (focusProblems.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            FocusProblemNotice(focusProblems)
         }
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(

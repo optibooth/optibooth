@@ -195,6 +195,11 @@
     <string name="camera_status_connecting">Verbinde…</string>
     <string name="camera_status_disconnected">Getrennt</string>
     <string name="camera_untested">Ungetestetes Modell</string>
+    <string name="focus_problem_manual">Kamera steht auf manuellem Fokus – auf Autofokus umstellen</string>
+    <string name="focus_problem_not_continuous">Fokusmodus an der Kamera auf AF-C stellen</string>
+    <string name="focus_problem_area">Fokusfeld an der Kamera auf Breit stellen</string>
+    <string name="focus_problem_recognition">Motiverkennung für Menschen an der Kamera einschalten</string>
+    <string name="focus_problem_point">Fokuspunkt an der Kamera entfernen</string>
     <string name="cd_camera_menu">Kamera-Menü</string>
 
     <!-- Main screen: status, look quick control, capture overlays -->

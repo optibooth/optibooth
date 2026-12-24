@@ -284,6 +284,9 @@ class OptiboothViewModel @Inject constructor(
             library.savedPhotoCount.collect { count -> _uiState.update { it.copy(savedCount = count) } }
         }
         viewModelScope.launch {
+            camera.focusProblems.collect { problems -> _uiState.update { it.copy(focusProblems = problems.toImmutableSet()) } }
+        }
+        viewModelScope.launch {
             camera.exposureSummary.collect { exp -> _uiState.update { it.copy(exposureSummary = exp) } }
         }
         viewModelScope.launch {

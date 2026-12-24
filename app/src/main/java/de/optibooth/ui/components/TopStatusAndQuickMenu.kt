@@ -1,6 +1,8 @@
 package de.optibooth.ui.components
 
 
+import de.optibooth.camera.FocusProblem
+import kotlinx.collections.immutable.ImmutableSet
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.CenterFocusWeak
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -80,6 +82,7 @@ fun BoxScope.TopStatusAndQuickMenu(
     hasLiveView: Boolean,
     /** The connected model has not been checked on real hardware. */
     untestedCamera: Boolean,
+    focusProblems: ImmutableSet<FocusProblem>,
     afStatus: AfStatus?,
     savedCount: Int,
     /** A captured photo is flying into the gallery pill (bounce). */
@@ -236,6 +239,7 @@ fun BoxScope.TopStatusAndQuickMenu(
                             Text(stringResource(R.string.camera_untested), color = TextSecondary, fontSize = 12.sp)
                         }
                     }
+                    FocusProblemNotice(focusProblems)
                     val subInfo = buildString {
                         if (!exposureSummary.isNullOrBlank()) {
                             append(exposureSummary)

@@ -6,6 +6,7 @@ import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
+import de.optibooth.camera.FocusProblem
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
@@ -25,6 +26,7 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     }
 
     private val sony = SonyPtp(ptp)
+    private val focusSetup = SonyFocusSetup(sony)
 
     /** Last decoded property set (data types for writes). */
     private var lastProps: Map<Int, SonyDeviceProp> = emptyMap()
@@ -38,7 +40,8 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
 
     override fun open() {
         sony.handshake()
-        sony.followFaces()
+        sony.releaseLeftoverFocus()
+        focusSetup.check(pointWanted = true) // a leftover point is up to clearFocusPoint
     }
 
     override fun setDownloadQuality(original: Boolean) {
@@ -53,10 +56,12 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     override val liveViewStatus: String get() = "rc=0x${sony.lastLiveViewRc.toString(16)}"
 
     /** Only in continuous AF: any other mode would keep the distance of the first moment. */
-    override fun followFocus(active: Boolean) {
-        val continuous = lastProps[SonyPtp.PROP_FOCUS_MODE]?.current == SonyPtp.FOCUS_MODE_AF_C
-        sony.holdFocus(active && continuous)
+    override fun followFocus(active: Boolean): Boolean {
+        sony.holdFocus(active && focusSetup.isContinuous)
+        return sony.holdsFocus
     }
+
+    override fun checkFocusSettings(pointWanted: Boolean): Set<FocusProblem> = focusSetup.check(pointWanted)
 
     override fun focus(point: FocusPoint?): Boolean {
         sony.holdFocus(false)

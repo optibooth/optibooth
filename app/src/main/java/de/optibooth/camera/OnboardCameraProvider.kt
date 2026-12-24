@@ -401,14 +401,14 @@ class OnboardCameraProvider(
         return camera.cameraInfo.isFocusMeteringSupported(afOnly)
     }
 
-    override fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit) {
+    override fun triggerFocus(xNorm: Float?, yNorm: Float?, onResult: (FocusResult) -> Unit) {
         val camera = boundCamera
         if (camera == null) {
             onResult(FocusResult.FAILED)
             return
         }
         val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
-        val point = factory.createPoint(xNorm.coerceIn(0f, 1f), yNorm.coerceIn(0f, 1f))
+        val point = factory.createPoint((xNorm ?: 0.5f).coerceIn(0f, 1f), (yNorm ?: 0.5f).coerceIn(0f, 1f))
         if (!hasAutoFocus(camera)) {
             val aeAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE)
                 .setAutoCancelDuration(3, TimeUnit.SECONDS)

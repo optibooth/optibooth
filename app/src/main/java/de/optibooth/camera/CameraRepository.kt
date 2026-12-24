@@ -1,5 +1,6 @@
 package de.optibooth.camera
 
+import kotlinx.coroutines.delay
 import de.optibooth.core.LocalizedException
 import de.optibooth.R
 import de.optibooth.core.LogTags
@@ -85,6 +86,8 @@ class CameraRepository(
 
         /** A provider callback (AF, diagnostics) that never answers must not hang the UI. */
         internal const val FOCUS_TIMEOUT_MS = 3_000L
+        /** Longer than any countdown, so a tap still counts for the photo it was meant for. */
+        internal const val FOCUS_POINT_MS = 30_000L
         internal const val DIAGNOSTICS_TIMEOUT_MS = 5_000L
 
         internal fun readBounded(input: java.io.InputStream, maxBytes: Int): ByteArray {
@@ -120,6 +123,10 @@ class CameraRepository(
 
     private val _faces = MutableStateFlow<List<FocusArea>>(emptyList())
     override val faces: StateFlow<List<FocusArea>> = _faces.asStateFlow()
+
+    private val _focusProblems = MutableStateFlow<Set<FocusProblem>>(emptySet())
+    override val focusProblems: StateFlow<Set<FocusProblem>> = _focusProblems.asStateFlow()
+    private var focusPointJob: Job? = null
 
     override val savedPhotoCount: StateFlow<Int> get() = storage.savedCount
 
@@ -343,7 +350,9 @@ class CameraRepository(
         activeProvider = target
         _activeProviderInfo.value = target.info
         _liveViewBitmap.value = null
+        focusPointJob?.cancel()
         _faces.value = emptyList()
+        _focusProblems.value = emptySet()
         _exposureSummary.value = null
         _exposureControls.value = null
         _cameraState.value = CameraState.Disconnected
@@ -373,6 +382,7 @@ class CameraRepository(
         }
         liveViewCollectJob = scope.launch {
             launch { provider.faces.collect { _faces.value = it } }
+            launch { provider.focusProblems.collect { _focusProblems.value = it } }
             provider.liveViewBitmap.collect {
                 if (it != null) lastLiveFrameAt = android.os.SystemClock.elapsedRealtime()
                 _liveViewBitmap.value = it
@@ -394,14 +404,27 @@ class CameraRepository(
         activeProvider.setLiveViewQuality(quality)
     }
 
-    override suspend fun triggerFocus(xNorm: Float?, yNorm: Float?): FocusResult =
+    override suspend fun triggerFocus(xNorm: Float?, yNorm: Float?): FocusResult {
+        focusPointJob?.cancel()
+        val provider = activeProvider
+        if (xNorm != null) {
+            // A tap without a photo must not keep the focus away from the faces of the next guests.
+            focusPointJob = scope.launch {
+                delay(FOCUS_POINT_MS)
+                if (!captureBusy.get()) provider.clearFocusPoint() // a running session clears it at its end
+            }
+        }
+        return awaitFocus(provider, xNorm, yNorm)
+    }
+
+    private suspend fun awaitFocus(provider: CameraProvider, xNorm: Float?, yNorm: Float?): FocusResult =
         withTimeoutOrNull(FOCUS_TIMEOUT_MS) {
             suspendCancellableCoroutine { cont ->
-                activeProvider.triggerFocus(xNorm ?: 0.5f, yNorm ?: 0.5f) { result ->
+                provider.triggerFocus(xNorm, yNorm) { result ->
                     if (cont.isActive) cont.resume(result)
                 }
             }
-        } ?: FocusResult.FAILED.also { Log.w(TAG, "AF_TIMEOUT provider=${activeProvider.info.id}") }
+        } ?: FocusResult.FAILED.also { Log.w(TAG, "AF_TIMEOUT provider=${provider.info.id}") }
 
     override suspend fun requestDiagnostics(): String =
         withTimeoutOrNull(DIAGNOSTICS_TIMEOUT_MS) {
