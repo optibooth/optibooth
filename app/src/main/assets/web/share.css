@@ -1,3 +1,5 @@
+/* What header, title, main button and tab bar leave over: saving is visible without scrolling. */
+:root{--photo-h:max(200px,calc(100dvh - 336px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
 .hero{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .hero h1{font-size:clamp(26px,7.2vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.025em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .hero p{color:var(--muted);font-size:14px;font-weight:550}
@@ -9,30 +11,21 @@
 .glow.loaded{opacity:.5}
 .photo{position:relative;display:block;width:fit-content;max-width:100%;padding:0;margin:0 auto;border:1px solid var(--line-2);border-radius:var(--r-lg);overflow:hidden;cursor:zoom-in;box-shadow:var(--shadow);transition:transform .45s var(--spring)}
 /* --r: ratio of the thumbnail, so the page does not move when the large picture arrives. */
-.photo:not(.loaded){width:min(100%,calc(62dvh * var(--r,1.5)));aspect-ratio:var(--r,1.5)}
+.photo:not(.loaded){width:min(100%,calc(var(--photo-h) * var(--r,1.5)));aspect-ratio:var(--r,1.5)}
 /* The picture develops out of white. */
 .photo::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .js .photo.loaded::after{animation:develop 1.1s var(--ease)}
 @keyframes develop{from{opacity:.9}}
 .photo:active{transform:scale(.985)}
-.photo img{display:block;width:auto;max-width:100%;max-height:62dvh;object-fit:contain;background:#07080b}
+.photo img{display:block;width:auto;max-width:100%;max-height:var(--photo-h);object-fit:contain;background:#07080b}
 .photo:not(.loaded) img{width:100%;height:100%}
 .photo-zoom{position:absolute;right:12px;bottom:12px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(10,12,17,.55);border:1px solid var(--line-2);color:#fff;opacity:0;transform:scale(.5);transition:opacity .4s,transform .6s var(--spring)}
 .photo-zoom svg{width:20px;height:20px}
 .photo.loaded .photo-zoom{opacity:1;transform:none;transition-delay:1s}
-.actions{display:grid;grid-template-columns:1fr;gap:12px}
-.actions.dual{grid-template-columns:1fr 1fr}
-.actions .again{grid-column:1/-1}
-@media (max-width:380px){.actions.dual{grid-template-columns:1fr}}
+/* The main action has its own row, the others share the next one. */
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.actions .btn{flex:1 1 40%;padding-left:12px;padding-right:12px}
+.actions .btn-primary{flex-basis:100%}
 .landed{animation:bump .5s var(--spring)}
 .photo.clip{cursor:default}
-.photo.clip video{display:block;max-width:100%;max-height:62dvh;background:#07080b}
-.save-sheet{position:fixed;inset:0;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:calc(70px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));background:rgba(5,6,9,.96);animation:fadeIn .3s var(--ease)}
-@keyframes fadeIn{from{opacity:0}}
-.save-img{max-width:100%;max-height:72dvh;border-radius:14px;box-shadow:var(--shadow);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;animation:rise .5s var(--spring) backwards}
-.save-close{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px}
-.save-hint{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:600;color:var(--text);text-align:left;max-width:340px}
-.save-hint .hold{flex-shrink:0;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:var(--on-gold);background:linear-gradient(135deg,var(--gold-hi),var(--gold));animation:hold 1.8s var(--ease) infinite}
-.save-hint .hold svg{width:28px;height:28px}
-@keyframes hold{0%,100%{transform:scale(1)}35%,65%{transform:scale(.86);box-shadow:0 0 0 10px rgba(232,207,160,.18)}}
-@media (prefers-reduced-motion:reduce){.save-hint .hold{animation:none}}
+.photo.clip video{display:block;max-width:100%;max-height:var(--photo-h);background:#07080b}

@@ -4,8 +4,13 @@
 .count{min-width:36px;padding:5px 11px;border-radius:999px;background:rgba(232,207,160,.13);color:var(--gold);font-weight:750;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
 .count.bump{animation:bump .55s var(--spring)}
 .live{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.live{white-space:nowrap}
+.offline .live{letter-spacing:0;text-transform:none;color:var(--text)}
+.offline .count{display:none}
 .live i{position:relative;width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ok);animation:ping 1.9s var(--ease) infinite}
+.offline .live i{background:#6b7280}
+.offline .live i::after{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,170px),1fr));gap:10px}
 @media (min-width:720px){.grid{gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
 /* The picture is out of the flow and nothing leaves the tile, so the gaps between tiles never change. */

@@ -26,3 +26,12 @@ html.viewer-lock,html.viewer-lock body{overflow:hidden}
 .viewer .nav.prev{left:18px}.viewer .nav.next{right:18px}
 @media (hover:hover) and (pointer:fine){.viewer .nav{display:grid}}
 .viewer:not(.open) .nav,.viewer.chrome-off .nav{opacity:0;pointer-events:none}
+.save-sheet{position:fixed;inset:0;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:calc(70px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));background:rgba(5,6,9,.96);animation:fadeIn .3s var(--ease)}
+@keyframes fadeIn{from{opacity:0}}
+.save-img{max-width:100%;max-height:72dvh;border-radius:14px;box-shadow:var(--shadow);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;animation:rise .5s var(--spring) backwards}
+.save-close{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px}
+.save-hint{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:600;color:var(--text);text-align:left;max-width:340px}
+.save-hint .hold{flex-shrink:0;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:var(--on-gold);background:linear-gradient(135deg,var(--gold-hi),var(--gold));animation:hold 1.8s var(--ease) infinite}
+.save-hint .hold svg{width:28px;height:28px}
+@keyframes hold{0%,100%{transform:scale(1)}35%,65%{transform:scale(.86);box-shadow:0 0 0 10px rgba(232,207,160,.18)}}
+@media (prefers-reduced-motion:reduce){.save-hint .hold{animation:none}}

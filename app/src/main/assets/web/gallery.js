@@ -126,18 +126,27 @@
     }
   }
   function schedule(ms) { clearTimeout(timer); if (!document.hidden) timer = setTimeout(poll, ms); }
-  var etag = '';
+  var etag = '', misses = 0, live = document.getElementById('live');
+  function online(on) {
+    if (document.body.classList.contains('offline') === !on) return;
+    document.body.classList.toggle('offline', !on);
+    live.lastElementChild.textContent = on ? 'Live' : PB.t('js.gallery.offline');
+  }
   function poll() {
     // Unchanged feed → empty 304 (ETag), no re-render.
     fetch(FEED, { cache: 'no-store', headers: etag ? { 'If-None-Match': etag } : {} })
       .then(function (r) {
+        // Closed by the operator: the server's page says so.
+        if (r.status === 401 || r.status === 403) { location.reload(); return null; }
+        if (r.status !== 304 && !r.ok) throw new Error(String(r.status));
+        misses = 0;
+        online(true);
         if (r.status === 304) return null;
-        if (!r.ok) throw new Error(String(r.status));
         etag = r.headers.get('ETag') || '';
         return r.json();
       })
       .then(function (d) { if (d) sync(d.photos || []); schedule(4000); })
-      .catch(function () { schedule(8000); });
+      .catch(function () { if (++misses >= 2) online(false); schedule(4000); });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); else clearTimeout(timer); });
   schedule(4000);

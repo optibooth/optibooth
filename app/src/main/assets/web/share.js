@@ -47,8 +47,7 @@
     downloadBtn.querySelector('span').textContent = PB.t('js.share.as_file');
     return;
   }
-  if (ios && !window.isSecureContext) {
-    var sheet = document.getElementById('saveSheet'), saveImg = document.getElementById('saveImg');
+  if (PB.holdToSave) {
     var photosBtn = document.createElement('button');
     photosBtn.type = 'button';
     photosBtn.id = 'photosBtn';
@@ -58,23 +57,7 @@
     document.getElementById('actions').classList.add('dual');
     downloadBtn.classList.replace('btn-primary', 'btn-secondary');
     downloadBtn.querySelector('span').textContent = PB.t('js.share.as_file');
-    var lastFocus = null;
-    photosBtn.addEventListener('click', function () {
-      PB.buzz(15);
-      lastFocus = document.activeElement;
-      saveImg.src = data.full;
-      sheet.hidden = false;
-      document.documentElement.classList.add('viewer-lock');
-      document.getElementById('saveClose').focus();
-    });
-    function closeSheet() {
-      sheet.hidden = true;
-      document.documentElement.classList.remove('viewer-lock');
-      if (lastFocus) lastFocus.focus();
-    }
-    document.getElementById('saveClose').addEventListener('click', closeSheet);
-    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+    photosBtn.addEventListener('click', function () { PB.savePhoto(data.full); });
     return;
   }
 

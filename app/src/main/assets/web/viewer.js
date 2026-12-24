@@ -1,3 +1,43 @@
+// iPhones reach the booth over plain HTTP: no share sheet there, and a download ends up in the Files
+// app. The way into Photos is to press and hold the picture, so this sheet shows it large.
+PB.holdToSave = !window.isSecureContext &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+(function () {
+  var sheet = document.getElementById('saveSheet'), open = false, pushed = false, ownBack = false, lastFocus = null, locked = false;
+  PB.saving = function () { return open; };
+  if (!sheet) return;
+  function close() {
+    if (!open) return;
+    open = false;
+    sheet.hidden = true;
+    if (!locked) document.documentElement.classList.remove('viewer-lock');
+    if (lastFocus) lastFocus.focus();
+    if (pushed) { pushed = false; ownBack = true; history.back(); }
+  }
+  PB.savePhoto = function (url) {
+    PB.buzz(15);
+    lastFocus = document.activeElement;
+    locked = document.documentElement.classList.contains('viewer-lock');
+    document.getElementById('saveImg').src = url;
+    sheet.hidden = false;
+    open = true;
+    document.documentElement.classList.add('viewer-lock');
+    history.pushState({ pbSave: 1 }, '');
+    pushed = true;
+    document.getElementById('saveClose').focus();
+  };
+  // Registered before the viewer's own listener: back closes only this sheet, not the viewer below it.
+  window.addEventListener('popstate', function (e) {
+    if (!open && !ownBack) return;
+    e.pbSaveSheet = true;
+    ownBack = false;
+    pushed = false;
+    close();
+  });
+  document.getElementById('saveClose').addEventListener('click', close);
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
 PB.viewer = (function () {
   'use strict';
   var EASE = 'cubic-bezier(.22,1,.36,1)';
@@ -33,7 +73,11 @@ PB.viewer = (function () {
       if (act === 'close') close(false);
       else go(index + (act === 'next' ? 1 : -1));
     });
-    dlBtn.addEventListener('click', function () { PB.buzz(25); PB.done(dlBtn, 'Download gestartet'); });
+    dlBtn.addEventListener('click', function (e) {
+      if (PB.holdToSave) { e.preventDefault(); PB.savePhoto(items[index].full); return; }
+      PB.buzz(25);
+      PB.done(dlBtn, PB.t('js.viewer.download_started'));
+    });
     track.addEventListener('scroll', function () {
       if (raf) return;
       raf = requestAnimationFrame(function () {
@@ -47,12 +91,12 @@ PB.viewer = (function () {
     track.addEventListener('pointerup', up);
     track.addEventListener('pointercancel', up);
     document.addEventListener('keydown', function (e) {
-      if (!isOpen) return;
+      if (!isOpen || PB.saving()) return;
       if (e.key === 'Escape') close(false);
       else if (e.key === 'ArrowRight') go(index + 1);
       else if (e.key === 'ArrowLeft') go(index - 1);
     });
-    window.addEventListener('popstate', function () { if (isOpen) { pushed = false; close(true); } });
+    window.addEventListener('popstate', function (e) { if (isOpen && !e.pbSaveSheet) { pushed = false; close(true); } });
     window.addEventListener('resize', function () { if (isOpen) track.scrollLeft = index * track.clientWidth; });
   }
 

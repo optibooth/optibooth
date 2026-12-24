@@ -1,7 +1,7 @@
 (function () {
   var Q = document.body.dataset.q || '';
-  var STATES = ['ready', 'countdown', 'paused', 'capturing', 'busy', 'no_camera', 'offline', 'revoked'];
-  var HINTS = ['ready', 'busy', 'paused'];
+  var STATES = ['ready', 'countdown', 'paused', 'capturing', 'other', 'busy', 'no_camera', 'offline', 'revoked'];
+  var HINTS = ['ready', 'busy', 'paused', 'other'];
   function stateText(st) { return PB.t('js.remote.' + (STATES.indexOf(st) >= 0 ? st : 'offline')); }
   function hintText(st) { return HINTS.indexOf(st) >= 0 ? PB.t('js.remote.hint_' + st) : ''; }
   var TONE = { ready: 'ok', countdown: 'active', capturing: 'active', paused: 'active' };
@@ -23,16 +23,26 @@
     }
   }
 
+  // Whose session is it? Only the phone that started it counts along, flashes and vibrates.
+  var RUNNING = ['countdown', 'paused', 'capturing'], mine = false, running = false;
+  function shownState(s) {
+    if (s.state === 'offline') return s.state;
+    var now = RUNNING.indexOf(s.state) >= 0, pending = !!s.result && s.result.state === 'pending';
+    if (now) mine = (running && mine) || sending || pending;
+    running = now;
+    return now && !mine ? 'other' : s.state;
+  }
+
   function render(s) {
-    var st = s.state;
+    var st = shownState(s);
     document.body.setAttribute('data-state', st);
     var text = stateText(st);
     if ((st === 'capturing' || st === 'countdown') && s.total > 1 && s.shot > 0) text = PB.t('js.remote.shot', s.shot, s.total);
     var label = el('statusText');
     if (text !== lastText) { label.textContent = text; PB.restart(label, 'swap'); lastText = text; }
-    el('status').setAttribute('data-tone', TONE[st] || (st === 'busy' ? 'idle' : 'error'));
+    el('status').setAttribute('data-tone', TONE[st] || (st === 'busy' || st === 'other' ? 'idle' : 'error'));
     el('hint').textContent = hintText(st);
-    renderShots(s);
+    renderShots(st === 'other' ? { total: 0 } : s);
     var counting = (st === 'countdown' || st === 'paused') && s.countdown != null;
     num.hidden = !counting;
     aperture.hidden = st !== 'capturing';
@@ -53,14 +63,17 @@
       PB.restart(el('flash'), 'go');
       PB.buzz(40);
     }
+    // Free again: a short sign for those who waited.
+    if (st === 'ready' && lastState === 'other') PB.buzz(60);
     lastState = st;
     shutter.disabled = st !== 'ready' || sending;
     shutter.classList.toggle('live', st === 'countdown' || st === 'capturing' || st === 'paused');
-    renderResult(s.result);
+    // Without a connection the finished photo stays; it is not announced again afterwards.
+    if (st !== 'offline') renderResult(s.result);
     el('hint').hidden = st === 'ready' && !el('result').hidden;
     renderCamera(s.camera);
     renderIdle(s.idle);
-    renderStyle(s);
+    renderStyle(s, st);
   }
 
   function renderIdle(idle) {
@@ -73,11 +86,15 @@
   var style = null, styleLoading = false, openKind = '', choosing = false;
   var bar = el('styles'), sheet = el('sheet'), sheetBody = el('sheetBody');
 
-  function renderStyle(s) {
-    if (s.state === 'offline') { bar.classList.add('off'); return; }
+  function renderStyle(s, st) {
+    // An open sheet stays and says why nothing can be chosen right now.
+    var locked = st !== 'ready', note = el('sheetNote');
+    sheet.classList.toggle('off', locked);
+    note.hidden = !locked;
+    note.textContent = locked ? stateText(st) : '';
+    if (st === 'offline') { bar.classList.add('off'); return; }
     if (!s.style) { style = null; bar.hidden = true; closeSheet(); return; }
     bar.classList.toggle('off', s.state !== 'ready');
-    if (s.state !== 'ready') closeSheet();
     if ((!style || style.rev !== s.style) && !styleLoading && !choosing) loadStyle();
   }
 
@@ -177,7 +194,7 @@
   }
 
   function choose(kind, id) {
-    if (choosing) return;
+    if (choosing || sheet.classList.contains('off')) return;
     choosing = true;
     PB.buzz(20);
     fetch('/remote/style' + Q + '&kind=' + encodeURIComponent(kind) + '&id=' + encodeURIComponent(id), { method: 'POST', cache: 'no-store' })
@@ -189,7 +206,7 @@
         else PB.toast(PB.t('js.remote.busy'), true);
         if (!stopped) poll();
       })
-      .catch(function () { choosing = false; closeSheet(); render({ state: 'offline' }); schedule(2000); });
+      .catch(function () { choosing = false; closeSheet(); PB.toast(PB.t('js.remote.offline'), true); schedule(500); });
   }
 
   el('sheetClose').addEventListener('click', closeSheet);
@@ -199,7 +216,7 @@
     PB.buzz(20);
     fetch('/remote/wake' + Q, { method: 'POST', cache: 'no-store' })
       .then(function () { if (!stopped) poll(); })
-      .catch(function () { render({ state: 'offline' }); schedule(2000); });
+      .catch(function () { PB.toast(PB.t('js.remote.offline'), true); schedule(500); });
   });
 
   function renderResult(r) {
@@ -269,23 +286,34 @@
     render({ state: 'revoked' });
   }
 
+  // One lost request is normal in a crowded Wi-Fi; only several in a row mean there is no connection.
+  var misses = 0;
+  function missed() {
+    misses++;
+    if (misses >= 3) render({ state: 'offline' });
+    schedule(misses >= 3 ? 3000 : 700);
+  }
+
   function poll() {
     var url = '/remote/status' + Q + (ticket ? '&ticket=' + encodeURIComponent(ticket) : '');
-    fetch(url, { cache: 'no-store' })
+    var abort = window.AbortController ? new AbortController() : null;
+    var limit = setTimeout(function () { if (abort) abort.abort(); }, 4000);
+    fetch(url, { cache: 'no-store', signal: abort ? abort.signal : undefined })
       .then(function (r) {
         if (r.status === 401 || r.status === 403) { revoke(r.status === 401); return null; }
         if (!r.ok) throw new Error(String(r.status));
         return r.json();
       })
       .then(function (s) {
-        if (!s) return;
+        clearTimeout(limit);
+        if (!s || stopped) return;
+        misses = 0;
         render(s);
-        var active = s.state === 'countdown' || s.state === 'capturing' || s.state === 'paused' ||
-          (s.result && s.result.state === 'pending');
+        var active = RUNNING.indexOf(s.state) >= 0 || (s.result && s.result.state === 'pending');
         // The countdown ticks with the booth: ask more often, or its steps come unevenly.
-        schedule(s.state === 'countdown' ? 150 : active ? 300 : 1500);
+        schedule(s.state === 'countdown' && mine ? 150 : active ? 300 : 1500);
       })
-      .catch(function () { render({ state: 'offline' }); schedule(3000); });
+      .catch(function () { clearTimeout(limit); if (!stopped) missed(); });
   }
 
   shutter.addEventListener('click', function () {
@@ -309,7 +337,7 @@
         }
         if (!stopped) poll();
       })
-      .catch(function () { sending = false; PB.restart(shutter, 'shake'); render({ state: 'offline' }); schedule(2000); });
+      .catch(function () { sending = false; PB.restart(shutter, 'shake'); PB.toast(PB.t('js.remote.offline'), true); schedule(500); });
   });
 
   document.addEventListener('visibilitychange', function () {

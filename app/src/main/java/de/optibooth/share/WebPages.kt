@@ -97,11 +97,7 @@ internal object WebPages {
   </div>
 </main>
 ${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
-<div id="saveSheet" class="save-sheet" role="dialog" aria-modal="true" aria-label="${t.html("share.save_to_photos")}" hidden>
-  <button id="saveClose" class="icon-btn save-close" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button>
-  <img id="saveImg" class="save-img" alt="${t.html("common.your_photo")}">
-  <p class="save-hint"><span class="hold">${Icons.HOLD}</span><span>${t.html("share.hold_photo")} <strong>${t.html("share.add_to_photos")}</strong></span></p>
-</div>
+${saveSheet(t)}
 """
         return WebUi.page(
             assets = assets,
@@ -120,6 +116,13 @@ ${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
 
     // endregion
 
+    /** iPhone: a large photo to press and hold; opened by the photo page and the viewer (`viewer.js`). */
+    private fun saveSheet(t: WebTexts): String = """<div id="saveSheet" class="save-sheet" role="dialog" aria-modal="true" aria-label="${t.html("share.save_to_photos")}" hidden>
+  <button id="saveClose" class="icon-btn save-close" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button>
+  <img id="saveImg" class="save-img" alt="${t.html("common.your_photo")}">
+  <p class="save-hint"><span class="hold">${Icons.HOLD}</span><span>${t.html("share.hold_photo")} <strong>${t.html("share.add_to_photos")}</strong></span></p>
+</div>"""
+
     // region gallery (guest + operator)
 
     /**
@@ -130,7 +133,7 @@ ${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
         val tiles = buildString {
             for ((i, p) in photos.withIndex()) append(tile(t, p, i))
         }
-        val live = if (feedUrl != null) "<span class='live' title='${t.html("gallery.live_hint")}'><i></i>Live</span>" else ""
+        val live = if (feedUrl != null) "<span id='live' class='live' role='status' title='${t.html("gallery.live_hint")}'><i></i><span>Live</span></span>" else ""
         val frames = framesHref?.let {
             "<a class='btn btn-ghost btn-sm' href='${escapeHtml(it)}'>${Icons.FRAME}<span>${t.html("gallery.frames")}</span></a>"
         } ?: ""
@@ -145,6 +148,7 @@ ${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
   <div id="grid" class="grid">$tiles</div>
 </main>
 $tabs
+${saveSheet(t)}
 <button id="newPill" class="pill" type="button">${Icons.UP}<span></span></button>
 """
         return WebUi.page(
@@ -214,6 +218,7 @@ $tabs
 ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
 <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle">
   <header><h2 id="sheetTitle"></h2><button id="sheetClose" class="icon-btn" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button></header>
+  <p id="sheetNote" class="sheet-note" role="status" hidden></p>
   <div id="sheetBody" class="sheet-body"></div>
 </dialog>
 <div id="flash" class="flash" aria-hidden="true"></div>
