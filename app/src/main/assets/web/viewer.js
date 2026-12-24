@@ -59,10 +59,19 @@ PB.viewer = (function () {
   function imgAt(i) { var s = track.children[i]; return s ? s.firstChild : null; }
 
   var settled = 0; // time the opening animation ends; large photos are swapped in after it
+  function size(img, w, h) {
+    if (!w || !h) return;
+    img.style.setProperty('--r', w / h);
+    img.classList.add('sized');
+  }
+
   function load(i) {
     var it = items[i], img = imgAt(i);
     if (!it || !img || img.getAttribute('data-state')) return;
     img.setAttribute('data-state', 'thumb');
+    var tile = originFor && originFor(i);
+    if (tile && tile.naturalWidth) size(img, tile.naturalWidth, tile.naturalHeight);
+    else img.addEventListener('load', function () { size(img, img.naturalWidth, img.naturalHeight); }, { once: true });
     img.src = it.thumb || it.full;
     if (it.full && it.full !== it.thumb) {
       var hi = new Image();
