@@ -23,7 +23,7 @@ Offline photo booth `de.optibooth`: Sony PTP/USB · CameraX · Ktor LAN share. R
 - On-device tests: start `MainActivity` in `@Before` (Honor PowerGenie freezes the app otherwise).
 
 ## Git
-- `main` via PR only. Releases only via tag `vX.Y.Z`.
+- `main` via PR only, mergeable once CI is green (ruleset; required check = job name in `ci.yml`). Releases only via tag `vX.Y.Z`.
 
 ## Booth tablet (only if `adb` is connected)
 - Deploy: `scripts/pad-deploy.sh [--no-build] [--usb] [--logs s]`; never `adb install`/`am start` by hand.
