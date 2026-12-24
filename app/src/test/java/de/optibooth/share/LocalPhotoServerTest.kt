@@ -716,6 +716,17 @@ class LocalPhotoServerTest {
             status = RemoteShutterStatus(RemoteShutterState.COUNTDOWN, countdown = 3)
             return true
         }
+
+        val wakes = AtomicInteger(0)
+        @Volatile var frame: String? = null
+        override suspend fun wake(): Boolean = true.also { wakes.incrementAndGet() }
+        override fun style(): RemoteStyle? = frame?.let { chosen ->
+            RemoteStyle(listOf(RemoteStyleSection(RemoteStyleKind.FRAME, listOf("none", "a b").map { RemoteStyleOption(it, it == chosen, name = it, previewVersion = "1") })))
+        }
+        override suspend fun selectStyle(kind: RemoteStyleKind, id: String): Boolean =
+            (style()?.has(kind, id) == true).also { if (it) frame = id }
+        override suspend fun stylePreview(kind: RemoteStyleKind, id: String): RemotePreview? =
+            if (style()?.has(kind, id) == true) RemotePreview(byteArrayOf(1, 2, 3), isPng = true) else null
     }
 
     private fun Env.configureRemote(access: RemoteTriggerAccess, photoShare: Boolean = true) =
@@ -773,6 +784,75 @@ class LocalPhotoServerTest {
             assertNotEquals(oldGuest, env.guestRemote)
             assertEquals(401, open(env.port, "/remote/status?r=$oldGuest").responseCode)
             assertEquals(200, open(env.port, "/remote/status?r=${env.guestRemote}").responseCode)
+        }
+    }
+
+    @Test
+    fun remoteWakesTheBoothAndChoosesWhatItOffers() {
+        val shutter = FakeShutter()
+        withServer(remote = RemoteTriggerAccess.QR_ONLY) { env ->
+            env.server.registerRemoteShutter(shutter)
+            val r = "r=${env.remote}"
+            assertEquals(200, open(env.port, "/remote/wake?$r", method = "POST").responseCode)
+            assertEquals(1, shutter.wakes.get())
+
+            assertEquals("operator does not allow choosing", 404, open(env.port, "/remote/style?$r").responseCode)
+            assertEquals(409, open(env.port, "/remote/style?$r&kind=frame&id=none", method = "POST").responseCode)
+
+            shutter.frame = "none"
+            val offered = open(env.port, "/remote/style?$r").bodyText()
+            assertTrue(offered, offered.contains("\"kind\":\"frame\"") && offered.contains("id=a%20b"))
+            assertEquals(200, open(env.port, "/remote/style?$r&kind=frame&id=a%20b", method = "POST").responseCode)
+            assertEquals("a b", shutter.frame)
+            assertEquals("not offered", 409, open(env.port, "/remote/style?$r&kind=frame&id=other", method = "POST").responseCode)
+            assertEquals("unknown kind", 400, open(env.port, "/remote/style?$r&kind=x&id=none", method = "POST").responseCode)
+
+            val preview = open(env.port, "/remote/preview?$r&kind=frame&id=none")
+            assertEquals("image/png", preview.contentType)
+            assertArrayEquals(byteArrayOf(1, 2, 3), preview.bodyBytes())
+            assertEquals(404, open(env.port, "/remote/preview?$r&kind=frame&id=other").responseCode)
+        }
+    }
+
+    @Test
+    fun wakingAndChoosingNeedTheRemoteToken() {
+        val shutter = FakeShutter().apply { frame = "none" }
+        withServer(remote = RemoteTriggerAccess.QR_ONLY) { env ->
+            env.server.registerRemoteShutter(shutter)
+            for ((token, code) in listOf("" to 401, "?r=${env.guestRemote}" to 403)) {
+                val more = if (token.isEmpty()) "?" else "$token&"
+                assertEquals(code, open(env.port, "/remote/wake$token", method = "POST").responseCode)
+                assertEquals(code, open(env.port, "/remote/style$token").responseCode)
+                assertEquals(code, open(env.port, "/remote/style${more}kind=frame&id=a%20b", method = "POST").responseCode)
+                assertEquals(code, open(env.port, "/remote/preview${more}kind=frame&id=none").responseCode)
+            }
+            assertEquals(0, shutter.wakes.get())
+            assertEquals("none", shutter.frame)
+        }
+    }
+
+    @Test
+    fun largePhotosDownloadCompletelyForSeveralPhonesAtOnce() {
+        val photo = ByteArray(12 * 1024 * 1024) { (it * 31 + it / 251).toByte() }
+        withServer { env ->
+            File(env.photosDir, PHOTO_A).writeBytes(photo)
+            val link = "/photo/$PHOTO_A?t=${env.t(PHOTO_A)}&download=1"
+            // A guest closes the page in the middle of the transfer.
+            open(env.port, link).apply { inputStream.read(ByteArray(1024)); disconnect() }
+            val pool = Executors.newFixedThreadPool(8)
+            try {
+                val loads = (1..24).map { pool.submit<HttpURLConnection> { open(env.port, link).also { c -> assertArrayEquals(photo, c.bodyBytes()) } } }
+                for (load in loads) {
+                    val c = load.get(60, TimeUnit.SECONDS)
+                    assertEquals("browsers call a download without its length failed if the Wi-Fi drops", photo.size.toLong(), c.contentLengthLong)
+                    assertTrue(c.getHeaderField("Content-Disposition").startsWith("attachment; filename=Optibooth_"))
+                }
+            } finally {
+                pool.shutdownNow()
+            }
+            val rest = open(env.port, link, headers = mapOf("Range" to "bytes=5000000-"))
+            assertEquals("an interrupted download continues where it stopped", 206, rest.responseCode)
+            assertArrayEquals(photo.copyOfRange(5_000_000, photo.size), rest.bodyBytes())
         }
     }
 
@@ -1191,12 +1271,17 @@ class LocalPhotoServerTest {
                     val asset = open(env.port, ref)
                     assertEquals("$label: $ref", 200, asset.responseCode)
                     val type = asset.contentType.orEmpty()
-                    val expected = if (ref.endsWith(".css")) "text/css" else "text/javascript"
+                    val expected = when (ref.substringAfterLast('.')) { "css" -> "text/css"; "png" -> "image/png"; else -> "text/javascript" }
                     assertTrue("$label: $ref has $type", type.startsWith(expected))
                     assertTrue(asset.getHeaderField("Cache-Control").orEmpty().contains("immutable"))
                     assertTrue("$label: $ref is empty", asset.bodyBytes().isNotEmpty())
                     seen += ref.substringAfterLast('/')
                 }
+            }
+            val manifest = open(env.port, "/manifest.webmanifest").bodyText()
+            for (icon in Regex("\"src\":\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }) {
+                assertEquals("manifest: $icon", 200, open(env.port, icon).responseCode)
+                seen += icon.substringAfterLast('/')
             }
             assertEquals("every shipped asset is used by some page", WebAssets.NAMES, seen)
         }
@@ -1217,7 +1302,7 @@ class LocalPhotoServerTest {
 
     @Test
     fun assetScriptsNeverInterpolateKotlin() {
-        for (name in WebAssets.NAMES) {
+        for (name in WebAssets.NAMES.filterNot { it.endsWith(".png") }) {
             val text = File(WEB_ASSETS_DIR, name).readText()
             assertFalse("$name contains a Kotlin template", text.contains("\${"))
             assertFalse("$name contains a placeholder", Regex("@[A-Z_]+@").containsMatchIn(text))
