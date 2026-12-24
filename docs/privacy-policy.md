@@ -75,3 +75,4 @@ Under the GDPR you have the right of access, rectification, erasure, restriction
 ## 10. Changes
 
 This policy is updated when the app changes. The version published at the address linked on Google Play applies.
+
