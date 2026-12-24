@@ -478,7 +478,7 @@ def _():
     return shoot(lambda: swipe(button.x, button.y), "FULL", shots=4, timeout=75)
 
 
-@check("autofocus", "AF button locks the focus, the next photo ends its focus point")
+@check("autofocus", "AF button locks the focus without a point, a tap sets one until the next photo")
 def _():
     ready()
     if not Run.live_view:
@@ -495,8 +495,14 @@ def _():
         time.sleep(1)
     else:
         raise Fail(f"no focus lock in 2 attempts (scene too dark or flat?): {m[0]}")
-    # The body keeps the point until it is cancelled: without this photo the check would leave it behind.
+    if Run.log.find(r"REMOTE_TOUCH_AF", mark):
+        raise Fail("the AF button set a focus point: it would outrank the faces")
     button, mark = want(), Run.log.mark()
+    size = re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays"))
+    swipe(int(size[1]) // 2, int(size[2]) * 2 // 5)
+    Run.log.wait(r"REMOTE_TOUCH_AF_D2E4 .*rc=0x2001", mark, 5, "focus point after a tap in the live view")
+    Run.log.wait(r"AF_ONLY locked=", mark, 5)
+    # The body keeps the point until it is cancelled: without this photo the check would leave it behind.
     photo = shoot(lambda: swipe(button.x, button.y), setting("photoQuality"))
     _, end = Run.log.wait(r"REMOTE_TOUCH_CANCEL rc=0x(\w+)", mark, 5, "focus point cancelled after the photo")
     if end[1] != "2001":
