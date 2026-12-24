@@ -109,6 +109,7 @@ PB.viewer = (function () {
 
   function imgAt(i) { var s = track.children[i]; return s ? s.firstChild : null; }
 
+  var MAX_ZOOM = 8; // a little more than one photo pixel per screen pixel at 24 MP
   var settled = 0; // time the opening animation ends; large photos are swapped in after it
   function size(img, w, h) {
     if (!w || !h) return;
@@ -131,6 +132,7 @@ PB.viewer = (function () {
       (hi.decode ? hi.decode() : Promise.resolve()).then(function () {
         return new Promise(function (r) { setTimeout(r, Math.max(0, settled - performance.now())); });
       }).then(function () {
+        if (img.getAttribute('data-state') === 'original') return;
         img.src = big;
         img.setAttribute('data-state', 'full');
       }).catch(function () {});
@@ -141,7 +143,7 @@ PB.viewer = (function () {
     resetZoom(false);
     index = Math.max(0, Math.min(items.length - 1, i));
     // Only the picture on screen gets a layer of its own, not hundreds of them.
-    if (front) front.style.willChange = '';
+    if (front) { front.style.willChange = ''; dropOriginal(front); }
     front = imgAt(index);
     if (front) hold(front);
     load(index);
@@ -284,7 +286,36 @@ PB.viewer = (function () {
   function hold(img) { clearTimeout(sharpTimer); img.style.willChange = 'transform'; }
   function sharpen(img) {
     clearTimeout(sharpTimer);
-    sharpTimer = setTimeout(function () { if (img === front && z.s > 1.01 && !pts.size && !gliding) img.style.willChange = 'auto'; }, 360);
+    sharpTimer = setTimeout(function () {
+      if (img !== front || z.s <= 1.01 || pts.size || gliding) return;
+      if (original && original.img === img && original.ready) {
+        img.decoding = 'sync'; // keeps the picture on screen until the new one is drawn, without a gap
+        img.src = original.src;
+        img.setAttribute('data-state', 'original');
+        original = null;
+      }
+      img.style.willChange = 'auto';
+    }, 360);
+  }
+
+  // Zooming is about details: from the first zoom on the original is fetched and unpacked in the
+  // background, and takes the place of the smaller picture while the fingers rest.
+  var original = null;
+  function wantOriginal(img) {
+    var it = items[index];
+    if (!it || !it.view || it.full === it.view || img.getAttribute('data-state') === 'original' || (original && original.img === img)) return;
+    var o = original = { img: img, src: it.full, ready: false }, big = new Image();
+    big.src = o.src;
+    (big.decode ? big.decode() : new Promise(function (done, failed) { big.onload = done; big.onerror = failed; }))
+      .then(function () { o.keep = big; o.ready = true; if (original === o) sharpen(img); })
+      .catch(function () { if (original === o) original = null; });
+  }
+  /** The next photo is on screen: free the memory of this one (24 MP are about 100 MB). */
+  function dropOriginal(img) {
+    if (original && original.img === img) original = null;
+    if (img.getAttribute('data-state') !== 'original') return;
+    var it = items[Array.prototype.indexOf.call(track.children, img.parentNode)];
+    if (it) { img.src = it.view; img.setAttribute('data-state', 'full'); }
   }
 
   // Changes the layout of the track, so only when it really changes and never per frame.
@@ -327,7 +358,7 @@ PB.viewer = (function () {
     if (g.type === 'pinch') {
       if (pts.size < 2) return;
       var p = two(), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
-      var ns = Math.max(0.8, Math.min(5, g.s0 * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d0));
+      var ns = Math.max(0.8, Math.min(MAX_ZOOM, g.s0 * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d0));
       z.s = ns; z.x = mx - g.cx - ns * g.ux; z.y = my - g.cy - ns * g.uy;
       place(g.img);
     } else if (g.type === 'pan') {
@@ -383,6 +414,7 @@ PB.viewer = (function () {
     if (pts.size === 1) {
       g = { type: 'tap', sx: e.clientX, sy: e.clientY, img: img, dx: 0, dy: 0 };
     } else if (pts.size === 2) {
+      wantOriginal(img);
       if (g && g.type === 'dismiss') { root.classList.remove('dragging'); bg.style.opacity = ''; }
       zImg = img;
       img.style.transition = 'none';
@@ -470,6 +502,7 @@ PB.viewer = (function () {
         z.s = 2.6; z.x = e.clientX - c.x - z.s * ux; z.y = e.clientY - c.y - z.s * uy;
         clamp(img);
       }
+      if (z.s > 1.01) wantOriginal(img);
       zImg = img; apply(img, true); sharpen(img); PB.buzz(8);
       return;
     }
