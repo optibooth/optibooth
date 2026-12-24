@@ -58,7 +58,138 @@
     shutter.classList.toggle('live', st === 'countdown' || st === 'capturing' || st === 'paused');
     renderResult(s.result);
     renderCamera(s.camera);
+    renderIdle(s.idle);
+    renderStyle(s);
   }
+
+  function renderIdle(idle) {
+    var btn = el('wake');
+    btn.hidden = !idle;
+    if (idle) btn.lastElementChild.textContent = PB.t(idle === 'blackout' ? 'js.remote.wake_blackout' : 'js.remote.wake_attract');
+  }
+
+  // Template, frame and look: the same choices as on the booth screen, if the operator allows it.
+  var style = null, styleLoading = false, openKind = '', choosing = false;
+  var bar = el('styles'), sheet = el('sheet'), sheetBody = el('sheetBody');
+
+  function renderStyle(s) {
+    if (s.state === 'offline') { bar.classList.add('off'); return; }
+    if (!s.style) { style = null; bar.hidden = true; closeSheet(); return; }
+    bar.classList.toggle('off', s.state !== 'ready');
+    if (s.state !== 'ready') closeSheet();
+    if ((!style || style.rev !== s.style) && !styleLoading && !choosing) loadStyle();
+  }
+
+  function loadStyle() {
+    styleLoading = true;
+    fetch('/remote/style' + Q, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { styleLoading = false; if (d && !choosing) showStyle(d); })
+      .catch(function () { styleLoading = false; });
+  }
+
+  function chosen(section) { return section.options.filter(function (o) { return o.selected; })[0]; }
+
+  function showStyle(d) {
+    style = d;
+    bar.innerHTML = '';
+    d.sections.forEach(function (section) {
+      var b = document.createElement('button'), now = chosen(section);
+      b.type = 'button';
+      b.className = 'style-btn';
+      b.innerHTML = PB.icon(section.kind) + '<span><small></small><strong></strong></span>';
+      b.querySelector('small').textContent = section.title;
+      b.querySelector('strong').textContent = now ? now.label : '–';
+      b.addEventListener('click', function () { if (!bar.classList.contains('off')) openSheet(section.kind); });
+      bar.appendChild(b);
+    });
+    bar.hidden = false;
+    if (sheet.open) fillSheet();
+  }
+
+  function openSheet(kind) {
+    openKind = kind;
+    fillSheet();
+    if (!sheet.open) sheet.showModal();
+    var now = sheetBody.querySelector('[aria-pressed="true"]');
+    if (now) now.scrollIntoView({ block: 'center' });
+  }
+
+  function closeSheet() { if (sheet.open) sheet.close(); }
+
+  function fillSheet() {
+    var section = style.sections.filter(function (x) { return x.kind === openKind; })[0];
+    if (!section) { closeSheet(); return; }
+    el('sheetTitle').textContent = section.title;
+    var tiles = section.options.some(function (o) { return o.preview; });
+    var group = null, list = null, top = sheetBody.scrollTop;
+    sheetBody.innerHTML = '';
+    section.options.forEach(function (o) {
+      if (!list || (o.group || '') !== group) {
+        group = o.group || '';
+        if (group) {
+          var h = document.createElement('h3');
+          h.textContent = group;
+          sheetBody.appendChild(h);
+        }
+        list = document.createElement('div');
+        list.className = tiles ? 'tiles' : 'chips';
+        sheetBody.appendChild(list);
+      }
+      list.appendChild(optionButton(section, o, tiles));
+    });
+    sheetBody.scrollTop = top;
+  }
+
+  function optionButton(section, o, tile) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = tile ? 'tile' : 'chip';
+    b.setAttribute('aria-pressed', String(o.selected));
+    if (tile) {
+      var pic = document.createElement('span');
+      pic.className = 'pic';
+      if (o.preview) {
+        var img = document.createElement('img');
+        img.loading = 'lazy';
+        img.alt = '';
+        img.src = o.preview + '&' + Q.slice(1);
+        pic.appendChild(img);
+      } else pic.innerHTML = PB.icon(o.id === 'none' ? 'none' : 'look');
+      b.appendChild(pic);
+    }
+    var label = document.createElement('span');
+    label.textContent = o.label;
+    b.appendChild(label);
+    b.addEventListener('click', function () { choose(section.kind, o.id); });
+    return b;
+  }
+
+  function choose(kind, id) {
+    if (choosing) return;
+    choosing = true;
+    PB.buzz(20);
+    fetch('/remote/style' + Q + '&kind=' + encodeURIComponent(kind) + '&id=' + encodeURIComponent(id), { method: 'POST', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        choosing = false;
+        closeSheet();
+        if (d) showStyle(d);
+        else PB.toast(PB.t('js.remote.busy'), true);
+        if (!stopped) poll();
+      })
+      .catch(function () { choosing = false; closeSheet(); render({ state: 'offline' }); schedule(2000); });
+  }
+
+  el('sheetClose').addEventListener('click', closeSheet);
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
+
+  el('wake').addEventListener('click', function () {
+    PB.buzz(20);
+    fetch('/remote/wake' + Q, { method: 'POST', cache: 'no-store' })
+      .then(function () { if (!stopped) poll(); })
+      .catch(function () { render({ state: 'offline' }); schedule(2000); });
+  });
 
   function renderResult(r) {
     var key = r ? r.state + '|' + (r.thumb || '') : '';

@@ -284,6 +284,8 @@ data class OptiboothSettings(
     val remoteShutterKeysEnabled: Boolean = true,
     /** Web remote shutter on the share server; see [RemoteTriggerAccess]. */
     val remoteTriggerAccess: RemoteTriggerAccess = RemoteTriggerAccess.OFF,
+    /** Phones with the web remote may also choose template, frame and look. */
+    val remoteStyleEnabled: Boolean = true,
     /** Wi-Fi step in front of every photo QR; see [GuestWifiMode]. */
     val guestWifiMode: GuestWifiMode = GuestWifiMode.OFF,
     val guestWifiSsid: String = "",

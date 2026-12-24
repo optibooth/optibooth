@@ -246,6 +246,8 @@ sealed interface OptiboothEvent {
      */
     data class RequestCameraPermission(val userInitiated: Boolean) : OptiboothEvent
     data object PickCustomOverlay : OptiboothEvent
+    /** A phone ended blackout and slideshow. */
+    data object WakeScreen : OptiboothEvent
     data object PickGalleryPhoto : OptiboothEvent
     /** Plain system share sheet for one photo. */
     data class SharePhoto(val file: File) : OptiboothEvent

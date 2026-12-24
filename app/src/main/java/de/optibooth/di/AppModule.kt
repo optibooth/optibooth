@@ -23,6 +23,7 @@ import de.optibooth.settings.SettingsStore
 import de.optibooth.share.AppHotspotController
 import de.optibooth.share.ConnectivityLanNetworkMonitor
 import de.optibooth.share.GuestHotspot
+import de.optibooth.share.GuestLabels
 import de.optibooth.share.LanNetworkMonitor
 import de.optibooth.share.LocalPhotoServer
 import de.optibooth.share.ShareKeyStore
@@ -163,7 +164,8 @@ object AppModule {
         photosDir = storage.photosDir,
         overlayRenderer = overlayRenderer,
         webAssets = WebAssets.fromAssetManager(context.assets),
-        keyStore = ShareKeyStore(File(context.noBackupFilesDir, "share_keys.json"))
+        keyStore = ShareKeyStore(File(context.noBackupFilesDir, "share_keys.json")),
+        guestLabel = GuestLabels(context)::get
     )
 
     @Provides

@@ -439,6 +439,9 @@
     <string name="settings_remote_trigger_option_everyone">Everyone</string>
     <string name="settings_remote_trigger_open_phone">Open the remote shutter on a smartphone</string>
     <string name="settings_remote_trigger_renew">Create new link (the old QR code stops working)</string>
+    <string name="settings_remote_style">Choose template, frame and look on the smartphone</string>
+    <string name="settings_remote_style_on">Same choices as on the photo booth screen</string>
+    <string name="settings_remote_style_off">Off = the smartphone only takes photos</string>
     <string name="cd_settings_qr_remote_trigger">Remote shutter QR code</string>
     <string name="banner_remote_link_renewed">New remote shutter link – old QR code blocked</string>
     <string name="settings_share_frame_upload_browser">Upload frames via browser</string>

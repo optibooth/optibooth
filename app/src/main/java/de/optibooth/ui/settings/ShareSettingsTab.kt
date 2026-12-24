@@ -143,6 +143,14 @@ internal fun ShareSettingsTab(
             canRenew = !settings.shareOpenAccess,
             onRenewLink = onRenewRemoteTriggerLink
         )
+        AnimatedVisibility(visible = settings.remoteTriggerAccess != RemoteTriggerAccess.OFF) {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_remote_style),
+                subtitle = stringResource(if (settings.remoteStyleEnabled) R.string.settings_remote_style_on else R.string.settings_remote_style_off),
+                checked = settings.remoteStyleEnabled,
+                onCheckedChange = { onUpdate { s -> s.copy(remoteStyleEnabled = it) } }
+            )
+        }
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         PhotoWallSetting(
             settings = settings,

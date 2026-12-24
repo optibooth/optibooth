@@ -127,6 +127,7 @@ data class EventSettings(
             "powerSavingMinBrightnessPercent", "powerSavingDimBrightnessEnabled",
             "exportToSystemGallery", "galleryIndexEnabled", "guestGalleryEnabled",
             "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled", "remoteTriggerAccess",
+            "remoteStyleEnabled",
             "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "burstBoomerang"
         )

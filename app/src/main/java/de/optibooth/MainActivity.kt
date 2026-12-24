@@ -4,6 +4,7 @@ import android.Manifest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import de.optibooth.settings.RemoteTriggerAccess
+import de.optibooth.share.RemoteIdleScreen
 import de.optibooth.ui.components.BlockedPermissionDialog
 import de.optibooth.kiosk.RemoteShutterKeys
 import de.optibooth.kiosk.KioskAdminReceiver
@@ -238,6 +239,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(powerSaver.state, attract.state) { ps, at ->
+                when {
+                    ps == PowerSaveState.BLACKOUT -> RemoteIdleScreen.BLACKOUT
+                    at == PowerSaveState.BLACKOUT -> RemoteIdleScreen.ATTRACT
+                    else -> null
+                }
+            }.distinctUntilChanged().collect(viewModel::setIdleScreen)
+        }
+        lifecycleScope.launch {
             // Ask for local-network access only once something is actually served to phones.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState
@@ -272,6 +282,10 @@ class MainActivity : ComponentActivity() {
                                         event.prompt,
                                         event.preferGeminiApp
                                     )
+                                    OptiboothEvent.WakeScreen -> {
+                                        powerSaver.wake()
+                                        attract.wake()
+                                    }
                                     is OptiboothEvent.RequestCameraPermission -> ensureCameraPermission(event.userInitiated)
                                     OptiboothEvent.PickCustomOverlay ->
                                         pickOverlayLauncher.launch(arrayOf("image/png", "image/svg+xml"))

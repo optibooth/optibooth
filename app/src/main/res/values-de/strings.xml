@@ -436,6 +436,9 @@
     <string name="settings_remote_trigger_option_everyone">Alle</string>
     <string name="settings_remote_trigger_open_phone">Fernauslöser auf dem Smartphone öffnen</string>
     <string name="settings_remote_trigger_renew">Neuen Link erzeugen (alter QR-Code wird ungültig)</string>
+    <string name="settings_remote_style">Vorlage, Rahmen und Look am Smartphone wählen</string>
+    <string name="settings_remote_style_on">Gleiche Auswahl wie am Bildschirm der Fotobox</string>
+    <string name="settings_remote_style_off">Aus = das Smartphone löst nur aus</string>
     <string name="cd_settings_qr_remote_trigger">QR-Code Fernauslöser</string>
     <string name="banner_remote_link_renewed">Neuer Fernauslöser-Link – alter QR-Code gesperrt</string>
     <string name="settings_share_frame_upload_browser">Rahmen per Browser hochladen</string>

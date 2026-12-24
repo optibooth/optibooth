@@ -167,6 +167,7 @@ internal object WebPages {
     <div id="status" class="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">${t.html("remote.connecting")}</span></div>
     <div id="shots" class="shots" hidden></div>
     <div id="camera" class="camera" role="status" hidden></div>
+    <button id="wake" class="btn btn-ghost btn-sm" type="button" hidden>${Icons.SUN}<span></span></button>
   </div>
   <div class="stage">
     <div class="halo" aria-hidden="true"></div>
@@ -180,6 +181,7 @@ internal object WebPages {
     </button>
   </div>
   <p id="hint" class="hint"></p>
+  <nav id="styles" class="styles" hidden></nav>
   <section id="result" class="result" hidden aria-live="polite">
     <div class="result-photo skel" id="resultPhoto" hidden><img id="resultImg" class="develop" alt="${t.html("common.your_photo")}"></div>
     <div id="resultLinkRow" class="row" hidden>
@@ -188,6 +190,10 @@ internal object WebPages {
     <p id="resultError" class="result-error" hidden>${Icons.ALERT}<span>${t.html("remote.failed")}</span></p>
   </section>
 </main>
+<dialog id="sheet" class="sheet" aria-labelledby="sheetTitle">
+  <header><h2 id="sheetTitle"></h2><button id="sheetClose" class="icon-btn" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button></header>
+  <div id="sheetBody" class="sheet-body"></div>
+</dialog>
 <div id="flash" class="flash" aria-hidden="true"></div>
 """
         return WebUi.page(
@@ -197,6 +203,14 @@ internal object WebPages {
             body = body,
             style = "remote.css",
             script = "remote.js",
+            icons = mapOf(
+                RemoteStyleKind.TEMPLATE.wire to Icons.COLLAGE,
+                RemoteStyleKind.MOSAIC_GRID.wire to Icons.GRID,
+                RemoteStyleKind.FRAME.wire to Icons.FRAME,
+                RemoteStyleKind.LOOK.wire to Icons.SPARKLES,
+                RemoteStyleKind.SKIN.wire to Icons.FACE,
+                "none" to Icons.NO_FRAME
+            ),
             bodyClass = "remote-page",
             dataAttrs = mapOf("q" to "?$tokenParam=$token")
         )

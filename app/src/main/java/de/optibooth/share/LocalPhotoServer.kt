@@ -96,7 +96,9 @@ class LocalPhotoServer(
     /** CSS/JS of the pages; production passes the APK's AssetManager (see AppModule). */
     private val webAssets: WebAssets = WebAssets.fromClassLoader(),
     /** Null: links only live as long as this instance (tests). */
-    keyStore: ShareKeyStore? = null
+    keyStore: ShareKeyStore? = null,
+    /** App string by resource id in a guest's language (see [GuestLabels]). */
+    private val guestLabel: (id: Int, lang: String) -> String = { id, _ -> "#$id" }
 ) {
     constructor(
         photosDir: File,
@@ -464,6 +466,42 @@ class LocalPhotoServer(
                         val reason = shutter.status().state.takeIf { it != RemoteShutterState.READY } ?: RemoteShutterState.CAPTURING
                         respondJson(call, Json.encodeToString(RemoteTriggerResponse(ok = false, error = reason.wire)), HttpStatusCode.Conflict)
                     }
+                }
+                post("/remote/wake") {
+                    if (!authorizeRemote(call, json = true)) return@post
+                    val awake = remoteShutter?.wake() == true
+                    respondJson(call, Json.encodeToString(RemoteTriggerResponse(ok = awake)), if (awake) HttpStatusCode.OK else HttpStatusCode.Conflict)
+                }
+                get("/remote/style") {
+                    if (!authorizeRemote(call, json = true)) return@get
+                    respondRemoteStyle(call)
+                }
+                post("/remote/style") {
+                    if (!authorizeRemote(call, json = true)) return@post
+                    val kind = RemoteStyleKind.of(call.request.queryParameters["kind"])
+                    val id = call.request.queryParameters["id"]
+                    if (kind == null || id == null) {
+                        respondJson(call, Json.encodeToString(RemoteTriggerResponse(ok = false)), HttpStatusCode.BadRequest)
+                        return@post
+                    }
+                    if (remoteShutter?.selectStyle(kind, id) == true) {
+                        Log.i(LogTags.APP, "REMOTE_STYLE ${kind.wire}")
+                        respondRemoteStyle(call)
+                    } else {
+                        respondJson(call, Json.encodeToString(RemoteTriggerResponse(ok = false)), HttpStatusCode.Conflict)
+                    }
+                }
+                get("/remote/preview") {
+                    if (!authorizeRemote(call, json = true)) return@get
+                    val kind = RemoteStyleKind.of(call.request.queryParameters["kind"])
+                    val id = call.request.queryParameters["id"]
+                    val preview = if (kind != null && id != null) remoteShutter?.stylePreview(kind, id) else null
+                    if (preview == null) {
+                        call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        return@get
+                    }
+                    call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
+                    call.respondBytes(preview.bytes, if (preview.isPng) ContentType.Image.PNG else ContentType.Image.JPEG)
                 }
                 route("/photo/{name...}") {
                     handle {
@@ -888,6 +926,33 @@ class LocalPhotoServer(
         return allowed
     }
 
+    private suspend fun respondRemoteStyle(call: ApplicationCall) {
+        val style = remoteShutter?.style()
+        if (style == null) {
+            respondJson(call, Json.encodeToString(RemoteTriggerResponse(ok = false)), HttpStatusCode.NotFound)
+            return
+        }
+        val lang = textsFor(call).lang
+        val sections = style.sections.map { section ->
+            RemoteStyleSectionDto(
+                kind = section.kind.wire,
+                title = guestLabel(section.kind.titleRes, lang),
+                options = section.options.map { option ->
+                    RemoteStyleOptionDto(
+                        id = option.id,
+                        label = option.labelRes?.let { guestLabel(it, lang) } ?: option.name,
+                        selected = option.selected,
+                        group = option.groupRes?.let { guestLabel(it, lang) },
+                        preview = option.previewVersion?.let {
+                            "/remote/preview?kind=${section.kind.wire}&id=${urlEncodeSegment(option.id)}&v=$it"
+                        }
+                    )
+                }
+            )
+        }
+        respondJson(call, Json.encodeToString(RemoteStyleResponse(style.revision, sections)))
+    }
+
     private fun isRemoteOperator(call: ApplicationCall): Boolean =
         isOpen(call) || tokens.isValidRemoteToken(call.request.queryParameters[REMOTE_TOKEN_PARAM])
 
@@ -914,6 +979,8 @@ class LocalPhotoServer(
             shot = status.shot,
             total = status.total,
             result = result,
+            idle = status.idleScreen?.wire,
+            style = remoteShutter?.style()?.revision,
             camera = if (forOperator) RemoteCameraDto(status.camera.batteryPercent, status.camera.warnings.map { it.wire }) else null
         )
     }
@@ -1109,7 +1176,26 @@ class LocalPhotoServer(
         val shot: Int = 0,
         val total: Int = 0,
         val result: RemoteResultDto? = null,
-        val camera: RemoteCameraDto? = null
+        val camera: RemoteCameraDto? = null,
+        /** What covers the live view, see [RemoteIdleScreen]. */
+        val idle: String? = null,
+        /** Revision of `/remote/style`; null if phones may not choose. */
+        val style: String? = null
+    )
+
+    @Serializable
+    private data class RemoteStyleResponse(val rev: String, val sections: List<RemoteStyleSectionDto>)
+
+    @Serializable
+    private data class RemoteStyleSectionDto(val kind: String, val title: String, val options: List<RemoteStyleOptionDto>)
+
+    @Serializable
+    private data class RemoteStyleOptionDto(
+        val id: String,
+        val label: String,
+        val selected: Boolean,
+        val group: String? = null,
+        val preview: String? = null
     )
 
     @Serializable

@@ -283,6 +283,21 @@ internal fun AnimatedShutterControl(
     }
 }
 
+/** Templates by group title, in picker order (booth screen and web remote). */
+internal val captureModeGroups: List<Pair<Int, List<CaptureMode>>> = run {
+    val featured = listOf(CaptureMode.FILMSTRIP_3, CaptureMode.GRID_4_GOLD, CaptureMode.HERO_POLAROIDS_4, CaptureMode.POLAROID_FAN_3)
+    val mosaics = CaptureMode.entries.filter { it.isMosaic }
+    val recap = listOf(CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9)
+    val single = listOf(CaptureMode.SINGLE, CaptureMode.BOOMERANG)
+    listOf(
+        R.string.shutter_group_single to single,
+        R.string.shutter_group_christmas to featured,
+        R.string.shutter_group_mosaics to mosaics,
+        R.string.shutter_group_collages to CaptureMode.entries - (featured + mosaics + recap + single).toSet(),
+        R.string.shutter_group_recap to recap
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CaptureModePickerGroups(
@@ -294,20 +309,8 @@ private fun CaptureModePickerGroups(
     mosaicGrid: Int,
     onMosaicGridChange: (Int) -> Unit
 ) {
-    val featured = listOf(CaptureMode.FILMSTRIP_3, CaptureMode.GRID_4_GOLD, CaptureMode.HERO_POLAROIDS_4, CaptureMode.POLAROID_FAN_3)
-    val mosaics = listOf(CaptureMode.SHAPE_HEART, CaptureMode.SHAPE_TREE, CaptureMode.SHAPE_BAUBLE, CaptureMode.SHAPE_STAR)
-    val recap = listOf(CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9)
-    val single = listOf(CaptureMode.SINGLE, CaptureMode.BOOMERANG)
-    val classic = CaptureMode.entries.filter { it !in featured && it !in mosaics && it !in recap && it !in single }
-    val groups: List<Pair<Int, List<CaptureMode>>> = listOf(
-        R.string.shutter_group_single to single,
-        R.string.shutter_group_christmas to featured,
-        R.string.shutter_group_mosaics to mosaics,
-        R.string.shutter_group_collages to classic,
-        R.string.shutter_group_recap to recap
-    )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        groups.forEach { (groupTitleRes, modes) ->
+        captureModeGroups.forEach { (groupTitleRes, modes) ->
             Text(text = stringResource(groupTitleRes), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             FlowRow(
                 modifier = Modifier.selectableGroup(),
@@ -326,7 +329,7 @@ private fun CaptureModePickerGroups(
                     )
                 }
             }
-            if (modes === mosaics && currentMode.isMosaic) {
+            if (currentMode.isMosaic && currentMode in modes) {
                 MosaicGridSelector(count = mosaicGrid, onChange = onMosaicGridChange)
             }
         }

@@ -92,6 +92,8 @@
   "js.remote.hint_paused": "The countdown is on hold.",
   "js.remote.shot": "Photo {0} of {1} …",
   "js.remote.cooldown": "One moment – give the others a quick turn.",
+  "js.remote.wake_blackout": "Turn the screen on",
+  "js.remote.wake_attract": "End the slideshow",
   "js.remote.battery": "Camera battery {0} %",
   "js.remote.warn_battery_low": "Camera battery is almost empty",
   "js.remote.warn_overheating": "Camera is getting too hot",
