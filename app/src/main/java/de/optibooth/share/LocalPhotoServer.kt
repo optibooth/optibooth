@@ -210,6 +210,9 @@ class LocalPhotoServer(
     private val openWallStreams = AtomicInteger(0)
     private val wallStreamsPerAddress = ConcurrentHashMap<String, Int>()
 
+    /** Phones that found the booth by its name since the start, for the log only. */
+    private val phonesUsingName: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** Last accepted remote trigger per peer address (elapsed ms). */
     private val lastRemoteTrigger = ConcurrentHashMap<String, Long>()
 
@@ -324,6 +327,9 @@ class LocalPhotoServer(
                     // Read by a page of this booth under its address, to see whether the phone finds the name too.
                     call.response.header(HttpHeaders.AccessControlAllowOrigin, "*")
                     call.response.header(HttpHeaders.CacheControl, "no-store")
+                    if (phonesUsingName.size < MAX_TRACKED_PEERS && phonesUsingName.add(peerKey(call))) {
+                        Log.i(LogTags.APP, "BOOTH_NAME_FOUND phones=${phonesUsingName.size}")
+                    }
                     call.respondText(tokens.boothId)
                 }
                 get("/frames") {
@@ -685,14 +691,14 @@ class LocalPhotoServer(
     }
 
     /**
-     * For a guest page opened by address: the booth's name, which the page changes to once the phone has
-     * found it (`runtime.js`). Never for the operator, whose link must not go to whoever answers to a name.
+     * For a page of the tab bar opened by address: the booth's name, which the page changes to once the
+     * phone has found it (`runtime.js`). Not for the operator's gallery and frame pages: their links must
+     * not go to whoever answers to a name.
      */
     private fun nameOffer(call: ApplicationCall): Map<String, String> {
         val name = boothName?.name ?: return emptyMap()
         val host = call.request.headers[HttpHeaders.Host].orEmpty().substringBeforeLast(':')
         if (LanAccessPolicy.parseIpLiteral(host) == null) return emptyMap()
-        if (call.request.path() == "/remote" && isRemoteOperator(call)) return emptyMap()
         return mapOf("name" to "$name:$boundPort", "booth" to tokens.boothId)
     }
 

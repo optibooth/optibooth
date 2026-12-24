@@ -184,18 +184,47 @@ var PB = (function () {
     nav.hidden = nav.querySelectorAll('.tab:not([hidden])').length < 2;
     body.classList.toggle('has-tabs', !nav.hidden);
   }
-  // Opened by address: change to the booth's name, but only after this phone has found the same booth
-  // under it, before the guest does anything, and while nothing is remembered for the address.
+  // Opened by address: change to the booth's name once this phone has found the same booth under it.
+  // What the browser tab remembers belongs to the address, so it travels along behind the '#'.
+  var KEPT = ['photo', 'remote', 'ticket', 'visits'], CARRY = '#pb=';
+  function isPath(p) { return typeof p === 'string' && /^\/(?![\/\\])[\x21-\x7e]*$/.test(p); }
+  (function unpack() {
+    if (location.hash.indexOf(CARRY) !== 0) return;
+    var parts = location.hash.slice(CARRY.length).split('&'), kept = {};
+    try { kept = JSON.parse(decodeURIComponent(parts[0])) || {}; } catch (e) {}
+    ['photo', 'remote'].forEach(function (k) {
+      var m = kept[k];
+      if (m && isPath(m.href)) remember(k, { href: m.href, thumb: isPath(m.thumb) ? m.thumb : undefined });
+    });
+    if (/^[\w-]{8,64}$/.test(kept.ticket)) remember('ticket', kept.ticket);
+    if (Array.isArray(kept.visits)) remember('visits', kept.visits.filter(isPath));
+    history.replaceState(history.state, '', here() + (parts[1] ? '#' + parts[1] : ''));
+  })();
   function useName() {
-    var d = document.body.dataset, photo = recall('photo'), busy = false;
-    if (!d.name || !window.AbortController || recall('remote') || recall('ticket') || (photo && photo.href !== here())) return;
+    var name = document.body.dataset.name, busy = false, found = false, since = Date.now();
+    if (!name || !window.AbortController) return;
+    function target(path) {
+      var at = path.split('#'), kept = {};
+      KEPT.forEach(function (k) { var v = recall(k); if (v != null) kept[k] = k === 'visits' ? v.slice(-10) : v; });
+      return 'http://' + name + at[0] + CARRY + encodeURIComponent(JSON.stringify(kept)) + (at[1] ? '&' + at[1] : '');
+    }
     var limit = new AbortController();
-    setTimeout(function () { limit.abort(); }, 2500);
+    setTimeout(function () { limit.abort(); }, 8000);
     document.addEventListener('pointerdown', function () { busy = true; }, { once: true, capture: true });
-    fetch('http://' + d.name + '/hello', { cache: 'no-store', signal: limit.signal })
+    fetch('http://' + name + '/hello', { cache: 'no-store', signal: limit.signal })
       .then(function (r) { return r.text(); })
-      .then(function (id) { if (id === d.booth && !busy) location.replace('http://' + d.name + here() + location.hash); })
+      .then(function (id) {
+        found = id === document.body.dataset.booth;
+        // Not under the finger of a guest who already uses the page: then with the next link.
+        if (found && !busy && Date.now() - since < 2500) location.replace(target(here() + location.hash));
+      })
       .catch(function () {});
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-tab]'), path = a && a.getAttribute('href');
+      if (!found || !isPath(path) || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      location.href = target(path);
+    });
   }
   document.addEventListener('DOMContentLoaded', tabs);
   document.addEventListener('DOMContentLoaded', useName);
