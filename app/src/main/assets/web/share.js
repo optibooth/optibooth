@@ -27,6 +27,9 @@
   if (photo) photo.addEventListener('click', function () {
     PB.viewer.open([{ thumb: img.currentSrc || img.src, full: data.full, dl: downloadBtn.href }], 0, function () { return img; });
   });
+  var qrBtn = document.getElementById('qrBtn'), qrSheet = document.getElementById('qrSheet');
+  if (qrBtn && !qrSheet.showModal) qrBtn.hidden = true;
+  else if (qrBtn) qrBtn.addEventListener('click', PB.sheet(qrSheet, document.getElementById('qrClose')).open);
   downloadBtn.addEventListener('click', function () { PB.buzz(25); PB.done(downloadBtn, PB.t('js.share.download_started')); });
 
   // The booth serves plain HTTP on the LAN, so there is no secure context and therefore no Web

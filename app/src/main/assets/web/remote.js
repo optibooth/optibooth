@@ -85,6 +85,7 @@
   // Template, frame and look: the same choices as on the booth screen, if the operator allows it.
   var style = null, styleLoading = false, openKind = '', choosing = false;
   var bar = el('styles'), sheet = el('sheet'), sheetBody = el('sheetBody');
+  var choices = PB.sheet(sheet, el('sheetClose'));
 
   function renderStyle(s, st) {
     // An open sheet stays and says why nothing can be chosen right now.
@@ -129,21 +130,12 @@
   function openSheet(kind) {
     openKind = kind;
     fillSheet();
-    if (!sheet.open) {
-      sheet.showModal();
-      history.pushState({ pbSheet: 1 }, '');
-      sheetPushed = true;
-    }
+    choices.open();
     var now = sheetBody.querySelector('[aria-pressed="true"]');
     if (now) now.scrollIntoView({ block: 'center' });
   }
 
-  function closeSheet() { if (sheet.open) sheet.close(); }
-
-  // The phone's back button closes the sheet instead of leaving the page.
-  var sheetPushed = false;
-  window.addEventListener('popstate', function () { sheetPushed = false; closeSheet(); });
-  sheet.addEventListener('close', function () { if (sheetPushed) { sheetPushed = false; history.back(); } });
+  function closeSheet() { choices.close(); }
 
   function fillSheet() {
     var section = style.sections.filter(function (x) { return x.kind === openKind; })[0];
@@ -209,8 +201,6 @@
       .catch(function () { choosing = false; closeSheet(); PB.toast(PB.t('js.remote.offline'), true); schedule(500); });
   }
 
-  el('sheetClose').addEventListener('click', closeSheet);
-  sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
 
   el('wake').addEventListener('click', function () {
     PB.buzz(20);

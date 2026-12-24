@@ -771,6 +771,15 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun photoPageCarriesTheQrCodeOfItsOwnLink() {
+        withServer { env ->
+            val html = open(env.port, "/share/$PHOTO_A?t=${env.t(PHOTO_A)}").bodyText()
+            val link = "http://127.0.0.1:${env.port}/share/$PHOTO_A?t=${env.t(PHOTO_A)}"
+            assertTrue("QR code must lead to this photo over the guest's network", html.contains(QrCodeGenerator.svg(link)))
+        }
+    }
+
+    @Test
     fun guestPagesLinkEachOtherButNeverTheOperatorRemote() {
         withServer(remote = RemoteTriggerAccess.EVERYONE, guestGallery = true) { env ->
             val gallery = open(env.port, "/gallery?g=${env.guest}").bodyText()

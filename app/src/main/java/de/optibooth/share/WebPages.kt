@@ -62,7 +62,7 @@ internal object WebPages {
      * fullscreen viewer on tap, download as primary action and the native share sheet where the
      * browser can share files (secure context only, i.e. practically never on plain LAN HTTP).
      */
-    fun share(assets: WebAssets, t: WebTexts, photo: WebPhoto, fileName: String, takenAt: String?, galleryHref: String?, remoteHref: String?, remoteOff: Boolean): String {
+    fun share(assets: WebAssets, t: WebTexts, photo: WebPhoto, fileName: String, takenAt: String?, passOnUrl: String?, galleryHref: String?, remoteHref: String?, remoteOff: Boolean): String {
         val mime = when {
             photo.video -> "video/mp4"
             fileName.endsWith(".webp", true) -> "image/webp"
@@ -79,9 +79,15 @@ internal object WebPages {
         }
         val again = "<a class=\"btn btn-secondary again\" data-tab=\"remote\"" +
             (remoteHref?.let { " href=\"${escapeHtml(it)}\"" } ?: if (remoteOff) " data-off=\"1\" hidden" else " hidden") + ">${Icons.CAMERA}<span>${t.html("share.again")}</span></a>"
+        val passOn = if (passOnUrl == null) "" else "<button id=\"qrBtn\" class=\"btn btn-secondary btn-sm\" type=\"button\">${Icons.QR}<span>${t.html("share.pass_on")}</span></button>"
+        val qrSheet = if (passOnUrl == null) "" else """<dialog id="qrSheet" class="sheet" aria-labelledby="qrTitle">
+  <header><h2 id="qrTitle">${t.html("share.pass_on")}</h2><button id="qrClose" class="icon-btn" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button></header>
+  <div class="qr" role="img" aria-label="${t.html("share.qr_label")}">${QrCodeGenerator.svg(passOnUrl)}</div>
+  <p class="qr-hint">${t.html("share.qr_hint")}</p>
+</dialog>"""
         val body = """
 <main class="wrap">
-  <header class="topbar">${WebUi.brand("Optibooth")}</header>
+  <header class="topbar">${WebUi.brand("Optibooth")}<span class="spacer"></span>$passOn</header>
   <section class="hero rise" style="--d:1">
     <h1>${t.html(if (photo.video) "share.clip_ready" else "share.photo_ready")} <span class="spark">${Icons.SPARKLES}</span></h1>
     ${takenAt?.let { "<p>${escapeHtml(it)}</p>" } ?: ""}
@@ -97,6 +103,7 @@ internal object WebPages {
   </div>
 </main>
 ${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
+$qrSheet
 ${saveSheet(t)}
 """
         return WebUi.page(

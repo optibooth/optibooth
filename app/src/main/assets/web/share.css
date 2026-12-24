@@ -29,3 +29,8 @@
 .landed{animation:bump .5s var(--spring)}
 .photo.clip{cursor:default}
 .photo.clip video{display:block;max-width:100%;max-height:var(--photo-h);background:#07080b}
+.topbar .btn-sm{border-radius:999px}
+.topbar .btn-sm svg{width:20px;height:20px;color:var(--gold)}
+.qr{width:min(78vw,46dvh,340px);margin:6px auto 0;padding:8px;border-radius:var(--r-md);background:#fff}
+.qr svg{display:block;width:100%;height:auto}
+.qr-hint{padding:14px 20px calc(24px + env(safe-area-inset-bottom));color:var(--muted);text-align:center}

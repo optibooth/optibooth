@@ -67,13 +67,6 @@ background:radial-gradient(circle at 35% 30%,var(--gold-hi),var(--gold) 45%,var(
 .style-btn span{min-width:0}
 .style-btn small{display:block;color:var(--muted);font-size:12px}
 .style-btn strong{display:block;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sheet{width:100%;max-width:560px;max-height:82dvh;margin:auto auto 0;padding:0;border:1px solid var(--line-2);border-bottom:0;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
-.sheet:not([open]){display:none}
-.sheet[open]{display:flex;flex-direction:column;animation:sheetIn .4s var(--ease)}
-@keyframes sheetIn{from{transform:translateY(60px);opacity:0}}
-.sheet::backdrop{background:rgba(0,0,0,.6)}
-.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 14px 10px 20px}
-.sheet h2{font-size:18px}
 .sheet h3{margin:16px 0 8px;color:var(--muted);font-size:13px;font-weight:650}
 .sheet h3:first-child{margin-top:0}
 .sheet-note{margin:0 20px 10px;padding:10px 14px;border-radius:12px;background:rgba(232,207,160,.13);color:var(--gold);font-size:14px;font-weight:650}

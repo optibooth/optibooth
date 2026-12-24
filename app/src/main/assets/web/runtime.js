@@ -122,6 +122,24 @@ var PB = (function () {
       if (lbl) lbl.textContent = oldText;
     }, ms || 2600);
   }
+  // <dialog> at the bottom of the screen: the phone's back button, a tap beside it and [closeBtn] close it.
+  function sheet(dialog, closeBtn) {
+    var pushed = false;
+    function close() { if (dialog.open) dialog.close(); }
+    window.addEventListener('popstate', function () { pushed = false; close(); });
+    dialog.addEventListener('close', function () { if (pushed) { pushed = false; history.back(); } });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) close(); });
+    closeBtn.addEventListener('click', close);
+    return {
+      open: function () {
+        if (dialog.open) return;
+        dialog.showModal();
+        history.pushState({ pbSheet: 1 }, '');
+        pushed = true;
+      },
+      close: close
+    };
+  }
   // Per browser tab: the guest's own photo and, on the operator's phone, its remote link.
   function recall(key) { try { return JSON.parse(sessionStorage.getItem('pb-' + key)); } catch (e) { return null; } }
   function remember(key, value) {
@@ -167,5 +185,5 @@ var PB = (function () {
   document.addEventListener('DOMContentLoaded', tabs);
   window.addEventListener('pageshow', function (e) { if (e.persisted) tabs(); });
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, recall: recall, remember: remember, here: here, tabs: tabs };
+  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, sheet: sheet, recall: recall, remember: remember, here: here, tabs: tabs };
 })();

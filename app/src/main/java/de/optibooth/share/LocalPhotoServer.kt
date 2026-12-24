@@ -407,7 +407,7 @@ class LocalPhotoServer(
                 }
                 get("/share/{name...}") {
                     val file = authorizedPhoto(call, "/share/", html = true) ?: return@get
-                    respondHtml(call, buildSharePageHtml(textsFor(call), file))
+                    respondHtml(call, buildSharePageHtml(textsFor(call), file, call.request.local.localAddress))
                 }
                 get("/gallery") {
                     if (!authorizeGuestGallery(call, json = false)) return@get
@@ -1108,12 +1108,15 @@ class LocalPhotoServer(
         framesHref = if (frameUploadEnabled) "/frames${operatorQuery(ADMIN_TOKEN_PARAM, tokens.framesToken)}" else null
     )
 
-    private fun buildSharePageHtml(t: WebTexts, file: File): String = WebPages.share(
+    /** [localAddress]: the booth's address in the guest's network; a friend next to them reaches it the same way. */
+    private fun buildSharePageHtml(t: WebTexts, file: File, localAddress: String?): String = WebPages.share(
         assets = webAssets,
         t = t,
         photo = webPhoto(file.name),
         fileName = file.name,
         takenAt = formatTakenAt(t, file.lastModified()),
+        passOnUrl = ((LanAccessPolicy.parseIpLiteral(localAddress) as? java.net.Inet4Address)?.hostAddress ?: getLocalIpAddress())
+            ?.let { "http://$it:$boundPort${webPhoto(file.name).share}" },
         galleryHref = guestGalleryHref(anchorFor = file.name),
         remoteHref = guestRemoteHref(),
         remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF

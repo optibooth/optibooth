@@ -27,6 +27,23 @@ object QrCodeGenerator {
         }.getOrNull()
     }
 
+    /** For web pages: sharp at every size, no extra request. */
+    fun svg(content: String): String {
+        val matrix = encode(content, sizePx = 0) // smallest size = one unit per module
+        val path = buildString {
+            for (y in 0 until matrix.height) {
+                var x = 0
+                while (x < matrix.width) {
+                    if (!matrix[x, y]) { x++; continue }
+                    val start = x
+                    while (x < matrix.width && matrix[x, y]) x++
+                    append("M$start ${y}h${x - start}v1h-${x - start}z")
+                }
+            }
+        }
+        return "<svg viewBox=\"0 0 ${matrix.width} ${matrix.height}\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><path d=\"$path\"/></svg>"
+    }
+
     internal fun encode(content: String, sizePx: Int): BitMatrix =
         QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, HINTS)
 

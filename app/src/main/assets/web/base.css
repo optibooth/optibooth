@@ -67,6 +67,13 @@ transition:transform .4s var(--spring),box-shadow .3s var(--ease),background-col
 .tab[aria-current] .tab-ico img{border-color:var(--gold)}
 .has-tabs .wrap{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 .has-tabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+.sheet{width:100%;max-width:560px;max-height:82dvh;margin:auto auto 0;padding:0;border:1px solid var(--line-2);border-bottom:0;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
+.sheet:not([open]){display:none}
+.sheet[open]{display:flex;flex-direction:column;animation:sheetIn .4s var(--ease)}
+@keyframes sheetIn{from{transform:translateY(60px);opacity:0}}
+.sheet::backdrop{background:rgba(0,0,0,.6)}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 14px 10px 20px}
+.sheet h2{font-size:18px}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:999px;background:rgba(28,32,43,.94);border:1px solid var(--line-2);box-shadow:var(--shadow);font-weight:650;font-size:15px;transform:translate(-50%,calc(100% + 40px));opacity:0;transition:transform .55s var(--spring),opacity .3s;pointer-events:none}
 .toast.show{transform:translate(-50%,0);opacity:1}
 .toast svg{width:20px;height:20px;flex-shrink:0;color:var(--ok)}
