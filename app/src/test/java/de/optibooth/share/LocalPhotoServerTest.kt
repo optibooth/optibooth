@@ -771,6 +771,22 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun guestPagesLinkEachOtherButNeverTheOperatorRemote() {
+        withServer(remote = RemoteTriggerAccess.EVERYONE, guestGallery = true) { env ->
+            val gallery = open(env.port, "/gallery?g=${env.guest}").bodyText()
+            assertTrue(gallery, gallery.contains("id=\"remoteBtn\" href=\"/remote?r=${env.guestRemote}\""))
+            assertFalse("operator remote token stays private", gallery.contains(env.remote))
+            val remote = open(env.port, "/remote?r=${env.guestRemote}").bodyText()
+            assertTrue(remote, remote.contains("id=\"galleryBtn\" href=\"/gallery?g=${env.guest}\""))
+            assertFalse("operator remote token stays private", remote.contains(env.remote))
+        }
+        withServer(remote = RemoteTriggerAccess.QR_ONLY) { env ->
+            val remote = open(env.port, "/remote?r=${env.remote}").bodyText()
+            assertFalse("gallery is off for guests", remote.contains("/gallery"))
+        }
+    }
+
+    @Test
     fun onlyTheOperatorSeesTheCameraState() {
         withServer(remote = RemoteTriggerAccess.EVERYONE) { env ->
             val health = de.optibooth.camera.CameraHealth(batteryPercent = 12)

@@ -432,7 +432,7 @@ class LocalPhotoServer(
                 get("/remote") {
                     if (!authorizeRemote(call, json = false)) return@get
                     val token = call.request.queryParameters[REMOTE_TOKEN_PARAM].orEmpty()
-                    respondHtml(call, WebPages.remote(webAssets, textsFor(call), REMOTE_TOKEN_PARAM, token))
+                    respondHtml(call, WebPages.remote(webAssets, textsFor(call), REMOTE_TOKEN_PARAM, token, guestGalleryHref()))
                 }
                 get("/remote/status") {
                     if (!authorizeRemote(call, json = true)) return@get
@@ -1078,9 +1078,13 @@ class LocalPhotoServer(
     private fun photoAnchorId(name: String): String =
         "p-" + name.map { if (it.isLetterOrDigit() || it == '-' || it == '_') it else '_' }.joinToString("")
 
-    private fun guestGalleryPath(anchorFor: String? = null): String =
-        "/gallery?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}" +
-            (anchorFor?.let { "#" + photoAnchorId(it) } ?: "")
+    /** Links for guests; null while guests may not use the page. */
+    private fun guestGalleryHref(anchorFor: String? = null): String? =
+        if (!guestGalleryEnabled || !photoShareEnabled) null
+        else "/gallery?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}" + (anchorFor?.let { "#" + photoAnchorId(it) } ?: "")
+
+    private fun guestRemoteHref(): String? =
+        if (remoteTriggerAccess == RemoteTriggerAccess.EVERYONE) "/remote?$REMOTE_TOKEN_PARAM=${tokens.guestRemoteToken}" else null
 
     private fun webPhoto(name: String): WebPhoto {
         val enc = urlEncodeSegment(name)
@@ -1109,12 +1113,8 @@ class LocalPhotoServer(
         photo = webPhoto(file.name),
         fileName = file.name,
         takenAt = formatTakenAt(t, file.lastModified()),
-        galleryHref = if (guestGalleryEnabled) guestGalleryPath(anchorFor = file.name) else null,
-        remoteHref = if (remoteTriggerAccess == RemoteTriggerAccess.EVERYONE) {
-            "/remote?$REMOTE_TOKEN_PARAM=${tokens.guestRemoteToken}"
-        } else {
-            null
-        }
+        galleryHref = guestGalleryHref(anchorFor = file.name),
+        remoteHref = guestRemoteHref()
     )
 
     /** Read-only gallery for guests: every tile opens the regular per-photo share page; new photos pop in live. */
@@ -1123,7 +1123,8 @@ class LocalPhotoServer(
         t = t,
         photos = listPhotosNewestFirst().take(guestGalleryLimit).map { webPhoto(it.name) },
         feedUrl = "/gallery/feed?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}",
-        framesHref = null
+        framesHref = null,
+        tabs = WebPages.tabs(t, WebPages.Tab.GALLERY, galleryHref = null, remoteHref = guestRemoteHref())
     )
 
     private fun buildWallHtml(t: WebTexts): String {

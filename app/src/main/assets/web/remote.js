@@ -7,7 +7,7 @@
   var TONE = { ready: 'ok', countdown: 'active', capturing: 'active', paused: 'active' };
   var el = function (id) { return document.getElementById(id); };
   var shutter = el('shutter'), num = el('shutterNum'), icon = el('shutterIcon'), aperture = el('shutterAperture'), ring = el('ring');
-  var ticket = null, timer = null, stopped = false, sending = false, lastResult = '', lastCount = null, lastState = '', lastText = '', lastCamera = null;
+  var ticket = PB.recall('ticket'), timer = null, stopped = false, sending = false, lastResult = '', lastCount = null, lastState = '', lastText = '', lastCamera = null;
 
   function renderShots(s) {
     var box = el('shots');
@@ -57,6 +57,7 @@
     shutter.disabled = st !== 'ready' || sending;
     shutter.classList.toggle('live', st === 'countdown' || st === 'capturing' || st === 'paused');
     renderResult(s.result);
+    el('hint').hidden = st === 'ready' && !el('result').hidden;
     renderCamera(s.camera);
     renderIdle(s.idle);
     renderStyle(s);
@@ -110,12 +111,21 @@
   function openSheet(kind) {
     openKind = kind;
     fillSheet();
-    if (!sheet.open) sheet.showModal();
+    if (!sheet.open) {
+      sheet.showModal();
+      history.pushState({ pbSheet: 1 }, '');
+      sheetPushed = true;
+    }
     var now = sheetBody.querySelector('[aria-pressed="true"]');
     if (now) now.scrollIntoView({ block: 'center' });
   }
 
   function closeSheet() { if (sheet.open) sheet.close(); }
+
+  // The phone's back button closes the sheet instead of leaving the page.
+  var sheetPushed = false;
+  window.addEventListener('popstate', function () { sheetPushed = false; closeSheet(); });
+  sheet.addEventListener('close', function () { if (sheetPushed) { sheetPushed = false; history.back(); } });
 
   function fillSheet() {
     var section = style.sections.filter(function (x) { return x.kind === openKind; })[0];
@@ -195,16 +205,19 @@
     var key = r ? r.state + '|' + (r.thumb || '') : '';
     if (key === lastResult) return;
     lastResult = key;
-    var box = el('result'), photo = el('resultPhoto'), img = el('resultImg');
+    var box = el('result'), link = el('resultLink'), photo = el('resultPhoto'), img = el('resultImg');
     if (!r || r.state === 'pending') { box.hidden = true; return; }
+    // The photo is in the tab bar from now on; coming back must not announce it again.
+    PB.remember('ticket', null);
     box.hidden = false;
     PB.restart(box, 'result');
     el('resultError').hidden = r.state !== 'failed';
-    var hasPhoto = r.state === 'done' && !!r.thumb;
-    photo.hidden = !hasPhoto;
-    el('resultLinkRow').hidden = !(r.state === 'done' && r.share);
-    if (r.share) el('resultLink').href = r.share;
+    var hasPhoto = r.state === 'done' && !!r.thumb && !!r.share;
+    link.hidden = !hasPhoto;
     if (hasPhoto) {
+      link.href = r.share;
+      PB.remember('photo', { href: r.share, thumb: r.thumb });
+      PB.tabs();
       img.classList.remove('loaded');
       photo.classList.remove('loaded');
       img.src = r.thumb;
@@ -213,9 +226,10 @@
         PB.confetti({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
       });
     }
+    // Nothing to show without photo sharing.
+    if (r.state === 'done' && !hasPhoto) box.hidden = true;
     if (r.state === 'done') PB.buzz([30, 60, 30]);
     if (r.state === 'failed') PB.restart(el('resultError'), 'shake');
-    setTimeout(function () { box.scrollIntoView({ behavior: PB.reduced ? 'auto' : 'smooth', block: 'nearest' }); }, 150);
   }
 
   // Only the operator link gets the camera state.
@@ -245,6 +259,9 @@
   function revoke() {
     stopped = true;
     clearTimeout(timer);
+    // A link that no longer works must not come back through the tab bar.
+    document.querySelector('.tab[data-tab="remote"]').dataset.gone = '1';
+    PB.remember('remote', null);
     render({ state: 'revoked' });
   }
 
@@ -279,7 +296,7 @@
       })
       .then(function (d) {
         sending = false;
-        if (d && d.ok) ticket = d.ticket;
+        if (d && d.ok) { ticket = d.ticket; PB.remember('ticket', ticket); }
         else if (d) {
           PB.restart(shutter, 'shake');
           PB.buzz([40, 40, 40]);

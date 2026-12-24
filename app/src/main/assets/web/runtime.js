@@ -120,6 +120,44 @@ var PB = (function () {
       if (lbl) lbl.textContent = oldText;
     }, ms || 2600);
   }
+  // Per browser tab: the guest's own photo and the remote link this phone came with.
+  function recall(key) { try { return JSON.parse(sessionStorage.getItem('pb-' + key)); } catch (e) { return null; } }
+  function remember(key, value) {
+    try {
+      if (value == null) sessionStorage.removeItem('pb-' + key); else sessionStorage.setItem('pb-' + key, JSON.stringify(value));
+    } catch (e) {}
+  }
+  function here() { return location.pathname + location.search; }
+  // Fills the remembered links into the tab bar and everything else that leads to the same page.
+  function tabs() {
+    var body = document.body, nav = document.getElementById('tabs');
+    if (body.classList.contains('error-page')) {
+      ['photo', 'remote'].forEach(function (k) { var m = recall(k); if (m && m.href === here()) remember(k, null); });
+    }
+    if (!nav) return;
+    ['photo', 'remote'].forEach(function (kind) {
+      var current = nav.querySelector('[data-tab="' + kind + '"][aria-current]');
+      if (current && !current.dataset.gone) remember(kind, { href: here(), thumb: body.dataset.thumb });
+      var m = recall(kind);
+      if (!m) return;
+      document.querySelectorAll('[data-tab="' + kind + '"]').forEach(function (a) {
+        if (a !== current) { a.href = m.href; a.hidden = false; }
+        var ico = a.querySelector('.tab-ico');
+        if (!ico || !m.thumb) return;
+        var img = document.createElement('img');
+        img.alt = '';
+        img.src = m.thumb;
+        img.onerror = function () { img.remove(); };
+        var old = ico.querySelector('img');
+        if (old) old.remove();
+        ico.appendChild(img);
+      });
+    });
+    nav.hidden = nav.querySelectorAll('.tab:not([hidden])').length < 2;
+    body.classList.toggle('has-tabs', !nav.hidden);
+  }
+  document.addEventListener('DOMContentLoaded', tabs);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) tabs(); });
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart };
+  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, recall: recall, remember: remember, here: here, tabs: tabs };
 })();

@@ -18,17 +18,8 @@
 .photo.loaded .photo-zoom{opacity:1;transform:none;transition-delay:1s}
 .actions{display:grid;grid-template-columns:1fr;gap:12px}
 .actions.dual{grid-template-columns:1fr 1fr}
+.actions .again{grid-column:1/-1}
 @media (max-width:380px){.actions.dual{grid-template-columns:1fr}}
-.links{display:grid;gap:10px}
-.link-card{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--r-md);background:rgba(255,255,255,.045);border:1px solid var(--line);color:var(--text);text-decoration:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:transform .4s var(--spring),background .2s,border-color .2s}
-.link-card:active{transform:scale(.97)}
-@media(hover:hover){.link-card:hover{background:rgba(255,255,255,.08);border-color:var(--line-2)}.link-card:hover .chev{transform:translateX(4px)}}
-.lc-ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex-shrink:0;color:var(--gold);background:rgba(232,207,160,.12)}
-.lc-ico svg{width:24px;height:24px}
-.lc-txt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
-.lc-txt strong{font-size:16px}
-.lc-txt small{color:var(--muted);font-size:13px}
-.link-card .chev{width:20px;height:20px;color:var(--muted);flex-shrink:0;transition:transform .35s var(--spring)}
 .landed{animation:bump .5s var(--spring)}
 .photo.clip{cursor:default}
 .photo.clip video{display:block;max-width:100%;max-height:62dvh;background:#07080b}

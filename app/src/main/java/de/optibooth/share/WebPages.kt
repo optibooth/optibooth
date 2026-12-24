@@ -26,6 +26,33 @@ internal data class GalleryFeed(val photos: List<WebPhoto>)
  */
 internal object WebPages {
 
+    // region tab bar
+
+    enum class Tab { PHOTO, GALLERY, REMOTE }
+
+    /**
+     * Bar at the bottom of the guest pages. Only links the guest may use are in the markup. The
+     * browser tab remembers the guest's own photo and the remote link it came with (`runtime.js`),
+     * so those two entries can appear later; with fewer than two entries the bar stays hidden.
+     */
+    fun tabs(t: WebTexts, current: Tab, galleryHref: String?, remoteHref: String?): String {
+        fun entry(tab: Tab, id: String, href: String?, icon: String, label: String): String {
+            val state = when {
+                tab == current -> " aria-current=\"page\""
+                href != null -> " id=\"$id\" href=\"${escapeHtml(href)}\""
+                else -> " hidden"
+            }
+            return "<a class=\"tab\" data-tab=\"${tab.name.lowercase()}\"$state><span class=\"tab-ico\">$icon</span><span>${escapeHtml(label)}</span></a>"
+        }
+        val known = Tab.entries.count { it == current || (it == Tab.GALLERY && galleryHref != null) || (it == Tab.REMOTE && remoteHref != null) }
+        return "<nav id=\"tabs\" class=\"tabs\" aria-label=\"${t.html("tabs.label")}\"${if (known < 2) " hidden" else ""}>" +
+            entry(Tab.PHOTO, "photoBtn", null, Icons.PHOTOS, t["tabs.photo"]) +
+            (if (galleryHref != null || current == Tab.GALLERY) entry(Tab.GALLERY, "galleryBtn", galleryHref, Icons.GRID, t["gallery.title"]) else "") +
+            entry(Tab.REMOTE, "remoteBtn", remoteHref, Icons.REMOTE, t["tabs.remote"]) + "</nav>"
+    }
+
+    // endregion
+
     // region share page
 
     /**
@@ -48,18 +75,8 @@ internal object WebPages {
       <span class="photo-zoom" aria-hidden="true">${Icons.EXPAND}</span>
     </button>"""
         }
-        val links = buildString {
-            if (galleryHref != null) {
-                append("<a id=\"galleryBtn\" class=\"link-card rise\" style=\"--d:4\" href=\"${escapeHtml(galleryHref)}\">")
-                append("<span class=\"lc-ico\">${Icons.GRID}</span><span class=\"lc-txt\"><strong>${t.html("share.all_photos")}</strong>")
-                append("<small>${t.html("share.live_gallery")}</small></span>${Icons.CHEVRON}</a>")
-            }
-            if (remoteHref != null) {
-                append("<a id=\"remoteBtn\" class=\"link-card rise\" style=\"--d:5\" href=\"${escapeHtml(remoteHref)}\">")
-                append("<span class=\"lc-ico\">${Icons.REMOTE}</span><span class=\"lc-txt\"><strong>${t.html("share.remote")}</strong>")
-                append("<small>${t.html("share.remote_hint")}</small></span>${Icons.CHEVRON}</a>")
-            }
-        }
+        val again = "<a class=\"btn btn-secondary again\" data-tab=\"remote\"" +
+            (remoteHref?.let { " href=\"${escapeHtml(it)}\"" } ?: " hidden") + ">${Icons.CAMERA}<span>${t.html("share.again")}</span></a>"
         val body = """
 <main class="wrap">
   <header class="topbar">${WebUi.brand("Optibooth")}</header>
@@ -74,9 +91,10 @@ internal object WebPages {
   <div id="actions" class="actions rise" style="--d:3">
     <button id="shareBtn" class="btn btn-primary" type="button" hidden>${Icons.SHARE}<span>${t.html("share.share")}</span></button>
     <a id="downloadBtn" class="btn btn-primary" href="${escapeHtml(photo.dl)}" download="${escapeHtml(fileName)}">${Icons.DOWNLOAD}<span>${t.html(if (photo.video) "share.save_clip" else "share.save_photo")}</span></a>
+    $again
   </div>
-  ${if (links.isEmpty()) "" else "<nav class=\"links\" aria-label=\"${t.html("share.more")}\">$links</nav>"}
 </main>
+${tabs(t, Tab.PHOTO, galleryHref, remoteHref)}
 <div id="saveSheet" class="save-sheet" role="dialog" aria-modal="true" aria-label="${t.html("share.save_to_photos")}" hidden>
   <button id="saveClose" class="icon-btn save-close" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button>
   <img id="saveImg" class="save-img" alt="${t.html("common.your_photo")}">
@@ -91,7 +109,7 @@ internal object WebPages {
             style = "share.css",
             script = "share.js",
             icons = mapOf("photos" to Icons.PHOTOS),
-            dataAttrs = mapOf("full" to photo.full, "key" to photo.id, "name" to fileName, "mime" to mime, "video" to photo.video.toString()),
+            dataAttrs = mapOf("thumb" to photo.thumb, "full" to photo.full, "key" to photo.id, "name" to fileName, "mime" to mime, "video" to photo.video.toString()),
             viewer = true
         )
     }
@@ -106,7 +124,7 @@ internal object WebPages {
      * Grid of all photos, newest first. Tiles stay plain links to the share page (works without
      * JS); with JS they open the swipeable viewer. With [feedUrl] new photos pop in live.
      */
-    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?): String {
+    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?, tabs: String = ""): String {
         val tiles = buildString {
             for ((i, p) in photos.withIndex()) append(tile(t, p, i))
         }
@@ -124,6 +142,7 @@ internal object WebPages {
   </div>
   <div id="grid" class="grid">$tiles</div>
 </main>
+$tabs
 <button id="newPill" class="pill" type="button">${Icons.UP}<span></span></button>
 """
         return WebUi.page(
@@ -159,7 +178,7 @@ internal object WebPages {
      * Phone remote: one big shutter mirroring the booth state (polled), countdown ring + number on
      * the phone, flash on capture, and – for the phone that triggered – the finished photo.
      */
-    fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String): String {
+    fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?): String {
         val body = """
 <main class="wrap remote">
   <header class="topbar">${WebUi.brand(t["remote.title"], Icons.REMOTE)}</header>
@@ -183,13 +202,14 @@ internal object WebPages {
   <p id="hint" class="hint"></p>
   <nav id="styles" class="styles" hidden></nav>
   <section id="result" class="result" hidden aria-live="polite">
-    <div class="result-photo skel" id="resultPhoto" hidden><img id="resultImg" class="develop" alt="${t.html("common.your_photo")}"></div>
-    <div id="resultLinkRow" class="row" hidden>
-      <a id="resultLink" class="btn btn-primary" href="#">${Icons.DOWNLOAD}<span>${t.html("remote.open_and_save")}</span></a>
-    </div>
+    <a id="resultLink" class="result-card" hidden>
+      <span id="resultPhoto" class="result-photo skel"><img id="resultImg" class="develop" alt=""></span>
+      <span class="result-txt"><strong>${t.html("common.your_photo")}</strong><small>${t.html("remote.open_and_save")}</small></span>${Icons.CHEVRON}
+    </a>
     <p id="resultError" class="result-error" hidden>${Icons.ALERT}<span>${t.html("remote.failed")}</span></p>
   </section>
 </main>
+${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
 <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle">
   <header><h2 id="sheetTitle"></h2><button id="sheetClose" class="icon-btn" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button></header>
   <div id="sheetBody" class="sheet-body"></div>

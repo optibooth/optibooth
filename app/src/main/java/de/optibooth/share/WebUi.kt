@@ -87,7 +87,8 @@ internal object WebUi {
         body = "<main class=\"wrap center\"><div class=\"err-ico pop\">$icon</div>" +
             "<h1 class=\"rise\" style=\"--d:1\">${escapeHtml(title)}</h1>" +
             "<p class=\"muted rise\" style=\"--d:2\">${escapeHtml(message)}</p></main>",
-        style = "error.css"
+        style = "error.css",
+        bodyClass = "error-page"
     )
 
     /** Page without any further request, for peers that may load nothing else from the booth. */

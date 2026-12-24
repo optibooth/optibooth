@@ -56,6 +56,16 @@ transition:transform .4s var(--spring),box-shadow .3s var(--ease),background-col
 @keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
 .js .develop{opacity:0;filter:blur(14px) brightness(1.7) saturate(0);transform:scale(1.03)}
 .js .develop.loaded{opacity:1;filter:none;transform:none;transition:opacity .7s var(--ease),filter 1.8s var(--ease),transform 1.4s var(--ease)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:4px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:rgba(10,12,17,.88);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+.tab{flex:1 1 0;min-width:0;max-width:180px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;color:var(--muted);font-size:12px;font-weight:650;text-decoration:none;touch-action:manipulation;transition:background .2s,color .2s}
+.tab:active{background:rgba(255,255,255,.08)}
+.tab[aria-current]{color:var(--gold)}
+.tab-ico{position:relative;display:grid;place-items:center;width:44px;height:28px}
+.tab-ico svg{width:24px;height:24px}
+.tab-ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--line-2)}
+.tab[aria-current] .tab-ico img{border-color:var(--gold)}
+.has-tabs .wrap{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+.has-tabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:999px;background:rgba(28,32,43,.94);border:1px solid var(--line-2);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--shadow);font-weight:650;font-size:15px;transform:translate(-50%,calc(100% + 40px));opacity:0;transition:transform .55s var(--spring),opacity .3s;pointer-events:none}
 .toast.show{transform:translate(-50%,0);opacity:1}
 .toast svg{width:20px;height:20px;flex-shrink:0;color:var(--ok)}

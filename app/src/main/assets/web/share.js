@@ -4,6 +4,13 @@
   var shareBtn = document.getElementById('shareBtn'), downloadBtn = document.getElementById('downloadBtn');
   var glow = document.querySelector('.glow');
   var isVideo = data.video === 'true';
+  // Opened from the gallery it may be anybody's: "my photo" stays the guest's own.
+  var mine = PB.recall('photo');
+  if (PB.recall('visit') === PB.here() && !(mine && mine.href === PB.here())) {
+    var tab = document.querySelector('.tab[data-tab="photo"]');
+    tab.removeAttribute('aria-current');
+    tab.hidden = true;
+  }
   if (glow) PB.develop(glow);
   if (img) PB.develop(img, function () {
     var key = 'pb-confetti-' + data.key;

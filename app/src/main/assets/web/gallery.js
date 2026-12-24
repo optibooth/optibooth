@@ -32,7 +32,7 @@
     var t = e.target.closest('.tile');
     if (!t || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
     // Clips open their own page (looping video); the photo viewer is for stills.
-    if (t.classList.contains('clip')) return;
+    if (t.classList.contains('clip')) { PB.remember('visit', t.getAttribute('href')); return; }
     e.preventDefault();
     var list = tiles().filter(function (x) { return !x.classList.contains('clip'); }), i = list.indexOf(t);
     PB.viewer.open(list.map(function (x) {
