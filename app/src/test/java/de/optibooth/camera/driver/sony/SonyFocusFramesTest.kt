@@ -90,7 +90,7 @@ class SonyFocusFramesTest {
         val focusFound = ByteArray(48).apply { this[10] = 0x13; this[11] = 0xD2.toByte(); this[12] = 2; this[17] = 2 }
         val camera = FakePtpCamera()
         camera.dataFor = { cmd ->
-            val shutterPressed = camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2).isNotEmpty()
+            val shutterPressed = SonyPtp.CTRL_DOWN in camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2)
             when (cmd.opcode) {
                 SonyPtp.OP_SDIO_GET_EXT_DEVICE_INFO -> FakePtpCamera.sonyExtInfo()
                 SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS -> focusFound

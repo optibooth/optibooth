@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.stream.Collectors
 import kotlin.coroutines.resume
 import java.util.concurrent.atomic.AtomicBoolean
 import de.optibooth.io.AtomicFiles
@@ -766,7 +767,7 @@ class CameraRepository(
         val size = BoomerangMath.videoSize(w, h, BoomerangMath.PHOTO_LONG_SIDE)
         // A few at a time: decoding takes longer than the rest, all at once would need ~170 MB.
         val frames = taken.asSequence().chunked(DECODE_AHEAD).flatMap { few ->
-            few.parallelStream().map { BitmapCodec.decodeSampledBytes(it, minOf(size.first, size.second)) }.toList().filterNotNull()
+            few.parallelStream().map { BitmapCodec.decodeSampledBytes(it, minOf(size.first, size.second)) }.collect(Collectors.toList()).filterNotNull()
         }
         return Clip(taken.size, BoomerangMath.CAPTURE_MS, "burst", size, singleUse = true, frames)
     }

@@ -42,7 +42,7 @@ class SonyControlTest {
 
     private fun set(code: Int, value: Int) { values[code] = value to values.getValue(code).second }
     private fun sent(code: Int) = camera.commands.filter { it.opcode == SonyPtp.OP_SDIO_SET_EXT_PROP && it.params.first() == code }
-    private fun presses() = camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2).size
+    private fun presses() = camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2).count { it == SonyPtp.CTRL_DOWN }
     private fun failure() = assertThrows(LocalizedException::class.java) {
         driver.capture(ShotRequest(useAf = false, focusPoint = null, {}, {}, photoWaitMs = 100))
     }.textRes

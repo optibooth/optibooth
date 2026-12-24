@@ -23,7 +23,7 @@ class SonyStaleObjectsTest {
                     .putInt(1).putShort(PtpSession.FORMAT_EXIF_JPEG.toShort()).putShort(0).putInt(buffer.firstOrNull()?.size ?: 0).array()
                 PtpSession.OP_GET_OBJECT -> buffer.removeFirst()
                 SonyPtp.OP_SDIO_CONTROL_DEVICE -> {
-                    if (cmd.params.first() == SonyPtp.CTRL_SHUTTER_S2 && buffer.none { it.contentEquals(jpeg(99)) }) buffer += jpeg(99)
+                    if (cmd.params.first() == SonyPtp.CTRL_SHUTTER_S2 && cmd.controlValue == SonyPtp.CTRL_DOWN && buffer.none { it.contentEquals(jpeg(99)) }) buffer += jpeg(99)
                     null
                 }
                 else -> null
