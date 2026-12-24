@@ -166,6 +166,7 @@ internal object WebPages {
   <div class="status-row">
     <div id="status" class="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">${t.html("remote.connecting")}</span></div>
     <div id="shots" class="shots" hidden></div>
+    <div id="camera" class="camera" role="status" hidden></div>
   </div>
   <div class="stage">
     <div class="halo" aria-hidden="true"></div>

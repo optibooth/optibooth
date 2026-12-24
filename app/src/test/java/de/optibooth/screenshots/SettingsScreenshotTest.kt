@@ -128,6 +128,7 @@ class SettingsScreenshotTest {
                     remoteTriggerUrl = null,
                     exposureSummary = null,
                     focusProblems = persistentSetOf(),
+                    cameraHealth = de.optibooth.camera.CameraHealth.UNKNOWN,
                     savedCount = 128,
                     storageUsageBytes = 640L * 1024 * 1024,
                     ptpDiagnosticsText = null,

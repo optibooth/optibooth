@@ -1,6 +1,7 @@
 package de.optibooth.camera.driver
 
 import de.optibooth.camera.AfUpdate
+import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
@@ -73,6 +74,9 @@ interface CameraDriver {
     fun readExposure(): ExposureState? = null
 
     fun setExposure(param: ExposureParam, value: Long) {}
+
+    /** Battery, temperature and memory card. Called every few seconds, right after [readExposure]. */
+    fun readHealth(): CameraHealth = CameraHealth.UNKNOWN
 
     /** Protocol details for the operator's diagnostics panel. */
     fun diagnostics(): String = ""

@@ -1,5 +1,6 @@
 package de.optibooth.ui.settings
 
+import de.optibooth.ui.components.CameraHealthNotice
 import de.optibooth.ui.components.FocusProblemNotice
 import de.optibooth.camera.FocusProblem
 import kotlinx.collections.immutable.ImmutableSet
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
+import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.settings.LiveViewQuality
@@ -71,6 +73,7 @@ internal fun CameraSettingsTab(
     canShareDiagnostics: Boolean,
     exposure: ExposureState?,
     focusProblems: ImmutableSet<FocusProblem>,
+    health: CameraHealth,
     onSetExposure: (ExposureParam, Long) -> Unit,
     chipColors: SelectableChipColors,
     onUpdate: (SettingsTransform) -> Unit,
@@ -110,6 +113,10 @@ internal fun CameraSettingsTab(
                     )
                 }
             }
+        }
+        if (health != CameraHealth.UNKNOWN) {
+            Spacer(modifier = Modifier.height(8.dp))
+            CameraHealthNotice(health)
         }
         if (focusProblems.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))

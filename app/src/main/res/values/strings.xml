@@ -197,6 +197,15 @@
     <string name="camera_status_connecting">Connecting…</string>
     <string name="camera_status_disconnected">Disconnected</string>
     <string name="camera_untested">Untested model</string>
+    <string name="camera_warn_battery_low">Camera battery is almost empty</string>
+    <string name="camera_warn_overheating">Camera is getting too hot</string>
+    <string name="camera_warn_not_sent">Camera saves to its card only – no photo reaches the booth</string>
+    <string name="camera_warn_no_card">No memory card in the camera</string>
+    <string name="camera_warn_card_full">Memory card is full</string>
+    <string name="camera_warn_card_error">Memory card cannot be used</string>
+    <string name="cd_camera_warning">Camera needs attention</string>
+    <string name="camera_battery">Battery %1$d %%</string>
+    <string name="camera_photos_left">Card: room for %1$d photos</string>
     <string name="focus_problem_manual">Camera is on manual focus – switch it to autofocus</string>
     <string name="focus_problem_not_continuous">Set the focus mode on the camera to AF-C</string>
     <string name="focus_problem_area">Set the focus area on the camera to Wide</string>

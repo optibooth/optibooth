@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,6 +97,8 @@ internal fun StatusPill(
     cameraState: CameraState,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    /** The menu behind the pill holds something the operator has to act on. */
+    warning: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val (dotColor, label) = when (cameraState) {
@@ -140,6 +143,10 @@ internal fun StatusPill(
                 style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.weight(1f, fill = false)
             )
+            if (warning) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(Icons.Rounded.WarningAmber, stringResource(R.string.cd_camera_warning), tint = StatusRed, modifier = Modifier.size(18.dp))
+            }
             if (onClick != null) {
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(

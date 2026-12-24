@@ -126,6 +126,9 @@ class CameraRepository(
 
     private val _focusProblems = MutableStateFlow<Set<FocusProblem>>(emptySet())
     override val focusProblems: StateFlow<Set<FocusProblem>> = _focusProblems.asStateFlow()
+
+    private val _cameraHealth = MutableStateFlow(CameraHealth.UNKNOWN)
+    override val cameraHealth: StateFlow<CameraHealth> = _cameraHealth.asStateFlow()
     private var focusPointJob: Job? = null
 
     override val savedPhotoCount: StateFlow<Int> get() = storage.savedCount
@@ -353,6 +356,7 @@ class CameraRepository(
         focusPointJob?.cancel()
         _faces.value = emptyList()
         _focusProblems.value = emptySet()
+        _cameraHealth.value = CameraHealth.UNKNOWN
         _exposureSummary.value = null
         _exposureControls.value = null
         _cameraState.value = CameraState.Disconnected
@@ -383,6 +387,7 @@ class CameraRepository(
         liveViewCollectJob = scope.launch {
             launch { provider.faces.collect { _faces.value = it } }
             launch { provider.focusProblems.collect { _focusProblems.value = it } }
+            launch { provider.health.collect { _cameraHealth.value = it } }
             provider.liveViewBitmap.collect {
                 if (it != null) lastLiveFrameAt = android.os.SystemClock.elapsedRealtime()
                 _liveViewBitmap.value = it

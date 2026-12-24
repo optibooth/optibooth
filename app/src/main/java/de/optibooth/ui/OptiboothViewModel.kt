@@ -287,6 +287,9 @@ class OptiboothViewModel @Inject constructor(
             camera.focusProblems.collect { problems -> _uiState.update { it.copy(focusProblems = problems.toImmutableSet()) } }
         }
         viewModelScope.launch {
+            camera.cameraHealth.collect { health -> _uiState.update { it.copy(cameraHealth = health) } }
+        }
+        viewModelScope.launch {
             camera.exposureSummary.collect { exp -> _uiState.update { it.copy(exposureSummary = exp) } }
         }
         viewModelScope.launch {
@@ -703,7 +706,9 @@ class OptiboothViewModel @Inject constructor(
         internal fun captureErrorMessage(err: Throwable): UiText = CaptureSessionController.captureErrorMessage(err)
 
         /** What the web remote shows; only [RemoteShutterState.READY] accepts a trigger. */
-        internal fun remoteShutterStatus(s: OptiboothUiState): RemoteShutterStatus {
+        internal fun remoteShutterStatus(s: OptiboothUiState): RemoteShutterStatus = remoteShutterState(s).copy(camera = s.cameraHealth)
+
+        private fun remoteShutterState(s: OptiboothUiState): RemoteShutterStatus {
             val c = s.capture
             return when {
                 c.countdown != null -> RemoteShutterStatus(

@@ -37,6 +37,12 @@ class WebTextsTest {
     }
 
     @Test
+    fun everyCameraWarningHasAWebText() {
+        val missing = de.optibooth.camera.CameraWarning.entries.map { "js.remote.warn_${it.wire}" } - languages.getValue("en").keys
+        assertTrue("Texts missing in assets/web/i18n: $missing", missing.isEmpty())
+    }
+
+    @Test
     fun scriptsOnlyGetTheirOwnTexts() {
         val json = WebTexts("en", languages.getValue("en")).forScripts(listOf("viewer.js", "share.js"))
         assertTrue(json.contains("js.viewer.close") && json.contains("js.share.as_file"))
