@@ -2,15 +2,16 @@ name: Release
 
 # Two triggers:
 # - Version tag pushed by a maintainer (e.g. `git tag v1.2.0 && git push origin v1.2.0`): signed release
-#   bundle (AAB, for the Play Console upload) and APK (sideloading) as a *draft* GitHub release with
-#   generated notes that a human reviews and publishes.
+#   bundle (AAB) and APK (sideloading) as a *draft* GitHub release with generated notes that a human
+#   reviews and publishes. The AAB also goes straight to the internal testing track on Google Play.
 # - Push to `main` (docs-only changes skipped): signed APK only, published directly as pre-release
 #   `main-<version>` with generated notes (creates its tag on the built commit; never marked "Latest").
 #   The version is `git describe`, e.g. 1.2.0-31-gfbf7f07 = 31 commits after v1.2.0. The versionCode stays
 #   that of the last tag, so main builds install over it and over each other, and the next tag over them.
 #
-# Two jobs on purpose: `build` sees the signing secrets but only has a read-only token;
-# `publish` can write releases but never sees a secret, Gradle or the source tree.
+# Separate jobs on purpose: `build` sees the signing secrets but only has a read-only token;
+# `publish` can write releases but never sees a secret, Gradle or the source tree; `play` can only
+# sign in to Google (short-lived token, no stored key) and runs nothing but the upload script.
 on:
   push:
     branches: [main]
@@ -180,3 +181,57 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             "${flags[@]}" \
             --title "Optibooth $VERSION_NAME"
+
+  play:
+    name: Google Play internal test
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Google only trusts tokens from this environment, and GitHub only lets `v*` tags use it.
+    environment: google-play
+    # A commit on Play invalidates every other open edit.
+    concurrency:
+      group: google-play
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check Google Play variables
+        env:
+          PROVIDER: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+        run: |
+          if [[ -z "$PROVIDER" || -z "$ACCOUNT" ]]; then
+            echo "::error::Set the repository variables PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT (see README → One-time Google Play setup), then re-run this job."; exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            fastlane/metadata/android/*/changelogs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist
+
+      - name: Sign in to Google
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1200s
+          create_credentials_file: false
+
+      - name: Upload to the internal testing track
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          VERSION_NAME: ${{ needs.build.outputs.name }}
+        run: python3 .github/scripts/play_upload.py "dist/optibooth-${VERSION_NAME}.aab" "$VERSION_NAME"
