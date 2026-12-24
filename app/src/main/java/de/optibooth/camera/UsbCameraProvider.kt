@@ -666,6 +666,7 @@ class UsbCameraProvider internal constructor(
                 } catch (e: Exception) {
                     "Error: ${e.message}"
                 }
+                Log.i(TAG, "CAM_DIAGNOSTICS\n$text") // also readable afterwards, without the tablet at hand
                 cb?.invoke(text)
                 continue
             }

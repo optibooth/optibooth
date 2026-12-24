@@ -2,6 +2,7 @@ package de.optibooth.camera.driver.sony
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 
 /**
  * One entry of Sony's `SDIOGetAllExtDevicePropInfo` (0x9209) dataset, decoded generically.
@@ -25,6 +26,22 @@ data class SonyDeviceProp(
     val rangeStep: Long = 1
 ) {
     val writable: Boolean get() = getSet == 1 && isEnabled == 1
+
+    /** One line for the operator diagnostics; texts are never shown, they may hold names or serial numbers. */
+    fun describe(): String = buildString {
+        append("%04x t%x %s%d ".format(Locale.US, code, dataType, if (getSet == 1) "rw" else "r", isEnabled))
+        if (dataType == SonyDeviceProps.TYPE_STRING) {
+            append("text")
+            return@buildString
+        }
+        append("= ").append(current)
+        range?.let { append(" in $it step $rangeStep") }
+        if (values.isNotEmpty()) append(" of ").append(values.take(MAX_SHOWN).joinToString(",")).append(if (values.size > MAX_SHOWN) ",… (${values.size})" else "")
+    }
+
+    private companion object {
+        const val MAX_SHOWN = 24
+    }
 }
 
 object SonyDeviceProps {

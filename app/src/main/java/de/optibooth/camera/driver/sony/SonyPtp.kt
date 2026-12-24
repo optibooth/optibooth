@@ -230,41 +230,21 @@ class SonyPtp(private val ptp: PtpSession) {
         }
     }
 
+    /**
+     * Everything the body lists, with values: what a new feature needs to know about a body nobody
+     * has at hand.
+     */
     fun buildPtpDiagnostics(): String {
-        val sb = StringBuilder()
-        val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 2500)
-        val data = resp.data
-        sb.appendLine("0x9209 rc=0x${resp.code.toString(16)} bytes=${data?.size ?: 0}")
-        if (data != null) {
-            findExtProperty(data, 0x500A)?.let { s ->
-                val cur = ((s[9].toInt() and 0xFF) shl 8) or (s[8].toInt() and 0xFF)
-                sb.appendLine("FocusMode (0x500A): 0x${cur.toString(16)}")
-            }
-            findExtProperty(data, 0xD22C)?.let { s ->
-                val cur = ((s[9].toInt() and 0xFF) shl 8) or (s[8].toInt() and 0xFF)
-                val num1 = ((s[12].toInt() and 0xFF) shl 8) or (s[11].toInt() and 0xFF)
-                val enabled = (0 until minOf(num1, 8)).map { idx ->
-                    val off = 13 + idx * 2
-                    if (off + 1 < s.size) {
-                        val v = ((s[off + 1].toInt() and 0xFF) shl 8) or (s[off].toInt() and 0xFF)
-                        "0x${v.toString(16)}"
-                    } else "?"
-                }
-                sb.appendLine("FocusArea (0xD22C): cur=0x${cur.toString(16)} enabled=$enabled")
-            }
-            findExtProperty(data, 0xD213)?.let { s ->
-                val cur = s[7].toInt() and 0xFF
-                sb.appendLine("FocusFound (0xD213): $cur (2/6=Locked)")
-            }
-            findExtProperty(data, 0xD268)?.let { s ->
-                val cur = s[7].toInt() and 0xFF
-                sb.appendLine("PCSaveSize (0xD268): $cur (1=Orig, 2=2M)")
-            } ?: findExtProperty(data, 0xD220)?.let { s ->
-                val cur = ((s[9].toInt() and 0xFF) shl 8) or (s[8].toInt() and 0xFF)
-                sb.appendLine("PCSaveSize (0xD220): $cur (1=Orig, 2=2M)")
-            }
+        val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 3000)
+        val data = resp.data ?: ByteArray(0)
+        val props = SonyDeviceProps.parse(data, twoEnumLists = !isLegacy)
+        val listed = if (data.size >= 4) ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).int else 0
+        val missing = propertyCodes - props.keys
+        return buildString {
+            appendLine("0x9209 rc=0x${resp.code.toString(16)} bytes=${data.size} listed=$listed decoded=${props.size}")
+            props.values.sortedBy { it.code }.forEach { appendLine(it.describe()) }
+            append("Announced without value: ${missing.sorted().joinToString(" ") { it.toString(16) }.ifEmpty { "-" }}")
         }
-        return sb.toString().trim()
     }
 
     fun readFocusFound(): Int {

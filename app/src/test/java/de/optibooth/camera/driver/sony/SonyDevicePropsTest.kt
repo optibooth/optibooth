@@ -66,6 +66,14 @@ class SonyDevicePropsTest {
     }
 
     @Test
+    fun diagnosticsShowValuesButNeverTexts() {
+        val prop = SonyDeviceProp(0xD218, SonyDeviceProps.TYPE_INT8, 0, 1, 87, emptyList())
+        assertEquals("d218 t1 r1 = 87", prop.describe())
+        assertEquals("d218 t1 rw1 = 87 of 1,87", prop.copy(getSet = 1, values = listOf(1, 87)).describe())
+        assertEquals("a text may hold a name or serial number", "d218 tffff r1 text", prop.copy(dataType = SonyDeviceProps.TYPE_STRING).describe())
+    }
+
+    @Test
     fun truncatedDataStopsWithoutGuessing() {
         val full = Dataset().enumProp(0x5007, SonyDeviceProps.TYPE_UINT16, 280, listOf(280), listOf(280)).bytes()
         val props = SonyDeviceProps.parse(full.copyOf(full.size - 3))
