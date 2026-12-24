@@ -102,7 +102,8 @@ class EnumPersistenceTest {
         ).flatMap { enumsIn(it) }.toSet()
         val pinnedEnums = setOf(
             "CaptureMode", "PhotoLook", "OutputFormat", "MaxFileSizePreset", "PhotoQuality", "LiveViewQuality",
-            "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit"
+            "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit",
+            "CameraLook", "SkinSmoothing"
         )
         val unpinned = reachable - pinnedEnums
         assertTrue("persisted enums $unpinned are not pinned in EnumPersistenceTest – add their entry names", unpinned.isEmpty())
