@@ -104,7 +104,11 @@ PB.viewer = (function () {
       else if (e.key === 'ArrowLeft') go(index - 1);
     });
     window.addEventListener('popstate', function (e) { if (isOpen && !e.pbSaveSheet) { pushed = false; close(true); } });
-    window.addEventListener('resize', function () { if (isOpen) track.scrollLeft = index * track.clientWidth; });
+    window.addEventListener('resize', function () {
+      if (!isOpen) return;
+      track.scrollLeft = index * track.clientWidth;
+      if (detail) { dropDetail(); sharpen(front); }
+    });
   }
 
   function imgAt(i) { var s = track.children[i]; return s ? s.firstChild : null; }
@@ -132,7 +136,6 @@ PB.viewer = (function () {
       (hi.decode ? hi.decode() : Promise.resolve()).then(function () {
         return new Promise(function (r) { setTimeout(r, Math.max(0, settled - performance.now())); });
       }).then(function () {
-        if (img.getAttribute('data-state') === 'original') return;
         img.src = big;
         img.setAttribute('data-state', 'full');
       }).catch(function () {});
@@ -143,7 +146,7 @@ PB.viewer = (function () {
     resetZoom(false);
     index = Math.max(0, Math.min(items.length - 1, i));
     // Only the picture on screen gets a layer of its own, not hundreds of them.
-    if (front) { front.style.willChange = ''; dropOriginal(front); }
+    if (front) { front.style.willChange = ''; forgetOriginal(); }
     front = imgAt(index);
     if (front) hold(front);
     load(index);
@@ -179,12 +182,27 @@ PB.viewer = (function () {
     return { rect: { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h, bottom: r.bottom }, cover: false };
   }
 
-  function morph(fromFit, to) {
+  function morphTo(fromFit, to) {
     var from = fromFit.rect;
-    var s = fromFit.cover ? Math.max(from.width / to.width, from.height / to.height) : from.width / to.width;
-    var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
-    var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
-    return 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')';
+    return {
+      s: fromFit.cover ? Math.max(from.width / to.width, from.height / to.height) : from.width / to.width,
+      x: (from.left + from.width / 2) - (to.left + to.width / 2),
+      y: (from.top + from.height / 2) - (to.top + to.height / 2)
+    };
+  }
+  function morph(fromFit, to) {
+    var m = morphTo(fromFit, to);
+    return 'translate(' + m.x + 'px,' + m.y + 'px) scale(' + m.s + ')';
+  }
+
+  /** Steps between two places. Equal steps of size look like a sudden drop at 8x, equal ratios look even. */
+  function shrink(a, b) {
+    var out = [], n = 16;
+    for (var i = 0; i <= n; i++) {
+      var t = i / n, s = a.s * Math.pow(b.s / a.s, t), u = Math.abs(b.s - a.s) < 0.01 ? t : (s - a.s) / (b.s - a.s);
+      out.push({ transform: transformOf({ s: s, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }) || 'translate3d(0px,0px,0) scale(1)' });
+    }
+    return out;
   }
 
   function visible(r) { return r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight; }
@@ -237,12 +255,19 @@ PB.viewer = (function () {
     if (pushed && !fromPop) { pushed = false; history.back(); }
     clearTimeout(tapTimer);
     var img = imgAt(index), target = originFor && originFor(index);
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
+    pts.clear();
+    g = null;
+    if (img) hold(img);
+    stopGlide();
+    forgetOriginal();
     if (target && target.scrollIntoView) {
       var tr = target.getBoundingClientRect();
       if (!visible(tr) || tr.top < 60 || tr.bottom > window.innerHeight - 20) target.scrollIntoView({ block: 'center' });
     }
     var to = target && fit(target);
-    root.classList.remove('open', 'zoomed', 'dragging');
+    // 'zoomed' stays until the end: without it the track would be laid out again during the animation.
+    root.classList.remove('open', 'dragging');
     bg.style.opacity = '';
     var finished = false;
     function finish() {
@@ -250,6 +275,8 @@ PB.viewer = (function () {
       finished = true;
       root.hidden = true;
       track.innerHTML = '';
+      front = null;
+      root.classList.remove('zoomed');
       document.documentElement.classList.remove('viewer-lock');
       z = { s: 1, x: 0, y: 0 }; zImg = null;
       if (target && target.classList) PB.restart(target.closest('.tile') || target, 'landed');
@@ -259,63 +286,85 @@ PB.viewer = (function () {
     var cur = img.style.transform || 'none', anim;
     img.style.transition = 'none';
     if (to && visible(to.rect)) {
-      anim = img.animate([{ transform: cur }, { transform: morph(to, baseRect(img)) }],
-        { duration: 380, easing: EASE, fill: 'forwards' });
+      var end = morphTo(to, baseRect(img)), start = new DOMMatrixReadOnly(cur);
+      anim = img.animate(shrink({ s: start.a, x: start.e, y: start.f }, end),
+        { duration: Math.min(560, 340 + 90 * Math.log2(Math.max(1, start.a))), easing: 'cubic-bezier(.3,.1,.2,1)', fill: 'forwards' });
     } else {
       anim = img.animate([{ transform: cur, opacity: 1 }, { transform: cur + ' scale(.85)', opacity: 0 }],
         { duration: 260, easing: EASE, fill: 'forwards' });
     }
     anim.onfinish = function () { anim.cancel(); img.style.transform = ''; finish(); };
     // Safety net: a stalled animation (hidden tab, throttled timeline) must never leave the viewer open.
-    setTimeout(function () { if (!finished) { anim.cancel(); img.style.transform = ''; finish(); } }, 900);
+    setTimeout(function () { if (!finished) { anim.cancel(); img.style.transform = ''; finish(); } }, 1000);
   }
 
+  function transformOf(v) { return (v.s === 1 && !v.x && !v.y) ? '' : 'translate3d(' + v.x + 'px,' + v.y + 'px,0) scale(' + v.s + ')'; }
   function place(img) {
-    img.style.transform = (z.s === 1 && !z.x && !z.y) ? '' : 'translate3d(' + z.x + 'px,' + z.y + 'px,0) scale(' + z.s + ')';
+    img.style.transform = transformOf(z);
+    if (detail) detail.style.transform = img.style.transform;
   }
 
   function apply(img, animate) {
     img.style.transition = animate ? 'transform .32s cubic-bezier(.22,1,.36,1)' : 'none';
+    if (detail) detail.style.transition = img.style.transition;
+    if (z.s <= 1.01) dropDetail();
     place(img);
     setZoomed(z.s > 1.01);
   }
 
-  // With will-change the browser moves the picture it has already drawn, however far it is zoomed.
-  // Without it, it draws the visible part again in full sharpness: only once the fingers are off.
-  var sharpTimer = 0;
-  function hold(img) { clearTimeout(sharpTimer); img.style.willChange = 'transform'; }
+  // Two layers. The picture of the slide is drawn once at its normal size and only moved after that
+  // (will-change), so every movement is cheap. While a zoomed photo rests, a second one lies on top,
+  // drawn in full sharpness for this scale. It is gone as soon as the photo gets smaller: shrinking
+  // it would mean drawing more and more of 24 MP in the middle of the movement.
+  var detail = null, detailScale = 1, sharpTimer = 0;
+  function hold(img) {
+    clearTimeout(sharpTimer);
+    img.style.willChange = 'transform';
+    if (detail) detail.style.willChange = 'transform';
+  }
+  function dropDetail() {
+    if (detail) detail.remove();
+    detail = null;
+  }
   function sharpen(img) {
     clearTimeout(sharpTimer);
     sharpTimer = setTimeout(function () {
-      if (img !== front || z.s <= 1.01 || pts.size || gliding) return;
-      if (original && original.img === img && original.ready) {
-        img.decoding = 'sync'; // keeps the picture on screen until the new one is drawn, without a gap
-        img.src = original.src;
-        img.setAttribute('data-state', 'original');
-        original = null;
+      if (!isOpen || img !== front || z.s <= 1.01 || pts.size || gliding || !img.naturalWidth) return;
+      var ready = original && original.img === img && original.ready, next = ready ? original.keep : detail || new Image();
+      if (next !== detail) {
+        if (!next.src) next.src = img.src;
+        next.alt = '';
+        next.className = 'detail';
+        next.draggable = false;
+        next.decoding = 'sync';
+        next.style.cssText = 'left:' + img.offsetLeft + 'px;top:' + img.offsetTop + 'px;width:' + img.offsetWidth + 'px;height:' + img.offsetHeight + 'px';
+        img.parentNode.appendChild(next);
+        dropDetail();
+        detail = next;
       }
-      img.style.willChange = 'auto';
+      detail.style.transition = 'none';
+      detail.style.transform = img.style.transform;
+      detail.style.willChange = 'auto';
+      detailScale = z.s;
     }, 360);
   }
 
-  // Zooming is about details: from the first zoom on the original is fetched and unpacked in the
-  // background, and takes the place of the smaller picture while the fingers rest.
+  // Zooming is about details: from the first zoom on the original is fetched and unpacked in the background.
   var original = null;
   function wantOriginal(img) {
     var it = items[index];
-    if (!it || !it.view || it.full === it.view || img.getAttribute('data-state') === 'original' || (original && original.img === img)) return;
-    var o = original = { img: img, src: it.full, ready: false }, big = new Image();
-    big.src = o.src;
+    if (!it || !it.view || it.full === it.view || (original && original.img === img)) return;
+    var o = original = { img: img, keep: new Image(), ready: false }, big = o.keep;
+    big.src = it.full;
     (big.decode ? big.decode() : new Promise(function (done, failed) { big.onload = done; big.onerror = failed; }))
-      .then(function () { o.keep = big; o.ready = true; if (original === o) sharpen(img); })
+      .then(function () { o.ready = true; if (original === o) sharpen(img); })
       .catch(function () { if (original === o) original = null; });
   }
-  /** The next photo is on screen: free the memory of this one (24 MP are about 100 MB). */
-  function dropOriginal(img) {
-    if (original && original.img === img) original = null;
-    if (img.getAttribute('data-state') !== 'original') return;
-    var it = items[Array.prototype.indexOf.call(track.children, img.parentNode)];
-    if (it) { img.src = it.view; img.setAttribute('data-state', 'full'); }
+  /** Frees the memory: 24 MP are about 100 MB. */
+  function forgetOriginal() {
+    clearTimeout(sharpTimer);
+    dropDetail();
+    original = null;
   }
 
   // Changes the layout of the track, so only when it really changes and never per frame.
@@ -360,6 +409,7 @@ PB.viewer = (function () {
       var p = two(), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
       var ns = Math.max(0.8, Math.min(MAX_ZOOM, g.s0 * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d0));
       z.s = ns; z.x = mx - g.cx - ns * g.ux; z.y = my - g.cy - ns * g.uy;
+      if (ns < detailScale * 0.85) dropDetail();
       place(g.img);
     } else if (g.type === 'pan') {
       z.x = soft(g.zx + g.dx, g.max.x); z.y = soft(g.zy + g.dy, g.max.y);
@@ -513,6 +563,7 @@ PB.viewer = (function () {
   function toggleChrome(img) {
     var from = img && !img.style.transform && img.getBoundingClientRect();
     root.classList.toggle('chrome-off');
+    if (detail) { dropDetail(); sharpen(front); } // the photo has another base size now
     if (!from || PB.reduced || !img.animate) return;
     img.animate([{ transform: morph({ rect: from }, img.getBoundingClientRect()) }, { transform: 'none' }], { duration: 300, easing: EASE });
   }
