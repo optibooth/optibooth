@@ -424,7 +424,7 @@
     <string name="settings_share_active_in_network">Aktiv im Netzwerk: %1$s</string>
     <string name="settings_share_no_wifi">Kein WLAN/Hotspot aktiv</string>
     <string name="settings_share_guest_gallery">Gäste dürfen alle Fotos ansehen</string>
-    <string name="settings_share_guest_gallery_on">Download-Seite zeigt „Alle Fotos ansehen“</string>
+    <string name="settings_share_guest_gallery_on">„Alle Fotos“ auf dem Handy, auch die Einzelfotos ohne Rahmen</string>
     <string name="settings_share_guest_gallery_off">Aus = Gäste sehen nur ihr eigenes Foto</string>
     <string name="settings_remote_trigger">Fernauslöser per Smartphone</string>
     <string name="settings_remote_trigger_off">Aus = Auslösen nur an der Fotobox</string>

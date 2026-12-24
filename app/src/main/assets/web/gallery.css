@@ -9,6 +9,11 @@
 .live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ok);animation:ping 1.9s var(--ease) infinite}
 .offline .live i{background:#6b7280}
 .offline .live i::after{display:none}
+.sets{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%;max-width:420px;margin:0 auto;padding:4px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line)}
+.set{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 10px;border-radius:12px;color:var(--muted);font-size:14px;font-weight:650;text-decoration:none;touch-action:manipulation}
+.set svg{width:18px;height:18px;flex-shrink:0}
+.set:active{background:rgba(255,255,255,.06)}
+.set[aria-current]{background:var(--surface-3);color:var(--gold)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,170px),1fr));gap:10px}
 @media (min-width:720px){.grid{gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
 /* The picture is out of the flow and nothing leaves the tile, so the gaps between tiles never change. */

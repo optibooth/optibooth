@@ -427,7 +427,7 @@
     <string name="settings_share_active_in_network">Active on the network: %1$s</string>
     <string name="settings_share_no_wifi">No Wi-Fi/hotspot active</string>
     <string name="settings_share_guest_gallery">Guests may view all photos</string>
-    <string name="settings_share_guest_gallery_on">The download page shows “View all photos”</string>
+    <string name="settings_share_guest_gallery_on">“All photos” on the phone, including the single photos without frame</string>
     <string name="settings_share_guest_gallery_off">Off = guests only see their own photo</string>
     <string name="settings_remote_trigger">Remote shutter via smartphone</string>
     <string name="settings_remote_trigger_off">Off = photos can only be taken at the photo booth</string>

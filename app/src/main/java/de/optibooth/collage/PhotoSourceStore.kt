@@ -26,9 +26,14 @@ import java.time.Year
  * in-memory index (built once from disk) and every mutation runs under one lock, so deletes are
  * O(slots) instead of re-parsing every recipe per source.
  */
-class PhotoSourceStore(private val baseDir: File) {
+class PhotoSourceStore(
+    private val baseDir: File,
+    /** A source is gone for good: derived copies of it (thumbnails) must go as well. */
+    private val onSourceDeleted: (sourceId: String) -> Unit = {}
+) {
 
-    private val sourcesDir: File by lazy {
+    /** Every single shot as the camera took it, also those inside collages. Read only outside this class. */
+    val sourcesDir: File by lazy {
         File(baseDir, "sources").apply {
             if (!exists()) mkdirs()
             AtomicFiles.cleanTempFiles(this)
@@ -255,6 +260,7 @@ class PhotoSourceStore(private val baseDir: File) {
                 if (users.isNullOrEmpty()) {
                     refs.remove(id)
                     sourceFile(id).delete()
+                    onSourceDeleted(id)
                 }
             }
         }
@@ -277,7 +283,10 @@ class PhotoSourceStore(private val baseDir: File) {
         // The sources of an unreadable recipe are unknown; its photo still needs them.
         if (recipesDir.listFiles { f -> f.isFile && f.extension == "json" }.orEmpty().any { it.name !in recipeRefs }) return removed
         sourcesDir.listFiles { f -> f.isFile && !AtomicFiles.isTempFile(f) }?.forEach { source ->
-            if (refs[source.name].isNullOrEmpty() && source.lastModified() < olderThan && source.delete()) removed++
+            if (refs[source.name].isNullOrEmpty() && source.lastModified() < olderThan && source.delete()) {
+                onSourceDeleted(source.name)
+                removed++
+            }
         }
         removed
     }

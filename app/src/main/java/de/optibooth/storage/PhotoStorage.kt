@@ -39,7 +39,7 @@ class PhotoStorage(
 
     val photosDir: File by lazy { File(filesDir, PHOTOS_DIR).apply { if (!exists()) mkdirs() } }
 
-    val sources: PhotoSourceStore by lazy { PhotoSourceStore(filesDir) }
+    val sources: PhotoSourceStore by lazy { PhotoSourceStore(filesDir) { ShareThumbnails.evict(shareThumbsDir, it) } }
 
     private val shareThumbsDir: File get() = ShareThumbnails.dirFor(photosDir)
 

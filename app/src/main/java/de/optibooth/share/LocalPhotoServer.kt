@@ -100,7 +100,9 @@ class LocalPhotoServer(
     /** App string by resource id in a guest's language (see [GuestLabels]). */
     private val guestLabel: (id: Int, lang: String) -> String = { id, _ -> "#$id" },
     /** Null: the booth is only reachable by address (tests). */
-    private val boothName: LocalNameResponder? = null
+    private val boothName: LocalNameResponder? = null,
+    /** Single shots without frame or collage (`src_*.jpg`); null: the galleries do not offer them. */
+    private val singlesDir: (() -> File)? = null
 ) {
     constructor(
         photosDir: File,
@@ -449,11 +451,11 @@ class LocalPhotoServer(
                 }
                 get("/gallery") {
                     if (!authorizeGuestGallery(call, json = false)) return@get
-                    respondHtml(call, buildGuestGalleryHtml(textsFor(call), nameOffer(call)))
+                    respondHtml(call, buildGuestGalleryHtml(textsFor(call), nameOffer(call), wantsSingles(call)))
                 }
                 get("/gallery/feed") {
                     if (!authorizeGuestGallery(call, json = true)) return@get
-                    respondFeed(call, listPhotosNewestFirst().take(guestGalleryLimit))
+                    respondFeed(call, galleryPhotos(wantsSingles(call)))
                 }
                 get("/wall") {
                     if (!authorizeWall(call, json = false)) return@get
@@ -763,7 +765,7 @@ class LocalPhotoServer(
             respondUnauthorized(call, html)
             return null
         }
-        val file = File(photosDir, safeName)
+        val file = photoFile(safeName)
         if (!file.isFile || !isSupportedPhotoName(safeName)) {
             if (html) respondErrorPage(call, PageError.PHOTO_GONE)
             else call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
@@ -1145,6 +1147,16 @@ class LocalPhotoServer(
 
     private fun photoQuery(name: String): String = "$PHOTO_TOKEN_PARAM=${tokens.photoToken(name)}"
 
+    private fun isSingle(name: String): Boolean = singlesDir != null && SINGLE_NAME.matches(name)
+
+    private fun photoFile(name: String): File = if (isSingle(name)) File(singlesDir!!(), name) else File(photosDir, name)
+
+    private fun wantsSingles(call: ApplicationCall): Boolean = singlesDir != null && call.request.queryParameters[SET_PARAM] == SET_SINGLES
+
+    private fun galleryPhotos(singles: Boolean): List<File> =
+        (if (singles) singlesDir!!().listFiles { f -> f.isFile && isSingle(f.name) }.orEmpty().sortedByDescending { it.lastModified() } else listPhotosNewestFirst())
+            .take(guestGalleryLimit)
+
     private fun listPhotosNewestFirst(): List<File> =
         photosDir.listFiles { f -> f.isFile && isSupportedPhotoName(f.name) }.orEmpty()
             .map { it to it.lastModified() } // read once: a photo deleted while sorting would change its key
@@ -1158,7 +1170,10 @@ class LocalPhotoServer(
     /** Links for guests; null while guests may not use the page. */
     private fun guestGalleryHref(anchorFor: String? = null): String? =
         if (!guestGalleryEnabled || !photoShareEnabled) null
-        else "/gallery?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}" + (anchorFor?.let { "#" + photoAnchorId(it) } ?: "")
+        else galleryHref("/gallery", singles = anchorFor != null && isSingle(anchorFor)) + (anchorFor?.let { "#" + photoAnchorId(it) } ?: "")
+
+    private fun galleryHref(path: String, singles: Boolean): String =
+        "$path?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}" + (if (singles) "&$SET_PARAM=$SET_SINGLES" else "")
 
     private fun guestRemoteHref(): String? =
         if (remoteTriggerAccess == RemoteTriggerAccess.EVERYONE) "/remote?$REMOTE_TOKEN_PARAM=${tokens.guestRemoteToken}" else null
@@ -1202,11 +1217,12 @@ class LocalPhotoServer(
     )
 
     /** Read-only gallery for guests: every tile opens the regular per-photo share page; new photos pop in live. */
-    private fun buildGuestGalleryHtml(t: WebTexts, extra: Map<String, String>): String = WebPages.gallery(
+    private fun buildGuestGalleryHtml(t: WebTexts, extra: Map<String, String>, singles: Boolean): String = WebPages.gallery(
         assets = webAssets,
         t = t,
-        photos = listPhotosNewestFirst().take(guestGalleryLimit).map { webPhoto(it.name) },
-        feedUrl = "/gallery/feed?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}",
+        photos = galleryPhotos(singles).map { webPhoto(it.name) },
+        feedUrl = galleryHref("/gallery/feed", singles),
+        sets = if (singlesDir == null) "" else WebPages.gallerySets(t, singles, galleryHref("/gallery", false), galleryHref("/gallery", true)),
         framesHref = null,
         tabs = WebPages.tabs(t, WebPages.Tab.GALLERY, galleryHref = null, remoteHref = guestRemoteHref(), remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF),
         extra = extra
@@ -1314,6 +1330,9 @@ class LocalPhotoServer(
     )
 
     companion object {
+        private const val SET_PARAM = "set"
+        private const val SET_SINGLES = "singles"
+        private val SINGLE_NAME = Regex("src_[0-9a-f]+\\.jpg")
         private const val VIEW_PREFIX = "/view/"
         /**
          * Sharp up to about three times on a phone screen, at a quarter of the pixels of a 24 MP photo.

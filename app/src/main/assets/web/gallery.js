@@ -79,6 +79,15 @@
     scroller.scrollTo({ top: 0, behavior: PB.reduced ? 'auto' : 'smooth' });
   });
 
+  // Changing the set is no step to go back through.
+  document.querySelectorAll('.set[href]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      location.replace(a.href);
+    });
+  });
+
   if (!FEED) return;
   var timer = 0;
   // Tiles glide to their new place instead of jumping when photos come or go.

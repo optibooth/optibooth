@@ -216,4 +216,15 @@ class PhotoStorageTest {
 
         assertEquals("the clean source belongs to a photo that still exists", 1, sourceFiles().size)
     }
+
+    @Test
+    fun deletingAPhotoRemovesTheThumbnailsOfItsSingleShots() {
+        val photo = capture("IMG_1.jpg", byteArrayOf(1))
+        val thumbs = ShareThumbnails.dirFor(storage.photosDir).apply { mkdirs() }
+        val ofSource = File(thumbs, ShareThumbnails.prefixFor(sourceFiles().single().name) + "1.1.view.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+        storage.delete(photo)
+
+        assertFalse("nothing derived may outlive the photo", ofSource.exists())
+    }
 }

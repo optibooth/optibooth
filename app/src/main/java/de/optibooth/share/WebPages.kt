@@ -148,7 +148,7 @@ ${saveSheet(t)}
      * Grid of all photos, newest first. Tiles stay plain links to the share page (works without
      * JS); with JS they open the swipeable viewer. With [feedUrl] new photos pop in live.
      */
-    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?, tabs: String = "", extra: Map<String, String> = emptyMap()): String {
+    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?, tabs: String = "", sets: String = "", extra: Map<String, String> = emptyMap()): String {
         val tiles = buildString {
             for ((i, p) in photos.withIndex()) append(tile(t, p, i))
         }
@@ -159,6 +159,7 @@ ${saveSheet(t)}
         val body = """
 ${header(t, Tab.GALLERY, "<span id=\"count\" class=\"count\">${photos.size}</span>$live$frames")}
 <div id="scroller" class="scroller"><main class="wrap">
+  $sets
   <div id="empty" class="empty"${if (photos.isEmpty()) "" else " hidden"}>
     <div class="empty-ico">${Icons.CAMERA}</div>
     <h2>${t.html("common.no_photos")}</h2>
@@ -182,6 +183,14 @@ ${saveSheet(t)}
             dataAttrs = (feedUrl?.let { mapOf("feed" to it) } ?: emptyMap()) + extra,
             viewer = true
         )
+    }
+
+    /** Finished pictures, or the single shots in them without frame and collage. */
+    fun gallerySets(t: WebTexts, singles: Boolean, finishedHref: String, singlesHref: String): String {
+        fun entry(current: Boolean, href: String, icon: String, key: String) =
+            "<a class='set' ${if (current) "aria-current='page'" else "href='${escapeHtml(href)}'"}>$icon<span>${t.html(key)}</span></a>"
+        return "<nav class='sets' aria-label='${t.html("gallery.sets")}'>" +
+            entry(!singles, finishedHref, Icons.COLLAGE, "gallery.finished") + entry(singles, singlesHref, Icons.PHOTOS, "gallery.singles") + "</nav>"
     }
 
     private fun tile(t: WebTexts, p: WebPhoto, i: Int): String {

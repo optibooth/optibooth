@@ -62,6 +62,7 @@ class LocalPhotoServerTest {
         openAccess: Boolean = false,
         files: List<String> = listOf(PHOTO_A),
         keyStore: ShareKeyStore? = null,
+        singles: List<String>? = null,
         block: (Env) -> Unit
     ) {
         val tempDir = Files.createTempDirectory("optibooth_srv_test").toFile()
@@ -73,7 +74,12 @@ class LocalPhotoServerTest {
             overlayRenderer = store,
             port = 0,
             webAssets = WebAssets.fromDirectory(WEB_ASSETS_DIR),
-            keyStore = keyStore
+            keyStore = keyStore,
+            singlesDir = singles?.let { names ->
+                val dir = File(tempDir, "sources").apply { mkdirs() }
+                names.forEach { File(dir, it).writeBytes(jpegStub) };
+                { dir }
+            }
         )
         runBlocking {
             server.configure(
@@ -767,6 +773,27 @@ class LocalPhotoServerTest {
             assertNotEquals(oldGuest, env.guestRemote)
             assertEquals(401, open(env.port, "/remote/status?r=$oldGuest").responseCode)
             assertEquals(200, open(env.port, "/remote/status?r=${env.guestRemote}").responseCode)
+        }
+    }
+
+    @Test
+    fun guestGalleryOffersSingleShotsAsTheirOwnSet() {
+        val single = "src_0123456789abcdef01234567.jpg"
+        withServer(guestGallery = true, singles = listOf(single, "notes.jpg")) { env ->
+            val finished = open(env.port, "/gallery?g=${env.guest}").bodyText()
+            assertTrue(finished.contains("href='/gallery?g=${env.guest}&amp;set=singles'"))
+            assertFalse("finished pictures only", finished.contains(single))
+            val page = open(env.port, "/gallery?g=${env.guest}&set=singles").bodyText()
+            assertTrue(page.contains(single))
+            assertFalse(page.contains(PHOTO_A))
+            val feed = open(env.port, "/gallery/feed?g=${env.guest}&set=singles").bodyText()
+            assertTrue(feed.contains(single))
+            assertFalse("only files of the source store", feed.contains("notes.jpg"))
+            assertEquals(200, open(env.port, "/photo/$single?t=${env.t(single)}").responseCode)
+            assertEquals(401, open(env.port, "/photo/$single").responseCode)
+        }
+        withServer(guestGallery = false, singles = listOf(single)) { env ->
+            assertEquals(403, open(env.port, "/gallery?g=${env.guest}&set=singles").responseCode)
         }
     }
 
