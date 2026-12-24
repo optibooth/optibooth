@@ -10,6 +10,7 @@ enum class CameraWarning(val wire: String) {
 
     /** The camera keeps its photos to itself, so none arrives here. */
     NOT_SENT("not_sent"),
+    MOVIE_MODE("movie_mode"),
     NO_CARD("no_card"),
     CARD_FULL("card_full"),
     CARD_ERROR("card_error")
@@ -23,6 +24,8 @@ data class CameraHealth(
     val savesToCard: Boolean = false,
     /** Photos reach this device. */
     val sendsPhotos: Boolean = true,
+    /** The mode dial is on movie: the shutter does nothing. */
+    val movieMode: Boolean = false,
     /** Only of interest with [savesToCard]. */
     val card: Card? = null,
     val photosLeftOnCard: Int? = null
@@ -31,6 +34,7 @@ data class CameraHealth(
 
     /** Most urgent first. */
     val warnings: List<CameraWarning> get() = buildList {
+        if (movieMode) add(CameraWarning.MOVIE_MODE)
         if (!sendsPhotos) add(CameraWarning.NOT_SENT)
         if (overheating) add(CameraWarning.OVERHEATING)
         if (batteryPercent != null && batteryPercent <= LOW_BATTERY_PERCENT) add(CameraWarning.BATTERY_LOW)

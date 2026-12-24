@@ -2,7 +2,9 @@ package de.optibooth.camera
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
+import de.optibooth.settings.SkinSmoothing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -29,7 +31,9 @@ sealed interface CameraState {
 data class CameraTraits(
     /** False for bodies driven by standard PTP only: photos work, but there is no viewfinder. */
     val hasLiveView: Boolean = true,
-    val support: CameraSupport = CameraSupport.TESTED
+    val support: CameraSupport = CameraSupport.TESTED,
+    /** Takes many photos a second, see [CameraProvider.captureBurst]. */
+    val canBurst: Boolean = false
 )
 
 /** How well the app knows the connected body; decided by the driver lookup (model, vendor, generic). */
@@ -97,6 +101,9 @@ interface CameraProvider {
     /** Battery, temperature and memory card of the camera body. */
     val health: StateFlow<CameraHealth> get() = NO_CAMERA_HEALTH
 
+    /** Looks the camera body can develop itself. */
+    val looks: StateFlow<CameraLooks> get() = NO_CAMERA_LOOKS
+
     fun start()
     fun stop()
     fun forceReconnect()
@@ -130,6 +137,9 @@ interface CameraProvider {
     fun setDownloadQuality(original: Boolean)
     fun setLiveViewQuality(quality: LiveViewQuality)
 
+    /** One of [looks]; null = leave it as it is set on the body. Kept for later connections. */
+    fun setLook(look: CameraLook?, skin: SkinSmoothing?) {}
+
     /**
      * Stops producing live-view frames while keeping the camera session open (power-saver
      * blackout, fullscreen overlays). Capture/AF requests keep working.
@@ -159,6 +169,14 @@ interface CameraProvider {
         onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
     ): ByteArray
+
+    /**
+     * Photos in quick succession for [durationMs], handed over one by one as they arrive (called on
+     * the camera thread). Only with [CameraTraits.canBurst].
+     */
+    suspend fun captureBurst(durationMs: Long, useAf: Boolean, onShutterFired: () -> Unit, onPhoto: (ByteArray) -> Unit) {
+        throw UnsupportedOperationException("no burst")
+    }
 
     /**
      * Keeps live view flowing during pauses between multi-shot collage captures.

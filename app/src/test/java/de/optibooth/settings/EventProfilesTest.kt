@@ -62,7 +62,8 @@ class EventProfilesTest {
             framesOnCollages = false, frameText = "X", collageShowFooter = false, photoLook = PhotoLook.SOFT_GLOW,
             smartCropEnabled = false, countdownSec = 7, reviewSec = 9, interShotSec = 4, soundEnabled = false,
             afBeforeShutter = false, outputFormat = OutputFormat.WEBP, maxFileSizePreset = MaxFileSizePreset.MB_2,
-            attractModeEnabled = false, attractIdleSec = 99, attractShowPhotos = false, immersiveCollage = true
+            attractModeEnabled = false, attractIdleSec = 99, attractShowPhotos = false, immersiveCollage = true,
+            cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.LOW
         )
         val defaults = EventSettings()
         val sameAsDefault = EventSettings.serializer().descriptor.elementNames.filter { name ->

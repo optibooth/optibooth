@@ -2,7 +2,10 @@ package de.optibooth.ui.components
 
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.CaptureMode
+import de.optibooth.camera.CameraLooks
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.PhotoLook
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.settings.OptiboothSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,5 +116,30 @@ class LookQuickControlStateTest {
         assertEquals("none", after.selectedFrameId)
         assertEquals(CaptureMode.STRIP_3, after.captureMode)
         assertEquals("other fields preserved", "keep me", after.frameText)
+    }
+
+    private val camera = CameraLooks(listOf(CameraLook.STANDARD, CameraLook.FILM), SkinSmoothing.entries)
+
+    @Test
+    fun thereIsOneLookAtATime() {
+        val film = LookQuickControlState.withCameraLook(OptiboothSettings(photoLook = PhotoLook.WARM_GOLD), CameraLook.FILM)
+        assertEquals("a look of the app on top of the camera's would tint the photo twice", PhotoLook.NONE, film.photoLook)
+        val gold = LookQuickControlState.withPhotoLook(film, PhotoLook.WARM_GOLD)
+        assertEquals(CameraLook.STANDARD, gold.cameraLook)
+        assertEquals("a camera never touched from here keeps its own look", null, LookQuickControlState.withPhotoLook(OptiboothSettings(), PhotoLook.WARM_GOLD).cameraLook)
+    }
+
+    @Test
+    fun cameraLooksShowOnlyWithACameraThatHasThem() {
+        val settings = OptiboothSettings(cameraLook = CameraLook.FILM)
+        assertEquals(CameraLook.FILM.labelRes, LookQuickControlState.pillSummary(settings, emptyList(), RANDOM, camera).lookLabel)
+        assertEquals(null, LookQuickControlState.pillSummary(settings, emptyList(), RANDOM).lookLabel)
+        assertEquals(listOf(CameraLook.FILM), LookQuickControlState.cameraLookChoices(camera))
+    }
+
+    @Test
+    fun resetAlsoClearsWhatTheCameraDoes() {
+        val after = LookQuickControlState.resetSettings(OptiboothSettings(cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.HIGH))
+        assertEquals(CameraLook.STANDARD to SkinSmoothing.OFF, after.cameraLook to after.skinSmoothing)
     }
 }

@@ -96,6 +96,7 @@
   "js.remote.warn_battery_low": "Kamera-Akku ist fast leer",
   "js.remote.warn_overheating": "Kamera wird zu heiß",
   "js.remote.warn_not_sent": "Kamera speichert nur auf ihre Karte – die Fotobox bekommt kein Foto",
+  "js.remote.warn_movie_mode": "Modusrad der Kamera steht auf Film",
   "js.remote.warn_no_card": "Keine Speicherkarte in der Kamera",
   "js.remote.warn_card_full": "Speicherkarte ist voll",
   "js.remote.warn_card_error": "Speicherkarte nicht nutzbar",

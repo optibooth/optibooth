@@ -106,6 +106,20 @@ object BitmapCodec {
     private const val OOM_RETRIES = 2
     private const val MIN_OOM_LONG_SIDE = 640
 
+    /** Width and height as shown (EXIF orientation applied); null if [bytes] is no picture. */
+    fun orientedSize(bytes: ByteArray): Pair<Int, Int>? = bounds(bytes)?.let { b ->
+        val out = ImageMath.orientationAffine(b.outWidth, b.outHeight, readExifOrientation(bytes), mirror = false)
+        out.outW to out.outH
+    }
+
+    /** Quick small preview as the sensor sees it, like a live-view frame. */
+    fun decodeUnrotated(bytes: ByteArray, minShortSide: Int): Bitmap? {
+        val b = bounds(bytes) ?: return null
+        var sample = 1
+        while (minOf(b.outWidth, b.outHeight) / (sample * 2) >= minShortSide) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts(sample))
+    }
+
     /**
      * Legacy contract: sampled so the short side stays ≥ [maxDim] ([Int.MAX_VALUE] = full size),
      * EXIF-oriented. Orientation is applied in a single pass (no intermediate copies).

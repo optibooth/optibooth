@@ -2,7 +2,9 @@ package de.optibooth.camera
 
 import android.graphics.Bitmap
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.PhotoQuality
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +52,9 @@ interface CameraController {
 
     /** Battery, temperature and memory card of the active camera. */
     val cameraHealth: StateFlow<CameraHealth> get() = NO_CAMERA_HEALTH
+
+    /** Looks the active camera can develop itself. */
+    val cameraLooks: StateFlow<CameraLooks> get() = NO_CAMERA_LOOKS
     val activeProviderInfo: StateFlow<CameraProviderInfo>
     val capturePaused: StateFlow<Boolean>
 
@@ -79,6 +84,9 @@ interface CameraController {
     fun setProvider(providerId: String)
     fun setDownloadQuality(original: Boolean)
     fun setLiveViewQuality(quality: LiveViewQuality)
+
+    /** null = leave it as it is set on the camera. */
+    fun setCameraLook(look: CameraLook?, skin: SkinSmoothing?) {}
     suspend fun triggerFocus(xNorm: Float? = null, yNorm: Float? = null): FocusResult
     suspend fun requestDiagnostics(): String
     fun forceReconnect()
@@ -104,6 +112,8 @@ interface CameraController {
         maxFileSizeBytes: Int = 0,
         interShotSec: Int = 2,
         /** > 0: immersive capture, emit [CaptureEvent.CollageProgress] bases of this long side instead of [CaptureEvent.IntermediateShot]. */
-        collageBaseMaxPx: Int = 0
+        collageBaseMaxPx: Int = 0,
+        /** Boomerangs of photos in quick succession, where the camera can; otherwise of the live view. */
+        burstBoomerang: Boolean = true
     ): Flow<CaptureEvent>
 }

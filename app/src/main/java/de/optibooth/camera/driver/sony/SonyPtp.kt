@@ -45,6 +45,8 @@ class SonyPtp(private val ptp: PtpSession) {
         const val PROP_LIVE_VIEW_STATUS = 0xD221
         const val PROP_REMOTE_TOUCH_CANCEL_ENABLED = 0xD285
         const val PROP_PC_SAVE_IMAGE_SIZE = 0xD268 // Sony ver 300 (ILCE-7M4): UINT8 (1=Original, 2=2M)
+        const val PROP_DRIVE_MODE = 0x5013
+        const val DRIVE_SINGLE = 1L
         const val PC_SAVE_ORIGINAL = 1
         const val PC_SAVE_2M = 2
 
@@ -195,6 +197,14 @@ class SonyPtp(private val ptp: PtpSession) {
         return resp.code
     }
 
+    fun setExtPropertyText(propCode: Int, text: String): Int {
+        val chars = text + '\u0000'
+        val data = byteArrayOf(chars.length.toByte()) + chars.toByteArray(Charsets.UTF_16LE)
+        val resp = ptp.transceive(OP_SDIO_SET_EXT_PROP, intArrayOf(propCode), dataOut = data)
+        Log.i(TAG, "SET_EXT_PROP code=0x${propCode.toString(16)} text rc=0x${resp.code.toString(16)}")
+        return resp.code
+    }
+
     fun setPcSaveImageSize(original: Boolean): Boolean {
         if (!accepts(PROP_PC_SAVE_IMAGE_SIZE)) return false
         return setExtPropertyUInt8(PROP_PC_SAVE_IMAGE_SIZE, if (original) PC_SAVE_ORIGINAL else PC_SAVE_2M) == PtpSession.RC_OK
@@ -315,7 +325,7 @@ class SonyPtp(private val ptp: PtpSession) {
         var rcShUp = -1
         try {
             rcShDown = controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
-            holdShutter(shutterHoldMs)
+            waitWhilePressed(shutterHoldMs)
         } finally {
             rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)
         }
@@ -327,13 +337,28 @@ class SonyPtp(private val ptp: PtpSession) {
      * Older bodies release only once the focus is found, and not at all if the button is let go
      * before that: hold it until the photo is there.
      */
-    private fun holdShutter(holdMs: Long) {
+    private fun waitWhilePressed(holdMs: Long) {
         if (!isLegacy) {
             Thread.sleep(holdMs)
             return
         }
         val deadline = System.currentTimeMillis() + LEGACY_HOLD_MS
         while (!mayHavePhoto() && System.currentTimeMillis() < deadline) Thread.sleep(40)
+    }
+
+    /** Keeps the shutter pressed while [whileDown] runs. [afTimeoutMs] 0: without waiting for the focus. */
+    fun holdShutter(afTimeoutMs: Long, whileDown: () -> Unit) {
+        try {
+            controlDevice(CTRL_AF_S1, CTRL_DOWN)
+            if (afTimeoutMs > 0) {
+                controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
+                waitForFocusLock(afTimeoutMs)
+            }
+            controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
+            whileDown()
+        } finally {
+            for (button in listOf(CTRL_SHUTTER_S2, CTRL_AF_LOCK, CTRL_AF_S1)) if (button in pressed) runCatching { controlDevice(button, CTRL_UP) }
+        }
     }
 
     data class ShutterResult(val fired: Boolean, val afLocked: Boolean?)
@@ -368,7 +393,7 @@ class SonyPtp(private val ptp: PtpSession) {
             onShutterDown?.invoke()
             shutterPressed = true
             rcShDown = controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
-            holdShutter(shutterHoldMs)
+            waitWhilePressed(shutterHoldMs)
         } finally {
             if (shutterPressed) {
                 rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)
@@ -398,9 +423,9 @@ class SonyPtp(private val ptp: PtpSession) {
     var faces: List<FocusArea> = emptyList()
         private set
 
-    /** The button is still held if the app died while following a face. */
-    fun releaseLeftoverFocus() {
-        if (!isLegacy) controlDevice(CTRL_AF_S1, CTRL_UP)
+    /** Buttons are still held if the app died while following a face, or in a burst: then the body goes on shooting. */
+    fun releaseLeftoverButtons() {
+        if (!isLegacy) for (button in listOf(CTRL_SHUTTER_S2, CTRL_AF_LOCK, CTRL_AF_S1)) controlDevice(button, CTRL_UP)
     }
 
     /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */

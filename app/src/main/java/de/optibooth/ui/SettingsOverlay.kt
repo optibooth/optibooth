@@ -127,6 +127,7 @@ internal fun SettingsOverlay(
     exposureControls: de.optibooth.camera.ExposureState?,
     focusProblems: ImmutableSet<FocusProblem>,
     cameraHealth: CameraHealth,
+    canBurst: Boolean,
     systemStatus: SystemStatus?,
     onAction: (OptiboothAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
@@ -404,6 +405,7 @@ internal fun SettingsOverlay(
 
                                 SettingsTab.CAPTURE -> CaptureSettingsTab(
                                     settings = settings,
+                                    canBurst = canBurst,
                                     chipColors = chipColors,
                                     onUpdate = onUpdate
                                 )

@@ -13,7 +13,10 @@ import de.optibooth.ptp.PtpSession
 class CameraNotControllableException(message: String) : IllegalStateException(message)
 
 /** Finds the driver for a connected body: model profile → vendor defaults → standard PTP. */
-class CameraDrivers(private val vendors: List<CameraVendor<*>> = VENDORS) {
+class CameraDrivers(
+    private val vendors: List<CameraVendor<*>> = VENDORS,
+    private val memory: BodyMemory = BodyMemory.InMemory()
+) {
 
     companion object {
         private const val TAG = LogTags.APP
@@ -34,7 +37,7 @@ class CameraDrivers(private val vendors: List<CameraVendor<*>> = VENDORS) {
 
     /** Drivers to try, best match first. */
     internal fun candidates(usbVendorId: Int, info: PtpSession.DeviceInfo): List<DriverCandidate> = listOfNotNull(
-        vendorOf(usbVendorId)?.candidate(info),
+        vendorOf(usbVendorId)?.candidate(info, memory),
         DriverCandidate("generic", CameraSupport.GENERIC) { ptp -> GenericPtpDriver(ptp, info) }
     )
 

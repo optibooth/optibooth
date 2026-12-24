@@ -12,6 +12,8 @@ internal object SonyHealth {
     const val PROP_SLOT2_STATUS = 0xD256
     const val PROP_SLOT2_PHOTOS_LEFT = 0xD257
 
+    /** Low word of the mode dial: 0x8050-0x8054 = movie, 0x8059-0x805D = slow and quick motion. */
+    private val MOVIE_MODES = 0x8050L..0x805FL
     private const val SAVE_TO_HOST = 1L
     private const val SAVE_TO_CARD = 16L
     private const val SAVE_TO_BOTH = 17L
@@ -29,6 +31,7 @@ internal object SonyHealth {
             overheating = (props[PROP_OVERHEATING]?.current ?: 0) > 0,
             savesToCard = destination == SAVE_TO_CARD || destination == SAVE_TO_BOTH,
             sendsPhotos = destination == null || destination == SAVE_TO_HOST || destination == SAVE_TO_BOTH,
+            movieMode = (props[SonyExposure.PROP_EXPOSURE_MODE]?.current ?: 0) and 0xFFFF in MOVIE_MODES,
             card = slot?.card,
             photosLeftOnCard = slot?.photosLeft
         )

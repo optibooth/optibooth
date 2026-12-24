@@ -4,23 +4,36 @@ import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.CameraHealth
+import de.optibooth.camera.CameraLooks
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
 import de.optibooth.camera.FocusProblem
+import de.optibooth.camera.driver.BodyMemory
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
 import de.optibooth.core.LocalizedException
 import de.optibooth.core.LogTags
 import de.optibooth.ptp.PtpSession
+import de.optibooth.settings.CameraLook
+import de.optibooth.settings.SkinSmoothing
+import java.time.ZonedDateTime
 
 /** Sony Alpha: live view, AF and shutter buttons, photo straight from the body's buffer. */
-class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) : CameraDriver {
+class SonyDriver(
+    private val ptp: PtpSession,
+    private val profile: SonyProfile,
+    memory: BodyMemory = BodyMemory.InMemory(),
+    model: String = "",
+    private val now: () -> ZonedDateTime = ZonedDateTime::now
+) : CameraDriver {
 
     internal companion object {
         private const val TAG = LogTags.APP
         private const val DRAIN_BUDGET_MS = 10_000L
+        private const val RESTORE_ON_CONNECT_MS = 1_500L
+        private const val RESTORE_BEFORE_PHOTO_MS = 3_000L
 
         fun isJpeg(bytes: ByteArray): Boolean =
             bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
@@ -28,6 +41,9 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
 
     private val sony = SonyPtp(ptp)
     private val focusSetup = SonyFocusSetup(sony)
+    private val look = SonyLook(sony)
+    private val burst = SonyBurst(ptp, sony, memory, model)
+    private var originalSize = true
 
     /** Last decoded property set (data types for writes). */
     private var lastProps: Map<Int, SonyDeviceProp> = emptyMap()
@@ -41,11 +57,14 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
 
     override fun open() {
         sony.handshake()
-        sony.releaseLeftoverFocus()
+        sony.releaseLeftoverButtons()
         focusSetup.check(pointWanted = true) // a leftover point is up to clearFocusPoint
+        SonyClock.set(sony, now())
+        restoreBurst(RESTORE_ON_CONNECT_MS)
     }
 
     override fun setDownloadQuality(original: Boolean) {
+        originalSize = original
         sony.holdFocus(false)
         sony.setPcSaveImageSize(original)
     }
@@ -83,6 +102,10 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
         return SonyExposure.toState(props)
     }
 
+    override val looks: CameraLooks get() = SonyLook.offered(sony.props)
+
+    override fun setLook(look: CameraLook?, skin: SkinSmoothing?) = this.look.want(look, skin)
+
     override fun setExposure(param: ExposureParam, value: Long) {
         sony.holdFocus(false)
         val code = SonyExposure.codes[param] ?: return
@@ -96,7 +119,11 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     }
 
     /** From the properties just read for the exposure and focus settings: no transfer of its own. */
-    override fun readHealth(): CameraHealth = SonyHealth.toHealth(sony.props)
+    override fun readHealth(): CameraHealth {
+        look.apply()
+        restoreBurst(timeoutMs = 0) // in case the body was still busy after the burst
+        return SonyHealth.toHealth(sony.props)
+    }
 
     override fun diagnostics(): String = "SDIO version ${sony.protocolVersion} liveView=$hasLiveView\n${sony.buildPtpDiagnostics()}"
 
@@ -119,6 +146,35 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
         return true
     }
 
+    /** With photos of a broken burst in its buffer the body ignores the change. */
+    private fun restoreBurst(timeoutMs: Long): Boolean {
+        if (burst.isRestored) return true
+        drainStaleObjects()
+        return burst.restore(timeoutMs)
+    }
+
+    override val canBurst: Boolean get() = burst.available
+
+    override fun burst(request: ShotRequest, durationMs: Long, onPhoto: (ByteArray) -> Unit) {
+        if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
+        sony.readAllExtProps()
+        SonyTrouble.blocking(sony.props)?.let { throw it }
+        try {
+            burst.shoot(request, durationMs, profile.afTimeoutMs, onPhoto)
+        } finally {
+            sony.setPcSaveImageSize(originalSize) // the body forgets it while it saves to the host only
+        }
+    }
+
+    /** A self-timer or burst set on the body would delay or multiply every photo. */
+    private fun ensureSingleShot() {
+        if (sony.isLegacy) return
+        val drive = sony.props[SonyPtp.PROP_DRIVE_MODE] ?: return
+        if (drive.current == SonyPtp.DRIVE_SINGLE) return
+        sony.holdFocus(false)
+        sony.setExtProperty(SonyPtp.PROP_DRIVE_MODE, drive.dataType, SonyPtp.DRIVE_SINGLE)
+    }
+
     /** The RAW of a RAW+JPEG shot: dropped now, or it would delay the next release by seconds. */
     override fun afterCapture() {
         if (sony.isLegacy) drainStaleObjects()
@@ -127,6 +183,11 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
     override fun capture(request: ShotRequest): ByteArray {
         // Better no photo than somebody else's: the next attempt goes on emptying the buffer.
         if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
+        sony.readAllExtProps()
+        SonyTrouble.blocking(sony.props)?.let { throw it }
+        if (!restoreBurst(RESTORE_BEFORE_PHOTO_MS)) throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
+        ensureSingleShot()
+        var focused: Boolean? = null
         val fired = if (request.useAf) {
             val requested = listOfNotNull(request.focusPoint?.let { FocusArea.at(it.x, it.y) })
             request.onAfState(AfUpdate(null, requested))
@@ -139,6 +200,7 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
                 profile.shutterHoldMs,
                 fireWithoutLock = true,
                 onAfResult = { locked ->
+                    focused = locked
                     val areas = if (locked) sony.readFocusAreas().ifEmpty { requested } else requested
                     request.onAfState(AfUpdate(locked, areas))
                 },
@@ -174,6 +236,7 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
             Log.i(TAG, "PTP_PHOTO_DOWNLOAD ${info.width}x${info.height} comp=${info.compressedSize} actual=${bytes.size}")
             return bytes
         }
+        SonyTrouble.explain(sony.readAllExtProps() ?: sony.props, focused)?.let { throw it }
         throw LocalizedException(R.string.capture_error_no_jpeg, "no JPEG received from the camera")
     }
 }

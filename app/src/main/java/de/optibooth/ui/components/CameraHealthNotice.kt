@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.DeviceThermostat
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.SdCardAlert
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,7 @@ private val CameraWarning.icon: ImageVector
     get() = when (this) {
         CameraWarning.BATTERY_LOW -> Icons.Rounded.BatteryAlert
         CameraWarning.OVERHEATING -> Icons.Rounded.DeviceThermostat
+        CameraWarning.MOVIE_MODE -> Icons.Rounded.Videocam
         CameraWarning.NOT_SENT, CameraWarning.NO_CARD, CameraWarning.CARD_FULL, CameraWarning.CARD_ERROR -> Icons.Rounded.SdCardAlert
     }
 
@@ -59,6 +61,7 @@ private val CameraWarning.textRes: Int
     get() = when (this) {
         CameraWarning.BATTERY_LOW -> R.string.camera_warn_battery_low
         CameraWarning.OVERHEATING -> R.string.camera_warn_overheating
+        CameraWarning.MOVIE_MODE -> R.string.camera_warn_movie_mode
         CameraWarning.NOT_SENT -> R.string.camera_warn_not_sent
         CameraWarning.NO_CARD -> R.string.camera_warn_no_card
         CameraWarning.CARD_FULL -> R.string.camera_warn_card_full

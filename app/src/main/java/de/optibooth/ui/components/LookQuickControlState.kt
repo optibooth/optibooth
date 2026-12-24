@@ -1,9 +1,12 @@
 package de.optibooth.ui.components
 
 import androidx.annotation.StringRes
+import de.optibooth.camera.CameraLooks
 import de.optibooth.render.frame.FrameOption
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.OptiboothSettings
+import de.optibooth.settings.SkinSmoothing
 
 /**
  * Pure logic for the "Look" quick-control (look and frame; the template has its own pill above the shutter). Keeps the Compose layer free of
@@ -24,9 +27,11 @@ internal object LookQuickControlState {
     fun pillSummary(
         settings: OptiboothSettings,
         availableFrames: List<FrameOption>,
-        randomLabel: String
+        randomLabel: String,
+        cameraLooks: CameraLooks = CameraLooks.NONE
     ): PillSummary {
-        val lookLabel = settings.photoLook.takeIf { it != PhotoLook.NONE }?.labelRes
+        val lookLabel = settings.photoLook.takeIf { it != PhotoLook.NONE }?.labelRes ?: activeCameraLook(settings, cameraLooks)?.labelRes
+        val skinActive = cameraLooks.skin.isNotEmpty() && (settings.skinSmoothing ?: SkinSmoothing.OFF) != SkinSmoothing.OFF
         val frameLabel = when (settings.selectedFrameId) {
             NO_FRAME_ID, "" -> null
             RANDOM_FRAME_ID -> randomLabel
@@ -34,7 +39,7 @@ internal object LookQuickControlState {
         }
         val frameSelected = settings.selectedFrameId.isNotEmpty() &&
             settings.selectedFrameId != NO_FRAME_ID
-        val hasActive = lookLabel != null || frameSelected
+        val hasActive = lookLabel != null || skinActive || frameSelected
         return PillSummary(
             lookLabel = lookLabel,
             frameLabel = frameLabel,
@@ -80,8 +85,22 @@ internal object LookQuickControlState {
     fun pillMaxWidth(available: Int, start: Int, clearance: Int): Int =
         ((available + start) / 2 - start - clearance).coerceIn(0, available)
 
-    fun resetSettings(settings: OptiboothSettings): OptiboothSettings = settings.copy(
-        photoLook = PhotoLook.NONE,
+    /** The look the connected camera develops; null for its standard. */
+    fun activeCameraLook(settings: OptiboothSettings, cameraLooks: CameraLooks): CameraLook? =
+        settings.cameraLook?.takeIf { it != CameraLook.STANDARD && it in cameraLooks.looks }
+
+    /** Looks of the camera next to those of the app; its standard is the app's "none". */
+    fun cameraLookChoices(cameraLooks: CameraLooks): List<CameraLook> = cameraLooks.looks - CameraLook.STANDARD
+
+    /** There is one look at a time: one of the app ends the one of the camera, and the other way round. */
+    fun withPhotoLook(settings: OptiboothSettings, look: PhotoLook): OptiboothSettings =
+        settings.copy(photoLook = look, cameraLook = settings.cameraLook?.let { CameraLook.STANDARD })
+
+    fun withCameraLook(settings: OptiboothSettings, look: CameraLook): OptiboothSettings =
+        settings.copy(photoLook = PhotoLook.NONE, cameraLook = look)
+
+    fun resetSettings(settings: OptiboothSettings): OptiboothSettings = withPhotoLook(settings, PhotoLook.NONE).copy(
+        skinSmoothing = settings.skinSmoothing?.let { SkinSmoothing.OFF },
         selectedFrameId = NO_FRAME_ID
     )
 }

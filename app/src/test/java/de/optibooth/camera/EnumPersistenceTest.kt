@@ -6,7 +6,9 @@ import de.optibooth.settings.LiveViewQuality
 import de.optibooth.settings.MaxFileSizePreset
 import de.optibooth.settings.WifiSecurity
 import de.optibooth.settings.OutputFormat
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.PhotoLook
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.settings.PhotoQuality
 import de.optibooth.settings.RemoteTriggerAccess
 import org.junit.Assert.assertEquals
@@ -73,6 +75,8 @@ class EnumPersistenceTest {
             "PhotoQuality" to (PhotoQuality.values() to listOf("LOW", "MEDIUM", "FULL")),
             "OutputFormat" to (OutputFormat.values() to listOf("JPEG", "WEBP")),
             "PhotoLook" to (PhotoLook.values() to listOf("NONE", "WARM_GOLD", "VINTAGE_FILM", "BW_HIGH_CONTRAST", "SOFT_GLOW")),
+            "CameraLook" to (CameraLook.values() to listOf("STANDARD", "PORTRAIT", "NEUTRAL", "VIVID", "VIVID_BRIGHT", "FILM", "INSTANT", "SOFT_BRIGHT", "BLACK_WHITE", "SEPIA")),
+            "SkinSmoothing" to (SkinSmoothing.values() to listOf("OFF", "LOW", "MEDIUM", "HIGH")),
             "RemoteTriggerAccess" to (RemoteTriggerAccess.values() to listOf("OFF", "QR_ONLY", "EVERYONE"))
         )
         for ((enumName, entry) in pinned) {
@@ -98,7 +102,8 @@ class EnumPersistenceTest {
         ).flatMap { enumsIn(it) }.toSet()
         val pinnedEnums = setOf(
             "CaptureMode", "PhotoLook", "OutputFormat", "MaxFileSizePreset", "PhotoQuality", "LiveViewQuality",
-            "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit"
+            "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit",
+            "CameraLook", "SkinSmoothing"
         )
         val unpinned = reachable - pinnedEnums
         assertTrue("persisted enums $unpinned are not pinned in EnumPersistenceTest – add their entry names", unpinned.isEmpty())
@@ -109,7 +114,7 @@ class EnumPersistenceTest {
         seen: MutableSet<String> = mutableSetOf()
     ): Set<String> {
         if (!seen.add(d.serialName)) return emptySet()
-        if (d.kind == kotlinx.serialization.descriptors.SerialKind.ENUM) return setOf(d.serialName.substringAfterLast('.'))
+        if (d.kind == kotlinx.serialization.descriptors.SerialKind.ENUM) return setOf(d.serialName.substringAfterLast('.').removeSuffix("?"))
         return (0 until d.elementsCount).flatMap { enumsIn(d.getElementDescriptor(it), seen) }.toSet()
     }
 }

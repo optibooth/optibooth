@@ -10,13 +10,16 @@ import de.optibooth.core.Log
 import androidx.annotation.StringRes
 import de.optibooth.camera.driver.CameraDriver
 import de.optibooth.camera.driver.CameraDrivers
+import de.optibooth.camera.driver.FileBodyMemory
 import de.optibooth.camera.driver.CameraNotControllableException
 import de.optibooth.camera.driver.FocusPoint
 import de.optibooth.camera.driver.ShotRequest
 import de.optibooth.ptp.PtpSession
 import de.optibooth.ptp.PtpTransport
 import de.optibooth.ptp.PtpTransportException
+import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
+import de.optibooth.settings.SkinSmoothing
 import de.optibooth.usb.UsbCameraConnection
 import de.optibooth.usb.UsbConnectException
 import de.optibooth.usb.UsbLink
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
 import java.util.Locale
 import java.util.concurrent.ExecutorService
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -47,7 +51,7 @@ class UsbCameraProvider internal constructor(
     private val sessionFactory: (PtpTransport) -> PtpSession = { PtpSession(it) }
 ) : CameraProvider {
 
-    constructor(context: Context, drivers: CameraDrivers = CameraDrivers()) :
+    constructor(context: Context, drivers: CameraDrivers = CameraDrivers(memory = FileBodyMemory(File(context.filesDir, "camera_restore.json")))) :
         this(UsbCameraConnection(context, drivers.usbVendorIds), context.getString(R.string.camera_usb), drivers)
 
     /** Delays of the session/reconnect state machine (shortened in JVM tests). */
@@ -136,6 +140,14 @@ class UsbCameraProvider internal constructor(
 
     private val _health = MutableStateFlow(CameraHealth.UNKNOWN)
     override val health: StateFlow<CameraHealth> = _health.asStateFlow()
+
+    private val _looks = MutableStateFlow(CameraLooks.NONE)
+    override val looks: StateFlow<CameraLooks> = _looks.asStateFlow()
+
+    /** Set by the operator, sent to every body that connects. */
+    @Volatile
+    private var desiredLook: Pair<CameraLook?, SkinSmoothing?> = null to null
+    private val lookChanged = AtomicBoolean(false)
     private val pace = LiveViewPace()
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
@@ -267,6 +279,7 @@ class UsbCameraProvider internal constructor(
         _exposureControls.value = null
         _focusProblems.value = emptySet()
         _health.value = CameraHealth.UNKNOWN
+        _looks.value = CameraLooks.NONE
         scheduleReconnect(timings.errorRetryMs)
     }
 
@@ -274,7 +287,9 @@ class UsbCameraProvider internal constructor(
         val useAf: Boolean,
         val onAfState: (AfUpdate) -> Unit,
         val onShutterFired: () -> Unit,
-        val deferred: CompletableDeferred<ByteArray>
+        /** Takes the photo(s) with the driver; the answer of a burst is empty. */
+        val take: (CameraDriver, ShotRequest) -> ByteArray,
+        val deferred: CompletableDeferred<ByteArray> = CompletableDeferred()
     )
 
     private val pendingCapture = AtomicReference<CaptureRequest?>(null)
@@ -335,6 +350,7 @@ class UsbCameraProvider internal constructor(
         _exposureControls.value = null
         _focusProblems.value = emptySet()
         _health.value = CameraHealth.UNKNOWN
+        _looks.value = CameraLooks.NONE
         pendingExposure.clear()
         _cameraState.value = CameraState.Disconnected
     }
@@ -397,6 +413,11 @@ class UsbCameraProvider internal constructor(
     override fun setDownloadQuality(original: Boolean) {
         desiredOriginalQuality = original
         qualityUpdatePending = true
+    }
+
+    override fun setLook(look: CameraLook?, skin: SkinSmoothing?) {
+        desiredLook = look to skin
+        lookChanged.set(true)
     }
 
     override fun setLiveViewQuality(quality: LiveViewQuality) {
@@ -475,11 +496,20 @@ class UsbCameraProvider internal constructor(
         useAf: Boolean,
         onAfState: (AfUpdate) -> Unit,
         onShutterFired: () -> Unit
-    ): ByteArray {
-        val request = CaptureRequest(useAf, onAfState, onShutterFired, CompletableDeferred())
+    ): ByteArray = capture(CaptureRequest(useAf, onAfState, onShutterFired, { driver, shot -> driver.capture(shot) }), timings.captureTimeoutMs)
+
+    override suspend fun captureBurst(durationMs: Long, useAf: Boolean, onShutterFired: () -> Unit, onPhoto: (ByteArray) -> Unit) {
+        val take = { driver: CameraDriver, shot: ShotRequest ->
+            driver.burst(shot, durationMs, onPhoto)
+            ByteArray(0)
+        }
+        capture(CaptureRequest(useAf, {}, onShutterFired, take), durationMs + timings.captureTimeoutMs)
+    }
+
+    private suspend fun capture(request: CaptureRequest, timeoutMs: Long): ByteArray {
         pendingCapture.getAndSet(request)?.deferred?.cancel()
         try {
-            return withTimeout(timings.captureTimeoutMs) { request.deferred.await() }
+            return withTimeout(timeoutMs) { request.deferred.await() }
         } catch (e: TimeoutCancellationException) {
             throw LocalizedException(R.string.capture_error_timeout, "timed out while taking the photo", e)
         } finally {
@@ -587,6 +617,7 @@ class UsbCameraProvider internal constructor(
             _exposureControls.value = null
             _focusProblems.value = emptySet()
             _health.value = CameraHealth.UNKNOWN
+            _looks.value = CameraLooks.NONE
             scheduleReconnect(failure?.let { retryDelayFor(it, timings) } ?: timings.errorRetryMs)
         } else {
             Log.i(TAG, "CAM_STALE_SESSION_EXIT: ${failure?.message}")
@@ -637,8 +668,13 @@ class UsbCameraProvider internal constructor(
             tolerant("QUALITY_SET") { driver.setDownloadQuality(desiredOriginalQuality) }
         }
         applyQuality()
+        fun applyLook() {
+            lookChanged.set(false)
+            tolerant("LOOK_SET") { desiredLook.let { (look, skin) -> driver.setLook(look, skin) } }
+        }
+        applyLook()
         val model = info.model.ifBlank { info.manufacturer }.ifBlank { this.info.displayName }
-        val ready = CameraState.Ready(model, CameraTraits(driver.hasLiveView, active.support))
+        val ready = CameraState.Ready(model, CameraTraits(driver.hasLiveView, active.support, driver.canBurst))
         // Re-checked atomically with the write: a detach during the handshake wins.
         if (!publishIfCurrent(ep, ready)) return
         Log.i(TAG, "CAM_SESSION_READY model=$model driver=${active.name} support=${active.support} liveView=${driver.hasLiveView} fw=${info.deviceVersion}")
@@ -648,6 +684,7 @@ class UsbCameraProvider internal constructor(
 
         tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
         tolerant("HEALTH_READ") { refreshHealth(driver, ep) }
+        if (isCurrent(ep)) _looks.value = driver.looks
         var lastExposureRead = System.currentTimeMillis()
 
         var emptySince: Long? = null
@@ -671,6 +708,7 @@ class UsbCameraProvider internal constructor(
                 tolerant("HEALTH_READ") { refreshHealth(driver, ep) }
             }
             if (qualityUpdatePending) applyQuality()
+            if (lookChanged.get()) applyLook()
             if (diagRequested.getAndSet(false)) {
                 pace.during("diagnostics")
                 val cb = diagCallback.getAndSet(null)
@@ -723,7 +761,7 @@ class UsbCameraProvider internal constructor(
                         req.onShutterFired()
                     }
                     val shot = ShotRequest(req.useAf, focusPoint, req.onAfState, fired, timings.photoWaitMs)
-                    req.deferred.complete(driver.capture(shot))
+                    req.deferred.complete(req.take(driver, shot))
                     tolerant("CAPTURE_CLEANUP") { driver.afterCapture() }
                 } catch (t: Throwable) {
                     req.deferred.completeExceptionally(t)

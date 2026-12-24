@@ -27,14 +27,14 @@ abstract class CameraVendor<P : Any>(
      */
     class Model<P>(val name: String, val profile: P, val tested: Boolean)
 
-    protected abstract fun createDriver(ptp: PtpSession, profile: P): CameraDriver
+    protected abstract fun createDriver(ptp: PtpSession, profile: P, model: String, memory: BodyMemory): CameraDriver
 
-    internal fun candidate(info: PtpSession.DeviceInfo): DriverCandidate {
+    internal fun candidate(info: PtpSession.DeviceInfo, memory: BodyMemory): DriverCandidate {
         val model = models.firstOrNull { it.name.equals(info.model.trim(), ignoreCase = true) }
         return DriverCandidate(
             name = if (model != null) "$name/${model.name}" else name,
             support = if (model?.tested == true) CameraSupport.TESTED else CameraSupport.VENDOR,
-            create = { ptp -> createDriver(ptp, model?.profile ?: defaults) }
+            create = { ptp -> createDriver(ptp, model?.profile ?: defaults, info.model.trim(), memory) }
         )
     }
 }

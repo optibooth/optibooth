@@ -31,7 +31,7 @@ class PersistedSchemaTest {
             "guestGalleryEnabled", "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled",
             "remoteTriggerAccess", "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
-            "immersiveCollage", "shareOpenAccess"
+            "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
         // decode, the values are ignored (EventProfilesTest.profilesNeverSwitchOnGuestGalleryOrPhotoWall).
@@ -39,7 +39,7 @@ class PersistedSchemaTest {
             "captureMode", "mosaicGrid", "selectedFrameId", "collageFramePool", "framesOnCollages", "frameText",
             "collageShowFooter", "photoLook", "smartCropEnabled", "countdownSec", "reviewSec", "interShotSec",
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
-            "attractIdleSec", "attractShowPhotos", "immersiveCollage"
+            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing"
         ),
         ShareKeys.serializer() to listOf(
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
