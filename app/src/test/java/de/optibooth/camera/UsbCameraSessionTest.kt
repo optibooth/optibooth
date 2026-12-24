@@ -114,6 +114,13 @@ class UsbCameraSessionTest {
     /** A touched focus point left over from an earlier session. */
     private var holdsTouchFocus = false
 
+    /** A point touched on the body during the session. */
+    @Volatile
+    private var bodyPoint = false
+
+    @Volatile
+    private var cancelsBeforePoint = 0
+
     private var deviceInfo = FakePtpCamera.deviceInfo("ILCE-7M4")
 
     /** The body does not know Sony's operations (other vendor, or a Sony in MTP mode). */
@@ -134,8 +141,16 @@ class UsbCameraSessionTest {
             when {
                 cmd.opcode == PtpSession.OP_GET_DEVICE_INFO -> deviceInfo
                 cmd.opcode == SonyPtp.OP_SDIO_GET_EXT_DEVICE_INFO -> FakePtpCamera.sonyExtInfo()
-                cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && focusMode != 0 ->
-                    FakePtpCamera.sonyChoices(mapOf(SonyPtp.PROP_FOCUS_MODE to (focusMode to listOf(2, 0x8004))))
+                cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && focusMode != 0 -> {
+                    val held = controlCommands(SonyPtp.CTRL_AF_S1).lastOrNull() == SonyPtp.CTRL_DOWN
+                    if (controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL).size > cancelsBeforePoint) bodyPoint = false
+                    FakePtpCamera.sonyChoices(
+                        mapOf(
+                            SonyPtp.PROP_FOCUS_MODE to (focusMode to listOf(focusMode)),
+                            SonyPtp.PROP_REMOTE_TOUCH_CANCEL_ENABLED to ((if (bodyPoint && !held) 1 else 0) to emptyList())
+                        )
+                    )
+                }
                 cmd.opcode == SonyPtp.OP_SDIO_GET_ALL_EXT_PROPS && holdsTouchFocus -> FakePtpCamera.sonyTouchFocus(holds = true)
                 cmd.opcode == PtpSession.OP_GET_OBJECT && cmd.params.first() == SonyPtp.HANDLE_LIVE_VIEW -> liveFrame
                 else -> null
@@ -518,6 +533,47 @@ class UsbCameraSessionTest {
         awaitState(what = "face") { provider.faces.value.size == 1 }
         Thread.sleep(200)
         assertFalse(link.active!!.camera.controlCommands(SonyPtp.CTRL_AF_S1).contains(SonyPtp.CTRL_DOWN))
+    }
+
+    @Test
+    fun aPointSetOnTheBodyGivesWayToTheFacesAndTheMarkStaysMeanwhile() {
+        focusMode = SonyPtp.FOCUS_MODE_AF_C.toInt()
+        val noFace = liveFrame
+        val face = frameWithFace()
+        liveFrame = face
+        provider.start()
+        awaitReady()
+        awaitState(what = "half-pressed for the face") { halfPress() == SonyPtp.CTRL_DOWN }
+        // As the ILCE-7M4 with a touched point: no faces while half-pressed, and it tells of the point only when released.
+        cancelsBeforePoint = link.active!!.camera.controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL).size
+        bodyPoint = true
+        liveFrame = noFace
+        var gone = 0
+        val watch = scope.launch(Dispatchers.Unconfined) { provider.faces.collect { if (it.isEmpty()) gone++ } }
+        awaitState(what = "released after a futile search") { halfPress() == SonyPtp.CTRL_UP }
+        liveFrame = face
+        awaitState(what = "point cancelled") {
+            link.active!!.camera.controlCommands(SonyPtp.CTRL_REMOTE_TOUCH_CANCEL).size >= cancelsBeforePoint + 2
+        }
+        awaitState(what = "focus on the face again") { halfPress() == SonyPtp.CTRL_DOWN }
+        watch.cancel()
+        assertEquals("the mark blinked while the body searched", 0, gone)
+    }
+
+    @Test
+    fun aTappedPointDecidesAloneUntilItIsCleared() {
+        focusMode = SonyPtp.FOCUS_MODE_AF_C.toInt()
+        provider.start()
+        awaitReady()
+        val focused = CountDownLatch(1)
+        provider.triggerFocus(0.1f, 0.1f) { focused.countDown() }
+        assertTrue(focused.await(5, TimeUnit.SECONDS))
+        liveFrame = frameWithFace()
+        awaitState(what = "face") { provider.faces.value.size == 1 }
+        Thread.sleep(200)
+        assertEquals("held on a point, the body hides the faces", SonyPtp.CTRL_UP, halfPress())
+        provider.triggerFocus(null, null) {} // the focus button
+        awaitState(what = "faces decide again") { halfPress() == SonyPtp.CTRL_DOWN }
     }
 
     @Test

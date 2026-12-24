@@ -44,6 +44,9 @@ interface CameraController {
 
     /** Faces the active camera follows in the live view; empty if it sees none or does not tell. */
     val faces: StateFlow<List<FocusArea>> get() = NO_FACES
+
+    /** What the operator has to change on the active camera so that it focuses on faces. */
+    val focusProblems: StateFlow<Set<FocusProblem>> get() = NO_FOCUS_PROBLEMS
     val activeProviderInfo: StateFlow<CameraProviderInfo>
     val capturePaused: StateFlow<Boolean>
 

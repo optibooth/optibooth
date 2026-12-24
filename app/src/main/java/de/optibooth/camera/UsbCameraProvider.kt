@@ -80,6 +80,8 @@ class UsbCameraProvider internal constructor(
         private const val FACE_HOLD_MS = 400L
         /** A face that comes back within this time does not start the focus from scratch. */
         private const val FOCUS_HOLD_MS = 1_500L
+        /** While it searches the focus, the ILCE-7M4 reports no faces: their marks outlast the search. */
+        private const val SEARCHING_FACE_HOLD_MS = FOCUS_HOLD_MS + FACE_HOLD_MS
 
         /** Pure mapping of connect failures to UI state; unit-testable. */
         internal fun stateForConnectFailure(err: Throwable, @StringRes usbModeHintRes: Int? = null): CameraState = when (err) {
@@ -125,6 +127,12 @@ class UsbCameraProvider internal constructor(
     private val _faces = MutableStateFlow<List<FocusArea>>(emptyList())
     override val faces: StateFlow<List<FocusArea>> = _faces.asStateFlow()
     private var facesSeenAt = 0L
+    /** The focus is held on a face since the last frame; 0 = not held. */
+    private var focusHeldAt = 0L
+    private var searchEndedAt = 0L
+
+    private val _focusProblems = MutableStateFlow<Set<FocusProblem>>(emptySet())
+    override val focusProblems: StateFlow<Set<FocusProblem>> = _focusProblems.asStateFlow()
     private val pace = LiveViewPace()
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
@@ -254,6 +262,7 @@ class UsbCameraProvider internal constructor(
         _liveViewBitmap.value = null
         _faces.value = emptyList()
         _exposureControls.value = null
+        _focusProblems.value = emptySet()
         scheduleReconnect(timings.errorRetryMs)
     }
 
@@ -320,6 +329,7 @@ class UsbCameraProvider internal constructor(
         _faces.value = emptyList()
         _exposureSummary.value = null
         _exposureControls.value = null
+        _focusProblems.value = emptySet()
         pendingExposure.clear()
         _cameraState.value = CameraState.Disconnected
     }
@@ -405,12 +415,17 @@ class UsbCameraProvider internal constructor(
         state.summary().takeIf { it.isNotBlank() }?.let { _exposureSummary.value = it }
     }
 
-    override fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit) {
+    override fun triggerFocus(xNorm: Float?, yNorm: Float?, onResult: (FocusResult) -> Unit) {
         if (_cameraState.value !is CameraState.Ready) {
             onResult(FocusResult.FAILED)
             return
         }
-        focusPoint = FocusPoint(xNorm.coerceIn(0f, 1f), yNorm.coerceIn(0f, 1f))
+        if (xNorm != null && yNorm != null) {
+            focusPoint = FocusPoint(xNorm.coerceIn(0f, 1f), yNorm.coerceIn(0f, 1f))
+        } else {
+            focusPoint = null
+            focusClearRequested.set(true) // also one touched on the body
+        }
         // A newer tap supersedes an unanswered one: the old caller gets FAILED instead of waiting forever.
         focusCallback.getAndSet(onResult)?.invoke(FocusResult.FAILED)
         focusRequested.set(true)
@@ -557,6 +572,7 @@ class UsbCameraProvider internal constructor(
             _liveViewBitmap.value = null
             _faces.value = emptyList()
             _exposureControls.value = null
+            _focusProblems.value = emptySet()
             scheduleReconnect(failure?.let { retryDelayFor(it, timings) } ?: timings.errorRetryMs)
         } else {
             Log.i(TAG, "CAM_STALE_SESSION_EXIT: ${failure?.message}")
@@ -599,6 +615,7 @@ class UsbCameraProvider internal constructor(
         onDriver(driver)
         if (!isCurrent(ep)) return
         pace.pause()
+        focusHeldAt = 0
         driver.onWaiting { if (!liveViewPaused) showFrame(driver, ep) }
 
         fun applyQuality() {
@@ -634,6 +651,7 @@ class UsbCameraProvider internal constructor(
             if (pendingCapture.get() == null && System.currentTimeMillis() - lastExposureRead > timings.exposurePollMs) {
                 lastExposureRead = System.currentTimeMillis()
                 pace.during("exposure read")
+                tolerant("FOCUS_SETUP") { checkFocusSettings(driver, ep) }
                 tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
             }
             if (qualityUpdatePending) applyQuality()
@@ -703,6 +721,7 @@ class UsbCameraProvider internal constructor(
 
             if (liveViewPaused || !driver.hasLiveView) {
                 tolerant("FOCUS_RELEASE") { driver.followFocus(false) }
+                focusHeldAt = 0
                 pace.pause()
                 emptySince = null
                 Thread.sleep(100)
@@ -713,7 +732,7 @@ class UsbCameraProvider internal constructor(
                 emptySince = null
                 if (gapLogged) Log.i(TAG, "LIVE_VIEW_BACK")
                 gapLogged = false
-                tolerant("FOCUS_FOLLOW") { driver.followFocus(System.currentTimeMillis() - facesSeenAt < FOCUS_HOLD_MS) }
+                tolerant("FOCUS_FOLLOW") { followFaces(driver, ep) }
                 val delayMs = liveViewQuality.frameDelayMs
                 if (delayMs > 0) Thread.sleep(delayMs)
             } else {
@@ -742,11 +761,40 @@ class UsbCameraProvider internal constructor(
         return true
     }
 
+    private fun checkFocusSettings(driver: CameraDriver, ep: UsbLink.Handle) {
+        val problems = driver.checkFocusSettings(pointWanted = focusPoint != null)
+        if (isCurrent(ep)) _focusProblems.value = problems
+    }
+
+    /** Focus on faces; a tapped point decides alone, and holding the focus there would hide the faces. */
+    private fun followFaces(driver: CameraDriver, ep: UsbLink.Handle) {
+        val now = System.currentTimeMillis()
+        val wasHeld = focusHeldAt > 0
+        if (driver.followFocus(focusPoint == null && now - facesSeenAt < FOCUS_HOLD_MS)) {
+            focusHeldAt = now
+        } else if (wasHeld) {
+            focusHeldAt = 0
+            searchEndedAt = System.currentTimeMillis() // the release takes a moment
+            // The face is gone, or a point set on the body took the focus: only now it tells.
+            checkFocusSettings(driver, ep)
+        }
+    }
+
     /** The body loses a face for single frames (turned head, blink): the marks must not flicker with it. */
     private fun publishFaces(faces: List<FocusArea>) {
         val now = System.currentTimeMillis()
-        if (faces.isNotEmpty()) facesSeenAt = now
-        if (faces.isNotEmpty() || now - facesSeenAt > FACE_HOLD_MS) _faces.value = faces
+        if (faces.isNotEmpty()) {
+            facesSeenAt = now
+            _faces.value = faces
+            return
+        }
+        val searching = focusHeldAt > 0 || now - searchEndedAt < FACE_HOLD_MS
+        val missingMs = now - facesSeenAt
+        if (missingMs > (if (searching) SEARCHING_FACE_HOLD_MS else FACE_HOLD_MS)) {
+            _faces.value = emptyList()
+        } else if (missingMs > FACE_HOLD_MS) {
+            _faces.value = _faces.value.map { it.copy(sharp = false) }
+        }
     }
 
     /** Extras (exposure, quality) must not cost the session; only a broken USB stream does. */

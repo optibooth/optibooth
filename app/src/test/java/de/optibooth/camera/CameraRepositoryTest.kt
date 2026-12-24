@@ -1,5 +1,6 @@
 package de.optibooth.camera
 
+import kotlinx.coroutines.test.advanceTimeBy
 import android.content.BroadcastReceiver
 import android.content.ContextWrapper
 import android.content.Intent
@@ -429,6 +430,27 @@ class CameraRepositoryTest {
     }
 
     @Test
+    fun aTapWithoutAPhotoGivesTheFocusBackToTheFaces() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        repo.start("sony_ptp")
+        repo.triggerFocus(0.3f, 0.7f)
+        advanceTimeBy(CameraRepository.FOCUS_POINT_MS - 1_000)
+        assertEquals("the tap must still count for a photo after the longest countdown", 0, primaryProvider.clearedAfterShots.size)
+        advanceTimeBy(2_000)
+        assertEquals("the point would keep the camera from focusing on the next guests", 1, primaryProvider.clearedAfterShots.size)
+        repo.stop()
+    }
+
+    @Test
+    fun theFocusButtonSetsNoPoint() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        repo.start("sony_ptp")
+        repo.triggerFocus()
+        assertEquals("a point in the center would outrank the faces", listOf<Pair<Float?, Float?>>(null to null), primaryProvider.focusedAt)
+        repo.stop()
+    }
+
+    @Test
     fun unansweredFocusAndDiagnosticsTimeOutInsteadOfHanging() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repo = createRepo(dispatcher)
@@ -542,7 +564,9 @@ class CameraRepositoryTest {
         override fun setLiveViewQuality(quality: LiveViewQuality) { lastLiveViewQuality = quality }
         /** Simulates a session that ended without answering (orphaned callback). */
         var silentCallbacks = false
-        override fun triggerFocus(xNorm: Float, yNorm: Float, onResult: (FocusResult) -> Unit) {
+        val focusedAt = mutableListOf<Pair<Float?, Float?>>()
+        override fun triggerFocus(xNorm: Float?, yNorm: Float?, onResult: (FocusResult) -> Unit) {
+            focusedAt += xNorm to yNorm
             if (!silentCallbacks) onResult(FocusResult.SUCCESS)
         }
         override fun requestDiagnostics(onResult: (String) -> Unit) {

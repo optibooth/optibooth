@@ -4,6 +4,7 @@ import de.optibooth.camera.AfUpdate
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
+import de.optibooth.camera.FocusProblem
 
 /**
  * Speaks one camera protocol over an open PTP session. Lives as long as the session and is called
@@ -45,8 +46,19 @@ interface CameraDriver {
     /**
      * Keeps the focus on the [faces] until switched off again, so that they report whether they are
      * sharp. Called with every live-view frame; must be cheap when nothing changes.
+     *
+     * @return the body is being kept focusing now
      */
-    fun followFocus(active: Boolean) {}
+    fun followFocus(active: Boolean): Boolean = false
+
+    /**
+     * Corrects settings on the body that keep it from focusing on faces. Called regularly, because
+     * they can be changed there at any time.
+     *
+     * @param pointWanted the tapped point is in use; otherwise the body must let go of any point
+     * @return what the operator has to change
+     */
+    fun checkFocusSettings(pointWanted: Boolean): Set<FocusProblem> = emptySet()
 
     /** Hands the choice of the focus point back to the body after [focus] or a shot with a point. */
     fun clearFocusPoint() {}

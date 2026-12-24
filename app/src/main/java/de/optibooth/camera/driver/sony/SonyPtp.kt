@@ -31,6 +31,9 @@ class SonyPtp(private val ptp: PtpSession) {
         // Properties
         const val PROP_FOCUS_MODE = 0x500A
         const val FOCUS_MODE_AF_C = 0x8004L
+        const val FOCUS_MODE_MANUAL = 1L
+        const val PROP_FOCUS_AREA = 0xD22C
+        const val FOCUS_AREA_WIDE = 1L
         const val PROP_FOCUS_FOUND = 0xD213
         const val PROP_SUBJECT_RECOGNITION = 0xD157 // 1 = off, 2 = on
         const val PROP_RECOGNITION_TARGET = 0xD158 // ILCE-7M4: 1 = human, 3 = animal, 4 = bird
@@ -53,9 +56,6 @@ class SonyPtp(private val ptp: PtpSession) {
 
         /** Values of [PROP_FOCUS_FOUND]: single and continuous AF. */
         private val FOCUS_LOCKED = setOf(2, 6)
-
-        /** People in front of the booth: focus on faces and eyes, and report them with the live view. */
-        private val FACE_SETTINGS = listOf(PROP_SUBJECT_RECOGNITION to 2L, PROP_RECOGNITION_TARGET to 1L, PROP_FACE_FRAME_DISPLAY to 2L)
 
         // Special object handles
         const val HANDLE_PHOTO_IN_RAM = 0xFFFFC001.toInt()
@@ -425,18 +425,9 @@ class SonyPtp(private val ptp: PtpSession) {
     var faces: List<FocusArea> = emptyList()
         private set
 
-    /**
-     * Lets the body find and follow faces by itself, whatever it was set to before: left on
-     * "animal" it ignores people, and without the frame display it reports faces only once focused.
-     */
-    fun followFaces() {
-        if (isLegacy) return
-        controlDevice(CTRL_AF_S1, CTRL_UP) // still held if the app died while following a face
-        val props = readAllExtProps() ?: return
-        for ((code, value) in FACE_SETTINGS) {
-            val prop = props[code] ?: continue
-            if (prop.current != value && prop.writable && value in prop.values) setExtProperty(code, prop.dataType, value)
-        }
+    /** The button is still held if the app died while following a face. */
+    fun releaseLeftoverFocus() {
+        if (!isLegacy) controlDevice(CTRL_AF_S1, CTRL_UP)
     }
 
     /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */

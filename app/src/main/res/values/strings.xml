@@ -197,6 +197,11 @@
     <string name="camera_status_connecting">Connecting…</string>
     <string name="camera_status_disconnected">Disconnected</string>
     <string name="camera_untested">Untested model</string>
+    <string name="focus_problem_manual">Camera is on manual focus – switch it to autofocus</string>
+    <string name="focus_problem_not_continuous">Set the focus mode on the camera to AF-C</string>
+    <string name="focus_problem_area">Set the focus area on the camera to Wide</string>
+    <string name="focus_problem_recognition">Turn on subject recognition for people on the camera</string>
+    <string name="focus_problem_point">Remove the focus point on the camera</string>
     <string name="cd_camera_menu">Camera menu</string>
 
     <!-- Main screen: status, look quick control, capture overlays -->

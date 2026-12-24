@@ -477,21 +477,20 @@ internal class CaptureSessionController(
         if (current.cameraState !is CameraState.Ready || !current.cameraTraits.hasLiveView || state.value.isCaptureActive ||
             state.value.countdown != null || current.showGallery || current.showSettings
         ) return
-        val isTap = xNorm != null && yNorm != null
-        val x = xNorm?.coerceIn(0f, 1f) ?: 0.5f
-        val y = yNorm?.coerceIn(0f, 1f) ?: 0.5f
+        val tap = if (xNorm != null && yNorm != null) xNorm.coerceIn(0f, 1f) to yNorm.coerceIn(0f, 1f) else null
+        fun indicator(status: AfStatus) = tap?.let { (x, y) -> AfIndicatorState(x, y, status) }
 
         afJob?.cancel()
         afJob = scope.launch {
             state.update {
-                it.copy(afStatus = AfStatus.FOCUSING, afIndicator = if (isTap) AfIndicatorState(x, y, AfStatus.FOCUSING) else null)
+                it.copy(afStatus = AfStatus.FOCUSING, afIndicator = indicator(AfStatus.FOCUSING))
             }
-            val st = when (camera.triggerFocus(x, y)) {
+            val st = when (camera.triggerFocus(tap?.first, tap?.second)) {
                 FocusResult.SUCCESS -> AfStatus.SUCCESS
                 FocusResult.FAILED -> AfStatus.FAILED
                 FocusResult.FIXED_FOCUS -> AfStatus.FIXED_FOCUS
             }
-            state.update { it.copy(afStatus = st, afIndicator = if (isTap) AfIndicatorState(x, y, st) else null) }
+            state.update { it.copy(afStatus = st, afIndicator = indicator(st)) }
             delay(1000)
             state.update { it.copy(afStatus = null, afIndicator = null) }
         }

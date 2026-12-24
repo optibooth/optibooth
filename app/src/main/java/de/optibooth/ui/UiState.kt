@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import de.optibooth.camera.CameraProviderInfo
 import de.optibooth.camera.CameraState
 import de.optibooth.camera.CameraTraits
+import de.optibooth.camera.FocusProblem
 import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.frame.FrameOption
@@ -122,6 +123,8 @@ data class OptiboothUiState(
     /** Share server address and operator links ([ShareLinksController]). */
     val shareLinks: ShareLinksUiState = ShareLinksUiState(),
     val exposureSummary: String? = null,
+    /** What to change on the camera so that it focuses on faces. */
+    val focusProblems: ImmutableSet<FocusProblem> = persistentSetOf(),
     /** Live exposure controls of the active camera (null = not available). */
     val exposureControls: de.optibooth.camera.ExposureState? = null,
     /** Camera diagnostics panel: null = closed; a placeholder while the camera is queried. */
