@@ -87,7 +87,7 @@ class SonyPtpTest {
         transportError { body.triggerAfAndShutter(afTimeoutMs = 10, shutterHoldMs = 0) }
 
         assertEquals(listOf<Int?>(SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2))
-        assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_ON))
+        assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_LOCK))
         assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_S1))
     }
 
@@ -96,14 +96,14 @@ class SonyPtpTest {
         val camera = FakePtpCamera()
         var afOnCalls = 0
         camera.failCommand = { cmd ->
-            cmd.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE && cmd.params.first() == SonyPtp.CTRL_AF_ON && afOnCalls++ == 0
+            cmd.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE && cmd.params.first() == SonyPtp.CTRL_AF_LOCK && afOnCalls++ == 0
         }
         val body = sony(camera)
 
         transportError { body.triggerAfOnly(timeoutMs = 10) }
 
         assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_S1))
-        assertEquals(listOf<Int?>(SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_ON))
+        assertEquals(listOf<Int?>(SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_LOCK))
     }
 
     @Test

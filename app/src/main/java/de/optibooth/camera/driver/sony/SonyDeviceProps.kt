@@ -9,8 +9,8 @@ import java.util.Locale
  *
  * Layout per property (little endian): code u16, dataType u16, getSet u8, isEnabled u8,
  * default value, current value, formFlag u8, then the form: range (min, max, step) or enum.
- * Protocol version 300 bodies (e.g. ILCE-7M4) send two enum lists: all values the body knows,
- * then the values selectable right now; [values] prefers the second list.
+ * Protocol version 300 bodies (e.g. ILCE-7M4) send two enum lists: the values selectable right now,
+ * then all values the body knows; [values] prefers the first list.
  */
 data class SonyDeviceProp(
     val code: Int,
@@ -23,7 +23,9 @@ data class SonyDeviceProp(
     /** Selectable values now (enum form); empty for range/none forms. */
     val values: List<Long>,
     val range: LongRange? = null,
-    val rangeStep: Long = 1
+    val rangeStep: Long = 1,
+    /** All values a protocol 300 body knows, only for the diagnostics. */
+    val knownValues: List<Long> = emptyList()
 ) {
     val writable: Boolean get() = getSet == 1 && isEnabled == 1
 
@@ -36,8 +38,12 @@ data class SonyDeviceProp(
         }
         append("= ").append(current)
         range?.let { append(" in $it step $rangeStep") }
-        if (values.isNotEmpty()) append(" of ").append(values.take(MAX_SHOWN).joinToString(",")).append(if (values.size > MAX_SHOWN) ",… (${values.size})" else "")
+        if (values.isNotEmpty()) append(" of ").append(shown(values))
+        if (knownValues.isNotEmpty() && knownValues != values) append(" | known ").append(shown(knownValues))
     }
+
+    private fun shown(list: List<Long>) =
+        list.take(MAX_SHOWN).joinToString(",") + if (list.size > MAX_SHOWN) ",… (${list.size})" else ""
 
     private companion object {
         const val MAX_SHOWN = 24
@@ -122,6 +128,7 @@ object SonyDeviceProps {
             var values: List<Long> = emptyList()
             var range: LongRange? = null
             var step = 1L
+            var known: List<Long> = emptyList()
             when (form) {
                 1 -> {
                     val min = readValue(buf, type) ?: return out
@@ -132,10 +139,11 @@ object SonyDeviceProps {
                 2 -> {
                     val first = readEnum(buf, type) ?: return out
                     val second = if (twoEnumLists) readEnum(buf, type) ?: return out else null
-                    values = second?.takeIf { it.isNotEmpty() } ?: first
+                    known = second.orEmpty()
+                    values = first.ifEmpty { known }
                 }
             }
-            out[code] = SonyDeviceProp(code, type, getSet, enabled, current, values, range, step)
+            out[code] = SonyDeviceProp(code, type, getSet, enabled, current, values, range, step, known)
         }
         return out
     }

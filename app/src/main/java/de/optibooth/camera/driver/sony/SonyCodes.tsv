@@ -1,0 +1,1062 @@
+code	kind	name	type	access	values	source_ids	confidence	note
+0x5004	property	Compression Setting	UINT8	rw	1=ECO/LIGHT 2=STD 3=FINE 4=XFINE 16=RAW 17=RAW+JPG(LIGHT) 18=RAW+JPG(STD) 19=RAW+JPG(FINE) 20=RAW+JPG(XFINE) 32=RAW(compression) 35=RAW(compression)+JPG(FINE) 49=HEIF(ECO/LIGHT) 50=HEIF(STD) 51=HEIF(FINE) 52=HEIF(XFINE) 65=RAW+HEIF(LIGHT) 66=RAW+HEIF(STD) 67=RAW+HEIF(FINE) 68=RAW+HEIF(XFINE)	shingkai,alphawire,sarnau,sohtamei,darkgrade,a7m3-dump,rx100m4-dump,gp-7m4-dump	medium	Values from Sony's reference via one origin, not confirmed independently.
+0x5005	property	White Balance	UINT16	rw	1=Manual 2=AWB 3=One-push Automatic 4=Daylight 5=Fluorescent 6=Tungsten (Incandescent) 7=Flash 32769=Fluorescence - Warm White (-1) 32770=Fluorescence - Cool White (0) 32771=Fluorescence - Day White (+1) 32772=Fluorescence - Daylight White (+2) 32784=Cloudy 32785=Shade 32786=Custom Temperature 32800=Custom 1 32801=Custom 2 32802=Custom 3 32803=Custom 32816=Underwater Auto	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 2 of 2,4,32785,32784,6,32769,32770,32771,32772,7,32816,32786,32800,32801,32802 [isEnabled 1].
+0x5007	property	F-Number	UINT16	rw	f-number x 100; 0xFFFD=iris closed 0xFFFE=unknown 0xFFFF=nothing to display	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,gphoto2,MarecekW	high	Protocol 200: read-only, changed in steps by 0x9207 with the same code. 7M4: 280 of 280,320,350,400,450,500,560,630,710,800,900,1000,1100,1300,1400,1600,1800,2000,2200 [isEnabled 1].
+0x500A	property	Focus Mode	UINT16	rw	1=Manual 2=AF-S 3=Auto-Macro 32772=AF-C 32773=AF-Auto 32774=DMF 32775=MF-R 32776=AF-D 32777=Preset Focus	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 32772 of 2,32773,32772,32774,1 [isEnabled 1].
+0x500B	property	Exposure Metering Mode	UINT16	rw	1=Average 2=Center Weighted Average 3=Multi Spot 4=Center Spot 32769=Multi 32770=Center Weighted 32771=Entire Screen Avg 32772=Spot: Standard 32773=Spot: Large 32774=Highlight 32785=Standard 32786=Backlight 32787=Spotlight	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	high	Values: reference and SDK agree. 7M4: 32769 of 32769,32770,32772,32773,32771,32774 [isEnabled 1].
+0x500C	property	Flash Mode	UINT16	rw	1=Auto Flash 2=Flash Off 3=Fill Flash 4=Red Eye Auto 5=Red Eye Fill 6=External Sync 32769=Slow Sync 32771=Rear Sync 32772=Wireless 32801=HSS auto 32802=HSS fill 32804=HSS WL 32817=Slow Sync Red Eye On 32818=Slow Sync Red Eye Off 32833=Slow Sync Wireless 32834=Rear Sync Wireless	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 3 of 2,1,3,32769,32771 [isEnabled 1]. Selectable at that moment: 3,32769,32771.
+0x500E	property	Exposure Program Mode	UINT32	rw	low 16 bits: 1=M 2=P 3=A 4=S 7=portrait 0x8000=auto 0x8001=auto+ 0x8011..0x801C=scenes 0x8050..54=movie P/A/S/M/auto 0x8059..5D=S&Q P/A/S/M/auto; bits 16-19 group: 0=M 1=P 2=A 3=S 4=auto 5=scene 7=movie 9=S&Q 0xC=interval movie	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MarecekW,MiniDiT-A7V	high	UINT32 on protocol 300 with group in the high word; protocol 200: UINT16, low word only. ILCE-7M3 (protocol 200): UINT16. 7M4: 131075 of 294912,65538,131075,196612,1,491604,491600,491601,491602,491603,622685,622681,622682,622683,622684 [isEnabled 2].
+0x5010	property	Exposure Bias Compensation	INT16	rw	EV x 1000	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,gphoto2,MarecekW	high	Protocol 200: read-only, changed in steps by 0x9207 with the same code. Stray 1 and 2 in the list of ILCE-6000. 7M4: 0 of 5000,4700,4300,4000,3700,3300,3000,2700,2300,2000,1700,1300,1000,700,300,0,-300,-700,-1000,-1300,... [isEnabled 1].
+0x5013	property	Still Capture Mode	UINT32	rw	1=single 0x10002=cont. Hi 0x18010=Hi+ 0x18015=Mid 0x18012=Lo 0x38003/4/5=self-timer 5/10/2 s 0x880xx=self-timer cont. 0x68018/28=WB bracket lo/hi 0x78019/29=DRO bracket lo/hi 0xA8040=focus bracket; exposure bracket: bits16-19 4=cont. 5=single, bits8-15 0x83/85/87/89=3/5/7/9 frames 0xC2=2 frames, bits0-7 step	dump,shingkai,alphawire,mikefsq,sarnau,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,gphoto2,MarecekW	high	UINT32 on protocol 300. Protocol 200: UINT16, low word only. ILCE-7M3 (protocol 200): UINT16. 7M4: 1 of 1,98320,65538,98325,98322,229380,229379,229381,557064,557065,557068,557069,557070,557071,311863,... [isEnabled 2].
+0x9201	operation	SDIO_Connect	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9202	operation	SDIO_GetExtDeviceInfo	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9203	operation	GetDevicePropdesc	?	?	n/a	dump,gphoto2	medium	Announced by the 7M4.
+0x9204	operation	GetDevicePropertyValue	?	?	n/a	dump,gphoto2	medium	Announced by the 7M4.
+0x9205	operation	SDIO_SetExtDevicePropValue	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9206	operation	GetControlDeviceDesc	?	?	n/a	dump,gphoto2	medium	Announced by the 7M4.
+0x9207	operation	SDIO_ControlDevice	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9208	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9209	operation	SDIO_GetAllExtDevicePropInfo	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x920A	operation	SDIO_GetCautionInfo	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x920B	operation	SDIO_RequestInhibitReason	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x920C	operation	SDIO_FreeObjectHandle	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x920D	operation	SDIO_GetFocalMarkerInfo	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x920E	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x920F	operation	SDIO_SetFTPSettingFilePassword	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x9210	operation	SDIO_OpenSession	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9211	operation	SDIO_GetPartialLargeObject	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9212	operation	SDIO_SetContentsTransferMode	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9213	operation	SDIO_GetDeviceLog	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9214	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9215	operation	SDIO_GetDisplayStringList	?	?	n/a	dump,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9216	operation	SDIO_GetVendorCodeVersion	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x9217	operation	SDIO_GetFTPJobList	?	?	n/a	alphawire	medium	
+0x9218	operation	SDIO_ControlFTPJobList	?	?	n/a	alphawire	medium	
+0x9219	operation	SDIO_GetPartialLargeObjectForShortVideos	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x921A	operation	SDIO_UploadData	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x921B	operation	SDIO_ControlUploadData	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x921C	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x921D	operation	SDIO_DownloadData	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x921E	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x921F	operation	SDIO_GetFTPSettingList	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9220	operation	SDIO_SetFTPSettingList	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9221	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9222	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9223	operation	SDIO_GetLensInformation	?	?	n/a	dump,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9224	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9225	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9226	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9227	operation	SDIO_RequestFirmwareUpdateCheck	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9228	operation	SDIO_SetFirmwareUpdateMode	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9229	operation	SDIO_UploadPartialData	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x922B	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x922C	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x922F	operation	SDIO_OperationResultsSupported	?	?	n/a	dump,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0x9230	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x9231	operation	SDIO_GetPresetInfoList	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9232	operation	SDIO_SetLicenseUpdateMode	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9233	operation	SDIO_GetDisplayFTPResult	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9234	operation	SDIO_UploadFileCheck	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9238	operation	SDIO_GetOSDImage	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9239	operation	SDIO_GetRestrictionInfo	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x923A	operation	SDIO_GetDeviceDescriptionFile	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x923B	operation	SDIO_GetCapturedDateList	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x923C	operation	SDIO_GetContentInfoList	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x923D	operation	SDIO_GetContentData	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x923E	operation	SDIO_GetContentCompressedData	?	?	n/a	dump,alphawire,sarnau	high	Announced by the 7M4.
+0x923F	operation	SDIO_GetSelectOnCameraTransferContentsList	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9240	operation	SDIO_CancelSelectOnCameraTransferForContents	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9241	operation	SDIO_GetStreamSettingList	?	?	n/a	alphawire	medium	
+0x9242	operation	SDIO_SetStreamSettingList	?	?	n/a	alphawire	medium	
+0x9243	operation	SDIO_ControlPlayback	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9244	operation	SDIO_PlaybackInfo	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9245	operation	SDIO_ControlPTZF	?	?	n/a	alphawire	medium	
+0x9246	operation	SDIO_SetPresetPTZF	?	?	n/a	alphawire	medium	
+0x9247	operation	SDIO_GetFirmwareUpdateInfo	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9248	operation	SDIO_GetAreaTimeZoneSetting	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9249	operation	SDIO_SetAreaTimeZoneSetting	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x924D	operation	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0x924E	operation	SDIO_GetMyStyleInfo	?	?	n/a	sarnau	medium	
+0x9250	operation	SDIO_DeleteContent	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9251	operation	SDIO_GetExtDeviceProp	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0x9252	operation	SDIO_SetUploadDataMode	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9253	operation	SDIO_SetDownloadDataMode	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0x9254	operation	SDIO_DownloadPartialData	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0xC201	event	SDIE_ObjectAdded	?	?	n/a	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei	high	CONFLICT: decompiled app table = date/time result, but its author warns the decompiled event names are partly wrong; seen on A6700 with parameter 0xFFFFC001 = object added. Announced by the 7M4.
+0xC202	event	SDIE_ObjectRemoved	?	?	n/a	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei	high	CONFLICT: decompiled app table = restriction info changed (table known faulty); seen on A6700 as object removed after download. Announced by the 7M4.
+0xC203	event	SDIE_DevicePropChanged	?	?	n/a	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC204	event	SDIE_Caution	?	?	n/a	dump,sarnau	medium	Announced by the 7M4.
+0xC205	event	SDIE_DateTimeSettingResult	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC206	event	SDIE_CapturedEvent	?	?	n/a	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC207	event	SDIE_FocalMarkerInfoChanged	?	?	n/a	dump,alphawire,sarnau	low	AlphaWire: unknown event; app: focal marker info changed. Announced by the 7M4.
+0xC208	event	SDIE_CWBCapturedResult	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC209	event	SDIE_CameraSettingReadResult	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC20A	event	SDIE_FTPSettingReadResult	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC20B	event	SDIE_MediaFormatResult	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC20C	event	SDIE_FTPDisplayNameListChanged	?	?	n/a	dump,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC20D	event	SDIE_ContentsTransferEvent	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC20E	event	SDIE_ZoomAndFocusPositionEvent	?	?	n/a	dump,alphawire	medium	Announced by the 7M4.
+0xC20F	event	SDIE_DisplayListChangedEvent	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC210	event	SDIE_MediaProfileChanged	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC211	event	SDIE_ControlJobListEvent	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC213	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC214	event	SDIE_ControlUploadDataResult	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC216	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC217	event	SDIE_ZoomPositionResult	?	?	n/a	dump,shingkai	medium	Announced by the 7M4.
+0xC218	event	SDIE_FocusPositionResult	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC219	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC21A	event	SDIE_ControlGeneralSettingResult	?	?	n/a	dump,shingkai	medium	Announced by the 7M4.
+0xC21B	event	SDIE_LensInformationChanged	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC21C	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC21D	event	SDIE_FirmwareUpdateEvent	?	?	n/a	dump,shingkai,alphawire	low	CONFLICT: shingkai = firmware update event; AlphaWire = firmware update check result (swapped with 0xC21E). Announced by the 7M4.
+0xC21E	event	SDIE_FirmwareUpdateCheckResult	?	?	n/a	dump,shingkai,alphawire	low	CONFLICT: shingkai = firmware update check result; AlphaWire = firmware update event (swapped with 0xC21D). Announced by the 7M4.
+0xC21F	event	SDIE_StreamStatusEvent	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC220	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC221	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC222	event	SDIE_OperationResults	?	?	n/a	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC223	event	SDIE_AFStatus	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Seen on ILCE-7RM5 (2 on S1 down, 1 on S1 up) and ILCE-6700 (5, then 1); looks like the 0xD213 focus value as parameter (inference). Announced by the 7M4.
+0xC224	event	SDIE_MovieRecOperationResults	?	?	n/a	dump,shingkai,alphawire,gphoto2,sohtamei	high	Announced by the 7M4.
+0xC225	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC226	event	SDIE_PresetInfoListChanged	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC227	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC228	event	SDIE_CautionDisplayEvent	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xC229	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC234	event	SDIE_ContentInfoListChanged	?	?	n/a	dump,shingkai,alphawire,sarnau	low	CONFLICT: shingkai/AlphaWire = content info list changed; decompiled app table = restriction info changed. Announced by the 7M4.
+0xC235	event	SDIE_SelectOnCameraSendEvent	?	?	n/a	dump,rock3r	medium	SDIE_SelectOnCameraSendEvent in the decompiled app: camera pushes selected files. Announced by the 7M4.
+0xC237	event	unknown	?	?	unknown	dump	low	No source names it. Announced by the 7M4.
+0xC238	event	SDIE_ControlPTZFResult	?	?	n/a	shingkai,alphawire	medium	
+0xC239	event	SDIE_PresetPTZFEvent	?	?	n/a	shingkai,alphawire	medium	
+0xC240	event	SDIE_DeleteContentResult	?	?	n/a	dump,shingkai,alphawire	medium	Announced by the 7M4.
+0xD000	property	T-Number	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD001	property	Iris Mode Setting	UINT8	rw	1=Automatic 2=Manual	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	high	Values: reference and SDK agree. 7M4: 0 of 1,2 [isEnabled 0].
+0xD002	property	Iris Close Setting	?	?	SDK enum CrIrisCloseSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD003	property	Iris Display Unit	?	?	SDK enum CrIrisDisplayUnit (wire numbering not verified): 1=Auto 2=FLock 3=TLock	shingkai,alphawire,mikefsq	medium	
+0xD004	property	Focal Distance in Meter	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,gphoto2	high	Value meanings unknown; confidence is for the name. 7M4: 1000 in 0..4294967295 step 1 [isEnabled 2].
+0xD005	property	Focal Distance in Feet	?	?	unknown	shingkai,alphawire,mikefsq,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD006	property	Focal Distance Unit Setting	?	?	SDK enum CrFocalDistanceUnitSetting (wire numbering not verified): 1=Meter 2=Feet	shingkai,alphawire,mikefsq,gphoto2	medium	
+0xD007	property	Focus Mode Setting	UINT8	rw	SDK enum CrFocusModeSetting (wire numbering not verified): 1=Automatic 2=Manual	dump,shingkai,alphawire,mikefsq,gphoto2	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 0].
+0xD008	property	Focus Speed Range	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD009	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xD00A	property	Digital Zoom Scale	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD00B	property	Zoom Distance	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 75000 in 28000..75000 step 100 [isEnabled 2].
+0xD00C	property	White Balance Mode Setting	?	?	SDK enum CrWhiteBalanceModeSetting (wire numbering not verified): 1=Automatic 2=Manual	shingkai,alphawire,mikefsq	medium	
+0xD00D	property	White Balance Tint	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD00E	property	Shutter Angle	?	?	unknown	shingkai,alphawire,mikefsq,sarnau	high	Value meanings unknown; confidence is for the name.
+0xD00F	property	Shutter Setting	?	?	SDK enum CrShutterSetting (wire numbering not verified): 1=OFF 2=ON	shingkai,alphawire,mikefsq	medium	
+0xD010	property	Shutter Mode	UINT8	?	1=Speed 2=Angle	shingkai,alphawire,mikefsq,sarnau	high	Values: reference and SDK agree.
+0xD011	property	Shutter Mode Status	?	?	SDK enum CrShutterModeStatus (wire numbering not verified): 1=Off 2=Speed 3=Angle 4=ECS 5=Auto	shingkai,alphawire,mikefsq	medium	
+0xD012	property	Shutter Select Mode	?	?	SDK enum CrShutterSelectMode (wire numbering not verified): 1=Step 2=Continue	shingkai,alphawire,mikefsq	medium	
+0xD013	property	Shutter Mode Setting	UINT8	rw	1=Automatic 2=Manual	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Values: reference and SDK agree. 7M4: 0 of 1,2 [isEnabled 0].
+0xD014	property	Shutter Slow	?	?	SDK enum CrShutterSlow (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD015	property	Shutter Slow Frames	?	?	unknown	shingkai,alphawire,mikefsq,sarnau	high	Value meanings unknown; confidence is for the name.
+0xD016	property	Shutter Speed Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD017	property	Shutter Speed Current Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD018	property	ND Filter	?	?	SDK enum CrNDFilter (wire numbering not verified): 1=OFF 2=ON	shingkai,alphawire,mikefsq	medium	
+0xD019	property	ND Filter Mode	?	?	SDK enum CrNDFilterMode (wire numbering not verified): 1=Auto 2=Preset 3=PresetClear 4=Variable 5=VariableClear 6=Step 7=StepClear	shingkai,alphawire,mikefsq	medium	
+0xD01A	property	ND Filter Mode Setting	?	?	SDK enum CrNDFilterModeSetting (wire numbering not verified): 1=Automatic 2=Manual	shingkai,alphawire,mikefsq	medium	
+0xD01B	property	ND Filter Value	?	?	SDK enum CrNDFilterValue (wire numbering not verified): 18446744073709551615=Nothing	shingkai,alphawire,mikefsq	medium	
+0xD01C	property	Gain Control Setting	UINT8	rw	1=Automatic 2=Manual	dump,shingkai,alphawire,mikefsq,sarnau,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 0 of 1,2 [isEnabled 0].
+0xD01D	property	Gain Unit Setting	?	?	SDK enum CrGainUnitSetting (wire numbering not verified): 1=dB 2=ISO	shingkai,alphawire,mikefsq	medium	
+0xD01E	property	Gain dB Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD01F	property	Gain dB Current Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD020	property	Gain Base ISO Sensitivity	UINT8	rw	SDK enum CrGainBaseIsoSensitivity (wire numbering not verified): 1=High 2=Low	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD021	property	Gain Base Sensitivity	?	?	SDK enum CrGainBaseSensitivity (wire numbering not verified): 1=High 2=Low	shingkai,alphawire,mikefsq	medium	
+0xD022	property	Exposure Index	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD023	property	ISO Current Sensitivity	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD024	property	Recording Resolution for Main (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD025	property	Recording Resolution for Proxy (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD026	property	Movie_RecordingResolutionForRTSP	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xD027	property	Proxy File Format (Movie)	UINT8	rw	1=DVD 2=M2PS 3=AVCHD 4=MP4 5=DV 6=XAVC 7=MXF 8=XAVC S 4K 9=XAVC S HD 10=XAVC HS 8K 11=XAVC HS 4K 12=XAVC S-L 4K 13=XAVC S-L HD 14=XAVC S-I 4K 15=XAVC S-I HD 16=XAVC I 17=XAVC L 18=XAVC Proxy 19=XAVC HS HD 20=XAVC S-I DCI 4K 21=XAVC H-I HQ 22=XAVC H-I SQ 23=XAVC H-L 24=X-OCN XT 25=X-OCN ST 26=X-OCN LT 27=XAVC HS-L 422 28=XAVC HS-L 420 29=XAVC S-L 422 30=XAVC S-L 420 31=XAVC S-I 422	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 9 of 19,9 [isEnabled 1].
+0xD028	property	Recording Frame Rate Proxy Setting (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD029	property	Zoom Distance Unit Setting	?	?	SDK enum CrZoomDistanceUnitSetting (wire numbering not verified): 1=mm 2=percent	shingkai,alphawire,mikefsq	medium	
+0xD02A	property	Sync ID for FTP Job List	?	?	unknown	shingkai,alphawire	medium	Value meanings unknown; confidence is for the name.
+0xD02B	property	Media SLOT1 Rec Available Type	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD02C	property	Media SLOT2 Rec Available Type	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD02D	property	Movie_RecordingFrameRateRTSPSetting	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xD02E	property	Select FTP ServerID	?	?	SDK enum CrSelectFTPServerID (wire numbering not verified): 4294967295=Nothing	shingkai,alphawire,mikefsq	medium	
+0xD02F	property	Movie Playing State	?	?	SDK enum CrMoviePlayingState (wire numbering not verified): 0=NotPlaying 1=Playing	shingkai,alphawire,mikefsq	medium	
+0xD030	property	Movie Playing Speed	?	?	SDK enum CrMoviePlayingSpeed (wire numbering not verified): 18446744073709551615=Nothing	shingkai,alphawire,mikefsq	medium	
+0xD031	property	Media SLOT1 ProfileUrl	?	?	unknown	shingkai,alphawire	medium	Value meanings unknown; confidence is for the name.
+0xD032	property	Media SLOT2 ProfileUrl	?	?	unknown	shingkai,alphawire	medium	Value meanings unknown; confidence is for the name.
+0xD035	property	Media SLOT1 Player	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD036	property	Media SLOT2 Player	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD037	property	Battery Remain Display Unit	?	?	SDK enum CrBatteryRemainDisplayUnit (wire numbering not verified): 1=minute 2=percent 3=voltage	shingkai,alphawire,mikefsq	medium	
+0xD038	property	Battery Remaining in Minutes	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD039	property	Battery Remaining in Voltage	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD03A	property	Power Source	?	?	SDK enum CrPowerSource (wire numbering not verified): 1=DC 2=Battery 3=PoE	shingkai,alphawire,mikefsq	medium	
+0xD03B	property	AWB	?	?	SDK enum CrAWB (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xD03C	property	BaseLook Value	UINT16	rw	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD03E	property	DC Voltage	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD040	property	Software Version	STR	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD041	property	FTP Function	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD042	property	Playback Media	UINT8	r	1=Slot 1 2=Slot 2	dump,shingkai,alphawire,mikefsq,sarnau	high	Values: reference and SDK agree. 7M4: 1 [isEnabled 2].
+0xD043	property	REC Settings Reset Enable Status	UINT8	r	SDK enum CrCameraSettingsResetEnableStatus (wire numbering not verified): 0=CameraSettingsReset_Disable 1=CameraSettingsReset_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD044	property	Monitor DISP (Screen Display) Mode Candidates	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 2,4,8,16,32,64,128,256 [isEnabled 1].
+0xD045	property	Monitor DISP (Screen Display) Mode Setting	UINT32	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 222 in 1..4294967295 step 1 [isEnabled 1].
+0xD046	property	Monitor DISP (Screen Display) Mode	UINT8	rw	SDK enum CrDispMode (wire numbering not verified): 1=GraphicDisplay 2=DisplayAllInfo 3=NoDispInfo 4=Histogram 5=Level 6=ForViewFinder 7=MonitorOff 8=HistogramAndLevel	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 3 of 1,2,3,4,5,6,7 [isEnabled 1]. Selectable at that moment: 2,3,4,5,6.
+0xD047	property	Touch Operation	UINT8	rw	1=Off 2=On 3=Playback Only	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Values: reference and SDK agree. 7M4: 2 of 1,2 [isEnabled 1].
+0xD048	property	Select Finder/Monitor	UINT8	rw	SDK enum CrSelectFinderMonitor (wire numbering not verified): 1=Auto 2=ViewFinder_M 3=Monitor_M 4=Auto2	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD049	property	Auto Power OFF Temperature	UINT8	rw	1=standard 2=high	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Menu "Auto Power OFF Temp."; "high" allows more heat before shutdown. Value names from SDK numbering, 7M4 list {1,2} fits. 7M4: 1 of 1,2 [isEnabled 1].
+0xD04A	property	Body Key Lock	UINT8	rw	SDK enum CrBodyKeyLock (wire numbering not verified): 1=BodyKey_Unlock 2=BodyKey_Lock	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD04B	property	Image ID (Numerical Value)	UINT64	rw	unknown	dump,shingkai,alphawire,mikefsq,sohtamei,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..-1 step 1 [isEnabled 1].
+0xD04C	property	Image ID (String)	STR	rw	unknown	dump,shingkai,alphawire,mikefsq,sohtamei,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD04D	property	Monitor LUT Setting (All Line)	UINT8	rw	SDK enum CrMonitorLUTSetting (wire numbering not verified): 1=MonitorLUT_OFF 2=MonitorLUT_ON	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4: 1 [isEnabled 0].
+0xD04E	property	Auto FTP Transfer	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD04F	property	Auto FTP Transfer Target	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD050	property	Simul Rec Setting	?	?	SDK enum CrSimulRecSetting (wire numbering not verified): 1=OFF 2=ON	shingkai,alphawire,mikefsq	medium	
+0xD051	property	S&Q Mode Setting	?	?	SDK enum CrSQModeSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD052	property	S&Q Frame Rate	UINT16	rw	SDK enum CrSQFrameRate (wire numbering not verified): 0=Invalid	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list does NOT fit the SDK numbering. 7M4: 100 of 100,50,25,12,6,3,2,1 [isEnabled 1].
+0xD053	property	Picture Cache Rec Setting	?	?	SDK enum CrPictureCacheRecSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD054	property	Picture Cache Rec Size and Time	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD055	property	Interval REC (Movie) Time	UINT32	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD056	property	Interval REC (Movie) Frames	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD057	property	Upload Dataset Version	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 100 of 100 [isEnabled 2].
+0xD059	property	BaseLookImport Command Version	UINT32	r	unknown	dump,shingkai,alphawire,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 0 [isEnabled 0].
+0xD05A	property	unknown	UINT32	r	unknown	dump,a6700-dump	low	No source names it. 7M4: 0 of 0 [isEnabled 0].
+0xD05B	property	Push Auto Iris	?	?	SDK enum CrPushAutoIris (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xD05C	property	Push AGC	?	?	SDK enum CrPushAGC (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xD05D	property	Push Auto ND Filter	?	?	SDK enum CrPushAutoNDFilter (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xD05E	property	Push Auto Focus	?	?	SDK enum CrPushAutoFocus (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xD05F	property	Imager Scan Mode	?	?	SDK enum CrImagerScanMode (wire numbering not verified): 1=Auto 2=FullFrame 3=S35	shingkai,alphawire,mikefsq	medium	
+0xD060	property	Subject Recognition AF	UINT8	rw	SDK enum CrSubjectRecognitionAF (wire numbering not verified): 1=Off 2=OnlyAF 3=PriorityAF	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 3 of 1,3 [isEnabled 1].
+0xD061	property	AF Transition Speed	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 5 in 1..7 step 1 [isEnabled 0].
+0xD062	property	AF Subj Shift Sens	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 5 in 1..5 step 1 [isEnabled 0].
+0xD063	property	Recording Resolution For RAW (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD064	property	Touch Function in MF	?	?	SDK enum CrTouchFunctionInMF (wire numbering not verified): 1=TrackingAF 2=SpotFocus	shingkai,alphawire,mikefsq	medium	
+0xD065	property	Paint/Look Master Black	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD066	property	Paint/Look R Black	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD067	property	Paint/Look B Black	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD068	property	Paint/Look Knee Setting	?	?	SDK enum CrPaintLookKneeSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD069	property	Paint/Look Auto Knee	?	?	SDK enum CrPaintLookAutoKnee (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD06A	property	Paint/Look Knee Point	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD06B	property	Paint/Look Knee Slope	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD06C	property	Paint/Look Detail Setting	?	?	SDK enum CrPaintLookDetailSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD06D	property	Paint/Look Detail Level	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD06E	property	PushAFModeSetting	?	?	SDK enum CrPushAFModeSetting (wire numbering not verified): 1=ContinuousShotAF_C 2=SingleShotAF_S	mikefsq	medium	
+0xD073	property	ND Filter Switching Setting	?	?	SDK enum CrNDFilterSwitchingSetting (wire numbering not verified): 1=Preset 2=Variable 3=Step	shingkai,alphawire,mikefsq	medium	
+0xD074	property	ND Filter Preset Select	?	?	SDK enum CrNDFilterPresetSelect (wire numbering not verified): 1=Preset1 2=Preset2 3=Preset3	shingkai,alphawire,mikefsq	medium	
+0xD075	property	ND Filter Preset 1 Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD076	property	ND Filter Preset 2 Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD077	property	ND Filter Preset 3 Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD078	property	Monitoring Output Display SDI	?	?	SDK enum CrMonitoringOutputDisplaySDI (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD079	property	Monitoring Output Display HDMI	UINT8	rw	SDK enum CrMonitoringOutputDisplayHDMI (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD07A	property	Camera System Error Info	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD07B	property	Lens Model Name	STR	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD07C	property	Lens Serial Number	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD07D	property	Lens Version Number	STR	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD07F	property	Simul Rec Setting (Movie Rec Button)	?	?	SDK enum CrSimulRecSettingMovieRecButton (wire numbering not verified): 1=SlotAB_SlotAB 2=SlotA_SlotB 3=SlotB_SlotA	shingkai,alphawire,mikefsq	medium	
+0xD080	property	Displayed Menu Status	?	?	SDK enum CrDisplayedMenuStatus (wire numbering not verified): 1=Off 2=StatusMenu 3=FullMenu	shingkai,alphawire,mikefsq	medium	
+0xD085	property	White Balance Switch	?	?	SDK enum CrWhiteBalanceSwitch (wire numbering not verified): 1=PresetMode 2=MemoryAMode 3=MemoryBMode	shingkai,alphawire,mikefsq	medium	
+0xD086	property	White Balance Preset Color Temperature	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD087	property	White Balance R Gain	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD088	property	White Balance B Gain	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD089	property	White Balance Offset Color Temp ATW	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD08A	property	White Balance Offset Tint ATW	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD08B	property	BaseLookImport Operation Enable Status	UINT8	r	SDK enum CrBaseLookImportOperationEnableStatus (wire numbering not verified): 0=BaseLookImportOperation_Disable 1=BaseLookImportOperation_Enable	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD08F	property	Language Setting	?	?	SDK enum CrLanguageSetting (wire numbering not verified): 0=Invalid 1=English 2=Japanese 3=SimplifiedChinese 4=TraditionalChinese 5=Korean 6=Spanish 7=Russian 8=BrazilianPortuguese 9=Portuguese 10=Indonesian 11=French 12=German 13=Italian 14=Dutch 15=Greek 16=Arabic 17=Persian 18=Thai 19=Turkish 20=Polish 21=Czech 22=Hungarian 23=Malay 24=Hindi	shingkai,alphawire,mikefsq	medium	
+0xD091	property	Auto Focus Hold	?	?	SDK enum CrAutoFocusHold (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD092	property	Image ID (Numerical Value) Setting	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sohtamei,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD099	property	Exposure Ctrl Type	UINT8	rw	SDK enum CrExposureCtrlType (wire numbering not verified): 1=PASMMode 2=FlexibleExposureMode	dump,shingkai,alphawire,mikefsq,sarnau	medium	7M4: 0 [isEnabled 0].
+0xD09A	property	FTPSettingList Operation Enable Status	UINT8	r	SDK enum CrFTPServerSettingOperationEnableStatus (wire numbering not verified): 0=FTPServerSettingOperation_Disable 1=FTPServerSettingOperation_Enable	dump,shingkai,alphawire,mikefsq	medium	7M4: 0 [isEnabled 0].
+0xD09B	property	FaceEyeDetectionAFStatus	?	?	SDK enum CrFaceEyeDetectionAFStatus (wire numbering not verified): 1=FaceEyeOnlyAFStop 2=FaceEyeOnlyAF 3=FaceEyePriorityAF	mikefsq	medium	
+0xD09C	property	Playback Contents Recording Date/Time	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD09D	property	Playback Contents Name	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD09E	property	Playback Contents Number	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD09F	property	Playback Contents Total Number	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0A0	property	Playback Contents Recording Resolution	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0A1	property	Playback Contents Recording Frame Rate	?	?	SDK enum CrPlaybackContentsRecordingFrameRate (wire numbering not verified): 1=120p 2=100p 3=60p 4=50p 5=30p 6=25p 7=24p 8=23_98p 9=29_97p 10=59_94p 11=19_98p 12=14_99p 13=12_50p 14=12_00p 15=11_99p 16=10_00p 17=9_99p 18=6_00p 19=5_99p 20=5_00p 21=4_995p 22=24_00p 23=119_88p 65=120i 66=100i 67=60i 68=50i 69=30i 70=25i 71=24i 72=23_98i 73=29_97i 74=59_94i 75=19_98i 76=14_99i 77=12_50i 78=12_00i 79=11_99i 80=10_00i 81=9_99i ... (46 values)	shingkai,alphawire,mikefsq	medium	
+0xD0A2	property	Playback Contents Recording File Format	?	?	SDK enum CrPlaybackContentsRecordingFileFormat (wire numbering not verified): 27=XAVC_HS_L_422 28=XAVC_HS_L_420 29=XAVC_S_L_422 30=XAVC_S_L_420 31=XAVC_S_I_422 32=MPEG_HD_422	shingkai,alphawire,mikefsq	medium	
+0xD0A4	property	Playback Contents Gamma Type	?	?	SDK enum CrPlaybackContentsGammaType (wire numbering not verified): 1=S_Gamut3_S_Log3 2=S_Gamut3_Cine_S_Log3 3=BT2020_HLG 4=BT2020_S_Log3 65535=Others	shingkai,alphawire,mikefsq	medium	
+0xD0A9	property	White Balance Offset Setting	?	?	SDK enum CrWhiteBalanceOffsetSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD0AA	property	White Balance Offset Color Temp	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0AB	property	Focus Bracket Shooting Status	UINT8	r	SDK enum CrFocusBracketShootingStatus (wire numbering not verified): 0=FocusBracket_NotShooting 1=FocusBracket_Shooting	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 0 [isEnabled 1].
+0xD0AC	property	Video Stream Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0AD	property	Video Stream Codec	?	?	SDK enum CrVideoStreamCodec (wire numbering not verified): 1=Off 2=MotionJpeg 3=H264 4=H265	shingkai,alphawire,mikefsq	medium	
+0xD0AE	property	Video Stream Resolution	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0B5	property	Video Stream Bit Rate Compression Mode	?	?	SDK enum CrVideoStreamBitRateCompressionMode (wire numbering not verified): 1=ConstantBitRate_CBR 2=VariableBitRate_VBR	shingkai,alphawire,mikefsq	medium	
+0xD0BC	property	Camera Operating Mode	UINT8	r	1=Record 2=Playback	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 1 [isEnabled 2].
+0xD0BD	property	Playback View Mode	?	?	SDK enum CrPlaybackViewMode (wire numbering not verified): 1=Playback 2=Index	shingkai,alphawire,mikefsq	medium	
+0xD0BF	property	Firmware Update Command Version	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 101 of 101 [isEnabled 2].
+0xD0C0	property	Firmware Update Status	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 0,1,2 [isEnabled 0].
+0xD0C1	property	Maximum number of bytes	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 2097140 in 0..4294967295 step 1 [isEnabled 1].
+0xD0C3	property	BaseLook Name of Playback	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0C4	property	BaseLook Applied of Playback	?	?	SDK enum CrBaseLookAppliedofPlayback (wire numbering not verified): 1=Applicable 2=Not_Applicable	shingkai,alphawire,mikefsq	medium	
+0xD0C5	property	Type-C Accessory Mode	UINT8	rw	SDK enum CrExtendedInterfaceMode (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD0C6	property	Pixel Mapping Enable Status	UINT8	r	SDK enum CrPixelMappingEnableStatus (wire numbering not verified): 0=PixelMapping_Disable 1=PixelMapping_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 0 [isEnabled 0].
+0xD0C7	property	Delete UserBaseLook	UINT16	rw	SDK enum CrDeleteUserBaseLook (wire numbering not verified): 0=Invalid 65535=All	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD0C8	property	Select UserBaseLook to Edit	UINT16	rw	SDK enum CrSelectUserBaseLookToEdit (wire numbering not verified): 0=Invalid	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD0C9	property	UserBaseLook Input	UINT8	rw	SDK enum CrUserBaseLookInput (wire numbering not verified): 1=S_Gamut3_SLog3 2=S_Gamut3_Cine_SLog3	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 0 of 1,2 [isEnabled 0].
+0xD0CA	property	UserBaseLook AE Level Offset	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 0,259,515,257,1027,1283,513 [isEnabled 0].
+0xD0CB	property	Base ISO Switch EI	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD0CC	property	Select BaseLook to Set in PPLUT	UINT16	rw	SDK enum CrSelectUserBaseLookToSetInPPLUT (wire numbering not verified): 0=Invalid	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list does NOT fit the SDK numbering. 7M4: 0 of 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 [isEnabled 1].
+0xD0CD	property	Eframing Scale (Auto)	UINT8	rw	SDK enum CrEframingScaleAuto (wire numbering not verified): 1=Low 2=Mid 3=High	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD0CE	property	Eframing Speed (Auto)	UINT8	rw	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD0CF	property	Camera Eframing	UINT8	rw	SDK enum CrCameraEframing (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD0D0	property	S&Q Rec Frame Rate	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 4 of 4,6,2 [isEnabled 1].
+0xD0D1	property	S&Q Record Setting	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 63 of 61,63,66 [isEnabled 1].
+0xD0D2	property	Audio Recording	UINT8	rw	0=Off 1=On	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 1 of 1,0 [isEnabled 0].
+0xD0D3	property	Time Code Preset	UINT32	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD0D4	property	User Bit Preset	UINT32	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD0D5	property	Time Code Format	UINT8	rw	1=NF 2=NDF	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 2 of 1,2 [isEnabled 0].
+0xD0D6	property	Time Code Run	UINT8	rw	SDK enum CrTimeCodeRun (wire numbering not verified): 1=RecRun 2=FreeRun	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 0].
+0xD0D7	property	Time Code Make	UINT8	rw	SDK enum CrTimeCodeMake (wire numbering not verified): 1=Preset 2=Regenerate	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 0].
+0xD0D8	property	User Bit Time Rec	UINT8	rw	SDK enum CrUserBitTimeRec (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 0].
+0xD0D9	property	Image Stabilization Steady Shot	UINT8	rw	1=Off 2=On	dump,shingkai,alphawire,mikefsq,gphoto2,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 2 of 2,1 [isEnabled 1].
+0xD0DA	property	Image Stabilization Steady Shot (Movie)	UINT8	rw	1=Off 2=Standard 3=Active 4=Dynamic Active	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 [isEnabled 0].
+0xD0DB	property	Silent Mode	UINT8	rw	1=Off 2=On	dump,shingkai,alphawire,mikefsq,gphoto2,a6700-dump	high	Values: reference and SDK agree. 7M4: 1 of 2,1 [isEnabled 1].
+0xD0DC	property	Silent Mode Aperture Drive in AF	UINT8	rw	1=Not Target 2=Standard 3=Silent Priority	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Values: reference and SDK agree. 7M4: 2 of 1,2,3 [isEnabled 1].
+0xD0DD	property	Silent Mode Shutter When Power OFF	UINT8	rw	1=Not Target 2=Off	dump,shingkai,alphawire,mikefsq	high	Values: reference and SDK agree. 7M4: 2 of 1,2 [isEnabled 1].
+0xD0DE	property	Silent Mode Auto Pixel Mapping	UINT8	rw	1=Not Target 2=Off	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Values: reference and SDK agree. 7M4: 2 of 1,2 [isEnabled 1].
+0xD0DF	property	Shutter Type	UINT8	rw	1=Auto 2=Mechanical Shutter 3=Electronic Shutter	dump,shingkai,alphawire,mikefsq,gphoto2,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 2 of 2,3 [isEnabled 1].
+0xD0E0	property	Picture Profile BlackLevel	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -15..15 step 1 [isEnabled 0].
+0xD0E1	property	Picture Profile Gamma	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0E2	property	Picture Profile BlackGamma Range	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0E3	property	Picture Profile BlackGamma Level	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0E4	property	Picture Profile Knee Mode	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0E5	property	Picture Profile Knee AutoSet MaxPoint	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0E6	property	Picture Profile Knee AutoSet Sensitivity	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0E7	property	Picture Profile Knee ManualSet Point	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0E8	property	Picture Profile Knee ManualSet Slope	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -5..5 step 1 [isEnabled 0].
+0xD0E9	property	Picture Profile Color Mode	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0EA	property	Picture Profile Saturation	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -32..32 step 1 [isEnabled 0].
+0xD0EB	property	Picture Profile ColorPhase	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0EC	property	Picture Profile Color Depth Red	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0ED	property	Picture Profile Color Depth Green	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0EE	property	Picture Profile Color Depth Blue	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0EF	property	Picture Profile Color Depth Cyan	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0F0	property	Picture Profile Color Depth Magenta	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0F1	property	Picture Profile Color Depth Yellow	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0F2	property	Picture Profile Detail Level	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -7..7 step 1 [isEnabled 0].
+0xD0F3	property	Picture Profile Detail Adjust Mode	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0F4	property	Picture Profile Detail Adjust V/H Balance	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -2..2 step 1 [isEnabled 0].
+0xD0F5	property	Picture Profile Detail Adjust B/W Balance	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0F6	property	Picture Profile Detail Adjust Limit	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..7 step 1 [isEnabled 0].
+0xD0F7	property	Picture Profile Detail Adjust Crispening	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..7 step 1 [isEnabled 0].
+0xD0F8	property	Picture Profile Detail Adjust Highlight Detail	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..4 step 1 [isEnabled 0].
+0xD0F9	property	Copy Picture Profile	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD0FA	property	Creative Look	UINT16	rw	1=ST 2=PT 3=NT 4=VV 5=VV2 6=FL 7=IN 8=SH 9=BW 10=SE 11=FL2 12=FL3 257..262=custom look 1..6	dump,shingkai,alphawire,mikefsq,sarnau,darkgrade,a6700-dump,MiniDiT-A7V	high	Verified on 7M5. 7M4: 1 of 1,2,3,4,5,6,7,8,9,10,257,258,259,260,261,262 [isEnabled 1].
+0xD0FB	property	Creative Look Contrast	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -9..9 step 1 [isEnabled 1].
+0xD0FC	property	Creative Look Highlights	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -9..9 step 1 [isEnabled 1].
+0xD0FD	property	Creative Look Shadows	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -9..9 step 1 [isEnabled 1].
+0xD0FE	property	Creative Look Fade	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..9 step 1 [isEnabled 1].
+0xD0FF	property	Creative Look Saturation	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -9..9 step 1 [isEnabled 1].
+0xD100	property	Creative Look Sharpness	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 4 in 0..9 step 1 [isEnabled 1].
+0xD101	property	Creative Look Sharpness Range	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 3 in 1..5 step 1 [isEnabled 1].
+0xD102	property	Creative Look Clarity	INT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 in 0..9 step 1 [isEnabled 1].
+0xD103	property	Custom Look Image Style	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD104	property	Time Code Preset Reset Enable Status	UINT8	r	SDK enum CrTimeCodePresetResetEnableStatus (wire numbering not verified): 0=TimeCodePresetReset_Disable 1=TimeCodePresetReset_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 0 [isEnabled 2].
+0xD105	property	User Bit Preset Reset Enable Status	UINT8	r	SDK enum CrUserBitPresetResetEnableStatus (wire numbering not verified): 0=UserBitPresetReset_Disable 1=UserBitPresetReset_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 0 [isEnabled 2].
+0xD106	property	Sensor Cleaning Enable Status	UINT8	r	SDK enum CrSensorCleaningEnableStatus (wire numbering not verified): 0=SensorCleaning_Disable 1=SensorCleaning_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD107	property	Reset Picture Profile Enable Status	UINT8	r	SDK enum CrPictureProfileResetEnableStatus (wire numbering not verified): 0=PictureProfileReset_Disable 1=PictureProfileReset_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 0 [isEnabled 2].
+0xD108	property	Reset Creative Look Enable Status	UINT8	r	SDK enum CrCreativeLookResetEnableStatus (wire numbering not verified): 0=CreativeLookReset_Disable 1=CreativeLookReset_Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD109	property	Proxy Record Setting	UINT16	rw	SDK enum CrProxyRecordingSetting (wire numbering not verified): 0=Invalid 1=16M_420_10bit 2=9M_420_10bit 3=6M_420_8bit	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 3 of 3 [isEnabled 2].
+0xD10E	property	Video Stream Adaptive Rate Control	?	?	SDK enum CrVideoStreamAdaptiveRateControl (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD10F	property	Video Stream Resolution Method	?	?	SDK enum CrVideoStreamResolutionMethod (wire numbering not verified): 1=Manualmode 2=Easymode	shingkai,alphawire,mikefsq	medium	
+0xD113	property	Stream Cipher Type	?	?	SDK enum CrStreamCipherType (wire numbering not verified): 1=None 2=AES_128 3=AES_192 4=AES_256	shingkai,alphawire,mikefsq	medium	
+0xD116	property	Stream Latency	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD117	property	Stream TTL	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD118	property	Stream Mode Setting	?	?	SDK enum CrStreamModeSetting (wire numbering not verified): 1=Undefined 2=Caller 3=Listener 4=Rendezvous	shingkai,alphawire,mikefsq	medium	
+0xD119	property	Stream Status	?	?	SDK enum CrStreamStatus (wire numbering not verified): 1=Inactive 2=Idle 3=Streaming 4=Error 5=Ready	shingkai,alphawire,mikefsq	medium	
+0xD11A	property	Video Stream Movie Rec Permission	?	?	SDK enum CrVideoStreamMovieRecPermission (wire numbering not verified): 1=NotPermitted 2=Permitted	shingkai,alphawire,mikefsq	medium	
+0xD11B	property	Audio Stream Codec Type	?	?	SDK enum CrAudioStreamCodecType (wire numbering not verified): 32=AACLC	shingkai,alphawire,mikefsq	medium	
+0xD11C	property	Audio Stream Sampling Frequency	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD11D	property	Audio Stream Bit Depth	?	?	SDK enum CrAudioStreamBitDepth (wire numbering not verified): 1=16bit 2=24bit 3=32bit	shingkai,alphawire,mikefsq	medium	
+0xD11E	property	Audio Stream Channel	?	?	SDK enum CrAudioStreamChannel (wire numbering not verified): 1=1ch 2=2ch 4=4ch	shingkai,alphawire,mikefsq	medium	
+0xD11F	property	Interval REC (Movie) Count Down Interval Time	UINT32	r	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD120	property	Recording Duration	UINT32	r	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD122	property	Eframing Type	?	?	SDK enum CrEframingType (wire numbering not verified): 1=None 2=Auto 3=Single 5=PTZ 8=HoldCurrentPosition 9=ForceZoomOut	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD123	property	Eframing Command Version	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD124	property	Eframing Mode (Auto)	UINT8	rw	SDK enum CrEframingModeAuto (wire numbering not verified): 1=Auto 2=TouchKick 3=TimeSequenceA 4=TimeSequenceB	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD127	property	Eframing Speed (PTZ)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD128	property	TouchExposureBiasCompensation	INT16	rw	unknown	dump,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 of 3000,2700,2300,2000,1700,1300,1000,700,300,0,-300,-700,-1000,-1300,-1700,-2000,-2300,-2700,-3000 [isEnabled 2].
+0xD129	property	unknown	UINT8	r	unknown	dump,a6700-dump	low	No source names it. 7M4: 0 of 41 [isEnabled 0].
+0xD12A	property	unknown	UINT8	r	unknown	dump,a6700-dump	low	No source names it. 7M4: 0 of 42 [isEnabled 0].
+0xD12B	property	WiFiDirectModeOffEnableStatus	UINT8	r	unknown	dump,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD12D	property	Second Battery Remaining	INT8	r	percent 0..100; -1=not available	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump,rock3r	high	Vertical grip battery. Without grip: 7M4 -1 (isEnabled 0), 6700 0 (isEnabled 1), so check 0xD12E=255 as well. 7M4: -1 in -1..100 step 1 [isEnabled 0].
+0xD12E	property	Second Battery Level Indicator	UINT8	r	1=dummy battery 2=not available 3=empty 4=1/4 5=2/4 6=3/4 7=4/4 8=1/3 9=2/3 10=3/3 11=empty+USB power 12=1/4+USB 13=2/4+USB 14=3/4+USB 15=4/4+USB 16=USB power only 255=no battery	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	Same scale as 0xD20E by analogy; 255 seen without grip fits "no battery". 7M4: 255 [isEnabled 0].
+0xD12F	property	ContShootSpotBoostSpeed	?	?	unknown	shingkai,alphawire,mikefsq,sarnau	high	Value meanings unknown; confidence is for the name.
+0xD130	property	ContShootSpotBoost Status	?	?	SDK enum CrContinuousShootingSpotBoostStatus (wire numbering not verified): 1=NotSpotBoosting 2=SpotBoosting	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD131	property	ContShootSpotBoost Enable Status	?	?	SDK enum CrContinuousShootingSpotBoostEnableStatus (wire numbering not verified): 1=ContinuousShootingSpotBoost_Disable 2=ContinuousShootingSpotBoost_Enable	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD132	property	Select IPTC Metadata	UINT8	rw	SDK enum CrSelectIPTCMetadata (wire numbering not verified): 0=Off	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 0 of 0 [isEnabled 2].
+0xD133	property	Flicker Less Shooting	UINT8	rw	SDK enum CrFlickerLessShooting (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD134	property	Flicker Less Shooting Status	UINT8	r	SDK enum CrFlickerLessShootingStatus (wire numbering not verified): 0=NotDetected 1=Detected	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4: 0 [isEnabled 0].
+0xD135	property	Custom WB Size Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD138	property	AF Free Size and Position Setting	UINT64	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..-1 step 1 [isEnabled 0].
+0xD139	property	Paint/Look User Matrix Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD13A	property	Paint/Look User Matrix Level	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD13B	property	Paint/Look User Matrix Phase	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD13C	property	Paint/Look User Matrix R-G	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD13D	property	Paint/Look User Matrix R-B	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD13E	property	Paint/Look User Matrix G-R	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD13F	property	Paint/Look User Matrix G-B	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD140	property	Paint/Look User Matrix B-R	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD141	property	Paint/Look User Matrix B-G	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD142	property	Paint/Look Multi Matrix Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD143	property	Paint/Look Multi Matrix Axis	?	?	SDK enum CrPaintLookMultiMatrixAxis (wire numbering not verified): 256=B 257=B_Plus 384=B_Minus 512=MG 513=MG_Plus 640=MG_Minus 768=R 769=R_Plus 1024=YL 1025=YL_Plus 1152=YL_Minus 1280=G 1281=G_Plus 1408=G_Minus 1536=CY 1537=CY_Plus	shingkai,alphawire,mikefsq	medium	
+0xD144	property	Paint/Look Multi Matrix Hue	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD145	property	Paint/Look Multi Matrix Saturation	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD148	property	CompRAW Shooting NR	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD149	property	CompRAW Shooting NR RAW File Type	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD14A	property	FTP Transfer Still Quality Size	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 2 of 1,2 [isEnabled 1].
+0xD14B	property	FTP Transfer Target (Proxy)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD14C	property	FTP Power Save	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD14D	property	ISO Auto Min Shutter Speed Mode	UINT8	rw	SDK enum CrIsoAutoMinShutterSpeedMode (wire numbering not verified): 1=Preset 2=Manual	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD14E	property	ND Filter Unit Setting	?	?	SDK enum CrNDFilterUnitSetting (wire numbering not verified): 1=OpticalDensity 2=Transmittance	shingkai,alphawire,mikefsq	medium	
+0xD14F	property	ND Filter Optical Density Value	?	?	SDK enum CrNDFilterOpticalDensityValue (wire numbering not verified): 65535=Nothing	shingkai,alphawire,mikefsq	medium	
+0xD150	property	USB Power Supply	UINT8	rw	1=off 2=on	dump,shingkai,alphawire,mikefsq,sohtamei,darkgrade,a6700-dump,MarecekW	high	Whether the body draws power over USB. SDK also has 3=auto 4=port 1 5=port 2. 2 seen on ILCE-6700 with the plug icon shown. 7M4: 2 of 2,1 [isEnabled 1].
+0xD151	property	Interval REC (Movie) Frame Rate	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD152	property	Interval REC (Movie) Record Setting	UINT16	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD153	property	Eframing Recording Image Crop	UINT8	rw	SDK enum CrEframingRecordingImageCrop (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD154	property	Eframing HDMI Crop	UINT8	rw	SDK enum CrEframingHDMICrop (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD155	property	Synchroterminal Forced Output	?	?	SDK enum CrSynchroterminalForcedOutput (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD156	property	Shutter Release Time Lag Control	UINT8	?	1=Auto/Off 2=Stable 3=Fastest	shingkai,alphawire,mikefsq,gphoto2	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD157	property	Subject Recognition in AF	UINT8	rw	1=off 2=on (own hardware test)	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump,own-driver	high	Subject recognition in AF. 7M4: 2 of 2,1 [isEnabled 1].
+0xD158	property	Recognition Target	UINT16	rw	1=human 3=animal 4=bird (own hardware test)	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump,own-driver	high	Other values: see SDK enum in mikefsq, not verified. 7M4: 1 of 1,3,4 [isEnabled 1].
+0xD159	property	Right/Left Eye Select	UINT8	rw	1=Auto 2=Right Eye 3=Left Eye	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD15A	property	Sheets	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD15B	property	Long Exposure NR	UINT8	rw	SDK enum CrLongExposureNR (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD15C	property	High ISO NR	UINT8	rw	SDK enum CrHighIsoNR (wire numbering not verified): 1=Off 2=Low 3=Normal 4=High	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 3 of 3,2,1 [isEnabled 1].
+0xD15D	property	HLG Still Image	UINT8	rw	SDK enum CrHLGStillImage (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 2].
+0xD15E	property	Color Space (Still Image)	UINT8	rw	SDK enum CrColorSpace (wire numbering not verified): 1=SRGB 2=AdobeRGB	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 2].
+0xD15F	property	Recording Media (Still Image)	UINT16	rw	1=slot 1 2=slot 2 257=both (simultaneous) 258=sort	dump,shingkai,alphawire,mikefsq,MiniDiT-A7V	high	Verified on 7M5. 7M4: 1 of 1,2,257,258 [isEnabled 2].
+0xD160	property	Recording Media (Movie)	UINT16	rw	1=slot 1 2=slot 2 257=both	dump,shingkai,alphawire,mikefsq,darkgrade	high	Movie recording medium. 7M4: 1 of 1,2,257 [isEnabled 2].
+0xD161	property	Auto Switch Media	UINT8	rw	SDK enum CrAutoSwitchMedia (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 2].
+0xD162	property	Continuous Shooting Speed in Electric Shutter(Hi+)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD163	property	Continuous Shooting Speed in Electric Shutter(Hi)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD164	property	Continuous Shooting Speed in Electric Shutter(Mid)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD165	property	Continuous Shooting Speed in Electric Shutter(Lo)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD166	property	Bracket order	UINT8	rw	SDK enum CrBracketOrder (wire numbering not verified): 1=0ToMinusToPlus 2=MinusTo0ToPlus	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD167	property	Focus Bracket order	UINT8	rw	SDK enum CrFocusBracketOrder (wire numbering not verified): 1=0ToMinusToPlus 2=0ToPlus	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD168	property	Focus Bracket Exposure Lock 1st Img	UINT8	rw	SDK enum CrFocusBracketExposureLock1stImg (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 1].
+0xD169	property	Focus Bracket Interval Until Next Shot	UINT16	rw	SDK enum CrFocusBracketIntervalUntilNextShot (wire numbering not verified): 0=Invalid 65535=ShortestInterval	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list does NOT fit the SDK numbering. 7M4: 65535 of 65535,10,20,30,50,100,150,300 [isEnabled 1].
+0xD16A	property	Interval REC (Still) Shooting Start Time	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 in 1..5999 step 1 [isEnabled 1].
+0xD16B	property	Interval REC (Still) Shooting Interval	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 30 in 10..600 step 10 [isEnabled 1].
+0xD16C	property	Shots	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 30 in 1..9999 step 1 [isEnabled 1].
+0xD16D	property	Interval REC (Still) AE Tracking Sensitivity	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 3 of 4,3,2 [isEnabled 1].
+0xD16E	property	Interval REC (Still) Shutter Type	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 3 of 2,3 [isEnabled 1].
+0xD16F	property	Interval REC (Still) Shoot Interval Priority	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD170	property	e-Front Curtain Shutter	UINT8	rw	SDK enum CrElectricFrontCurtainShutter (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD171	property	Wind Noise Reduct	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD172	property	Audio Level Display	?	?	SDK enum CrAudioLevelDisplay (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD173	property	Auto Slow Shutter	UINT8	rw	SDK enum CrAutoSlowShutter (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 0].
+0xD176	property	ISO Auto Min Shutter Speed Manual	UINT64	rw	SDK enum CrIsoAutoMinShutterSpeedManual (wire numbering not verified): 0=Invalid	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list does NOT fit the SDK numbering. 7M4: 0 of 0,4294975296,4294971296,4294969296,4294968296,4294967796,4294967546,4294967421,4294967356,4294967326,... [isEnabled 0].
+0xD177	property	ISO Auto Min Shutter Speed Preset	UINT8	rw	SDK enum CrIsoAutoMinShutterSpeedPreset (wire numbering not verified): 1=Slower 2=Slow 3=Standard 4=Fast 5=Faster	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 3 of 1,2,3,4,5 [isEnabled 1].
+0xD178	property	Soft Skin Effect	UINT8	rw	SDK enum CrSoftSkinEffect (wire numbering not verified): 1=Off 2=Low 3=Mid 4=High	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,4,3,2 [isEnabled 1].
+0xD179	property	Priority Set in AF-S	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 3 of 1,2,3 [isEnabled 1].
+0xD17A	property	Priority Set in AF-C	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 3 of 1,2,3 [isEnabled 1].
+0xD17B	property	Focus Magnification Time	UINT8	rw	SDK enum CrFocusMagnificationTime (wire numbering not verified): 255=NoLimit	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list does NOT fit the SDK numbering. 7M4: 255 of 2,5,255 [isEnabled 1].
+0xD17C	property	Playback Volume Settings	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 7 in 0..15 step 1 [isEnabled 1].
+0xD17D	property	Auto Review	UINT8	rw	SDK enum CrAutoReview (wire numbering not verified): 0=Off	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list does NOT fit the SDK numbering. 7M4: 0 of 10,5,2,0 [isEnabled 1].
+0xD17E	property	Audio Signals	UINT8	rw	SDK enum CrAudioSignals (wire numbering not verified): 1=Off 2=On 3=OnShutterOnly 4=OnWithoutShutter	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD17F	property	HDMI Resolution (Still/Play)	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 65535 of 65535,2,4,260 [isEnabled 1].
+0xD180	property	HDMI Output Rec Media (Movie)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 2 of 2,1 [isEnabled 1].
+0xD181	property	HDMI Output Resolution (Movie)	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 65535 of 65535,2,4,260 [isEnabled 1].
+0xD182	property	HDMI Output 4K Set (Movie)	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 2,4 [isEnabled 0].
+0xD183	property	HDMI Output RAW (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD184	property	HDMI Output Raw Setting (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD185	property	HDMI Output Color Gamut for RAW Out (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD186	property	HDMI Output Time Code (Movie)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 2,1 [isEnabled 1].
+0xD187	property	HDMI Output REC Control (Movie)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 2,1 [isEnabled 0].
+0xD189	property	TimeShift Shooting	?	?	SDK enum CrTimeShiftShooting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD18A	property	TimeShift Trigger Setting	?	?	SDK enum CrTimeShiftTriggerSetting (wire numbering not verified): 1=S1AndAF 2=S1 3=AF	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD18B	property	TimeShift PreShooting Time Setting	?	?	unknown	shingkai,alphawire,mikefsq,sarnau	high	Value meanings unknown; confidence is for the name.
+0xD18C	property	Top of the Group Shooting Mark Setting	?	?	SDK enum CrTopOfTheGroupShootingMarkSetting (wire numbering not verified): 0=None 1=Rating1 2=Rating2 3=Rating3 4=Rating4 5=Rating5 257=DividerFrame	shingkai,alphawire,mikefsq	medium	
+0xD18D	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xD18E	property	Media SLOT3 Status	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD18F	property	Media SLOT3 Remaining shooting time	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD190	property	Media SLOT3 Rec Available Type	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD191	property	Media SLOT3 ProfileUrl	?	?	unknown	shingkai,alphawire	medium	Value meanings unknown; confidence is for the name.
+0xD192	property	Image Stabilization Steady Shot Adjust	UINT8	rw	SDK enum CrImageStabilizationSteadyShotAdjust (wire numbering not verified): 1=Automatic 2=Manual	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD193	property	Image Stabilization Steady Shot Focal Length	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 8,9,10,11,12,13,14,15,16,17,18,19,20,21,24,25,28,30,32,35,40,45,50,55,… (47) [isEnabled 0].
+0xD194	property	Camera Shake Status	UINT8	r	1=no error 2=error (SDK numbering; wire not verified)	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Not power related: camera shake warning. ILCE-6700 read 2. 7M4: 1 [isEnabled 1].
+0xD195	property	Update Body Status	UINT16	r	1=no error, 257..266=update error kinds (SDK CrUpdateStatus, match by name only)	dump,shingkai,alphawire,mikefsq,a6700-dump	low	Not power related: body update status. 7M4: 1 [isEnabled 1].
+0xD196	property	Embed LUT File	UINT8	rw	SDK enum CrEmbedLUTFile (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD197	property	Media SLOT1 Writing State	UINT8	r	1=not writing 2=writing (SDK numbering; wire not verified)	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Idle bodies read 1, fits. 7M4: 1 [isEnabled 1].
+0xD198	property	Media SLOT2 Writing State	UINT8	r	1=not writing 2=writing (SDK numbering; wire not verified)	dump,shingkai,alphawire,mikefsq	medium	Idle body reads 1, fits. 7M4: 1 [isEnabled 1].
+0xD199	property	Auto FTP Transfer Target (Movie)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD19A	property	FTP Transfer Target	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD19B	property	TimeShift Shooting Status	?	?	SDK enum CrTimeShiftShootingStatus (wire numbering not verified): 1=Idle 2=TimeShiftShooting 3=Impossible 4=Impossible_TimerShiftOverheating 5=MainShooting	shingkai,alphawire,mikefsq,sarnau	medium	
+0xD19C	property	Focus Driving Status (Absolute)	UINT8	r	SDK enum CrFocusDrivingStatus (wire numbering not verified): 1=NotDriving 2=Driving	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD19D	property	Zoom Driving Status (Absolute)	UINT8	r	SDK enum CrZoomDrivingStatus (wire numbering not verified): 1=NotDriving 2=Driving	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD19E	property	Default AF Free Size and Position Setting	UINT64	r	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..-1 step 1 [isEnabled 0].
+0xD19F	property	Extended Shutter Speed	UINT64	rw	SDK enum CrExtendedShutterSpeed (wire numbering not verified): 0=Bulb 18446744073709551615=Nothing	dump,shingkai,alphawire,mikefsq,sarnau	medium	7M4 list does NOT fit the SDK numbering. 7M4: 4294967376 of 1288490188810,1073741824010,858993459210,644245094410,558345748490,429496729610,343597383690,... [isEnabled 2].
+0xD1A0	property	AspectMarkerDisplay	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD1A1	property	AspectMarkerRatio	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD1A2	property	Lens Compensation Shading	UINT8	rw	SDK enum CrLensCompensationShading (wire numbering not verified): 1=Off 2=Auto 3=Low	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1A3	property	Lens Compensation Chromatic Aberration	UINT8	rw	SDK enum CrLensCompensationChromaticAberration (wire numbering not verified): 1=Off 2=Auto	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1A4	property	Lens Compensation Distortion	UINT8	rw	SDK enum CrLensCompensationDistortion (wire numbering not verified): 1=Off 2=Auto	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 1].
+0xD1A5	property	Lens Compensation Breathing	UINT8	rw	SDK enum CrLensCompensationBreathing (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 0].
+0xD1A6	property	Focus Bracket Recording Folder	UINT8	rw	SDK enum CrFocusBracketRecordingFolder (wire numbering not verified): 1=CurrentFolder 2=NewFolder	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD1A7	property	Release without Lens	UINT8	rw	SDK enum CrReleaseWithoutLens (wire numbering not verified): 1=Disable 2=Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1A8	property	Release without Card	UINT8	rw	SDK enum CrReleaseWithoutCard (wire numbering not verified): 1=Disable 2=Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1A9	property	Image Stabilization Framing Stabilizer	?	?	SDK enum CrImageStabilizationFramingStabilizer (wire numbering not verified): 1=OFF 2=ON_Manual 3=ON_Center	shingkai,alphawire,mikefsq	medium	
+0xD1AA	property	Priority Set in AWB	UINT8	rw	SDK enum CrPrioritySetInAWB (wire numbering not verified): 1=Standard 2=Ambience 3=White	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD1AB	property	AF Illuminator	UINT8	rw	SDK enum CrAFIlluminator (wire numbering not verified): 1=Off 2=Auto	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1AC	property	Aperture Drive in AF	UINT8	rw	SDK enum CrApertureDriveInAF (wire numbering not verified): 1=Standard 2=FocusPriority 3=SilentPriority	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1,3 [isEnabled 1]. Selectable at that moment: 2,1.
+0xD1AD	property	AF with Shutter	UINT8	rw	SDK enum CrAFWithShutter (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1AE	property	Full Time DMF	UINT8	rw	SDK enum CrFullTimeDMF (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD1AF	property	Pre-AF	UINT8	rw	1=Off 2=On	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 1 of 2,1 [isEnabled 1].
+0xD1B0	property	Display Quality (Finder/Monitor)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 2,1 [isEnabled 1].
+0xD1B1	property	Audio Signals Volume	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD1B2	property	HDMI	UINT8	rw	SDK enum CrControlForHDMI (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1B3	property	Anti-dust Shutter When Power Off	UINT8	rw	SDK enum CrAntidustShutterWhenPowerOff (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 1].
+0xD1B4	property	Shooting Self-timer Status	UINT8	r	SDK enum CrShootingSelfTimerStatus (wire numbering not verified): 1=Idle 2=CountingDown	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD1B5	property	Metered Manual Level	INT16	r	unknown	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -8000..8000 step 100 [isEnabled 0].
+0xD1B6	property	ISO Auto Range Limit (min)	UINT32	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 100 of 100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000,10000,... [isEnabled 1].
+0xD1B7	property	ISO Auto Range Limit (max)	UINT32	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 12800 of 100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000,10000,... [isEnabled 1].
+0xD1B8	property	Face/Eye Frame Display	UINT8	rw	1=off 2=on (own hardware test)	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump,own-driver	high	Face/eye frame display. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1B9	property	FocusMap	UINT8	rw	SDK enum CrFocusMap (wire numbering not verified): 1=Off 2=On	dump,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 0].
+0xD1BA	property	AF in Focus Magnifier	UINT8	rw	SDK enum CrAFInFocusMagnifier (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1BB	property	Camera Error Caution Status	UINT8	r	SDK enum CrCameraErrorCautionStatus (wire numbering not verified): 1=NoError 2=Error	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD1BC	property	System Error Caution Status	UINT8	r	SDK enum CrSystemErrorCautionStatus (wire numbering not verified): 1=NoError 2=Error	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD1BD	property	Initial Focus Magnifier (Still)	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 10 of 10,55 [isEnabled 1].
+0xD1BE	property	Remote Save Image Size	UINT8	rw	1=large 2=small (SDK numbering; wire not verified)	dump,shingkai,alphawire,mikefsq,sonyhelp	medium	sonyhelp: which of two differently sized files goes to the host in sort recording. 7M4: 1 of 1,2 [isEnabled 1].
+0xD1BF	property	Program Shift Status	UINT8	r	SDK enum CrProgramShiftStatus (wire numbering not verified): 1=Idle 2=ProgramShift	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4: 0 [isEnabled 0].
+0xD1C0	property	UploadFileCheckCommandVersion	UINT32	r	unknown	dump,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 100 of 100 [isEnabled 1].
+0xD1C1	property	Wake on LAN	?	?	SDK enum CrWakeOnLAN (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD1C2	property	unknown	UINT8	rw	unknown	dump,mikefsq	low	SDK table lists it without a name (private/reserved). 7M4: 0 of 0,1,2 [isEnabled 0].
+0xD1C3	property	unknown	UINT32	r	unknown	dump,mikefsq	low	SDK table lists it without a name (private/reserved). 7M4: 100 of 100 [isEnabled 0].
+0xD1C4	property	unknown	UINT32	r	unknown	dump,mikefsq	low	SDK table lists it without a name (private/reserved). 7M4: 100 of 100 [isEnabled 0].
+0xD1C5	property	unknown	UINT32	r	unknown	dump,mikefsq	low	SDK table lists it without a name (private/reserved). 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD1C6	property	Tracking On + AF On Enable Status	UINT8	r	SDK enum CrTrackingOnAndAFOnEnableStatus (wire numbering not verified): 0=Disable 1=Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD1C7	property	APS-C/Super 35mm Shooting	UINT8	rw	SDK enum CrAPS_C_S35 (wire numbering not verified): 1=Off 2=On 3=Auto	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 3 of 2,3,1 [isEnabled 1].
+0xD1C8	property	Recording File Number (Still)	UINT8	rw	SDK enum CrRecordingFileNumber (wire numbering not verified): 1=Reset 2=Series	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 2].
+0xD1C9	property	Forced File Number Reset Enable Status	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD1CA	property	Recording Setting File Name	STR	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 2].
+0xD1CB	property	Recording Folder Format	UINT8	rw	SDK enum CrRecordingFolderFormat (wire numbering not verified): 1=Standard 2=Date	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD1CC	property	StreamSettingList Operation Enable Status	?	?	SDK enum CrStreamSettingListOperationStatus (wire numbering not verified): 0=Disable 1=Enable	shingkai,alphawire,mikefsq	medium	
+0xD1CD	property	Write Copyright Info	UINT8	rw	SDK enum CrWriteCopyrightInfo (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 2].
+0xD1CE	property	Set Photographer	STR	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD1CF	property	Set Copyright	STR	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD1D0	property	File Settings Camera ID	?	?	SDK enum CrFileSettingsCameraId (wire numbering not verified): 1=A 2=B 3=C 4=D 5=E 6=F 7=G 8=H 9=I 10=J 11=K 12=L 13=M 14=N 15=O 16=P 17=Q 18=R 19=S 20=T 21=U 22=V 23=W 24=X 25=Y 26=Z	shingkai,alphawire,mikefsq	medium	
+0xD1D1	property	File Settings Reel Number	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD1D2	property	File Settings Camera Position	?	?	SDK enum CrFileSettingsCameraPosition (wire numbering not verified): 1=Center 2=Left 3=Right	shingkai,alphawire,mikefsq	medium	
+0xD1D3	property	LicenseUploadCommandVersion	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD1D4	property	ContentInfoList Enable Status (SLOT1)	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 [isEnabled 1].
+0xD1D5	property	ContentInfoList Enable Status (SLOT2)	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 1].
+0xD1D6	property	ContentInfoList regenerate time (SLOT1)	UINT64	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1798066105359 in 0..-1 step 1 [isEnabled 1].
+0xD1D7	property	ContentInfoList regenerate time (SLOT2)	UINT64	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..-1 step 1 [isEnabled 1].
+0xD1D8	property	SelectOnCameraTransferContentsListStatus	UINT8	r	unknown	dump,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 1].
+0xD1D9	property	SelectOnCameraTransferResourceStatus	UINT8	r	unknown	dump,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 1 [isEnabled 1].
+0xD1DA	property	PostView Transfer Resource Status	UINT8	r	SDK enum CrPostViewTransferResourceStatus (wire numbering not verified): 1=Available 2=Unavailable	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4: 2 [isEnabled 1].
+0xD1DB	property	Create New Folder (Still) Enable Status	UINT8	r	SDK enum CrCreateNewFolderEnableStatus (wire numbering not verified): 0=Disable 1=Enable	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 0 [isEnabled 0].
+0xD1DC	property	File Settings Title Name Settings	STR	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: <text> [isEnabled 1].
+0xD1DD	property	Microphone directivity	?	?	SDK enum CrMicrophoneDirectivity (wire numbering not verified): 1=Auto 2=All 3=Front 4=Rear	shingkai,alphawire,mikefsq	medium	
+0xD1DE	property	Grid Line Display	UINT8	rw	SDK enum CrGridLineDisplay (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 1].
+0xD1DF	property	Product Showcase Set	?	?	SDK enum CrProductShowcaseSet (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD1E0	property	Amount of Defocus Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD1E1	property	Cinematic Vlog Setting	?	?	SDK enum CrCinematicVlogSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD1E2	property	Cinematic Vlog Look	?	?	SDK enum CrCinematicVlogLook (wire numbering not verified): 1=Classic 2=S_Cinetone 3=Clean 4=Chic 5=Fresh 6=Mono 257=User1 258=User2 259=User3 260=User4 261=User5 262=User6 263=User7 264=User8 265=User9 266=User10 267=User11 268=User12 269=User13 270=User14 271=User15 272=User16	shingkai,alphawire,mikefsq	medium	
+0xD1E3	property	Cinematic Vlog Mood	?	?	SDK enum CrCinematicVlogMood (wire numbering not verified): 1=Auto 2=Gold 3=Ocean 4=Forest	shingkai,alphawire,mikefsq	medium	
+0xD1E4	property	Cinematic Vlog AF Transition Speed	?	?	SDK enum CrCinematicVlogAFTransitionSpeed (wire numbering not verified): 1=High 2=Middle 3=Low	shingkai,alphawire,mikefsq	medium	
+0xD1E5	property	Face Priority in Multi Metering	UINT8	rw	SDK enum CrFacePriorityInMultiMetering (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1E6	property	Subject Recognition Person Tracking Subject Shift Range	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1E7	property	Subject Recognition Animal+Bird Priority	UINT8	rw	SDK enum CrSubjectRecognitionAnimalBirdPriority (wire numbering not verified): 1=Auto 2=AnimalPriority 3=BirdPriority	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD1E8	property	Subject Recognition Animal+Bird Detection Parts	UINT8	rw	SDK enum CrSubjectRecognitionAnimalBirdDetectionParts (wire numbering not verified): 255=FollowIndividualSetting 1=EyeHeadBody 2=EyeHead 3=Eye	shingkai,alphawire,mikefsq,a6700-dump	medium	
+0xD1E9	property	Subject Recognition Animal (Still) Tracking Subject Shift Range	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1EA	property	Subject Recognition Animal (Still) Tracking Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1EB	property	Subject Recognition Animal (Still) Detection Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1EC	property	Subject Recognition Animal (Still) Detection Parts	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1ED	property	Subject Recognition Bird Tracking Subject Shift Range	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1EE	property	Subject Recognition Bird Tracking Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1EF	property	Subject Recognition Bird Detection Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F0	property	Subject Recognition Bird Detection Parts	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F1	property	Subject Recognition Insect Tracking Subject Shift Range	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F2	property	Subject Recognition Insect Tracking Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F3	property	Subject Recognition Insect Detection Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F4	property	Subject Recognition Car/Train Tracking Subject Shift Range	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F5	property	Subject Recognition Car/Train Tracking Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F6	property	Subject Recognition Car/Train Detection Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F7	property	Subject Recognition Plane Tracking Subject Shift Range	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F8	property	Subject Recognition Plane Tracking Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1F9	property	Subject Recognition Plane Detection Sensitivity	UINT8	rw	unknown	shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD1FA	property	Subject Recognition Priority on registered face	UINT8	rw	SDK enum CrSubjectRecognitionPriorityOnRegisteredFace (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 2 of 2,1 [isEnabled 1].
+0xD1FB	property	Monitor Brightness Type	UINT8	rw	SDK enum CrMonitorBrightnessType (wire numbering not verified): 1=Manual 2=SunnyWeather	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD1FC	property	Monitor Brightness Manual	INT16	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -2..2 step 1 [isEnabled 1].
+0xD1FD	property	TC/UB Display Setting	UINT8	rw	SDK enum CrTCUBDisplaySetting (wire numbering not verified): 1=Counter 2=TC 3=UB 4=Duration	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD1FE	property	Gamma Display Assist	UINT8	rw	SDK enum CrGammaDisplayAssist (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 2,1 [isEnabled 1].
+0xD1FF	property	Gamma Display Assist Type	UINT16	rw	SDK enum CrGammaDisplayAssistType (wire numbering not verified): 1=Auto 770=SLog2_709_800 771=SLog3_709_800 1025=HLG_BT2020 1026=HLG_709	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,770,771,1025,1026 [isEnabled 1].
+0xD200	property	Flash Compensation	INT16	rw	EV x 1000 (flash)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MarecekW	high	gphoto2 names it DPCCompensation. Protocol 200: steps by 0x9207. 7M4: 0 of 3000,2700,2300,2000,1700,1300,1000,700,300,0,-300,-700,-1000,-1300,-1700,-2000,-2300,-2700,-3000 [isEnabled 1].
+0xD201	property	Dynamic Range Optimizer	UINT8	rw	1=Off 2=DRO 16=DRO+ 17=DRO Lvl1 18=DRO Lvl2 19=DRO Lvl3 20=DRO Lvl4 21=DRO Lvl5 31=DRO Auto 32=HDR Auto 33=HDR 1.0EV 34=HDR 2.0EV 35=HDR 3.0EV 36=HDR 4.0EV 37=HDR 5.0EV 38=HDR 6.0EV	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 31 of 1,31,17,18,19,20,21 [isEnabled 1]. Also called: DRO_HDR_MODE.
+0xD202	property	ShootingTimingPreNotificationMode	UINT8	rw	unknown	dump,mikefsq,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD203	property	Image Size	UINT8	rw	1=L 2=M 3=S; 4..0x19 fixed megapixel sizes	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MiniDiT-A7V	high	Verified on 7M5. 7M4: 1 of 1,2,3 [isEnabled 1].
+0xD204	property	Total Battery Remaining	INT16	r	percent (sum of all batteries), assumed	dump,shingkai,alphawire,mikefsq	medium	Unit not stated in sources; 7M4 reads 99 like 0xD218. INT16, range reported as 0..0. 7M4: 99 in 0..0 step 1 [isEnabled 1].
+0xD205	property	Total Battery Level Indicator	UINT8	r	1=dummy battery 2=not available 3=empty 4=1/4 5=2/4 6=3/4 7=4/4 8=1/3 9=2/3 10=3/3 11=empty+USB power 12=1/4+USB 13=2/4+USB 14=3/4+USB 15=4/4+USB 16=USB power only 255=no battery	dump,shingkai,alphawire,mikefsq	medium	Same scale as 0xD20E by analogy; 7M4 reads 15 like 0xD20E. 7M4: 15 [isEnabled 1].
+0xD206	property	LicenseUploadStatus	UINT8	r	unknown	dump,sarnau,a6700-dump	medium	Not a battery code: licence upload status. 7M4: 0 of 0,1,2 [isEnabled 0].
+0xD207	property	OSD Image Mode	UINT8	rw	0=off 1=on	dump,shingkai,alphawire,mikefsq,darkgrade,a6700-dump	high	Not a battery code: on-screen-display image (0x9238). 7M4: 0 of 0,1 [isEnabled 1].
+0xD208	property	Camera Button Function capability	UINT16	r	1=Up 2=Down 3=Left 4=Right 5=ENTER 6=MENU 7=Multi Up 8=Multi Down 9=Multi Left 10=Multi Right 11=Multi Enter 12=Multi Right Up 13=Multi Right Down 14=Multi Left Up 15=Multi Left Down 16=Fn 17=Playback 18=Delete 19=Mode 20=C1 21=C2 22=C3 23=C4 24=C5 25=C6 26=MOVIE 27=AEL 28=AF-ON 29=Home 30=Clips 31=Slot-Select 32=Display 33=C7 34=Cancel/Back 35=Thumbnail	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,20,21,22,23,26,27,28 [isEnabled 1].
+0xD209	property	Camera Button Function Multi capability	UINT16	r	1=Up 2=Down 3=Left 4=Right 5=ENTER 6=MENU 7=Multi Up 8=Multi Down 9=Multi Left 10=Multi Right 11=Multi Enter 12=Multi Right Up 13=Multi Right Down 14=Multi Left Up 15=Multi Left Down 16=Fn 17=Playback 18=Delete 19=Mode 20=C1 21=C2 22=C3 23=C4 24=C5 25=C6 26=MOVIE 27=AEL 28=AF-ON 29=Home 30=Clips 31=Slot-Select 32=Display 33=C7 34=Cancel/Back 35=Thumbnail	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 5,11,20,21,22,23,26,27,28 [isEnabled 1].
+0xD20A	property	Camera Dial Function capability	UINT16	r	16385=Control Wheel 16386=Front Dial 16387=Rear Dial L 16388=Rear Dial R	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 16385,16386,16387,16388 [isEnabled 1].
+0xD20B	property	Camera Lever Function capability	?	?	SDK enum CrCameraLeverFunction (wire numbering not verified): 1342242816=TeleWideLever	shingkai,alphawire,mikefsq	medium	
+0xD20C	property	Camera Button Function Status	UINT16	r	SDK enum CrCameraButtonFunctionStatus (wire numbering not verified): 1=Idle 2=AnyKeyOn	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	7M4: 1 [isEnabled 1].
+0xD20D	property	Shutter Speed	UINT32	rw	high word numerator, low word denominator; 0=bulb 0xFFFFFFFF=nothing to display	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MarecekW	high	Protocol 200: read-only, steps by 0x9207. 7M4: 65616 of 19660810,16384010,13107210,9830410,8519690,6553610,5242890,3932170,3276810,2621450,2097162,... [isEnabled 2].
+0xD20E	property	Battery Level Indicator	UINT8	r	1=dummy battery 2=not available 3=empty 4=1/4 5=2/4 6=3/4 7=4/4 8=1/3 9=2/3 10=3/3 11=empty+USB power 12=1/4+USB 13=2/4+USB 14=3/4+USB 15=4/4+USB 16=USB power only 255=no battery	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,gp-6000-dump	high	Value table on the wire from AlphaWire only; same levels in the SDK under other numbers (1..8, 0x10000..0x10005). Five bodies fit it with 0xD218: 6000 6 at 67%; 7M3 13 at 42%; 7M4 14 at 80%; 6700 14 at 67%; own 7M4 15 at 99%. ILCE-6000 lists only 1..10. sohtamei/SAB call it a percentage: wrong. 7M4: 15 [isEnabled 1].
+0xD20F	property	Color Temperature	UINT16	rw	kelvin	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MiniDiT-A7V	high	Used when 0x5005 = 0x8012. 7M4: 0 in 2500..9900 step 100 [isEnabled 0].
+0xD210	property	Biaxial Fine-Tuning G-M Direction	UINT8	rw	192=neutral, 4 units per step (0.25 step per unit), above=green below=magenta	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,tether-studio,MiniDiT-A7V	high	ILCE-6000 uses a different scale: 121..135, neutral 128. 7M4: 192 in 164..220 step 1 [isEnabled 1].
+0xD211	property	Aspect Ratio	UINT8	rw	1=3:2 2=16:9 3=4:3 4=1:1	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	high	Values: reference and SDK agree. 7M4: 1 of 1,3,2,4 [isEnabled 1].
+0xD212	property	unknown	UINT8	r	unknown	a7m3-dump,rx100m4-dump	low	No source names it.
+0xD213	property	Focus Indication	UINT8	r	1=unlocked 2=AF-S focused 3=AF-S no focus 5=AF-C tracking 6=AF-C focused 7=AF-C no focus 8=unpause 9=pause	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MarecekW	high	sarnau measured 5 as "acquired" in AF-A on 7RM5. 7M4: 1 of 1,2,3,2,5,6,7 [isEnabled 1].
+0xD214	property	Predicted Maximum File Size	UINT32	r	bytes	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump	high	CONFLICT: Sony references/SDK/app = predicted maximum file size in bytes; gphoto2 = zoom / focal length x 1e6 (guess in its comment); on ZV-E10 reads 0xFFFFFFFF. 7M4: 80768000 in 0..4294967295 step 1 [isEnabled 1].
+0xD215	property	Shooting File Info	UINT16	r	0=none; bit 15 clear: shots being processed; bit 15 set: shots ready, low bits = count	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MarecekW,tether-studio	high	Count is shots, not files: RAW+JPEG gives 0x8001 for two files. 0x8000 is not "ready". 7M4: 32770 in 0..65535 step 1 [isEnabled 1].
+0xD216	property	Auto FTP Transfer Target (Still)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,gphoto2	high	CONFLICT: Sony references/SDK = auto FTP transfer target (still); gphoto2 = ExposeIndex. Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD217	property	AELock Indication	UINT8	r	1=unlocked 2=locked	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,mikefsq,dougforpres,Fireflaker	high	AE lock. 7M4: 1 of 1,2 [isEnabled 1].
+0xD218	property	Battery Remaining	INT8	r	percent 0..100; -1=not available	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,a7m3-dump,gp-7m4-dump,tether-studio	high	Signed: read as INT8, otherwise -1 becomes 255 (as in the old gphoto2 7M4 dump). ILCE-6000/7M3 too. 7M4: 99 in -1..100 step 1 [isEnabled 1].
+0xD219	property	APSCSetting	UINT8	r	unknown	dump,mikefsq,sarnau,gphoto2,a7m3-dump,rx100m4-dump	medium	CONFLICT: app APSCSetting and gphoto2 SensorCrop agree; SDK table only "reserved4"; dougforpres (sniffed) = flash exposure lock. Dumps fit the crop reading: ILCE-6000 (APS-C) = 2, full-frame/1-inch bodies = 1. Value meanings unknown; confidence is for the name. 7M4: 1 of 2,1 [isEnabled 1].
+0xD21A	property	DisableIndication	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD21B	property	Picture Effect	UINT16	rw	32768=Off 32769=Toy Camera Normal 32770=Toy Camera Cool 32771=Toy Camera Warm 32772=Toy Camera Green 32773=Toy Camera Magenta 32784=Pop Color 32800=Posterization B/W 32801=Posterization Color 32816=Retro Photo 32832=Soft High-key 32848=Partial Color Red 32849=Partial Color Green 32850=Partial Color Blue 32851=Partial Color Yellow 32864=High Contrast Mono 32880=Soft Focus Low 32881=Soft Focus Mid 32882=Soft Focus High 32896=HDR Painting Low 32897=HDR Painting Mid 32898=HDR Painting High 32912=Rich-tone Mono 32928=Miniature Auto 32929=Miniature Top 32930=Miniature Middle(Horizontal 32931=Miniature Bottom 32932=Miniature Right 32933=Miniature Middle(Vertical) 32934=Miniature Left 32944=Miniature Wator Color 32960=Miniature Illustration Low 32961=Miniature Illustration Mid 32962=Miniature Illustration High	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a7m3-dump,rx100m4-dump	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD21C	property	Biaxial Fine-Tuning A-B Direction	UINT8	rw	192=neutral, 4 units per step, above=amber below=blue	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,tether-studio,MiniDiT-A7V	high	ILCE-6000 uses a different scale: 121..135, neutral 128. 7M4: 192 in 164..220 step 2 [isEnabled 1].
+0xD21D	property	Movie Recording State	UINT8	r	0=not recording 1=recording 2=recording failed 3=waiting	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,tether-studio	high	0, 1 seen on ZV-E10. Protocol 200 range 0..2. 7M4: 0 in 0..3 step 1 [isEnabled 2].
+0xD21E	property	ISO Sensitivity	UINT32	rw	bits 0-23 ISO, 0xFFFFFF=auto; bits 24-27 0=normal 1=multi-frame NR 2=multi-frame NR high; bits 28-31 1=extended range	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump,gp-7m4-dump,MarecekW	high	Protocol 200: read-only, steps by 0x9207. 7M4: 16777215 of 16777215,268435506,268435520,268435536,100,125,160,200,250,320,400,500,640,800,1000,1250,1600,... [isEnabled 1].
+0xD21F	property	FELock Indication	UINT8	r	1=unlocked 2=locked	dump,shingkai,alphawire,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump,rx100m4-dump,mikefsq,Fireflaker	high	FE (flash exposure) lock. sohtamei calls it AF lock: contradicted by all others. 7M4: 1 of 1,2 [isEnabled 1].
+0xD220	property	Audio Signals (Start/End)	?	?	SDK enum CrAudioSignalsStartEnd (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	Sony references and SDK = audio signals (start/end) on newer bodies. ILCE-6000 and ILCE-7M3 announce the code in 0x9202 but send no descriptor/type.
+0xD221	property	Live View Status	UINT8	r	0=supported, not available now 1=available 2=not supported	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,rx100m4-dump	medium	Values from Sony references via third parties only. 7M4: 1 [isEnabled 1].
+0xD222	property	Still Image Save Destination	UINT16	rw	1=host only 16=camera card only 17=host + card	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump,gp-7m4-dump,MarecekW,MiniDiT-A7V	high	SDK numbers it 1/2/3, do not use on the wire. 17 verified on 6700 and 7M5. ILCE-7M3 lists 1,17, read-only; ILCE-6000 lacks the code. sonyhelp: with 16 or 17 and no card the shutter does not release, even with "Release w/o Card" enabled. 7M4: 17 of 1,17,16 [isEnabled 2].
+0xD223	property	Date/Time Setting	STR	rw	text yyyyMMddThhmmss.s+hhmm (local time, UTC offset)	dump,shingkai,alphawire,mikefsq,gphoto2,darkgrade,a6700-dump,tether-studio	high	Reads back empty although flagged rw. Result comes as event 0xC205. 7M4: <text> [isEnabled 1].
+0xD224	property	ExposureCompensation	?	?	unknown	sarnau,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD225	property	Protect Image in FTP Transfer	UINT8	rw	SDK enum CrProtectImageInFTPTransfer (wire numbering not verified): 1=Off 2=On	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD226	property	ISOSensitivityAbsoluteValue	?	?	unknown	sarnau,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD227	property	MediaFormatState	?	?	unknown	sarnau,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD228	property	OperatingMode	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD229	property	Auto Recognition Target Candidates	?	?	unknown	shingkai,alphawire,mikefsq,gphoto2	low	CONFLICT: Sony references/SDK = auto recognition target candidates; gphoto2 = second shutter-speed code of some protocol 200 bodies. May differ by generation. Value meanings unknown; confidence is for the name.
+0xD22A	property	HFRRecordingState	?	?	unknown	mikefsq,sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD22B	property	ExternalSynchronizationState	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD22C	property	Focus Area	UINT16	rw	0=Unknown 1=Wide 2=Zone 3=Center 257=Flexible Spot S 258=Flexible Spot M 259=Flexible Spot L 260=Expand Flexible Spot 261=Flexible Spot 262=Flexible Spot XS 263=Flexible Spot XL 4353=Flexible Spot Free Size 1 4354=Flexible Spot Free Size 2 4355=Flexible Spot Free Size 3 513=Lock on AF Wide 514=Lock on AF Zone 515=Lock on AF Center 516=Lock on AF Flexible Spot S 517=Lock on AF Flexible Spot M 518=Lock on AF Flexible Spot L 519=Lock on Expand Flexible Spot 520=Lock on AF Flexible Spot 521=Lock on AF Flexible Spot XS 522=Lock on AF Flexible Spot XL 4609=Lock on AF Flexible Spot Free Size 1 4610=Lock on AF Flexible Spot Free Size 2 4611=Lock on AF Flexible Spot Free Size 3	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,a7m3-dump	high	Values: reference and SDK agree. 7M4: 1 of 1,2,3,263,259,258,257,260,4353,4354,4355,513,514,515,522,518,517,516,519,4609,4610,4611 [isEnabled 1].
+0xD22D	property	FocusMagnifierStatus	UINT8	r	unknown	sarnau,gphoto2,a7m3-dump	high	Value meanings unknown; confidence is for the name.
+0xD22E	property	FocusMagnifierRatio	UINT16	r	unknown	sarnau,a7m3-dump	medium	Value meanings unknown; confidence is for the name.
+0xD22F	property	Focus Magnify Scale	UINT16	r	unknown	alphawire,sarnau,gphoto2,a7m3-dump	high	Value meanings unknown; confidence is for the name.
+0xD230	property	Focus Magnify Position	UINT32	r	unknown	alphawire,sarnau,gphoto2,a7m3-dump	high	Value meanings unknown; confidence is for the name.
+0xD231	property	Live View Display Effect	UINT8	rw	1=on 2=off 0=not available	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump,a7m3-dump	high	Whether exposure settings affect the live view image. 7M4: 1 of 1,2 [isEnabled 1].
+0xD232	property	Focus Area Position	UINT32	rw	unknown	alphawire,sarnau,a7m3-dump	high	Value meanings unknown; confidence is for the name.
+0xD233	property	FocusMagnifierButtonEnableStatus	UINT8	r	unknown	sarnau,a7m3-dump	medium	Value meanings unknown; confidence is for the name.
+0xD234	property	Auto Recognition Target Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD235	property	Near/Far Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,sarnau,gphoto2,a6700-dump,a7m3-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 [isEnabled 0].
+0xD236	property	Auto Focus Adjust Enabled	UINT8	r	0=Disabled 1=Enabled	dump,alphawire,sarnau,a6700-dump,a7m3-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 1 [isEnabled 1].
+0xD237	property	Exposure Step	UINT16	r	SDK enum CrExposureStep (wire numbering not verified): 0=Invalid	dump,shingkai,alphawire,mikefsq	medium	7M4: 30 [isEnabled 1].
+0xD238	property	CancelPixelShiftShootingButtonEnableStatus	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD239	property	Pixel Shift Shooting Mode	UINT8	?	0=Off 1=Burst Shooting	shingkai,alphawire,mikefsq,sarnau,gphoto2	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD23A	property	Pixel Shift Shooting Number	UINT16	?	unknown	shingkai,alphawire,mikefsq,sarnau,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD23B	property	Pixel Shift Shooting Interval	UINT16	?	unknown	shingkai,alphawire,mikefsq,sarnau,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD23C	property	Pixel Shift Shooting Status	UINT8	?	0=Not Shooting 1=Shooting	shingkai,alphawire,mikefsq,sarnau,gphoto2	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD23D	property	Progress Number of Pixel Shift Shooting	UINT16	r	unknown	shingkai,alphawire,mikefsq,sarnau,gphoto2	high	Value meanings unknown; confidence is for the name.
+0xD23E	property	NEARModeInPF	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD23F	property	Picture Profile	UINT8	rw	0=Off 1=Profile 1 2=Profile 2 3=Profile 3 4=Profile 4 5=Profile 5 6=Profile 6 7=Profile 7 8=Profile 8 9=Profile 9 10=Profile 10 11=Profile 11 65=Profile LUT 1 66=Profile LUT 2 67=Profile LUT 3 68=Profile LUT 4	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump	high	Values: reference and SDK agree. 7M4: 0 of 0,1,2,3,4,5,6,7,8,9,10,11 [isEnabled 1].
+0xD240	property	Creative Style	UINT8	rw	1=Standard 2=Vivid 3=Portrait 4=Landscape 5=Sunset 6=B/W (Black & White) 7=Light 8=Neutral 9=Clear 10=Deep 11=Night View 12=Autumn Leaves 13=Sepia 14=Creative BOX1 15=Creative BOX2 16=Creative BOX3 17=Creative BOX4 18=Creative BOX5 19=Creative BOX6	shingkai,alphawire,sarnau,gphoto2,sohtamei,darkgrade	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD241	property	File Format (Movie)	UINT8	rw	1=DVD 2=M2PS 3=AVCHD 4=MP4 5=DV 6=XAVC 7=MXF 8=XAVC S 4K 9=XAVC S HD 10=XAVC HS 8K 11=XAVC HS 4K 12=XAVC S-L 4K 13=XAVC S-L HD 14=XAVC S-I 4K 15=XAVC S-I HD 16=XAVC I 17=XAVC L 18=XAVC Proxy 19=XAVC HS HD 20=XAVC S-I DCI 4K 21=XAVC H-I HQ 22=XAVC H-I SQ 23=XAVC H-L 24=X-OCN XT 25=X-OCN ST 26=X-OCN LT 27=XAVC HS-L 422 28=XAVC HS-L 420 29=XAVC S-L 422 30=XAVC S-L 420 31=XAVC S-I 422	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 9 of 11,8,9,14,15 [isEnabled 2].
+0xD242	property	Recording Setting (Movie)	UINT16	rw	1=60p 50M / XAVC S 2=30p 50M / XAVC S 3=24p 50M / XAVC S 4=50p 50M / XAVC S 5=25p 50M / XAVC S 6=60i 24M(FX) / AVCHD 7=50i 24M(FX) / AVCHD 8=60i 17M(FH) / AVCHD 9=50i 17M(FH) / AVCHD 10=60p 28M(PS) / AVCHD 11=50p 28M(PS) / AVCHD 12=24p 24M(FX) / AVCHD 13=25p 24M(FX) / AVCHD 14=24p 17M(FH) / AVCHD 15=25p 17M(FH) / AVCHD 16=120p 50M (1280x720) / XAVC S 17=100p 50M (1280x720) / XAVC S 18=1920x1080 30p 16M / MP4 19=1920x1080 25p 16M / MP4 20=1280x720 30p 6M / MP4 21=1280x720 25p 6M / MP4 22=1920x1080 60p 28M / MP4 23=1920x1080 50p 28M / MP4 24=60p 25M / XAVC S HD 25=50p 25M / XAVC S HD 26=30p 16M / XAVC S HD 27=25p 16M / XAVC S HD 28=120p 100M (1920x1080) / XAVC S HD 29=100p 100M (1920x1080) / XAVC S HD 30=120p 60M (1920x1080) / XAVC S HD 31=100p 60M (1920x1080) / XAVC S HD 32=30p 100M / XAVC S 4K 33=25p 100M / XAVC S 4K 34=24p 100M / XAVC S 4K 35=30p 60M / XAVC S 4K 36=25p 60M / XAVC S 4K 37=24p 60M / XAVC S 4K 38=600M 422 10bit 39=500M 422 10bit 40=400M 420 10bit ... (69 values)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 63 of 61,63,66 [isEnabled 1].
+0xD243	property	HFRRecordingSetting	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD244	property	HFRFrameRate	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD245	property	HFRPrioritySetting	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD246	property	HFRRECTiming	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD247	property	ShootModeForMR	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD248	property	Media SLOT1 Status	UINT8	r	1=OK 2=no card 3=card error 4=card recognizing or locked/DB error 5=DB error 6=card recognizing 7=card locked and DB error 8=DB error, needs format 9=card error (read-only)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,darkgrade,MarecekW	high	No value for "full": use remaining shots = 0. 1 with a usable card verified on 6700 and own 7M4. SDK has the same list numbered 0..8 (0=OK): do not use on the wire. "Locked" is 4 or 7, never alone. Ignore if isEnabled = 0. 7M4: 1 [isEnabled 2].
+0xD249	property	Media SLOT1 Remaining number shots	UINT32	r	number of shots	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,MarecekW,tether-studio	high	0 in movie mode (ZV-E10). 0xFFFFFFFF treated as unknown by darkgrade. 7M4: 1561 in 0..4294967295 step 1 [isEnabled 2].
+0xD24A	property	Media SLOT1 Remaining shooting time	UINT32	r	seconds	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,rock3r,tether-studio	high	Movie time left; 0 and isEnabled 0 in photo mode. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD24B	property	TCSyncState	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD24C	property	Focal position	UINT8	r	unknown	dump,shingkai,alphawire,sarnau,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..100 step 1 [isEnabled 2].
+0xD24D	property	DateTimeSettingStatus	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD24E	property	AWBLock Indication	UINT16	r	1=unlocked 2=locked	dump,shingkai,alphawire,sarnau,gphoto2,a6700-dump,mikefsq,dougforpres,Fireflaker	high	AWB lock. UINT16 on real bodies (7M4, 6700) although AlphaWire handles it as UINT8. 7M4: 1 of 1,2 [isEnabled 1].
+0xD24F	property	Interval REC (Still) Mode	UINT8	rw	1=off 2=on	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,a7m3-dump,MiniDiT-A7V	high	Still interval shooting. 7M4: 1 of 1,2 [isEnabled 1].
+0xD250	property	Interval REC (Still) Status	UINT8	r	0=Waiting 1=Shooting	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,a7m3-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 0,1 [isEnabled 1].
+0xD251	property	Device Overheating State	UINT8	r	0=not overheating 1=pre-overheating (warning) 2=overheating	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade,a6700-dump,tether-studio	high	Reference and SDK agree. darkgrade: at 2 the body will power off to cool down. isEnabled 2 = valid, display only. 7M4: 0 in 0..2 step 1 [isEnabled 2].
+0xD252	property	Still Image Quality	UINT8	rw	1=extra fine 2=fine 3=standard 4=light	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,MiniDiT-A7V	high	Verified on 7M5. SDK order is reversed. 7M4: 2 of 1,2,3,4 [isEnabled 1].
+0xD253	property	File Format (Still)	UINT8	rw	1=RAW 2=RAW+JPEG 3=JPEG 4=RAW+HEIF 5=HEIF	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,MarecekW,MiniDiT-A7V	high	Verified on 7M5. SDK numbering differs. gphoto2 names it CompressionSetting. 7M4: 2 of 1,2,3 [isEnabled 1].
+0xD254	property	Focus Magnifier Setting	UINT64	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 20906176 of 4294967295,47244640255,240518168575,476741369855 [isEnabled 2].
+0xD255	property	AF Tracking Sensitivity (Still)	UINT8	rw	1=1 (Locked on) 2=2 3=3 (Standard) 4=4 5=5 (Responsive)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	high	Values: reference and SDK agree. 7M4: 3 of 1,2,3,4,5 [isEnabled 1].
+0xD256	property	Media SLOT2 Status	UINT8	r	1=OK 2=no card 3=card error 4=card recognizing or locked/DB error 5=DB error 6=card recognizing 7=card locked and DB error 8=DB error, needs format 9=card error (read-only)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade	high	As 0xD248. Own 7M4 reads 1 with isEnabled 0 and 0 shots: the value is not valid then, not "OK". 7M4: 1 [isEnabled 0].
+0xD257	property	Media SLOT2 Remaining number shots	UINT32	r	number of shots	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2	high	As 0xD249. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD258	property	Media SLOT2 Remaining shooting time	UINT32	r	seconds	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,rock3r	high	As 0xD24A. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD259	property	LocationInfoLink	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD25A	property	Position Key Setting	UINT8	rw	0=camera 1=PC remote	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,MarecekW,MiniDiT-A7V	high	With 1 the host may set exposure mode, aperture etc. and the body dials stop working. SDK numbers it 1/2. shingkai: reset at session end; MarecekW: stayed 1 across sessions (contradiction). 7M4: 0 of 0,1 [isEnabled 1].
+0xD25B	property	Zoom Operation Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 0,1 [isEnabled 0].
+0xD25C	property	Zoom Scale	UINT32	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1000 in 1000..1000 step 100 [isEnabled 0].
+0xD25D	property	Zoom Bar Information	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 16777216 [isEnabled 0].
+0xD25E	property	Zoom Speed Range	INT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in -8..8 step 1 [isEnabled 2].
+0xD25F	property	Zoom Setting	UINT8	rw	1=Optical Zoom 2=Smart Zoom 3=Clear Image Zoom 4=Digital Zoom	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 1 of 1,3,4 [isEnabled 2].
+0xD260	property	Zoom Type Status	UINT8	r	1=Optical Zoom 2=Smart Zoom 3=Clear Image Zoom 4=Digital Zoom	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 1 of 1,2,3,4 [isEnabled 0].
+0xD261	property	RecordingTime	UINT32	r	unknown	dump,mikefsq,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD262	property	Wireless Flash Setting	UINT8	rw	0=Off 1=On	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a6700-dump	high	Values: reference and SDK agree. 7M4: 0 of 0,1 [isEnabled 1].
+0xD263	property	Red Eye Reduction	UINT8	rw	0=Off 1=On	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	high	Values: reference and SDK agree. 7M4: 0 of 1,0 [isEnabled 1].
+0xD264	property	Remote Control Restriction Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 [isEnabled 1].
+0xD265	property	OnePushAFExecutionState	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD266	property	OnePushAFOperationEnableStatus	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD267	property	Live View Area (x, y)	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..41943520 step 1 [isEnabled 1].
+0xD268	property	Still Image Trans Size	UINT8	rw	1=original 2=reduced (2M)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump,MarecekW,sonyhelp	high	Size of the copy sent to the host. sonyhelp: only applies when saving to both (0xD222=17). Measured on ILCE-7RM5: 1 = full frame, 2 = 1616x1080, about 270 KB. SDK numbers it 0/1. Card files staying full size is implied by sonyhelp ("images to be transferred"), not stated. 7M4: 1 of 1,2 [isEnabled 1].
+0xD269	property	RAW+J PC Save Image	UINT8	rw	1=RAW+JPEG 2=JPEG only 3=RAW only 4=RAW+HEIF 5=HEIF only	dump,shingkai,alphawire,mikefsq,gphoto2,a6700-dump,MarecekW,MiniDiT-A7V,sonyhelp	high	Which files go to the host when saving to both. 1, 2 verified on 6700; 4, 5 on 7M5. 7M4: 2 of 1,2,3 [isEnabled 1].
+0xD26A	property	Live View Image Quality	UINT8	rw	1=low 2=high (better)	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a6700-dump,MarecekW,MiniDiT-A7V,tether-studio	high	Changes size, not only compression: 1 = 640x424, about 42 KB; 2 = 1024x680, about 65-145 KB (measured on 7RM5, 6700, 7M5). 7M4: 2 of 1,2 [isEnabled 1].
+0xD26B	property	Custom WB Capturable Area (x, y)	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..0 step 1 [isEnabled 0].
+0xD26C	property	Custom WB Capture Frame Size (x, y)	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..0 step 1 [isEnabled 0].
+0xD26D	property	Custom WB Capture Standby Operation	UINT8	r	unknown	dump,shingkai,alphawire,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD26E	property	Custom WB Capture Standby Cancel Operation	UINT8	r	unknown	dump,shingkai,alphawire,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD26F	property	Custom WB Capture Operation	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD270	property	Custom WB Execution State	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 1].
+0xD271	property	Camera-Setting Save Operation	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 [isEnabled 0].
+0xD272	property	Camera-Setting Read Operation	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 [isEnabled 0].
+0xD273	property	Camera-Setting Save/Read State	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 2].
+0xD274	property	FTP-Setting Save Operation	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD275	property	FTP-Setting Read Operation	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD276	property	FTP-Setting Save/Read State	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq,sarnau,gphoto2	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 2].
+0xD278	property	LiveViewURL	STR	r	URL of the HTTP live view (port 60152)	dump,shingkai,alphawire,sarnau,a6700-dump,tether-studio,rocc	high	Only useful over Wi-Fi. 7M4: <text> [isEnabled 0].
+0xD279	property	Media SLOT1 Format Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 0,1 [isEnabled 0].
+0xD27A	property	Media SLOT2 Format Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 0,1 [isEnabled 0].
+0xD27B	property	Media Format Progress Rate	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 in 0..4294967295 step 1 [isEnabled 0].
+0xD27C	property	Select FTP Server	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2,3,4,5,6,7,8,9 [isEnabled 1].
+0xD27D	property	unknown	UINT8	r	unknown	dump,mikefsq	low	SDK table lists it without a name (private/reserved). 7M4: 0 [isEnabled 0].
+0xD27E	property	unknown	UINT8	r	unknown	dump,mikefsq	low	SDK table lists it without a name (private/reserved). 7M4: 0 [isEnabled 0].
+0xD27F	property	FTP Connection Status	UINT8	r	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 4 [isEnabled 0].
+0xD280	property	FTP Connection Error Info	UINT16	r	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD281	property	High Resolution SS Setting	UINT8	rw	SDK enum CrHighResolutionShutterSpeedSetting (wire numbering not verified): 0=Off 1=On	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4 list fits the SDK numbering. 7M4: 0 of 1,0 [isEnabled 2].
+0xD282	property	High Resolution Shutter Speed	UINT64	r	SDK enum CrHighResolutionShutterSpeed (wire numbering not verified): 18446744073709551615=Nothing	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	7M4: 0 in 0..0 step 1 [isEnabled 0].
+0xD283	property	Function of Touch Operation	UINT8	rw	1=off 2=shutter 3=focus 4=tracking 5=AE 6=shutter+AE on 7=shutter+AE off 8=focus+AE on 9=focus+AE off 10=tracking+AE on 11=tracking+AE off	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump,tether-studio	high	3, 4 seen on ZV-E10. 7M4: 3 of 3,4,1 [isEnabled 1].
+0xD284	property	Remote Touch Operation Enable Status	UINT8	r	0=no 1=yes	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump,tether-studio	high	Remote touch possible now. 7M4: 1 [isEnabled 1].
+0xD285	property	Cancel Remote Touch Operation Enable Status	UINT8	r	0=no 1=yes	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump,tether-studio,MiniDiT-A7V	high	A touch focus/tracking is active and can be cancelled. 7M4: 0 [isEnabled 0].
+0xD286	property	Recording Frame Rate Setting (Movie)	UINT8	rw	1=120p 2=100p 3=60p 4=50p 5=30p 6=25p 7=24p 8=23.98p 9=29.97p 10=59.94p 11=19.98p 12=14.99p 13=12.50p 14=12.00p 15=11.99p 16=10.00p 17=9.99p 18=6.00p 19=5.99p 20=5.00p 21=4.995p 22=24.00p 23=119.88p 65=120i 66=100i 67=60i 68=50i 69=30i 70=25i 71=24i 72=23.98i 73=29.97i 74=59.94i 75=19.98i 76=14.99i 77=12.50i 78=12.00i 79=11.99i 80=10.00i 81=9.99i ... (46 values)	dump,shingkai,alphawire,mikefsq,sarnau,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 4 of 4,6,2 [isEnabled 1].
+0xD287	property	Compression File Format (Still)	UINT8	rw	1=JPEG 2=HEIF 4:2:2 3=HEIF 4:2:0	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump,MiniDiT-A7V	high	Verified on 7M5. 7M4: 1 of 1,3,2 [isEnabled 2].
+0xD288	property	RAW File Type	UINT8	rw	1=compressed 2=lossless L 3=lossless M 4=lossless S 5=uncompressed 6=lossless 7=compressed HQ	dump,shingkai,alphawire,mikefsq,sarnau,darkgrade,a6700-dump,MiniDiT-A7V,MarecekW	high	1, 6, 7 verified on 7M5. SDK numbering differs. 7M4: 1 of 5,2,3,4,1 [isEnabled 1].
+0xD289	property	Media Slot1 RAW File Type	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD28A	property	Media Slot2 RAW File Type	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD28B	property	Media Slot1 File Format (Still)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD28C	property	Media Slot2 File Format (Still)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD28D	property	Media SLOT1 Image Quality	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD28E	property	Media SLOT2 Image Quality	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD28F	property	Media SLOT1 Image Size	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD290	property	Media SLOT2 Image Size	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD291	property	unknown	UINT8	rw	unknown	dump	low	No source names it. 7M4: 1 of 1,2 [isEnabled 1].
+0xD292	property	Media SLOT1 Quick Format Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 1 of 0,1 [isEnabled 1].
+0xD293	property	Media SLOT2 Quick Format Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 0,1 [isEnabled 0].
+0xD294	property	Cancel Media Format Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,mikefsq,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 of 0,1 [isEnabled 0].
+0xD295	property	Contents Transfer Enable Status	UINT8	r	0=Disabled 1=Enabled	dump,shingkai,alphawire,sarnau,darkgrade,a6700-dump	medium	Values from Sony's reference via one origin, not confirmed independently. 7M4: 0 [isEnabled 0].
+0xD296	property	WiFiPowerOffEnableStatus	UINT8	r	unknown	dump,sarnau,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD297	property	Focus Position	UINT8	r	unknown	dump,shingkai,alphawire,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 of 0,1,2,3,4 [isEnabled 1].
+0xD298	property	Focus Position	UINT8	r	unknown	dump,shingkai,alphawire,a6700-dump	medium	Value meanings unknown; confidence is for the name. 7M4: 0 [isEnabled 0].
+0xD299	property	Remote Control Zoom Speed Type	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 1 of 1,2 [isEnabled 1].
+0xD29A	property	APS-C or Full Switching Setting	UINT8	r	1=full frame 2=APS-C	dump,shingkai,alphawire,mikefsq,a6700-dump	high	CONFLICT: AlphaWire labels this "toggle enabled" and 0xD29B "state"; shingkai and SDK the other way round. Value sets in dumps ({1,2} here, {0,1} on 0xD29B) support shingkai/SDK. 7M4: 1 of 1,2 [isEnabled 1].
+0xD29B	property	APS-C or Full Switching Enable Status	UINT8	r	0=switching not possible 1=possible	dump,shingkai,alphawire,mikefsq,a6700-dump	high	CONFLICT: see 0xD29A. 7M4: 1 of 0,1 [isEnabled 1].
+0xD29C	property	Movie Rec Self timer	UINT8	rw	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD29D	property	Movie Rec Self timer Count time	UINT16	rw	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD29E	property	Paint/Look Multi Matrix Area Indication	?	?	SDK enum CrPaintLookMultiMatrixAreaIndication (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xD29F	property	Movie Rec Self timer Continuous	UINT8	rw	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD2A0	property	Movie Rec Self timer Status	UINT8	r	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD2A1	property	Focus Bracket Shot Num	UINT16	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 3 in 2..299 step 1 [isEnabled 1].
+0xD2A2	property	Focus Bracket Focus Range	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 4 in 1..10 step 1 [isEnabled 1].
+0xD2A3	property	StepZoomMagnificationSetting	?	?	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD2A4	property	Bulb Timer Setting	UINT8	rw	SDK enum CrBulbTimerSetting (wire numbering not verified): 0=Off 1=On	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD2A5	property	Bulb Exposure Time Setting	UINT16	rw	unknown	shingkai,alphawire,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD2A6	property	Elapsed Bulb Exposure Time	UINT32	r	unknown	shingkai,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD2A7	property	Remaining Bulb Exposure Time	UINT16	r	unknown	shingkai,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD2A8	property	Remaining Noise Reduction Time	UINT32	r	unknown	shingkai,mikefsq,sarnau,a6700-dump	high	Value meanings unknown; confidence is for the name.
+0xD2A9	property	Monitor LUT Setting Output Dest Assign	?	?	SDK enum CrMonitorLUTSettingOutputDestAssign (wire numbering not verified): 255=NumberMask 256=All 512=Stream 1024=Proxy 2048=HDMI 4096=SDI 8192=VF 16384=LCD 32768=InternalRec 65536=SDI2	shingkai,alphawire,mikefsq	medium	
+0xD2AA	property	Monitor LUT Setting 1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2AB	property	Monitor LUT Setting 2	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2AC	property	Monitor LUT Setting 3	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2AD	property	AF Track for Speed Change	?	?	SDK enum CrAFTrackForSpeedChange (wire numbering not verified): 1=Stable 2=Standard 3=Responsive	shingkai,alphawire,mikefsq	medium	
+0xD2AE	property	Monitoring Output Display Setting Dest Assign	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2AF	property	Monitoring Output Display Setting 1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2B0	property	Monitoring Output Display Setting 2	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2B1	property	UserBaseLook Output	?	?	SDK enum CrUserBaseLookOutput (wire numbering not verified): 1=BT709 2=BT709_Legal 257=HLG 258=HLG_Legal	shingkai,alphawire,mikefsq	medium	
+0xD2B2	property	Play Set of Multi. Media	UINT8	rw	SDK enum CrPlaySetOfMultiMedia (wire numbering not verified): 1=Slot1 2=Slot2	dump,shingkai,alphawire,mikefsq	medium	7M4 list fits the SDK numbering. 7M4: 1 of 1,2 [isEnabled 1].
+0xD2B3	property	Video Stream Bit Rate VBR Mode	?	?	SDK enum CrVideoStreamBitRateVBRMode (wire numbering not verified): 1=Standard 2=BitRateLimit	shingkai,alphawire,mikefsq	medium	
+0xD2B4	property	unknown	UINT32	r	unknown	dump,mikefsq,a6700-dump	low	SDK table lists it without a name (private/reserved). 7M4: 100 [isEnabled 2].
+0xD2B5	property	Recording File Number (Movie)	UINT8	rw	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 2 of 2,1 [isEnabled 1].
+0xD2B9	property	ShortVideoLengthSetting	UINT8	r	seconds: 60,30,15; 0=unknown (probably off)	dump,sarnau,a6700-dump	low	Not power related: short video length. Unit inferred from the offered values. 7M4: 15 of 60,30,15,0 [isEnabled 1].
+0xD2BA	property	Flicker Scan Status	UINT8	r	SDK enum CrFlickerScanStatus (wire numbering not verified): 0=Invalid 1=Idle 2=FlickerScanning	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD2BB	property	Flicker Scan Enable Status	UINT8	r	SDK enum CrFlickerScanEnableStatus (wire numbering not verified): 0=FlickerScan_Disable 1=FlickerScan_Enable	shingkai,alphawire,mikefsq,sarnau,a6700-dump	medium	
+0xD2BD	property	Tele/Wide Lever Value capability	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2BE	property	Target Streaming Destination Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2BF	property	Stream Display Name	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2C0	property	Video Stream Max Bit Rate	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2C1	control	Shutter Half-Release (S1) Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a7m3-dump,rx100m4-dump	high	Half press.
+0xD2C2	control	Shutter Release (S2) Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a7m3-dump,rx100m4-dump	high	Full press.
+0xD2C3	control	AEL Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a7m3-dump,rx100m4-dump,rock3r	high	AE lock. Control type 0x81 (button), so the body gets press and release like a key. Whether the lock is held only while pressed or toggles is NOT documented in any source: rock3r says "toggle", mikefsq "holds or releases", neither tested. Test by watching the indication code. Also on ILCE-6000. No visible effect on ZV-E10 in movie auto. rock3r lists press=1/release=2: contradicted by hardware.
+0xD2C4	control	AFL Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2	high	AF lock (AFL). Pressed together with half-press for every photo (works on ILCE-7M4).
+0xD2C5	control	Release Lock	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,gphoto2,a7m3-dump,rx100m4-dump	high	Dump of ILCE-7M3: control type 0x83 (lock), not a button. AlphaWire calls it "Shutter One Reset".
+0xD2C7	control	RequestOneShooting	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2,a7m3-dump,rx100m4-dump	high	Control type 0x81 in dump.
+0xD2C8	control	Movie Rec Button (Hold)	UINT16	w	2=press/start 1=release/stop	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,darkgrade,a7m3-dump,rx100m4-dump,tether-studio	high	Hold type: recording runs until release. rock3r calls it a toggle.
+0xD2C9	control	FEL Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a7m3-dump,rock3r	high	FE lock. Control type 0x81 (button), so the body gets press and release like a key. Whether the lock is held only while pressed or toggles is NOT documented in any source: rock3r says "toggle", mikefsq "holds or releases", neither tested. Test by watching the indication code. sohtamei calls it AF lock: contradicted by the others. Not on ILCE-6000.
+0xD2CA	control	Media Format	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,gphoto2,sohtamei	high	DANGER: starts a card format.
+0xD2CB	control	Focus Magnifier	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2CC	control	Focus Magnifier Cancel	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2CD	control	Remote Key UP	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2CE	control	Remote Key DOWN	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2CF	control	Remote Key LEFT	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2D0	control	Remote Key RIGHT	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2D1	control	Near/Far	INT16	w	-7..7, negative=nearer	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,a7m3-dump,MarecekW,tether-studio	high	Manual focus only.
+0xD2D2	control	AF/MF Hold	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2,mikefsq,a7m3-dump	high	Control type 0x81 in dump.
+0xD2D3	control	Cancel Pixel Shift Shooting	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2,a7m3-dump	high	Control type 0x81 in dump.
+0xD2D4	control	Pixel Shift Shooting Mode	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2,sohtamei,a7m3-dump	high	Control type 0x81 in dump. Also called: NORMAL.
+0xD2D5	control	HFR Standby	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2	high	Control type: button.
+0xD2D6	control	HFR Recording cancel	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2	high	Control type: button.
+0xD2D7	control	Focus Step Near	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2	high	Control type: button.
+0xD2D8	control	Focus Step Far	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,sarnau,gphoto2	high	Control type: button.
+0xD2D9	control	AWBL Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,rock3r	high	AWB lock. Control type 0x81 (button), so the body gets press and release like a key. Whether the lock is held only while pressed or toggles is NOT documented in any source: rock3r says "toggle", mikefsq "holds or releases", neither tested. Test by watching the indication code. Not on ILCE-6000/7M3.
+0xD2DA	control	ProgramShift	?	w	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD2DB	control	Reboot First Start	UINT16	w	2=press (down) 1=release (up)	alphawire,sarnau	low	CONFLICT: AlphaWire "Reboot First Start"; app "WhiteBalanceInitialization".
+0xD2DC	control	AF Area Position (x, y)	UINT32	w	x<<16|y on a 640x480 grid	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,MarecekW	high	Moves the AF frame only; verified on 6700.
+0xD2DD	control	Zoom Operation	INT8	w	speed, sign=tele/wide, 0=stop	shingkai,alphawire,mikefsq,sarnau,gphoto2,sohtamei,MarecekW,tether-studio	high	Range from 0xD25E (6700: -8..8).
+0xD2DF	control	Custom WB Capture Standby	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,gphoto2	high	Control type: button.
+0xD2E0	control	Custom WB Capture Standby Cancel	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,gphoto2	high	Control type: button.
+0xD2E1	control	Custom WB Capture	UINT32	w	unknown	shingkai,alphawire,mikefsq,gphoto2	high	Value meanings unknown; confidence is for the name. Control type: notch.
+0xD2E2	control	Selected Media Format	UINT16	w	1=full format slot 1 2=full slot 2 17=quick slot 1 18=quick slot 2	shingkai,alphawire,mikefsq,gphoto2	high	DANGER: formats the card.
+0xD2E3	control	High Resolution SS Adjust	?	w	unknown	shingkai,mikefsq,sarnau	high	Value meanings unknown; confidence is for the name.
+0xD2E4	control	Remote Touch Operation (x, y)	UINT32	w	x<<16|y on a 640x480 grid	shingkai,alphawire,mikefsq,sarnau,gphoto2,tether-studio,MiniDiT-A7V	high	Touch; effect depends on 0xD283.
+0xD2E5	control	Cancel Remote Touch Operation	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau,gphoto2,tether-studio,MiniDiT-A7V	high	Device busy if sent within about 1 s of the touch (ZV-E10).
+0xD2E6	control	S1 & S2 Button	UINT16	w	1=UP 2=DOWN	shingkai,alphawire,mikefsq,darkgrade	medium	Values from Sony's reference via one origin, not confirmed independently. Control type: button.
+0xD2E7	control	Cancel Media Format	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD2E8	control	WiFiPowerOff	?	w	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD2E9	control	Save Zoom and Focus Position	UINT8	w	slot number (6700: 1..3)	shingkai,alphawire,mikefsq,gphoto2,MarecekW	high	WARNING: slot 20 crashed an ILCE-6700.
+0xD2EA	control	Load Zoom and Focus Position	UINT8	w	slot number (6700: 1..3)	shingkai,alphawire,mikefsq,gphoto2,MarecekW	high	WARNING: see 0xD2E9.
+0xD2EB	control	APS-C or Full Switching	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD2EC	control	Color Temperature Step	INT16	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: notch.
+0xD2ED	control	White Balance Tint Step	INT16	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: notch.
+0xD2EE	control	Reset Multi Matrix	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2EF	control	Focus Operation	INT8	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: variable.
+0xD2F0	control	High Resolution SS Adjust In Integral Multiples	?	w	unknown	shingkai,mikefsq,sarnau	high	Value meanings unknown; confidence is for the name.
+0xD2F1	control	Flicker Scan	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau	high	Control type: button.
+0xD2F2	control	Set PresetInfo ZoomOnly Value	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2F3	control	REC Settings Reset	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD2F6	control	ContShootSpotBoost Button	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq,sarnau	high	Control type: button.
+0xD2F7	control	Remote Key Cancel Back Button	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2F8	control	Remote Key Display Button	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2F9	control	Remote Key SET	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2FA	control	Remote Key RIGHT UP	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2FB	control	Remote Key RIGHT DOWN	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2FC	control	Remote Key LEFT UP	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2FD	control	Remote Key LEFT DOWN	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2FE	control	Movie Rec Button (2nd) (Toggle)	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD2FF	control	Remote Key Menu Button	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD300	control	Pixel Mapping	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD301	control	Power Off	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD302	control	Time Code Preset Reset	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD303	control	User Bit Preset Reset	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD304	control	Sensor Cleaning	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD305	control	Reset Picture Profile	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD306	control	Reset Creative Look	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xD307	control	Stream Button	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD308	control	WiFiDirectModeOff	?	w	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD309	control	Camera Button Function	UINT32	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: variable.
+0xD30A	control	Camera Button Function Multi	UINT32	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: variable.
+0xD30B	control	Camera Dial Function	INT32	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: variable.
+0xD30C	control	Camera Lever Function	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD30D	control	Tracking On + AF On Button	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD30E	control	Forced File Number Reset	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD30F	control	SetSelectOnCameraTransferEnable	?	w	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD310	control	SetSelectOnCameraTransferMode	?	w	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD311	control	CancelSelectOnCameraTransfer	?	w	unknown	sarnau	medium	Value meanings unknown; confidence is for the name.
+0xD312	control	Set PostView Enable	UINT16	w	1=DISABLE 2=ENABLE	shingkai,sarnau,darkgrade	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD313	control	Set LiveView Enable	UINT16	w	1=DISABLE 2=ENABLE	shingkai,sarnau,darkgrade	medium	Values from Sony's reference via one origin, not confirmed independently.
+0xD314	control	Create New Folder(still)	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD315	control	Camera Standby	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xD316	control	Power On	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE000	property	Movie Shooting Mode	?	?	SDK enum CrMovieShootingMode (wire numbering not verified): 1=Off 769=CineEI 770=CineEIQuick 1025=Custom 1281=FlexibleISO	shingkai,alphawire,mikefsq	medium	
+0xE001	property	Movie Shooting Mode Color Gamut	?	?	SDK enum CrMovieShootingModeColorGamut (wire numbering not verified): 1=S_Gamut3_Cine 2=S_Gamut3	shingkai,alphawire,mikefsq	medium	
+0xE002	property	Movie Shooting Mode Target Display	?	?	SDK enum CrMovieShootingModeTargetDisplay (wire numbering not verified): 1=BT709 2=BT2020	shingkai,alphawire,mikefsq	medium	
+0xE004	property	Focus TouchSpot Status	?	?	SDK enum CrFocusTouchSpotStatus (wire numbering not verified): 1=Stopped 2=Running	shingkai,alphawire,mikefsq	medium	
+0xE005	property	Focus Tracking Status	?	?	SDK enum CrFocusTrackingStatus (wire numbering not verified): 1=OFF 2=Focusing 3=Tracking	shingkai,alphawire,mikefsq	medium	
+0xE006	property	Shutter ECS Setting	?	?	SDK enum CrShutterECSSetting (wire numbering not verified): 1=OFF 2=ON	shingkai,alphawire,mikefsq	medium	
+0xE007	property	Shutter ECS Number	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE008	property	Shutter ECS Frequency	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE009	property	Depth of Field Adjustment Mode	?	?	SDK enum CrDepthOfFieldAdjustmentMode (wire numbering not verified): 1=OFF 2=ON	shingkai,alphawire,mikefsq	medium	
+0xE00A	property	Depth of Field Adjustment Interlocking Mode State	?	?	SDK enum CrDepthOfFieldAdjustmentInterlockingMode (wire numbering not verified): 1=NDInterlockingMode 2=GainInterlockingMode	shingkai,alphawire,mikefsq	medium	
+0xE00B	property	Recorder Clip Name	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE00C	property	Recorder Control Main Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE00D	property	Recorder Control Proxy Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE00E	property	Recorder Start Main	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE00F	property	Recorder Start Proxy	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE010	property	Recorder Main Status	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE011	property	Recorder Proxy Status	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE012	property	Recorder Ext Raw Status	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE013	property	Recorder Save Destination	?	?	SDK enum CrRecorderSaveDestination (wire numbering not verified): 1=External 16=Internal 17=ExternalAndInternal	shingkai,alphawire,mikefsq	medium	
+0xE014	property	Button Assignment Assignable.1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE015	property	Button Assignment Assignable.2	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE016	property	Button Assignment Assignable.3	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE017	property	Button Assignment Assignable.4	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE018	property	Button Assignment Assignable.5	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE019	property	Button Assignment Assignable.6	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE01A	property	Button Assignment Assignable.7	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE01B	property	Button Assignment Assignable.8	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE01C	property	Button Assignment Assignable.9	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE01D	property	Button Assignment Assignable.10	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE01E	property	Button Assignment LensAssignable.1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE01F	property	SceneFile Index	?	?	SDK enum CrSceneFileIndex (wire numbering not verified): 0=Scene_None 1=Scene_1 2=Scene_2 3=Scene_3 4=Scene_4 5=Scene_5 6=Scene_6 7=Scene_7 8=Scene_8 9=Scene_9 10=Scene_10 11=Scene_11 12=Scene_12 13=Scene_13 14=Scene_14 15=Scene_15 16=Scene_16	shingkai,alphawire,mikefsq	medium	
+0xE020	property	Current SceneFile Edited	?	?	SDK enum CrCurrentSceneFileEdited (wire numbering not verified): 1=Unedited 2=Edited	shingkai,alphawire,mikefsq	medium	
+0xE021	property	Movie Play Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE022	property	Movie Play Pause Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE023	property	Movie Play Stop Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE024	property	Movie Forward Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE025	property	Movie Rewind Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE026	property	Movie Next Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE027	property	Movie Prev Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE028	property	Movie RecReview Button	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE029	property	Assignable Button 1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE02A	property	Assignable Button 2	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE02B	property	Assignable Button 3	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE02C	property	Assignable Button 4	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE02D	property	Assignable Button 5	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE02E	property	Assignable Button 6	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE02F	property	Assignable Button 7	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE030	property	Assignable Button 8	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE031	property	Assignable Button 9	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE032	property	Assignable Button 10	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE033	property	LensAssignable Button 1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE035	property	Assignable Button Indicator 1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE036	property	Assignable Button Indicator 2	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE037	property	Assignable Button Indicator 3	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE038	property	Assignable Button Indicator 4	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE039	property	Assignable Button Indicator 5	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE03A	property	Assignable Button Indicator 6	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE03B	property	Assignable Button Indicator 7	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE03C	property	Assignable Button Indicator 8	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE03D	property	Assignable Button Indicator 9	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE03E	property	Assignable Button Indicator 10	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE03F	property	LensAssignable Button Indicator 1	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE040	property	Zoom Position Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE041	property	Zoom Position Current Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE042	property	Focus Position Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE043	property	Focus Position Current Value	UINT16	r	unknown	shingkai,alphawire,mikefsq,darkgrade	high	Value meanings unknown; confidence is for the name.
+0xE044	property	Focus Mode status	?	?	SDK enum CrFocusModeStatus (wire numbering not verified): 1=FocusHold 2=MF_Operation 3=AF_Operation	shingkai,alphawire,mikefsq	medium	
+0xE045	property	Focus Operation with INT16 Enable Status	?	?	SDK enum CrFocusOperationWithInt16EnableStatus (wire numbering not verified): 0=Disable 1=Enable	shingkai,alphawire,mikefsq	medium	
+0xE048	property	Audio Input CH1 Level Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE049	property	Audio Input CH2 Level Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE04A	property	Audio Input CH3 Level Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE04B	property	Audio Input CH4 Level Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE04C	property	Audio Input CH1 Level	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE04D	property	Audio Input CH2 Level	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE04E	property	Audio Input CH3 Level	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE04F	property	Audio Input CH4 Level	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE050	property	Audio Input Master Level	UINT16	rw	unknown	shingkai,alphawire,mikefsq,darkgrade	high	Value meanings unknown; confidence is for the name.
+0xE051	property	Audio Input CH1 Input Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE052	property	Audio Input CH2 Input Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE053	property	Audio Input CH3 Input Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE054	property	Audio Input CH4 Input Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE055	property	Audio Input CH1 Wind Filter	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE056	property	Audio Input CH2 Wind Filter	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE057	property	Audio Input CH3 Wind Filter	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE058	property	Audio Input CH4 Wind Filter	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE059	property	Audio Output HDMI Monitor CH	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE05C	property	Pan-Tilt Acceleration Ramp Curve	?	?	SDK enum CrPanTiltAccelerationRampCurve (wire numbering not verified): 0=Invalid	shingkai,alphawire,mikefsq	medium	
+0xE05F	property	Remote Key Thumbnail Button	?	?	SDK enum CrRemoteKeyThumbnailButton (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xE060	property	Remote Key SLOT Select Button	?	?	SDK enum CrRemoteKeySLOTSelectButton (wire numbering not verified): 1=Up 2=Down	shingkai,alphawire,mikefsq	medium	
+0xE061	property	Movie Rec Button (Toggle) Enable Status	?	?	SDK enum CrMovieRecButtonToggleEnableStatus (wire numbering not verified): 0=MovieRecButtonToggle_Disable 1=MovieRecButtonToggle_Enable	shingkai,alphawire,mikefsq	medium	
+0xE067	property	Video Rec Format Bitrate Setting	?	?	SDK enum CrVideoRecordingFormatBitrateSetting (wire numbering not verified): 0=None	shingkai,alphawire,mikefsq	medium	
+0xE068	property	Valid Rec Video Format	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE06C	property	Monitoring Output Format	?	?	SDK enum CrMonitoringOutputFormat (wire numbering not verified): 0=None 1=59_94_720x480P 2=1920x1080i 3=1920x1080i_PsF 4=1920x1080P 5=1920x1080P_LevelA 6=1920x1080P_LevelB 7=3840x2160P 8=4096x2160P 9=1280x720P	shingkai,alphawire,mikefsq	medium	
+0xE078	property	AFAreaPositionAF_S	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xE079	property	AF Area Position(x,y) (AF-C)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE07A	property	Movie Rec Review Playing State	?	?	SDK enum CrMovieRecReviewPlayingState (wire numbering not verified): 0=NotPlaying 1=Playing	shingkai,alphawire,mikefsq	medium	
+0xE080	property	Image Stabilization Level (Movie)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE081	property	Control General SettingFile Enable Status	?	?	SDK enum CrControlGeneralSettingFileEnableStatus (wire numbering not verified): 0=Disable 1=Enable	shingkai,mikefsq	medium	
+0xE082	property	Movie Trimming Transfer Support Information	?	?	unknown	shingkai,alphawire	medium	Value meanings unknown; confidence is for the name.
+0xE083	property	Function of Remote Touch Operation	?	?	SDK enum CrFunctionOfRemoteTouchOperation (wire numbering not verified): 1=Tracking_AF 2=Spot_AF 3=AFAreaSelect	shingkai,alphawire,mikefsq	medium	
+0xE084	property	AF Assist	?	?	SDK enum CrAFAssist (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE086	property	Lens Information Enable Status	UINT8	?	0=Disabled 1=Enabled	shingkai,alphawire,mikefsq	high	Values: reference and SDK agree.
+0xE088	property	Follow Focus Position Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE089	property	Follow Focus Position Current Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE08D	property	Button Assignment Assignable.11	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE08E	property	Assignable Button 11	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE08F	property	Assignable Button Indicator 11	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE092	property	Focus Speed Direct Sync	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE098	property	MonitoringDeliveringStatus	?	?	SDK enum CrMonitoringDeliveringStatus (wire numbering not verified): 1=RTSP 2=VenderProtocol 65535=None	mikefsq	medium	
+0xE099	property	MonitoringIsDelivering	?	?	SDK enum CrMonitoringIsDelivering (wire numbering not verified): 0=False 1=True	mikefsq	medium	
+0xE09D	property	MonitoringSettingVersion	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xE09F	property	MonitoringDeliveryTypeSupportInfo	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xE0A0	property	Movie Quality FullAuto Mode	?	?	SDK enum CrMovieQualityFullAutoMode (wire numbering not verified): 1=Off_Manual 2=On_Auto	shingkai,alphawire,mikefsq	medium	
+0xE0A1	property	MonitoringTransportProtocol	?	?	SDK enum CrMonitoringTransportProtocol (wire numbering not verified): 0=Invalid 1=UDP 2=TCP	mikefsq	medium	
+0xE0A2	property	MonitoringAvailableFormat	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xE0A3	property	MonitoringFormatSupportInformation	?	?	unknown	mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xE0A4	property	De-Squeeze Display Ratio	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0A5	property	IR Remote Setting	?	?	SDK enum CrIRRemoteSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE0A6	property	IP Setup Protocol Setting	?	?	SDK enum CrIPSetupProtocolSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE0AA	property	Audio Input1 Type Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0AB	property	Audio Input2 Type Select	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0AF	property	Camera Power Status	?	?	SDK enum CrCameraPowerStatus (wire numbering not verified): 1=Off 2=Standby 3=PowerOn 4=TransitioningFromPowerOnToStandby 5=TransitioningFromStandbyToPowerOn	shingkai,alphawire,mikefsq	medium	
+0xE0B0	property	Recordable Power Sources	?	?	SDK enum CrRecordablePowerSources (wire numbering not verified): 1=DC 2=Battery 3=PoE	shingkai,alphawire,mikefsq	medium	
+0xE0B3	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xE0B5	property	Video Rec Format Quality	?	?	SDK enum CrVideoRecordingFormatQuality (wire numbering not verified): 1=Level1 2=Level2 3=Level3	shingkai,alphawire,mikefsq	medium	
+0xE0B6	property	Pan Position Current Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0B7	property	Pan Position Status	?	?	SDK enum CrPanPositionStatus (wire numbering not verified): 1=Idle 2=Moving 3=Unknown 4=Uninitialized	shingkai,alphawire,mikefsq	medium	
+0xE0B8	property	Tilt Position Current Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0B9	property	Tilt Position Status	?	?	SDK enum CrTiltPositionStatus (wire numbering not verified): 1=Idle 2=Moving 3=Unknown 4=Uninitialized	shingkai,alphawire,mikefsq	medium	
+0xE0BA	property	Pan Limit Range Minimum	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0BB	property	Pan Limit Range Maximum	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0BC	property	Tilt Limit Range Minimum	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0BD	property	Tilt Limit Range Maximum	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0BE	property	Pan Limit Mode	?	?	SDK enum CrPanLimitMode (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE0BF	property	Tilt Limit Mode	?	?	SDK enum CrTiltLimitMode (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE0C0	property	ControlPTZF Binary Version	?	?	unknown	shingkai,alphawire,mikefsq	medium	Value meanings unknown; confidence is for the name.
+0xE0CB	property	Preset PTZF Number of Slots	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0CC	property	SetPresetPTZF Binary Version	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0CD	property	Enlarge Screen Setting	?	?	SDK enum CrEnlargeScreenSetting (wire numbering not verified): 1=OFF 2=ON	shingkai,alphawire,mikefsq	medium	
+0xE0CE	property	Numerical Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0CF	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xE0D0	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xE0D1	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xE0D2	property	Red Tally Lamp Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0D3	property	Green Tally Lamp Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0D4	property	Yellow Tally Lamp Control	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0D5	property	Debug Mode	?	?	SDK enum CrDebugMode (wire numbering not verified): 1=OFF 2=Pseudo_update_with_Fake_Firmware	shingkai,alphawire,mikefsq	medium	
+0xE0D6	property	External Mic.	?	?	SDK enum CrWindNoiseReductForExternalMic (wire numbering not verified): 1=OFF 2=ON	shingkai,mikefsq	medium	
+0xE0D7	property	Noise Cut Filter	?	?	SDK enum CrNoiseCutFilter (wire numbering not verified): 1=OFF 2=ON	shingkai,mikefsq	medium	
+0xE0D8	property	External Mic.	?	?	SDK enum CrNoiseCutFilterForExternalMic (wire numbering not verified): 1=OFF 2=ON	shingkai,mikefsq	medium	
+0xE0D9	property	ContentInfoList update time (SLOT1)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0DA	property	ContentInfoList update time (SLOT2)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0DB	property	CompRAW Shooting HDR	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0DC	property	CompRAW Shooting HDR DR Setting	?	?	SDK enum CrCompRAWShootingHDRDRSetting (wire numbering not verified): 1=Level1 2=Level2 3=Level3 128=AUTO	shingkai,mikefsq	medium	
+0xE0DD	property	CompRAW Shooting HDR RAW File Type	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0DE	property	Sheets	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0DF	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xE0E0	property	unknown	?	?	unknown	mikefsq	low	SDK table lists it without a name (private/reserved).
+0xE0E1	property	Call Setting	?	?	SDK enum CrCallSetting (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE0E2	property	Manual Input for ND Filter Value	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0E3	property	Log Shooting Mode (Still)	?	?	SDK enum CrLogShootingMode (wire numbering not verified): 1=Off 1281=FlexibleISO	shingkai,alphawire,mikefsq	medium	
+0xE0E4	property	Log Shooting Mode Color Gamut (Still)	?	?	SDK enum CrLogShootingModeColorGamut (wire numbering not verified): 1=S_Gamut3_Cine 2=S_Gamut3	shingkai,alphawire,mikefsq	medium	
+0xE0E5	property	ND Filter Position Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0E6	property	SceneFile Command Version	UINT32	r	unknown	dump,shingkai,alphawire,mikefsq,a6700-dump	high	Value meanings unknown; confidence is for the name. 7M4: 0 of 0 [isEnabled 0].
+0xE0F0	property	Eframing Tracking Start Mode	?	?	SDK enum CrEframingTrackingStartMode (wire numbering not verified): 1=Auto 2=Manual	shingkai,alphawire,mikefsq	medium	
+0xE0F1	property	Eframing Production Effect	?	?	SDK enum CrEframingProductionEffect (wire numbering not verified): 1=Off 2=IntervalZoomInOut_15sec 3=IntervalZoomInOut_30sec	shingkai,alphawire,mikefsq	medium	
+0xE0F3	property	DeleteContent Operation Enable Status (SLOT1)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0F4	property	DeleteContent Operation Enable Status (SLOT2)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0F5	property	Different Set for S&Q/Mv	?	?	SDK enum CrDifferentSetForSQMovie (wire numbering not verified): 1=On_Different 2=Off_Identical	shingkai,alphawire,mikefsq	medium	
+0xE0F6	property	Angle of view Priority (Movie)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0F8	property	Eframing Auto Framing	?	?	SDK enum CrEframingAutoFraming (wire numbering not verified): 1=Off 2=On	shingkai,alphawire,mikefsq	medium	
+0xE0F9	property	SceneFile Indexes Available for Download	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE0FA	property	Shooting Enable Setting (License)	?	?	SDK enum CrShootingEnableSettingLicense (wire numbering not verified): 1=Enable 2=Disable	shingkai,alphawire,mikefsq	medium	
+0xE0FE	property	Maximum Size of Image ID String	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE100	property	Digital Extender Magnification Setting	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE101	property	SceneFile Upload Operation Enable Status	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE102	property	SceneFile Download Operation Enable Status	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE107	property	Monitor DISP (Screen Display) Mode Candidates(Still)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE108	property	Monitor DISP (Screen Display) Mode Setting(Still)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE109	property	Monitor DISP (Screen Display) Mode(Still)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE10A	property	Monitor DISP (Screen Display) Mode Candidates(Movie)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE10B	property	Monitor DISP (Screen Display) Mode Setting(Movie)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE10C	property	Monitor DISP (Screen Display) Mode(Movie)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE10E	property	Grid Line Display (Playback) (License)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE10F	property	Grid Line Type	?	?	SDK enum CrGridLineType (wire numbering not verified): 1=RuleOf3rdsGrid 2=SquareGrid 3=DiagAndSquareGrid 4=GoldenRatioGrid 17=Custom1 18=Custom2 19=Custom3 20=Custom4	shingkai,alphawire,mikefsq	medium	
+0xE110	property	CustomGridLineFile Command Version (License)	?	?	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE111	property	Home Menu Setting(Lower Left)	?	?	SDK enum CrHomeMenuSetting (wire numbering not verified): 1=NDFilter 2=Aperture	shingkai,mikefsq	medium	
+0xE112	property	Stream Button Enable Status	?	?	SDK enum CrStreamButtonEnableStatus (wire numbering not verified): 0=Disable 1=Enable	shingkai,alphawire,mikefsq	medium	
+0xE11A	property	Peaking Display	?	?	SDK enum CrPeakingDisplay (wire numbering not verified): 1=Off 2=On	shingkai,mikefsq	medium	
+0xE11B	property	Peaking Level	?	?	SDK enum CrPeakingLevel (wire numbering not verified): 1=Low 2=Mid 3=High	shingkai,mikefsq	medium	
+0xE11C	property	Peaking Color	?	?	SDK enum CrPeakingColor (wire numbering not verified): 1=White 2=Blue 3=Yellow 4=Red	shingkai,mikefsq	medium	
+0xE11D	property	Zebra Display	?	?	SDK enum CrZebraDisplay (wire numbering not verified): 1=Off 2=On	shingkai,mikefsq	medium	
+0xE11E	property	Zebra Level	?	?	SDK enum CrZebraLevel (wire numbering not verified): 4096=LowerLimitOffset 32768=CustomOffset	shingkai,mikefsq	medium	
+0xE11F	property	Zebra Level Type (Custom)	?	?	SDK enum CrZebraLevelTypeCustom (wire numbering not verified): 1=StdAndRange 2=LowerLimit	shingkai,mikefsq	medium	
+0xE120	property	Zebra Level Standard (Custom)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE121	property	Zebra Level Range (Custom)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE122	property	Zebra Level Lower Limit (Custom)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE123	property	Marker Display	?	?	SDK enum CrMarkerDisplay (wire numbering not verified): 1=Off 2=On	shingkai,mikefsq	medium	
+0xE124	property	Center Marker Display	?	?	SDK enum CrCenterMarkerDisplay (wire numbering not verified): 1=Off 2=On	shingkai,mikefsq	medium	
+0xE125	property	Aspect Marker Ratio (Movie)	?	?	SDK enum CrAspectMarkerRatioMovie (wire numbering not verified): 1=Off 2=9x16 3=4x5 4=1x1 5=4x3 6=13x9 7=14x9 8=15x9 9=16x9 10=17x9 11=1_66x1 12=1_85x1 13=1_91x1 14=2x1 15=2_35x1 16=2_39x1	shingkai,mikefsq	medium	
+0xE126	property	Safety Zone Display	?	?	SDK enum CrSafetyZoneDisplay (wire numbering not verified): 255=Off	shingkai,mikefsq	medium	
+0xE127	property	Guideframe Display	?	?	SDK enum CrGuideframeDisplay (wire numbering not verified): 1=Off 2=On	shingkai,mikefsq	medium	
+0xE12A	property	Dual Gain	?	?	SDK enum CrDualGain (wire numbering not verified): 1=Off 2=On	shingkai,mikefsq	medium	
+0xE131	property	Imager Mode	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE133	property	Display Quality (Finder)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xE134	property	Display Quality (Monitor)	?	?	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xF000	control	Shutter ECS Number Step	INT16	w	unknown	shingkai,alphawire,mikefsq	high	Value meanings unknown; confidence is for the name. Control type: notch.
+0xF001	control	Movie Rec Button (Toggle)	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xF002	control	Cancel Focus Position	UINT16	w	2=press (down) 1=release (up)	shingkai,alphawire,mikefsq	high	Control type: button.
+0xF003	control	Zoom Operation with INT16	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xF004	control	Focus Operation with INT16	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xF00C	control	Cancel Zoom Position	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xF012	control	USB Connection Mode Request	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.
+0xF015	control	Preset PTZF Recall	?	w	unknown	shingkai,mikefsq	high	Value meanings unknown; confidence is for the name.

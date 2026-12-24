@@ -3,6 +3,7 @@ package de.optibooth.camera.driver.sony
 import de.optibooth.core.Log
 import de.optibooth.R
 import de.optibooth.camera.AfUpdate
+import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.camera.FocusArea
@@ -93,6 +94,9 @@ class SonyDriver(private val ptp: PtpSession, private val profile: SonyProfile) 
         val rc = sony.setExtProperty(code, prop.dataType, value)
         if (rc != PtpSession.RC_OK) Log.w(TAG, "EXPOSURE_SET_FAILED param=$param value=$value rc=0x${rc.toString(16)}")
     }
+
+    /** From the properties just read for the exposure and focus settings: no transfer of its own. */
+    override fun readHealth(): CameraHealth = SonyHealth.toHealth(sony.props)
 
     override fun diagnostics(): String = "SDIO version ${sony.protocolVersion} liveView=$hasLiveView\n${sony.buildPtpDiagnostics()}"
 

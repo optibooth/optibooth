@@ -32,9 +32,9 @@ internal object SonyExposureLabels : ExposureLabels {
             0x0002L -> R.string.flash_off
             0x0003L -> R.string.flash_fill
             0x0004L -> R.string.flash_red_eye
-            0x8032L -> R.string.flash_slow_sync
+            0x8001L, 0x8031L, 0x8032L -> R.string.flash_slow_sync
             0x8003L -> R.string.flash_rear_sync
-            0x8031L -> R.string.flash_wireless
+            0x8004L -> R.string.flash_wireless
             else -> null
         }
         else -> null
