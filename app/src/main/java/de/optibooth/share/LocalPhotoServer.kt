@@ -98,7 +98,9 @@ class LocalPhotoServer(
     /** Null: links only live as long as this instance (tests). */
     keyStore: ShareKeyStore? = null,
     /** App string by resource id in a guest's language (see [GuestLabels]). */
-    private val guestLabel: (id: Int, lang: String) -> String = { id, _ -> "#$id" }
+    private val guestLabel: (id: Int, lang: String) -> String = { id, _ -> "#$id" },
+    /** Null: the booth is only reachable by address (tests). */
+    private val boothName: LocalNameResponder? = null
 ) {
     constructor(
         photosDir: File,
@@ -272,6 +274,7 @@ class LocalPhotoServer(
             boundPort = resolved
             running.set(true)
         }
+        boothName?.start()
         Log.i(
             LogTags.APP,
             "KTOR_HTTP_SERVER_STARTED port=$resolved ip=${getLocalIpAddress()} candidates=${getCandidateIpAddresses()}"
@@ -312,6 +315,16 @@ class LocalPhotoServer(
                     }
                     call.response.header(HttpHeaders.CacheControl, WebAssets.CACHE_CONTROL)
                     call.respondBytes(asset.bytes, asset.contentType)
+                }
+                get("/favicon.ico") { respondIcon(call, "icon-48.png") }
+                get("/apple-touch-icon.png") { respondIcon(call, "icon-180.png") }
+                get("/apple-touch-icon-precomposed.png") { respondIcon(call, "icon-180.png") }
+                get(WebUi.MANIFEST_PATH) { call.respondText(WebUi.manifest(webAssets), ContentType("application", "manifest+json")) }
+                get(HELLO_PATH) {
+                    // Read by a page of this booth under its address, to see whether the phone finds the name too.
+                    call.response.header(HttpHeaders.AccessControlAllowOrigin, "*")
+                    call.response.header(HttpHeaders.CacheControl, "no-store")
+                    call.respondText(tokens.boothId)
                 }
                 get("/frames") {
                     if (!frameUploadEnabled) {
@@ -407,11 +420,11 @@ class LocalPhotoServer(
                 }
                 get("/share/{name...}") {
                     val file = authorizedPhoto(call, "/share/", html = true) ?: return@get
-                    respondHtml(call, buildSharePageHtml(textsFor(call), file, call.request.local.localAddress))
+                    respondHtml(call, buildSharePageHtml(textsFor(call), file, call.request.local.localAddress, nameOffer(call)))
                 }
                 get("/gallery") {
                     if (!authorizeGuestGallery(call, json = false)) return@get
-                    respondHtml(call, buildGuestGalleryHtml(textsFor(call)))
+                    respondHtml(call, buildGuestGalleryHtml(textsFor(call), nameOffer(call)))
                 }
                 get("/gallery/feed") {
                     if (!authorizeGuestGallery(call, json = true)) return@get
@@ -432,7 +445,7 @@ class LocalPhotoServer(
                 get("/remote") {
                     if (!authorizeRemote(call, json = false)) return@get
                     val token = call.request.queryParameters[REMOTE_TOKEN_PARAM].orEmpty()
-                    respondHtml(call, WebPages.remote(webAssets, textsFor(call), REMOTE_TOKEN_PARAM, token, guestGalleryHref(), isRemoteOperator(call)))
+                    respondHtml(call, WebPages.remote(webAssets, textsFor(call), REMOTE_TOKEN_PARAM, token, guestGalleryHref(), isRemoteOperator(call), nameOffer(call)))
                 }
                 get("/remote/status") {
                     if (!authorizeRemote(call, json = true)) return@get
@@ -512,7 +525,7 @@ class LocalPhotoServer(
                         val file = authorizedPhoto(call, "/photo/") ?: return@handle
                         val forceDownload = call.request.queryParameters["download"] == "1"
                         val base = if (forceDownload) ContentDisposition.Attachment else ContentDisposition.Inline
-                        val disposition = base.withParameter(ContentDisposition.Parameters.FileName, file.name)
+                        val disposition = base.withParameter(ContentDisposition.Parameters.FileName, downloadName(file))
                         call.response.header(HttpHeaders.ContentDisposition, disposition.toString())
                         call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
                         call.respondFile(file)
@@ -523,11 +536,17 @@ class LocalPhotoServer(
                         respondErrorPage(call, PageError.SHARE_OFF)
                         return@get
                     }
-                    if (!galleryIndexEnabled || !photoShareEnabled) {
-                        if (requireAdmin(call)) call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                    val isAdmin = isOpen(call) || tokens.isValidAdminToken(call.request.queryParameters[ADMIN_TOKEN_PARAM])
+                    if (!isAdmin && call.request.queryParameters[ADMIN_TOKEN_PARAM] == null) {
+                        // Somebody typed the address shown at the booth.
+                        respondUnauthorized(call, html = true, page = PageError.WELCOME)
                         return@get
                     }
                     if (!requireAdmin(call)) return@get
+                    if (!galleryIndexEnabled || !photoShareEnabled) {
+                        respondErrorPage(call, PageError.WELCOME, HttpStatusCode.NotFound)
+                        return@get
+                    }
                     respondHtml(call, buildIndexHtml(textsFor(call)))
                 }
                 get("{...}") {
@@ -544,6 +563,7 @@ class LocalPhotoServer(
         val engine = server ?: return
         server = null
         running.set(false)
+        boothName?.stop()
         remoteTickets.clear()
         runCatching { engine.stop(gracePeriodMillis = 200, timeoutMillis = 1000) }
         Log.i(LogTags.APP, "KTOR_HTTP_SERVER_STOPPED")
@@ -650,7 +670,37 @@ class LocalPhotoServer(
         call.response.header("X-Frame-Options", "DENY")
         // Frame previews may be SVG: opened directly they must neither run script nor act as our origin.
         val csp = if (path.startsWith(FRAME_PREVIEW_PREFIX)) FRAME_PREVIEW_CSP else CONTENT_SECURITY_POLICY
-        call.response.header("Content-Security-Policy", csp)
+        val name = boothName?.name
+        call.response.header("Content-Security-Policy", if (name == null) csp else "$csp; connect-src 'self' http://$name:$boundPort")
+    }
+
+    private suspend fun respondIcon(call: ApplicationCall, name: String) {
+        val icon = webAssets.get(name)
+        if (icon == null) {
+            call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+            return
+        }
+        call.response.header(HttpHeaders.CacheControl, "public, max-age=86400")
+        call.respondBytes(icon.bytes, icon.contentType)
+    }
+
+    /**
+     * For a guest page opened by address: the booth's name, which the page changes to once the phone has
+     * found it (`runtime.js`). Never for the operator, whose link must not go to whoever answers to a name.
+     */
+    private fun nameOffer(call: ApplicationCall): Map<String, String> {
+        val name = boothName?.name ?: return emptyMap()
+        val host = call.request.headers[HttpHeaders.Host].orEmpty().substringBeforeLast(':')
+        if (LanAccessPolicy.parseIpLiteral(host) == null) return emptyMap()
+        if (call.request.path() == "/remote" && isRemoteOperator(call)) return emptyMap()
+        return mapOf("name" to "$name:$boundPort", "booth" to tokens.boothId)
+    }
+
+    /** "Optibooth_2026-12-24_20-28-30.jpg": still says what it is among a phone's other downloads. */
+    private fun downloadName(file: File): String {
+        val taken = file.lastModified().takeIf { it > 0 } ?: return file.name
+        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Instant.ofEpochMilli(taken).atZone(ZoneId.systemDefault()))
+        return "Optibooth_$time.${file.extension.lowercase()}"
     }
 
     private suspend fun respondHtml(call: ApplicationCall, html: String, status: HttpStatusCode = HttpStatusCode.OK) {
@@ -699,7 +749,7 @@ class LocalPhotoServer(
 
     /** No token needed: only while the operator allows it, never for requests of foreign web pages. */
     private fun isOpen(call: ApplicationCall): Boolean =
-        openAccess && isDirectLanRequest(call.request.headers[HttpHeaders.Host], call.request.headers[HttpHeaders.Origin])
+        openAccess && isDirectLanRequest(call.request.headers[HttpHeaders.Host], call.request.headers[HttpHeaders.Origin], boothName?.name)
 
     /** `/` gate: 401 unless access is open or the admin token is in the link. */
     private suspend fun requireAdmin(call: ApplicationCall): Boolean {
@@ -726,6 +776,7 @@ class LocalPhotoServer(
     private enum class PageError(val status: HttpStatusCode, val icon: String) {
         EXPIRED(HttpStatusCode.Unauthorized, WebUi.Icons.CLOCK),
         OPERATOR_LINK(HttpStatusCode.Unauthorized, WebUi.Icons.LOCK),
+        WELCOME(HttpStatusCode.Unauthorized, WebUi.Icons.CAMERA),
         FRAMES_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         SHARE_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
         GALLERY_OFF(HttpStatusCode.Forbidden, WebUi.Icons.LOCK),
@@ -741,10 +792,10 @@ class LocalPhotoServer(
     /** Page texts in the language the guest's browser asks for. */
     private fun textsFor(call: ApplicationCall): WebTexts = webAssets.texts(call.request.headers[HttpHeaders.AcceptLanguage])
 
-    private suspend fun respondErrorPage(call: ApplicationCall, error: PageError) {
+    private suspend fun respondErrorPage(call: ApplicationCall, error: PageError, status: HttpStatusCode = error.status) {
         val t = textsFor(call)
         val linkDead = error.status == HttpStatusCode.Unauthorized || error.status == HttpStatusCode.NotFound
-        respondHtml(call, WebUi.errorPage(webAssets, t, error.icon, t["${error.textKey}.title"], t["${error.textKey}.message"], linkDead), error.status)
+        respondHtml(call, WebUi.errorPage(webAssets, t, error.icon, t["${error.textKey}.title"], t["${error.textKey}.message"], linkDead), status)
     }
 
     /**
@@ -1109,7 +1160,7 @@ class LocalPhotoServer(
     )
 
     /** [localAddress]: the booth's address in the guest's network; a friend next to them reaches it the same way. */
-    private fun buildSharePageHtml(t: WebTexts, file: File, localAddress: String?): String = WebPages.share(
+    private fun buildSharePageHtml(t: WebTexts, file: File, localAddress: String?, extra: Map<String, String>): String = WebPages.share(
         assets = webAssets,
         t = t,
         photo = webPhoto(file.name),
@@ -1119,17 +1170,20 @@ class LocalPhotoServer(
             ?.let { "http://$it:$boundPort${webPhoto(file.name).share}" },
         galleryHref = guestGalleryHref(anchorFor = file.name),
         remoteHref = guestRemoteHref(),
-        remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF
+        remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF,
+        downloadName = downloadName(file),
+        extra = extra
     )
 
     /** Read-only gallery for guests: every tile opens the regular per-photo share page; new photos pop in live. */
-    private fun buildGuestGalleryHtml(t: WebTexts): String = WebPages.gallery(
+    private fun buildGuestGalleryHtml(t: WebTexts, extra: Map<String, String>): String = WebPages.gallery(
         assets = webAssets,
         t = t,
         photos = listPhotosNewestFirst().take(guestGalleryLimit).map { webPhoto(it.name) },
         feedUrl = "/gallery/feed?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}",
         framesHref = null,
-        tabs = WebPages.tabs(t, WebPages.Tab.GALLERY, galleryHref = null, remoteHref = guestRemoteHref(), remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF)
+        tabs = WebPages.tabs(t, WebPages.Tab.GALLERY, galleryHref = null, remoteHref = guestRemoteHref(), remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF),
+        extra = extra
     )
 
     private fun buildWallHtml(t: WebTexts): String {
@@ -1234,6 +1288,7 @@ class LocalPhotoServer(
     )
 
     companion object {
+        private const val HELLO_PATH = "/hello"
         private const val MAX_UPLOAD_BYTES = 15 * 1024 * 1024
         private const val MAX_CONCURRENT_UPLOADS = 2
         private const val MAX_CONCURRENT_THUMB_DECODES = 2

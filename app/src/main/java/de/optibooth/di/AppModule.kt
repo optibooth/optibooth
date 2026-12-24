@@ -2,6 +2,7 @@ package de.optibooth.di
 
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
+import android.net.wifi.WifiManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,6 +26,7 @@ import de.optibooth.share.ConnectivityLanNetworkMonitor
 import de.optibooth.share.GuestHotspot
 import de.optibooth.share.GuestLabels
 import de.optibooth.share.LanNetworkMonitor
+import de.optibooth.share.LocalNameResponder
 import de.optibooth.share.LocalPhotoServer
 import de.optibooth.share.ShareKeyStore
 import de.optibooth.share.WebAssets
@@ -165,7 +167,14 @@ object AppModule {
         overlayRenderer = overlayRenderer,
         webAssets = WebAssets.fromAssetManager(context.assets),
         keyStore = ShareKeyStore(File(context.noBackupFilesDir, "share_keys.json")),
-        guestLabel = GuestLabels(context)::get
+        guestLabel = GuestLabels(context)::get,
+        boothName = LocalNameResponder {
+            context.getSystemService(WifiManager::class.java)?.createMulticastLock("booth-name")?.let { lock ->
+                lock.setReferenceCounted(false)
+                lock.acquire()
+                AutoCloseable { lock.release() }
+            }
+        }
     )
 
     @Provides

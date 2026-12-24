@@ -62,7 +62,7 @@ internal object WebPages {
      * fullscreen viewer on tap, download as primary action and the native share sheet where the
      * browser can share files (secure context only, i.e. practically never on plain LAN HTTP).
      */
-    fun share(assets: WebAssets, t: WebTexts, photo: WebPhoto, fileName: String, takenAt: String?, passOnUrl: String?, galleryHref: String?, remoteHref: String?, remoteOff: Boolean): String {
+    fun share(assets: WebAssets, t: WebTexts, photo: WebPhoto, fileName: String, takenAt: String?, passOnUrl: String?, galleryHref: String?, remoteHref: String?, remoteOff: Boolean, downloadName: String = fileName, extra: Map<String, String> = emptyMap()): String {
         val mime = when {
             photo.video -> "video/mp4"
             fileName.endsWith(".webp", true) -> "image/webp"
@@ -98,7 +98,7 @@ internal object WebPages {
   </div>
   <div id="actions" class="actions rise" style="--d:3">
     <button id="shareBtn" class="btn btn-primary" type="button" hidden>${Icons.SHARE}<span>${t.html("share.share")}</span></button>
-    <a id="downloadBtn" class="btn btn-primary" href="${escapeHtml(photo.dl)}" download="${escapeHtml(fileName)}">${Icons.DOWNLOAD}<span>${t.html(if (photo.video) "share.save_clip" else "share.save_photo")}</span></a>
+    <a id="downloadBtn" class="btn btn-primary" href="${escapeHtml(photo.dl)}" download="${escapeHtml(downloadName)}">${Icons.DOWNLOAD}<span>${t.html(if (photo.video) "share.save_clip" else "share.save_photo")}</span></a>
     $again
   </div>
 </main>
@@ -114,7 +114,7 @@ ${saveSheet(t)}
             style = "share.css",
             script = "share.js",
             icons = mapOf("photos" to Icons.PHOTOS),
-            dataAttrs = mapOf("thumb" to photo.thumb, "full" to photo.full, "key" to photo.id, "name" to fileName, "mime" to mime, "video" to photo.video.toString()),
+            dataAttrs = mapOf("thumb" to photo.thumb, "full" to photo.full, "key" to photo.id, "file" to downloadName, "mime" to mime, "video" to photo.video.toString()) + extra,
             viewer = true
         )
     }
@@ -136,7 +136,7 @@ ${saveSheet(t)}
      * Grid of all photos, newest first. Tiles stay plain links to the share page (works without
      * JS); with JS they open the swipeable viewer. With [feedUrl] new photos pop in live.
      */
-    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?, tabs: String = ""): String {
+    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?, tabs: String = "", extra: Map<String, String> = emptyMap()): String {
         val tiles = buildString {
             for ((i, p) in photos.withIndex()) append(tile(t, p, i))
         }
@@ -167,7 +167,7 @@ ${saveSheet(t)}
             script = "gallery.js",
             icons = mapOf("loop" to Icons.LOOP),
             bodyClass = "gallery",
-            dataAttrs = feedUrl?.let { mapOf("feed" to it) } ?: emptyMap(),
+            dataAttrs = (feedUrl?.let { mapOf("feed" to it) } ?: emptyMap()) + extra,
             viewer = true
         )
     }
@@ -191,7 +191,7 @@ ${saveSheet(t)}
      * Phone remote: one big shutter mirroring the booth state (polled), countdown ring + number on
      * the phone, flash on capture, and – for the phone that triggered – the finished photo.
      */
-    fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?, operator: Boolean): String {
+    fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?, operator: Boolean, extra: Map<String, String> = emptyMap()): String {
         val body = """
 <main class="wrap remote">
   <header class="topbar">${WebUi.brand(t["remote.title"], Icons.REMOTE)}</header>
@@ -246,7 +246,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
                 "none" to Icons.NO_FRAME
             ),
             bodyClass = "remote-page",
-            dataAttrs = mapOf("q" to "?$tokenParam=$token", "operator" to operator.toString())
+            dataAttrs = mapOf("q" to "?$tokenParam=$token", "operator" to operator.toString()) + extra
         )
     }
 

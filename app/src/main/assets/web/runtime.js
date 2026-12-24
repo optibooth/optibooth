@@ -184,7 +184,21 @@ var PB = (function () {
     nav.hidden = nav.querySelectorAll('.tab:not([hidden])').length < 2;
     body.classList.toggle('has-tabs', !nav.hidden);
   }
+  // Opened by address: change to the booth's name, but only after this phone has found the same booth
+  // under it, before the guest does anything, and while nothing is remembered for the address.
+  function useName() {
+    var d = document.body.dataset, photo = recall('photo'), busy = false;
+    if (!d.name || !window.AbortController || recall('remote') || recall('ticket') || (photo && photo.href !== here())) return;
+    var limit = new AbortController();
+    setTimeout(function () { limit.abort(); }, 2500);
+    document.addEventListener('pointerdown', function () { busy = true; }, { once: true, capture: true });
+    fetch('http://' + d.name + '/hello', { cache: 'no-store', signal: limit.signal })
+      .then(function (r) { return r.text(); })
+      .then(function (id) { if (id === d.booth && !busy) location.replace('http://' + d.name + here() + location.hash); })
+      .catch(function () {});
+  }
   document.addEventListener('DOMContentLoaded', tabs);
+  document.addEventListener('DOMContentLoaded', useName);
   window.addEventListener('pageshow', function (e) { if (e.persisted) tabs(); });
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, sheet: sheet, recall: recall, remember: remember, here: here, tabs: tabs };

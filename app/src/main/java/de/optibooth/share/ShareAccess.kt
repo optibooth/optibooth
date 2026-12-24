@@ -87,6 +87,9 @@ internal class ShareTokens(private val store: ShareKeyStore? = null, initial: Sh
 
     fun photoToken(fileName: String): String = state.mac("photo:$fileName")
 
+    /** Tells booths in one network apart; gives no access. */
+    val boothId: String get() = state.mac("booth-id")
+
     fun isValidPhotoToken(fileName: String, presented: String?): Boolean = matches(photoToken(fileName), presented)
     fun isValidFramesToken(presented: String?): Boolean = matches(framesToken, presented)
     fun isValidWallToken(presented: String?): Boolean = matches(wallToken, presented)
@@ -236,10 +239,11 @@ internal class LanAccessPolicy(
  *   does not count as our origin.
  * - `Origin` (sent with every cross-site POST) must be absent or match that host.
  */
-internal fun isDirectLanRequest(host: String?, origin: String?): Boolean {
+internal fun isDirectLanRequest(host: String?, origin: String?, ownName: String? = null): Boolean {
     if (host == null) return false
     val name = if (host.startsWith("[")) host.substringBefore(']') + "]" else host.substringBefore(':')
-    if (LanAccessPolicy.parseIpLiteral(name) == null) return false
+    // `.local` never comes from a DNS server, so no foreign domain can pass as the booth's own name.
+    if (LanAccessPolicy.parseIpLiteral(name) == null && !name.equals(ownName, ignoreCase = true)) return false
     return origin == null || origin.equals("http://$host", ignoreCase = true)
 }
 

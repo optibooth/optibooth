@@ -56,7 +56,10 @@ internal object WebUi {
         append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">")
         append("<meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"dark\">")
         append("<meta name=\"theme-color\" content=\"#0a0c11\">")
-        append("<link rel=\"icon\" href=\"").append(FAVICON).append("\">")
+        append("<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"").append(escapeHtml(assets.url("icon-48.png"))).append("\">")
+        append("<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"").append(escapeHtml(assets.url("icon-192.png"))).append("\">")
+        append("<link rel=\"apple-touch-icon\" href=\"").append(escapeHtml(assets.url("icon-180.png"))).append("\">")
+        append("<link rel=\"manifest\" href=\"").append(MANIFEST_PATH).append("\"><meta name=\"apple-mobile-web-app-title\" content=\"Optibooth\">")
         append("<title>").append(escapeHtml(title)).append("</title>")
         val scripts = listOfNotNull(if (viewer) "viewer.js" else null, script)
         val styles = listOfNotNull("base.css", if (viewer) "viewer.css" else null, style)
@@ -143,11 +146,10 @@ internal object WebUi {
         val SPARKLES = svg("<path d=\"M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>")
     }
 
-    private const val FAVICON =
-        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E" +
-            "%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9c6'/%3E" +
-            "%3Cstop offset='1' stop-color='%23c7a467'/%3E%3C/linearGradient%3E%3C/defs%3E" +
-            "%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E" +
-            "%3Ccircle cx='32' cy='34' r='12' fill='none' stroke='%2317130b' stroke-width='5'/%3E" +
-            "%3Crect x='20' y='12' width='24' height='8' rx='3' fill='%2317130b'/%3E%3C/svg%3E"
+    const val MANIFEST_PATH = "/manifest.webmanifest"
+
+    /** Home screen entry. No start_url: it opens the page it was made from, with the access in its link. */
+    fun manifest(assets: WebAssets): String =
+        """{"name":"Optibooth","short_name":"Optibooth","display":"standalone","background_color":"#0a0c11","theme_color":"#0a0c11","icons":[""" +
+            listOf(192, 512).joinToString(",") { """{"src":"${assets.url("icon-$it.png")}","sizes":"${it}x$it","type":"image/png"}""" } + "]}"
 }

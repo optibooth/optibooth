@@ -174,6 +174,8 @@ class ShareAccessTest {
         assertTrue(isDirectLanRequest("192.168.1.5:8080", null))
         assertTrue(isDirectLanRequest("192.168.1.5:8080", "http://192.168.1.5:8080"))
         assertTrue(isDirectLanRequest("[fe80::1]:8080", "http://[fe80::1]:8080"))
+        assertTrue("the booth's own name", isDirectLanRequest("optibooth.local:8080", "http://optibooth.local:8080", ownName = "optibooth.local"))
+        assertFalse("name of another booth", isDirectLanRequest("optibooth-2.local:8080", null, ownName = "optibooth.local"))
         assertFalse("no Host", isDirectLanRequest(null, null))
         assertFalse("foreign domain resolving to the tablet", isDirectLanRequest("evil.example:8080", "http://evil.example:8080"))
         assertFalse("other website", isDirectLanRequest("192.168.1.5:8080", "https://evil.example"))

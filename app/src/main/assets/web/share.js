@@ -70,7 +70,7 @@
   fetch(data.full)
     .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
     .then(function (blob) {
-      var file = new File([blob], data.name, { type: blob.type || data.mime });
+      var file = new File([blob], data.file, { type: blob.type || data.mime });
       if (!navigator.canShare({ files: [file] })) return;
       shareBtn.hidden = false;
       downloadBtn.classList.replace('btn-primary', 'btn-secondary');

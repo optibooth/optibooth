@@ -52,6 +52,8 @@
   "frames.saved": "Gespeicherte Rahmen",
   "error.expired.title": "Link abgelaufen",
   "error.expired.message": "Dieser Link gilt nicht mehr. Scanne den QR-Code an der Fotobox einfach noch einmal.",
+  "error.welcome.title": "Willkommen bei der Fotobox",
+  "error.welcome.message": "Scanne den QR-Code neben deinem Foto, dann hast du es direkt auf dem Handy.",
   "error.operator_link.title": "Zugangscode fehlt oder ist abgelaufen",
   "error.operator_link.message": "Öffne an der Fotobox Einstellungen → Teilen und scanne dort den QR-Code oder gib den vollständigen Link daneben ein.",
   "error.frames_off.title": "Rahmen-Seite aus",

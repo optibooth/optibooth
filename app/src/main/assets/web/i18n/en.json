@@ -52,6 +52,8 @@
   "frames.saved": "Saved frames",
   "error.expired.title": "Link expired",
   "error.expired.message": "This link is no longer valid. Just scan the QR code at the photo booth again.",
+  "error.welcome.title": "Welcome to the photo booth",
+  "error.welcome.message": "Scan the QR code next to your photo to get it on your phone.",
   "error.operator_link.title": "Access code missing or expired",
   "error.operator_link.message": "Open Settings → Sharing at the photo booth and scan the QR code there, or enter the full link shown next to it.",
   "error.frames_off.title": "Frame page off",

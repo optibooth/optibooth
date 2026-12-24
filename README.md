@@ -21,7 +21,7 @@ Built for an Android tablet + Sony α7 IV at a Christmas party, written to survi
 - **Exposure control**: aperture, shutter, ISO, exposure bias, white balance and flash for the Sony (values the mode dial dictates are shown locked); exposure compensation for device cameras.
 - 19 fixed collage templates (film strips, polaroids, photo mosaics, recap layouts), adaptive frames that re-layout for every format (six Christmas frames ship with the app, own PNG/SVG frames can be added), AGSL photo looks, face-aware smart crop.
 - **Boomerang**: ~2 s of burst photos (Sony, 10 per second, nothing stays on the card) or of live view become a forward/backward looping MP4 with the same mirror, look and frame as a photo.
-- Countdown with pause and retake, hardware shutter keys (Bluetooth remotes, volume keys) and a phone **web remote**: it also ends blackout and slideshow and, if the operator allows it, chooses template, frame and look.
+- Countdown with pause and retake, hardware shutter keys (Bluetooth remotes, volume keys) and a phone **web remote**: it also ends blackout and slideshow and, if the operator allows it, chooses template, frame and look. In its Wi-Fi the booth also answers to `http://optibooth.local:8080`.
 
 **Guests**
 - **QR download** per photo from the built-in HTTP server (capability links, same-subnet peers only), with a two-step card when a **guest Wi-Fi** is configured: ① join the network (`WIFI:` QR), ② load the photo. The Wi-Fi is either entered manually (tablet hotspot, venue router) or opened by the app itself (local-only hotspot).

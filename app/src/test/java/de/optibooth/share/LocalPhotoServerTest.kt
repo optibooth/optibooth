@@ -246,7 +246,7 @@ class LocalPhotoServerTest {
                 val page = open(env.port, path)
                 assertEquals(path, 401, page.responseCode)
                 assertTrue("$path must be a page, not bare text", page.contentType.orEmpty().startsWith("text/html"))
-                assertTrue("$path must say how to get access", page.bodyText().contains("scan the QR code"))
+                assertTrue("$path must say how to get access", page.bodyText().contains("scan the QR code", ignoreCase = true))
             }
         }
         withServer(frameUpload = false) { env ->

@@ -19,7 +19,8 @@ class WebAssets(private val source: (String) -> ByteArray?) {
     class Asset(val name: String, val bytes: ByteArray, val hash: String) {
         val path: String get() = "$PREFIX$hash/$name"
         val contentType: ContentType
-            get() = if (name.endsWith(".css")) ContentType.Text.CSS.withCharset(Charsets.UTF_8)
+            get() = if (name.endsWith(".png")) ContentType.Image.PNG
+            else if (name.endsWith(".css")) ContentType.Text.CSS.withCharset(Charsets.UTF_8)
             else ContentType.Text.JavaScript.withCharset(Charsets.UTF_8)
     }
 
@@ -52,7 +53,8 @@ class WebAssets(private val source: (String) -> ByteArray?) {
 
         val NAMES = setOf(
             "base.css", "error.css", "viewer.css", "share.css", "gallery.css", "remote.css", "wall.css", "frames.css",
-            "runtime.js", "viewer.js", "share.js", "gallery.js", "remote.js", "wall.js", "frames.js"
+            "runtime.js", "viewer.js", "share.js", "gallery.js", "remote.js", "wall.js", "frames.js",
+            "icon-48.png", "icon-180.png", "icon-192.png", "icon-512.png"
         )
 
         fun contentHash(bytes: ByteArray): String =
