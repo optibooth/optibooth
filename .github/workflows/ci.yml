@@ -1,11 +1,13 @@
 name: CI
 
 # Budget (GitHub Free, private repo: 2,000 Linux minutes/month): one job of ~8–10 min per PR push
-# and per push to main; superseded runs are cancelled, docs-only changes are skipped.
+# and per push to main; superseded runs are cancelled, docs-only changes skip the build.
 # release.yml adds ~8 min per push to main (signed APK).
+#
+# The ruleset of main requires the check of the job `build` by its name: rename both together.
 on:
+  # No paths-ignore: a run that never starts leaves the required check open and blocks the PR.
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", "fastlane/**", "store/**"]
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "LICENSE", "fastlane/**", "store/**"]
@@ -24,8 +26,33 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ -z "$PR" ]]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Both names of a moved file: code moved into docs/ is a change of the code.
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')"
+          # Same list as paths-ignore above.
+          code="$(grep -vE '\.md$|^docs/|^LICENSE$|^fastlane/|^store/' <<<"$files" || true)"
+          if [[ -n "$files" && -z "$code" ]]; then echo "code=false"; else echo "code=true"; fi | tee -a "$GITHUB_OUTPUT"
+
   build:
-    name: Unit tests, screenshots, lint, debug APK
+    # A recording checks nothing, so it must not count as the required check.
+    name: ${{ inputs.record && 'Record screenshots' || 'Unit tests, screenshots, lint, debug APK' }}
+    needs: changes
+    # Skipped (counts as passed) only if the files say so, not if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

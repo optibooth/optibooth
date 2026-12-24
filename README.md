@@ -125,7 +125,7 @@ Deleting a photo in the app also deletes its thumbnails, sources and the public 
 
 ## CI & releases
 
-- **CI** (`.github/workflows/ci.yml`): unit + screenshot tests, lint and a debug APK on every pull request and push to `main` (~10 min per run, superseded runs are cancelled, docs-only changes skipped – well within the 2,000 free minutes of a private repo).
+- **CI** (`.github/workflows/ci.yml`): unit + screenshot tests, lint and a debug APK on every pull request and push to `main` (~10 min per run, superseded runs are cancelled, docs-only changes skip the build; `main` accepts a pull request only once it is green – well within the 2,000 free minutes of a private repo).
 - **Releases** (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` builds a signed AAB (Google Play upload) and APK (sideloading) (`versionName` X.Y.Z, `versionCode` X·10000 + Y·100 + Z) and attaches them with SHA-256 checksums to a **draft** GitHub release with generated notes. A maintainer reviews and publishes the draft. Needs the repository variable `PRIVACY_POLICY_URL` (shown in the app).
 - **Main builds** (same workflow): every push to `main` (changes to docs, store texts and graphics only are skipped, ~8 min) builds a signed APK and publishes it directly as pre-release `main-<version>`, e.g. `main-1.2.0-31-gfbf7f07` (31 commits after `v1.2.0`). They keep the `versionCode` of the last tag, so they install over it and over each other. Versioned releases still come from tags only.
 
