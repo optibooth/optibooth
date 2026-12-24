@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.ui.CameraPickerState
+import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.CameraState
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.AccentChampagne
@@ -83,6 +84,7 @@ fun BoxScope.TopStatusAndQuickMenu(
     /** The connected model has not been checked on real hardware. */
     untestedCamera: Boolean,
     focusProblems: ImmutableSet<FocusProblem>,
+    health: CameraHealth,
     afStatus: AfStatus?,
     savedCount: Int,
     /** A captured photo is flying into the gallery pill (bounce). */
@@ -120,6 +122,7 @@ fun BoxScope.TopStatusAndQuickMenu(
         StatusPill(
             cameraState = cameraState,
             highlighted = statusMenuExpanded,
+            warning = health.warnings.isNotEmpty(),
             onClick = onToggleStatusMenu,
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -239,6 +242,7 @@ fun BoxScope.TopStatusAndQuickMenu(
                             Text(stringResource(R.string.camera_untested), color = TextSecondary, fontSize = 12.sp)
                         }
                     }
+                    CameraHealthNotice(health)
                     FocusProblemNotice(focusProblems)
                     val subInfo = buildString {
                         if (!exposureSummary.isNullOrBlank()) {

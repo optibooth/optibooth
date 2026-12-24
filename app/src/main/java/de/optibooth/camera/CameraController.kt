@@ -47,6 +47,9 @@ interface CameraController {
 
     /** What the operator has to change on the active camera so that it focuses on faces. */
     val focusProblems: StateFlow<Set<FocusProblem>> get() = NO_FOCUS_PROBLEMS
+
+    /** Battery, temperature and memory card of the active camera. */
+    val cameraHealth: StateFlow<CameraHealth> get() = NO_CAMERA_HEALTH
     val activeProviderInfo: StateFlow<CameraProviderInfo>
     val capturePaused: StateFlow<Boolean>
 

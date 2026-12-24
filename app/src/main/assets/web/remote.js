@@ -7,7 +7,7 @@
   var TONE = { ready: 'ok', countdown: 'active', capturing: 'active', paused: 'active' };
   var el = function (id) { return document.getElementById(id); };
   var shutter = el('shutter'), num = el('shutterNum'), icon = el('shutterIcon'), aperture = el('shutterAperture'), ring = el('ring');
-  var ticket = null, timer = null, stopped = false, sending = false, lastResult = '', lastCount = null, lastState = '', lastText = '';
+  var ticket = null, timer = null, stopped = false, sending = false, lastResult = '', lastCount = null, lastState = '', lastText = '', lastCamera = null;
 
   function renderShots(s) {
     var box = el('shots');
@@ -57,6 +57,7 @@
     shutter.disabled = st !== 'ready' || sending;
     shutter.classList.toggle('live', st === 'countdown' || st === 'capturing' || st === 'paused');
     renderResult(s.result);
+    renderCamera(s.camera);
   }
 
   function renderResult(r) {
@@ -84,6 +85,25 @@
     if (r.state === 'done') PB.buzz([30, 60, 30]);
     if (r.state === 'failed') PB.restart(el('resultError'), 'shake');
     setTimeout(function () { box.scrollIntoView({ behavior: PB.reduced ? 'auto' : 'smooth', block: 'nearest' }); }, 150);
+  }
+
+  // Only the operator link gets the camera state.
+  function renderCamera(c) {
+    var lines = (c && c.warnings || []).map(function (w) { return PB.t('js.remote.warn_' + w); });
+    var battery = c && c.battery != null ? PB.t('js.remote.battery', c.battery) : '';
+    var key = lines.join('|') + '|' + battery;
+    if (key === lastCamera) return;
+    lastCamera = key;
+    var box = el('camera');
+    box.innerHTML = '';
+    if (battery) lines.push(battery);
+    lines.forEach(function (text, i) {
+      var p = document.createElement('p');
+      p.textContent = text;
+      if (i < lines.length - (battery ? 1 : 0)) p.className = 'warn';
+      box.appendChild(p);
+    });
+    box.hidden = !lines.length;
   }
 
   function schedule(ms) {

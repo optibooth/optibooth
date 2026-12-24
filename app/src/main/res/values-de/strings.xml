@@ -195,6 +195,15 @@
     <string name="camera_status_connecting">Verbinde…</string>
     <string name="camera_status_disconnected">Getrennt</string>
     <string name="camera_untested">Ungetestetes Modell</string>
+    <string name="camera_warn_battery_low">Kamera-Akku ist fast leer</string>
+    <string name="camera_warn_overheating">Kamera wird zu heiß</string>
+    <string name="camera_warn_not_sent">Kamera speichert nur auf ihre Karte – die Fotobox bekommt kein Foto</string>
+    <string name="camera_warn_no_card">Keine Speicherkarte in der Kamera</string>
+    <string name="camera_warn_card_full">Speicherkarte ist voll</string>
+    <string name="camera_warn_card_error">Speicherkarte nicht nutzbar</string>
+    <string name="cd_camera_warning">Kamera braucht Aufmerksamkeit</string>
+    <string name="camera_battery">Akku %1$d %%</string>
+    <string name="camera_photos_left">Karte: Platz für %1$d Fotos</string>
     <string name="focus_problem_manual">Kamera steht auf manuellem Fokus – auf Autofokus umstellen</string>
     <string name="focus_problem_not_continuous">Fokusmodus an der Kamera auf AF-C stellen</string>
     <string name="focus_problem_area">Fokusfeld an der Kamera auf Breit stellen</string>

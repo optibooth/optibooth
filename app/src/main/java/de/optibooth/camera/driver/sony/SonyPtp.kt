@@ -8,7 +8,10 @@ import de.optibooth.ptp.PtpSession
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Sony's PTP extension ("SDIO") for remote control over [ptp]. Session thread only. */
+/**
+ * Sony's PTP extension ("SDIO") for remote control over [ptp]. Session thread only.
+ * All known codes with values and sources: SonyCodes.tsv next to this file.
+ */
 class SonyPtp(private val ptp: PtpSession) {
     companion object {
         private const val TAG = LogTags.APP
@@ -22,7 +25,7 @@ class SonyPtp(private val ptp: PtpSession) {
         // Control codes (buttons)
         const val CTRL_AF_S1 = 0xD2C1
         const val CTRL_SHUTTER_S2 = 0xD2C2
-        const val CTRL_AF_ON = 0xD2C4
+        const val CTRL_AF_LOCK = 0xD2C4
         const val CTRL_REMOTE_TOUCH = 0xD2E4
         const val CTRL_REMOTE_TOUCH_CANCEL = 0xD2E5
         const val CTRL_UP = 1
@@ -42,7 +45,6 @@ class SonyPtp(private val ptp: PtpSession) {
         const val PROP_LIVE_VIEW_STATUS = 0xD221
         const val PROP_REMOTE_TOUCH_CANCEL_ENABLED = 0xD285
         const val PROP_PC_SAVE_IMAGE_SIZE = 0xD268 // Sony ver 300 (ILCE-7M4): UINT8 (1=Original, 2=2M)
-        const val PROP_PC_SAVE_IMAGE_SIZE_LEGACY = 0xD220 // Older Sony models: UINT16
         const val PC_SAVE_ORIGINAL = 1
         const val PC_SAVE_2M = 2
 
@@ -94,7 +96,11 @@ class SonyPtp(private val ptp: PtpSession) {
     val isLegacy: Boolean get() = protocolVersion < PROTOCOL_300
 
     /** Properties and buttons of the last [readAllExtProps]. */
-    private var known: Set<Int> = emptySet()
+    private val known: Set<Int> get() = props.keys
+
+    /** Last answer of [readAllExtProps]. */
+    var props: Map<Int, SonyDeviceProp> = emptyMap()
+        private set
 
     /** Buttons held down by us: always let go again, whatever the body lists by then. */
     private val pressed = HashSet<Int>()
@@ -162,22 +168,13 @@ class SonyPtp(private val ptp: PtpSession) {
         return resp.code
     }
 
-    fun setExtPropertyUInt16(propCode: Int, value: Int): Int {
-        val data = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN)
-            .putShort(value.toShort())
-            .array()
-        val resp = ptp.transceive(OP_SDIO_SET_EXT_PROP, intArrayOf(propCode), dataOut = data)
-        Log.i(TAG, "SET_EXT_PROP code=0x${propCode.toString(16)} val=$value rc=0x${resp.code.toString(16)}")
-        return resp.code
-    }
-
     /** All Sony extended device properties (0x9209), decoded; null if the body refuses. */
     fun readAllExtProps(): Map<Int, SonyDeviceProp>? {
         val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 3000)
         val data = resp.data
         if (!resp.isOk || data == null) return null
         return runCatching { SonyDeviceProps.parse(data, twoEnumLists = !isLegacy) }.getOrNull()
-            ?.also { if (it.isNotEmpty()) known = it.keys } // an empty answer says nothing about the body
+            ?.also { if (it.isNotEmpty()) props = it } // an empty answer says nothing about the body
     }
 
     /**
@@ -199,12 +196,8 @@ class SonyPtp(private val ptp: PtpSession) {
     }
 
     fun setPcSaveImageSize(original: Boolean): Boolean {
-        if (!accepts(PROP_PC_SAVE_IMAGE_SIZE) && !accepts(PROP_PC_SAVE_IMAGE_SIZE_LEGACY)) return false
-        val v = if (original) PC_SAVE_ORIGINAL else PC_SAVE_2M
-        if (setExtPropertyUInt8(PROP_PC_SAVE_IMAGE_SIZE, v) == PtpSession.RC_OK) {
-            return true
-        }
-        return setExtPropertyUInt16(PROP_PC_SAVE_IMAGE_SIZE_LEGACY, v) == PtpSession.RC_OK
+        if (!accepts(PROP_PC_SAVE_IMAGE_SIZE)) return false
+        return setExtPropertyUInt8(PROP_PC_SAVE_IMAGE_SIZE, if (original) PC_SAVE_ORIGINAL else PC_SAVE_2M) == PtpSession.RC_OK
     }
 
     fun setRemoteTouchFocus(xNorm: Float, yNorm: Float): Boolean {
@@ -230,41 +223,21 @@ class SonyPtp(private val ptp: PtpSession) {
         }
     }
 
+    /**
+     * Everything the body lists, with values: what a new feature needs to know about a body nobody
+     * has at hand.
+     */
     fun buildPtpDiagnostics(): String {
-        val sb = StringBuilder()
-        val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 2500)
-        val data = resp.data
-        sb.appendLine("0x9209 rc=0x${resp.code.toString(16)} bytes=${data?.size ?: 0}")
-        if (data != null) {
-            findExtProperty(data, 0x500A)?.let { s ->
-                val cur = ((s[9].toInt() and 0xFF) shl 8) or (s[8].toInt() and 0xFF)
-                sb.appendLine("FocusMode (0x500A): 0x${cur.toString(16)}")
-            }
-            findExtProperty(data, 0xD22C)?.let { s ->
-                val cur = ((s[9].toInt() and 0xFF) shl 8) or (s[8].toInt() and 0xFF)
-                val num1 = ((s[12].toInt() and 0xFF) shl 8) or (s[11].toInt() and 0xFF)
-                val enabled = (0 until minOf(num1, 8)).map { idx ->
-                    val off = 13 + idx * 2
-                    if (off + 1 < s.size) {
-                        val v = ((s[off + 1].toInt() and 0xFF) shl 8) or (s[off].toInt() and 0xFF)
-                        "0x${v.toString(16)}"
-                    } else "?"
-                }
-                sb.appendLine("FocusArea (0xD22C): cur=0x${cur.toString(16)} enabled=$enabled")
-            }
-            findExtProperty(data, 0xD213)?.let { s ->
-                val cur = s[7].toInt() and 0xFF
-                sb.appendLine("FocusFound (0xD213): $cur (2/6=Locked)")
-            }
-            findExtProperty(data, 0xD268)?.let { s ->
-                val cur = s[7].toInt() and 0xFF
-                sb.appendLine("PCSaveSize (0xD268): $cur (1=Orig, 2=2M)")
-            } ?: findExtProperty(data, 0xD220)?.let { s ->
-                val cur = ((s[9].toInt() and 0xFF) shl 8) or (s[8].toInt() and 0xFF)
-                sb.appendLine("PCSaveSize (0xD220): $cur (1=Orig, 2=2M)")
-            }
+        val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 3000)
+        val data = resp.data ?: ByteArray(0)
+        val props = SonyDeviceProps.parse(data, twoEnumLists = !isLegacy)
+        val listed = if (data.size >= 4) ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).int else 0
+        val missing = propertyCodes - props.keys
+        return buildString {
+            appendLine("0x9209 rc=0x${resp.code.toString(16)} bytes=${data.size} listed=$listed decoded=${props.size}")
+            props.values.sortedBy { it.code }.forEach { appendLine(it.describe()) }
+            append("Announced without value: ${missing.sorted().joinToString(" ") { it.toString(16) }.ifEmpty { "-" }}")
         }
-        return sb.toString().trim()
     }
 
     fun readFocusFound(): Int {
@@ -323,10 +296,10 @@ class SonyPtp(private val ptp: PtpSession) {
         var locked = false
         try {
             rcAfDown = controlDevice(CTRL_AF_S1, CTRL_DOWN)
-            rcAflDown = controlDevice(CTRL_AF_ON, CTRL_DOWN)
+            rcAflDown = controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
             locked = waitForFocusLock(timeoutMs)
         } finally {
-            rcAflUp = runCatching { controlDevice(CTRL_AF_ON, CTRL_UP) }.getOrDefault(-1)
+            rcAflUp = runCatching { controlDevice(CTRL_AF_LOCK, CTRL_UP) }.getOrDefault(-1)
             rcAfUp = runCatching { controlDevice(CTRL_AF_S1, CTRL_UP) }.getOrDefault(-1)
         }
         Log.i(
@@ -386,7 +359,7 @@ class SonyPtp(private val ptp: PtpSession) {
         var shutterPressed = false
         try {
             rcAfDown = if (holdsFocus) PtpSession.RC_OK else controlDevice(CTRL_AF_S1, CTRL_DOWN)
-            controlDevice(CTRL_AF_ON, CTRL_DOWN)
+            controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
             locked = waitForFocusLock(afTimeoutMs)
             onAfResult?.invoke(locked)
             if (!locked && !fireWithoutLock) {
@@ -400,7 +373,7 @@ class SonyPtp(private val ptp: PtpSession) {
             if (shutterPressed) {
                 rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)
             }
-            runCatching { controlDevice(CTRL_AF_ON, CTRL_UP) }
+            runCatching { controlDevice(CTRL_AF_LOCK, CTRL_UP) }
             rcAfUp = runCatching { controlDevice(CTRL_AF_S1, CTRL_UP) }.getOrDefault(-1)
         }
         Log.i(

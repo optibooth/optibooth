@@ -133,6 +133,9 @@ class UsbCameraProvider internal constructor(
 
     private val _focusProblems = MutableStateFlow<Set<FocusProblem>>(emptySet())
     override val focusProblems: StateFlow<Set<FocusProblem>> = _focusProblems.asStateFlow()
+
+    private val _health = MutableStateFlow(CameraHealth.UNKNOWN)
+    override val health: StateFlow<CameraHealth> = _health.asStateFlow()
     private val pace = LiveViewPace()
 
     private val _exposureSummary = MutableStateFlow<String?>(null)
@@ -263,6 +266,7 @@ class UsbCameraProvider internal constructor(
         _faces.value = emptyList()
         _exposureControls.value = null
         _focusProblems.value = emptySet()
+        _health.value = CameraHealth.UNKNOWN
         scheduleReconnect(timings.errorRetryMs)
     }
 
@@ -330,6 +334,7 @@ class UsbCameraProvider internal constructor(
         _exposureSummary.value = null
         _exposureControls.value = null
         _focusProblems.value = emptySet()
+        _health.value = CameraHealth.UNKNOWN
         pendingExposure.clear()
         _cameraState.value = CameraState.Disconnected
     }
@@ -413,6 +418,14 @@ class UsbCameraProvider internal constructor(
         if (!isCurrent(ep)) return
         _exposureControls.value = state
         state.summary().takeIf { it.isNotBlank() }?.let { _exposureSummary.value = it }
+    }
+
+    private fun refreshHealth(driver: CameraDriver, ep: UsbLink.Handle) {
+        val now = driver.readHealth()
+        if (!isCurrent(ep)) return
+        val before = _health.value
+        if (now.warnings != before.warnings) Log.w(TAG, "CAM_HEALTH warnings=${now.warnings} $now")
+        _health.value = now
     }
 
     override fun triggerFocus(xNorm: Float?, yNorm: Float?, onResult: (FocusResult) -> Unit) {
@@ -573,6 +586,7 @@ class UsbCameraProvider internal constructor(
             _faces.value = emptyList()
             _exposureControls.value = null
             _focusProblems.value = emptySet()
+            _health.value = CameraHealth.UNKNOWN
             scheduleReconnect(failure?.let { retryDelayFor(it, timings) } ?: timings.errorRetryMs)
         } else {
             Log.i(TAG, "CAM_STALE_SESSION_EXIT: ${failure?.message}")
@@ -633,6 +647,7 @@ class UsbCameraProvider internal constructor(
         if (focusPoint == null) focusClearRequested.set(true)
 
         tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
+        tolerant("HEALTH_READ") { refreshHealth(driver, ep) }
         var lastExposureRead = System.currentTimeMillis()
 
         var emptySince: Long? = null
@@ -653,6 +668,7 @@ class UsbCameraProvider internal constructor(
                 pace.during("exposure read")
                 tolerant("FOCUS_SETUP") { checkFocusSettings(driver, ep) }
                 tolerant("EXPOSURE_READ") { refreshExposure(driver, ep) }
+                tolerant("HEALTH_READ") { refreshHealth(driver, ep) }
             }
             if (qualityUpdatePending) applyQuality()
             if (diagRequested.getAndSet(false)) {
@@ -666,6 +682,7 @@ class UsbCameraProvider internal constructor(
                 } catch (e: Exception) {
                     "Error: ${e.message}"
                 }
+                Log.i(TAG, "CAM_DIAGNOSTICS\n$text") // also readable afterwards, without the tablet at hand
                 cb?.invoke(text)
                 continue
             }

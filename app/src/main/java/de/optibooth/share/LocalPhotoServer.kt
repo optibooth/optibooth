@@ -434,7 +434,7 @@ class LocalPhotoServer(
                 }
                 get("/remote/status") {
                     if (!authorizeRemote(call, json = true)) return@get
-                    respondJson(call, Json.encodeToString(buildRemoteStatus(call.request.queryParameters["ticket"])))
+                    respondJson(call, Json.encodeToString(buildRemoteStatus(call.request.queryParameters["ticket"], isRemoteOperator(call))))
                 }
                 post("/remote/trigger") {
                     if (!authorizeRemote(call, json = true)) return@post
@@ -868,7 +868,7 @@ class LocalPhotoServer(
      */
     private suspend fun authorizeRemote(call: ApplicationCall, json: Boolean): Boolean {
         val presented = call.request.queryParameters[REMOTE_TOKEN_PARAM]
-        val isOperator = isOpen(call) || tokens.isValidRemoteToken(presented)
+        val isOperator = isRemoteOperator(call)
         if (!isOperator && !tokens.isValidGuestRemoteToken(presented)) {
             respondUnauthorized(call, html = !json)
             return false
@@ -888,7 +888,10 @@ class LocalPhotoServer(
         return allowed
     }
 
-    private fun buildRemoteStatus(ticket: String?): RemoteStatusResponse {
+    private fun isRemoteOperator(call: ApplicationCall): Boolean =
+        isOpen(call) || tokens.isValidRemoteToken(call.request.queryParameters[REMOTE_TOKEN_PARAM])
+
+    private fun buildRemoteStatus(ticket: String?, forOperator: Boolean): RemoteStatusResponse {
         val status = remoteShutter?.status() ?: RemoteShutterStatus(RemoteShutterState.NO_CAMERA)
         val result = when (val outcome = remoteTickets.outcome(ticket)) {
             null -> null
@@ -910,7 +913,8 @@ class LocalPhotoServer(
             countdown = status.countdown,
             shot = status.shot,
             total = status.total,
-            result = result
+            result = result,
+            camera = if (forOperator) RemoteCameraDto(status.camera.batteryPercent, status.camera.warnings.map { it.wire }) else null
         )
     }
 
@@ -1104,8 +1108,12 @@ class LocalPhotoServer(
         val countdown: Int? = null,
         val shot: Int = 0,
         val total: Int = 0,
-        val result: RemoteResultDto? = null
+        val result: RemoteResultDto? = null,
+        val camera: RemoteCameraDto? = null
     )
+
+    @Serializable
+    private data class RemoteCameraDto(val battery: Int? = null, val warnings: List<String> = emptyList())
 
     @Serializable
     private data class FrameUploadResponse(

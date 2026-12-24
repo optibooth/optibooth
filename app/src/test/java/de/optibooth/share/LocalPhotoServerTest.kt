@@ -771,6 +771,18 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun onlyTheOperatorSeesTheCameraState() {
+        withServer(remote = RemoteTriggerAccess.EVERYONE) { env ->
+            val health = de.optibooth.camera.CameraHealth(batteryPercent = 12)
+            env.server.registerRemoteShutter(FakeShutter(RemoteShutterStatus(RemoteShutterState.READY, camera = health)))
+            val operator = open(env.port, "/remote/status?r=${env.remote}").bodyText()
+            assertTrue(operator, operator.contains("\"battery\":12") && operator.contains("\"battery_low\""))
+            val guest = open(env.port, "/remote/status?r=${env.guestRemote}").bodyText()
+            assertFalse("guests must not see the camera state: $guest", guest.contains("battery"))
+        }
+    }
+
+    @Test
     fun remoteKeepsTheServerUpWithoutPhotoShare() {
         withServer(photoShare = false, remote = RemoteTriggerAccess.QR_ONLY) { env ->
             assertEquals(200, open(env.port, "/remote?r=${env.remote}").responseCode)

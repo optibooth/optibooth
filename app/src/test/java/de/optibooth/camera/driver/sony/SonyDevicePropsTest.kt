@@ -28,12 +28,12 @@ class SonyDevicePropsTest {
             }
         }
 
-        fun enumProp(code: Int, type: Int, current: Long, all: List<Long>, enabled: List<Long>, getSet: Int = 1, isEnabled: Int = 1) = apply {
+        fun enumProp(code: Int, type: Int, current: Long, selectable: List<Long>, known: List<Long>, getSet: Int = 1, isEnabled: Int = 1) = apply {
             body.putShort(code.toShort()).putShort(type.toShort()).put(getSet.toByte()).put(isEnabled.toByte())
             put(type, current); put(type, current)
             body.put(2)
-            body.putShort(all.size.toShort()); all.forEach { put(type, it) }
-            body.putShort(enabled.size.toShort()); enabled.forEach { put(type, it) }
+            body.putShort(selectable.size.toShort()); selectable.forEach { put(type, it) }
+            body.putShort(known.size.toShort()); known.forEach { put(type, it) }
             count++
         }
 
@@ -54,15 +54,23 @@ class SonyDevicePropsTest {
     @Test
     fun parsesEnumAndRangeFormsWithSignedValues() {
         val data = Dataset()
-            .enumProp(0x5007, SonyDeviceProps.TYPE_UINT16, 280, listOf(140, 280, 400, 560), listOf(280, 400))
+            .enumProp(0x5007, SonyDeviceProps.TYPE_UINT16, 280, listOf(280, 400), listOf(140, 280, 400, 560))
             .enumProp(0x5010, SonyDeviceProps.TYPE_INT16, -700, listOf(-1000, -700, 0, 700), listOf(-1000, -700, 0, 700))
             .rangeProp(0xD2FF, SonyDeviceProps.TYPE_UINT8, 3, 0, 10, 1)
             .bytes()
         val props = SonyDeviceProps.parse(data)
-        assertEquals(listOf(280L, 400L), props.getValue(0x5007).values)
+        assertEquals("offer only what the body accepts right now", listOf(280L, 400L), props.getValue(0x5007).values)
         assertEquals(-700L, props.getValue(0x5010).current)
         assertEquals(0L..10L, props.getValue(0xD2FF).range)
         assertTrue(props.getValue(0x5007).writable)
+    }
+
+    @Test
+    fun diagnosticsShowValuesButNeverTexts() {
+        val prop = SonyDeviceProp(0xD218, SonyDeviceProps.TYPE_INT8, 0, 1, 87, emptyList())
+        assertEquals("d218 t1 r1 = 87", prop.describe())
+        assertEquals("d218 t1 rw1 = 87 of 1,87", prop.copy(getSet = 1, values = listOf(1, 87)).describe())
+        assertEquals("a text may hold a name or serial number", "d218 tffff r1 text", prop.copy(dataType = SonyDeviceProps.TYPE_STRING).describe())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package de.optibooth.share
 
+import de.optibooth.camera.CameraHealth
 import java.io.File
 import java.security.SecureRandom
 import java.util.Base64
@@ -20,7 +21,9 @@ data class RemoteShutterStatus(
     val countdown: Int? = null,
     /** 1-based shot of a multi-photo template; 0 for single photos. */
     val shot: Int = 0,
-    val total: Int = 0
+    val total: Int = 0,
+    /** Shown to the operator only, never to guests. */
+    val camera: CameraHealth = CameraHealth.UNKNOWN
 )
 
 /** Bridge from the share server to the booth's capture session (implemented by the ViewModel). */

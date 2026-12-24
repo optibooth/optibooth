@@ -94,6 +94,9 @@ interface CameraProvider {
     /** What the operator has to change on the camera so that it focuses on faces. */
     val focusProblems: StateFlow<Set<FocusProblem>> get() = NO_FOCUS_PROBLEMS
 
+    /** Battery, temperature and memory card of the camera body. */
+    val health: StateFlow<CameraHealth> get() = NO_CAMERA_HEALTH
+
     fun start()
     fun stop()
     fun forceReconnect()

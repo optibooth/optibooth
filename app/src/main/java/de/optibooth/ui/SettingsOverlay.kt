@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.FocusProblem
 import kotlinx.collections.immutable.ImmutableSet
 import android.graphics.Bitmap
@@ -125,6 +126,7 @@ internal fun SettingsOverlay(
     profiles: de.optibooth.settings.EventProfilesState,
     exposureControls: de.optibooth.camera.ExposureState?,
     focusProblems: ImmutableSet<FocusProblem>,
+    cameraHealth: CameraHealth,
     systemStatus: SystemStatus?,
     onAction: (OptiboothAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
@@ -464,6 +466,7 @@ internal fun SettingsOverlay(
                                     canShareDiagnostics = canShareDiagnostics,
                                     exposure = exposureControls,
                                     focusProblems = focusProblems,
+                                    health = cameraHealth,
                                     onSetExposure = { p, v -> onAction(OptiboothAction.SetExposure(p, v)) },
                                     chipColors = chipColors,
                                     onUpdate = onUpdate,
