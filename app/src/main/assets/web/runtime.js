@@ -125,6 +125,7 @@ var PB = (function () {
   // <dialog> at the bottom of the screen: the phone's back button, a tap beside it and [closeBtn] close it.
   function sheet(dialog, closeBtn) {
     var pushed = false;
+    dialog.tabIndex = -1;
     function close() { if (dialog.open) dialog.close(); }
     window.addEventListener('popstate', function () { pushed = false; close(); });
     dialog.addEventListener('close', function () { if (pushed) { pushed = false; history.back(); } });
@@ -134,6 +135,7 @@ var PB = (function () {
       open: function () {
         if (dialog.open) return;
         dialog.showModal();
+        dialog.focus(); // not the close button: Safari would draw its focus ring there
         history.pushState({ pbSheet: 1 }, '');
         pushed = true;
       },

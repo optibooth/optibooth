@@ -1,5 +1,6 @@
 /* What header, title, main button and tab bar leave over: saving is visible without scrolling. */
-:root{--photo-h:max(200px,calc(100dvh - 336px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+:root{--photo-h:max(200px,calc(100vh - 400px))}
+@supports (height:1svh){:root{--photo-h:max(200px,calc(100svh - 336px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}}
 .hero{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .hero h1{font-size:clamp(26px,7.2vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.025em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .hero p{color:var(--muted);font-size:14px;font-weight:550}
