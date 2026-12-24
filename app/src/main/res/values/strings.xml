@@ -474,7 +474,7 @@
     <string name="settings_share_preset_add">Add</string>
     <string name="settings_share_section_storage">Gallery storage</string>
     <string name="settings_share_system_gallery">Copy to system gallery</string>
-    <string name="settings_share_system_gallery_hint">Also save photos to Pictures › Optibooth</string>
+    <string name="settings_share_system_gallery_hint">Also save photos and the single shots of collages to Pictures › Optibooth. Deleting a collage keeps its single shots there</string>
     <string name="settings_share_storage_summary">%1$s · %2$s</string>
     <string name="settings_share_storage_gb">%1$s GB used</string>
     <string name="settings_share_storage_mb">%1$s MB used</string>

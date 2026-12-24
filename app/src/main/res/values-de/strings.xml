@@ -471,7 +471,7 @@
     <string name="settings_share_preset_add">Hinzufügen</string>
     <string name="settings_share_section_storage">Galerie-Speicher</string>
     <string name="settings_share_system_gallery">Kopie in System-Galerie</string>
-    <string name="settings_share_system_gallery_hint">Fotos zusätzlich unter Bilder › Optibooth ablegen</string>
+    <string name="settings_share_system_gallery_hint">Fotos und die Einzelfotos der Collagen zusätzlich unter Bilder › Optibooth ablegen. Beim Löschen einer Collage bleiben ihre Einzelfotos dort</string>
     <string name="settings_share_storage_summary">%1$s · %2$s</string>
     <string name="settings_share_storage_gb">%1$s GB belegt</string>
     <string name="settings_share_storage_mb">%1$s MB belegt</string>

@@ -138,6 +138,15 @@ class PhotoStorage(
     }
 
     /**
+     * Copies the single [shots] of a collage into the public gallery as `<baseName>_shot<n>.jpg`.
+     * Deliberate: they stay there when the collage is deleted; only [deleteAll] removes them too.
+     */
+    fun exportSingleShots(baseName: String, shots: List<ByteArray>) {
+        if (!systemGalleryExportEnabled) return
+        shots.forEachIndexed { i, bytes -> systemGallery.export("${baseName}_shot${i + 1}.jpg", bytes, "image/jpeg") }
+    }
+
+    /**
      * Deletes [file] and everything derived from it. Derived data is cleaned even if the photo
      * itself is already gone (earlier partial delete, removed via the web share), so a retry
      * always completes the chain.

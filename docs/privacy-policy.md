@@ -24,7 +24,7 @@ Whoever runs the app at an event (the **operator**, e.g. a host or organizer) de
 | Data | Purpose | Retention |
 | --- | --- | --- |
 | Photos, collages, boomerang clips | core function of the photo booth | until the operator deletes them or the app is uninstalled |
-| Copy of the photos and clips in the public folders `Pictures/Optibooth` and `Movies/Optibooth` (Android 10 and later; on by default, can be switched off in the settings) | pictures can be used outside the app, e.g. in the gallery app | until deleted in the app or in the gallery; **remains after uninstalling** |
+| Copy of the photos and clips, and of the single shots of each collage, in the public folders `Pictures/Optibooth` and `Movies/Optibooth` (Android 10 and later; on by default, can be switched off in the settings) | pictures can be used outside the app, e.g. in the gallery app | until deleted in the app or in the gallery; single shots of a collage remain when only the collage is deleted in the app, and go when all photos are deleted in the app or in the gallery; **remains after uninstalling** |
 | Settings, event profiles, own frames | configuration of the photo booth | until changed or the app is uninstalled |
 | Admin PIN (salted hash only) | protects the settings | until changed or the app is uninstalled |
 | Crash log (error message, app and Android version) | troubleshooting by the operator | until the operator dismisses it; shared only if the operator actively sends it via "Share report" |

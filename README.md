@@ -121,7 +121,7 @@ Photos stay on the tablet. What the share server enforces:
 - **Browser hardening**: no inline script (CSP `script-src 'self'`), no framing, no referrers; uploaded SVG frames are sanitized and previewed sandboxed.
 - **Limits**: remote trigger cooldown per device, capped guest gallery, limited live-wall connections per device.
 
-Deleting a photo in the app also deletes its thumbnails, sources and the public gallery copy. Crash reports contain stack traces and versions only and are shared manually.
+Deleting a photo in the app also deletes its thumbnails, sources and the public gallery copy; the single shots of a collage stay in the public gallery until all photos are deleted. Crash reports contain stack traces and versions only and are shared manually.
 
 ## CI & releases
 

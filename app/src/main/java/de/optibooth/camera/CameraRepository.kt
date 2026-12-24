@@ -693,6 +693,9 @@ class CameraRepository(
                         quality = quality,
                         outputFormat = outputFormat
                     )
+                    if (mode.isComposite) {
+                        storage.exportSingleShots(outFile.nameWithoutExtension, capturedShotsForSession)
+                    }
                 }
                 Log.i(
                     TAG,

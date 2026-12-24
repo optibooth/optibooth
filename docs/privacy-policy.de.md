@@ -23,7 +23,7 @@ Wer die App auf einer Veranstaltung betreibt (der **Betreiber**, z. B. Gastgeber
 | Daten | Zweck | Speicherdauer |
 | --- | --- | --- |
 | Fotos, Collagen, Boomerang-Clips | Kernfunktion der Fotobox | bis der Betreiber sie löscht oder die App deinstalliert wird |
-| Kopie der Fotos und Clips in den öffentlichen Ordnern `Pictures/Optibooth` und `Movies/Optibooth` (ab Android 10; standardmäßig an, in den Einstellungen abschaltbar) | Nutzung der Bilder außerhalb der App, z. B. in der Galerie-App | bis zum Löschen in der App oder in der Galerie; **bleibt nach der Deinstallation erhalten** |
+| Kopie der Fotos und Clips sowie der Einzelfotos jeder Collage in den öffentlichen Ordnern `Pictures/Optibooth` und `Movies/Optibooth` (ab Android 10; standardmäßig an, in den Einstellungen abschaltbar) | Nutzung der Bilder außerhalb der App, z. B. in der Galerie-App | bis zum Löschen in der App oder in der Galerie; Einzelfotos einer Collage bleiben erhalten, wenn in der App nur die Collage gelöscht wird, und verschwinden beim Löschen aller Fotos in der App oder in der Galerie; **bleibt nach der Deinstallation erhalten** |
 | Einstellungen, Event-Profile, eigene Rahmen | Konfiguration der Fotobox | bis zur Änderung bzw. Deinstallation |
 | Admin-PIN (nur als gesalzener Hash) | Schutz der Einstellungen | bis zur Änderung bzw. Deinstallation |
 | Absturzprotokoll (Fehlermeldung, App- und Android-Version) | Fehlersuche durch den Betreiber | bis der Betreiber es verwirft; wird nur geteilt, wenn der Betreiber es aktiv über „Bericht teilen“ versendet |

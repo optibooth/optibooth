@@ -28,7 +28,8 @@ interface PublicGallery {
 /**
  * Mirrors booth photos into the public system gallery (Pictures/Optibooth) and keeps that copy
  * in sync: deleting a photo in the app also removes its public copy, so guest photos don't
- * silently outlive an in-app "delete" (GDPR). Only entries owned by this app are touched.
+ * silently outlive an in-app "delete" (GDPR). Exception by design: the single shots of a collage
+ * ([PhotoStorage.exportSingleShots]) go only with "delete all". Only entries owned by this app are touched.
  */
 class SystemGalleryExporter(private val context: Context) : PublicGallery {
 
