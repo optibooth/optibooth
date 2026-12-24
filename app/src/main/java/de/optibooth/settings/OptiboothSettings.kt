@@ -85,6 +85,9 @@ const val MOSAIC_GRID_MIN = 1
 const val MOSAIC_GRID_MAX = 5
 const val MOSAIC_GRID_DEFAULT = 3
 
+/** Pause between the photos of a collage: time to change places or props. */
+val INTER_SHOT_RANGE_SEC = 1..20
+
 const val ATTRACT_IDLE_MIN_SEC = 10
 const val ATTRACT_IDLE_MAX_SEC = 300
 const val ATTRACT_IDLE_DEFAULT_SEC = 30

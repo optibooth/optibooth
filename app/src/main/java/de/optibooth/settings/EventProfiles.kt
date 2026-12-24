@@ -67,7 +67,7 @@ data class EventSettings(
         immersiveCollage = immersiveCollage,
         countdownSec = countdownSec.coerceIn(1, 10),
         reviewSec = reviewSec.coerceIn(2, 30),
-        interShotSec = interShotSec.coerceIn(1, 5),
+        interShotSec = interShotSec.coerceIn(INTER_SHOT_RANGE_SEC),
         soundEnabled = soundEnabled,
         afBeforeShutter = afBeforeShutter,
         outputFormat = outputFormat,
