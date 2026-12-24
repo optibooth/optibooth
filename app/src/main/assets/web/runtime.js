@@ -122,7 +122,7 @@ var PB = (function () {
       if (lbl) lbl.textContent = oldText;
     }, ms || 2600);
   }
-  // Per browser tab: the guest's own photo and the remote link this phone came with.
+  // Per browser tab: the guest's own photo and, on the operator's phone, its remote link.
   function recall(key) { try { return JSON.parse(sessionStorage.getItem('pb-' + key)); } catch (e) { return null; } }
   function remember(key, value) {
     try {
@@ -131,27 +131,33 @@ var PB = (function () {
   }
   function here() { return location.pathname + location.search; }
   // Fills the remembered links into the tab bar and everything else that leads to the same page.
+  // Without one the entry is as the server sent it, also when the page returns from the browser's cache.
   function tabs() {
     var body = document.body, nav = document.getElementById('tabs');
-    if (body.classList.contains('error-page')) {
+    if (body.classList.contains('link-dead')) {
       ['photo', 'remote'].forEach(function (k) { var m = recall(k); if (m && m.href === here()) remember(k, null); });
     }
     if (!nav) return;
     ['photo', 'remote'].forEach(function (kind) {
       var current = nav.querySelector('[data-tab="' + kind + '"][aria-current]');
-      if (current && !current.dataset.gone) remember(kind, { href: here(), thumb: body.dataset.thumb });
+      // Guests get their remote link from the server on every page; a remembered one could be outdated.
+      var keep = kind === 'photo' || body.dataset.operator === 'true';
+      if (current && keep && !current.dataset.gone) remember(kind, { href: here(), thumb: body.dataset.thumb });
       var m = recall(kind);
-      if (!m) return;
       document.querySelectorAll('[data-tab="' + kind + '"]').forEach(function (a) {
-        if (a !== current) { a.href = m.href; a.hidden = false; }
-        var ico = a.querySelector('.tab-ico');
-        if (!ico || !m.thumb) return;
+        if (!a.pbSent) a.pbSent = { href: a.getAttribute('href'), hidden: a.hidden };
+        if (a !== current && !a.dataset.off) {
+          var href = m ? m.href : a.pbSent.href;
+          if (href) a.href = href; else a.removeAttribute('href');
+          a.hidden = m ? false : a.pbSent.hidden;
+        }
+        var ico = a.querySelector('.tab-ico'), old = ico && ico.querySelector('img');
+        if (old) old.remove();
+        if (!ico || !m || !m.thumb) return;
         var img = document.createElement('img');
         img.alt = '';
         img.src = m.thumb;
         img.onerror = function () { img.remove(); };
-        var old = ico.querySelector('img');
-        if (old) old.remove();
         ico.appendChild(img);
       });
     });

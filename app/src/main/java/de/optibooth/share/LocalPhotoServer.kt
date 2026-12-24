@@ -432,7 +432,7 @@ class LocalPhotoServer(
                 get("/remote") {
                     if (!authorizeRemote(call, json = false)) return@get
                     val token = call.request.queryParameters[REMOTE_TOKEN_PARAM].orEmpty()
-                    respondHtml(call, WebPages.remote(webAssets, textsFor(call), REMOTE_TOKEN_PARAM, token, guestGalleryHref()))
+                    respondHtml(call, WebPages.remote(webAssets, textsFor(call), REMOTE_TOKEN_PARAM, token, guestGalleryHref(), isRemoteOperator(call)))
                 }
                 get("/remote/status") {
                     if (!authorizeRemote(call, json = true)) return@get
@@ -743,7 +743,8 @@ class LocalPhotoServer(
 
     private suspend fun respondErrorPage(call: ApplicationCall, error: PageError) {
         val t = textsFor(call)
-        respondHtml(call, WebUi.errorPage(webAssets, t, error.icon, t["${error.textKey}.title"], t["${error.textKey}.message"]), error.status)
+        val linkDead = error.status == HttpStatusCode.Unauthorized || error.status == HttpStatusCode.NotFound
+        respondHtml(call, WebUi.errorPage(webAssets, t, error.icon, t["${error.textKey}.title"], t["${error.textKey}.message"], linkDead), error.status)
     }
 
     /**
@@ -1114,7 +1115,8 @@ class LocalPhotoServer(
         fileName = file.name,
         takenAt = formatTakenAt(t, file.lastModified()),
         galleryHref = guestGalleryHref(anchorFor = file.name),
-        remoteHref = guestRemoteHref()
+        remoteHref = guestRemoteHref(),
+        remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF
     )
 
     /** Read-only gallery for guests: every tile opens the regular per-photo share page; new photos pop in live. */
@@ -1124,7 +1126,7 @@ class LocalPhotoServer(
         photos = listPhotosNewestFirst().take(guestGalleryLimit).map { webPhoto(it.name) },
         feedUrl = "/gallery/feed?$GUEST_GALLERY_TOKEN_PARAM=${tokens.guestGalleryToken}",
         framesHref = null,
-        tabs = WebPages.tabs(t, WebPages.Tab.GALLERY, galleryHref = null, remoteHref = guestRemoteHref())
+        tabs = WebPages.tabs(t, WebPages.Tab.GALLERY, galleryHref = null, remoteHref = guestRemoteHref(), remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF)
     )
 
     private fun buildWallHtml(t: WebTexts): String {

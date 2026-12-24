@@ -6,7 +6,7 @@
   var isVideo = data.video === 'true';
   // Opened from the gallery it may be anybody's: "my photo" stays the guest's own.
   var mine = PB.recall('photo');
-  if (PB.recall('visit') === PB.here() && !(mine && mine.href === PB.here())) {
+  if ((PB.recall('visits') || []).indexOf(PB.here()) >= 0 && !(mine && mine.href === PB.here())) {
     var tab = document.querySelector('.tab[data-tab="photo"]');
     tab.removeAttribute('aria-current');
     tab.hidden = true;

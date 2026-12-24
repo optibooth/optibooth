@@ -80,7 +80,7 @@ internal object WebUi {
         "<div class=\"brand\"><span class=\"brand-mark\">$icon</span><span class=\"brand-text\">${escapeHtml(label)}</span></div>"
 
     /** Friendly full-page error (expired link, feature switched off, …) for HTML entry points. */
-    fun errorPage(assets: WebAssets, texts: WebTexts, icon: String, title: String, message: String): String = page(
+    fun errorPage(assets: WebAssets, texts: WebTexts, icon: String, title: String, message: String, linkDead: Boolean = false): String = page(
         assets = assets,
         texts = texts,
         title = "Optibooth – $title",
@@ -88,7 +88,8 @@ internal object WebUi {
             "<h1 class=\"rise\" style=\"--d:1\">${escapeHtml(title)}</h1>" +
             "<p class=\"muted rise\" style=\"--d:2\">${escapeHtml(message)}</p></main>",
         style = "error.css",
-        bodyClass = "error-page"
+        // Pages must not lead to this link again; one that is only switched off stays remembered.
+        bodyClass = if (linkDead) "link-dead" else ""
     )
 
     /** Page without any further request, for peers that may load nothing else from the booth. */

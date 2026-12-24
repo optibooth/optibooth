@@ -783,6 +783,7 @@ class LocalPhotoServerTest {
         withServer(remote = RemoteTriggerAccess.QR_ONLY) { env ->
             val remote = open(env.port, "/remote?r=${env.remote}").bodyText()
             assertFalse("gallery is off for guests", remote.contains("/gallery"))
+            assertTrue("only the operator's phone keeps its link", remote.contains("data-operator=\"true\""))
         }
     }
 

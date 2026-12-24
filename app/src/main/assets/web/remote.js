@@ -93,6 +93,7 @@
 
   function showStyle(d) {
     style = d;
+    if (!sheet.showModal) return; // browser without <dialog>: the shutter works, choosing does not
     bar.innerHTML = '';
     d.sections.forEach(function (section) {
       var b = document.createElement('button'), now = chosen(section);
@@ -256,12 +257,15 @@
     if (!stopped && !document.hidden) timer = setTimeout(poll, ms);
   }
 
-  function revoke() {
+  // [dead]: the link is void; otherwise the remote is only switched off for now.
+  function revoke(dead) {
     stopped = true;
     clearTimeout(timer);
     // A link that no longer works must not come back through the tab bar.
-    document.querySelector('.tab[data-tab="remote"]').dataset.gone = '1';
-    PB.remember('remote', null);
+    if (dead) {
+      document.querySelector('.tab[data-tab="remote"]').dataset.gone = '1';
+      PB.remember('remote', null);
+    }
     render({ state: 'revoked' });
   }
 
@@ -269,7 +273,7 @@
     var url = '/remote/status' + Q + (ticket ? '&ticket=' + encodeURIComponent(ticket) : '');
     fetch(url, { cache: 'no-store' })
       .then(function (r) {
-        if (r.status === 401 || r.status === 403) { revoke(); return null; }
+        if (r.status === 401 || r.status === 403) { revoke(r.status === 401); return null; }
         if (!r.ok) throw new Error(String(r.status));
         return r.json();
       })
@@ -292,7 +296,7 @@
     PB.buzz(30);
     fetch('/remote/trigger' + Q, { method: 'POST', cache: 'no-store' })
       .then(function (r) {
-        if (r.status === 401 || r.status === 403) { revoke(); return null; }
+        if (r.status === 401 || r.status === 403) { revoke(r.status === 401); return null; }
         return r.json();
       })
       .then(function (d) {

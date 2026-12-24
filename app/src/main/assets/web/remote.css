@@ -68,6 +68,7 @@ background:radial-gradient(circle at 35% 30%,var(--gold-hi),var(--gold) 45%,var(
 .style-btn small{display:block;color:var(--muted);font-size:12px}
 .style-btn strong{display:block;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet{width:100%;max-width:560px;max-height:82dvh;margin:auto auto 0;padding:0;border:1px solid var(--line-2);border-bottom:0;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--surface);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
+.sheet:not([open]){display:none}
 .sheet[open]{display:flex;flex-direction:column;animation:sheetIn .4s var(--ease)}
 @keyframes sheetIn{from{transform:translateY(60px);opacity:0}}
 .sheet::backdrop{background:rgba(0,0,0,.6)}

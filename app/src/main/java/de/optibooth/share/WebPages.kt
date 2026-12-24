@@ -32,14 +32,16 @@ internal object WebPages {
 
     /**
      * Bar at the bottom of the guest pages. Only links the guest may use are in the markup. The
-     * browser tab remembers the guest's own photo and the remote link it came with (`runtime.js`),
+     * browser tab remembers the guest's own photo and the operator's remote link (`runtime.js`),
      * so those two entries can appear later; with fewer than two entries the bar stays hidden.
+     * [remoteOff]: nobody may use the remote now, not even with a remembered link.
      */
-    fun tabs(t: WebTexts, current: Tab, galleryHref: String?, remoteHref: String?): String {
+    fun tabs(t: WebTexts, current: Tab, galleryHref: String?, remoteHref: String?, remoteOff: Boolean = false): String {
         fun entry(tab: Tab, id: String, href: String?, icon: String, label: String): String {
             val state = when {
                 tab == current -> " aria-current=\"page\""
                 href != null -> " id=\"$id\" href=\"${escapeHtml(href)}\""
+                tab == Tab.REMOTE && remoteOff -> " data-off=\"1\" hidden"
                 else -> " hidden"
             }
             return "<a class=\"tab\" data-tab=\"${tab.name.lowercase()}\"$state><span class=\"tab-ico\">$icon</span><span>${escapeHtml(label)}</span></a>"
@@ -60,7 +62,7 @@ internal object WebPages {
      * fullscreen viewer on tap, download as primary action and the native share sheet where the
      * browser can share files (secure context only, i.e. practically never on plain LAN HTTP).
      */
-    fun share(assets: WebAssets, t: WebTexts, photo: WebPhoto, fileName: String, takenAt: String?, galleryHref: String?, remoteHref: String?): String {
+    fun share(assets: WebAssets, t: WebTexts, photo: WebPhoto, fileName: String, takenAt: String?, galleryHref: String?, remoteHref: String?, remoteOff: Boolean): String {
         val mime = when {
             photo.video -> "video/mp4"
             fileName.endsWith(".webp", true) -> "image/webp"
@@ -76,7 +78,7 @@ internal object WebPages {
     </button>"""
         }
         val again = "<a class=\"btn btn-secondary again\" data-tab=\"remote\"" +
-            (remoteHref?.let { " href=\"${escapeHtml(it)}\"" } ?: " hidden") + ">${Icons.CAMERA}<span>${t.html("share.again")}</span></a>"
+            (remoteHref?.let { " href=\"${escapeHtml(it)}\"" } ?: if (remoteOff) " data-off=\"1\" hidden" else " hidden") + ">${Icons.CAMERA}<span>${t.html("share.again")}</span></a>"
         val body = """
 <main class="wrap">
   <header class="topbar">${WebUi.brand("Optibooth")}</header>
@@ -94,7 +96,7 @@ internal object WebPages {
     $again
   </div>
 </main>
-${tabs(t, Tab.PHOTO, galleryHref, remoteHref)}
+${tabs(t, Tab.PHOTO, galleryHref, remoteHref, remoteOff)}
 <div id="saveSheet" class="save-sheet" role="dialog" aria-modal="true" aria-label="${t.html("share.save_to_photos")}" hidden>
   <button id="saveClose" class="icon-btn save-close" type="button" aria-label="${t.html("common.close")}">${Icons.CLOSE}</button>
   <img id="saveImg" class="save-img" alt="${t.html("common.your_photo")}">
@@ -178,7 +180,7 @@ $tabs
      * Phone remote: one big shutter mirroring the booth state (polled), countdown ring + number on
      * the phone, flash on capture, and – for the phone that triggered – the finished photo.
      */
-    fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?): String {
+    fun remote(assets: WebAssets, t: WebTexts, tokenParam: String, token: String, galleryHref: String?, operator: Boolean): String {
         val body = """
 <main class="wrap remote">
   <header class="topbar">${WebUi.brand(t["remote.title"], Icons.REMOTE)}</header>
@@ -232,7 +234,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
                 "none" to Icons.NO_FRAME
             ),
             bodyClass = "remote-page",
-            dataAttrs = mapOf("q" to "?$tokenParam=$token")
+            dataAttrs = mapOf("q" to "?$tokenParam=$token", "operator" to operator.toString())
         )
     }
 
