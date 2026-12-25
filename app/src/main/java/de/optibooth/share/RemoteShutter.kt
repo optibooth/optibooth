@@ -16,6 +16,14 @@ enum class RemoteShutterState(val wire: String) {
     NO_CAMERA("no_camera")
 }
 
+/** What covers the live view while nobody uses the booth; [wire] is the JSON value. */
+enum class RemoteIdleScreen(val wire: String) {
+    /** Power saver: the screen is black. */
+    BLACKOUT("blackout"),
+    /** Slideshow that invites guests. */
+    ATTRACT("attract")
+}
+
 data class RemoteShutterStatus(
     val state: RemoteShutterState,
     val countdown: Int? = null,
@@ -23,7 +31,8 @@ data class RemoteShutterStatus(
     val shot: Int = 0,
     val total: Int = 0,
     /** Shown to the operator only, never to guests. */
-    val camera: CameraHealth = CameraHealth.UNKNOWN
+    val camera: CameraHealth = CameraHealth.UNKNOWN,
+    val idleScreen: RemoteIdleScreen? = null
 )
 
 /** Bridge from the share server to the booth's capture session (implemented by the ViewModel). */
@@ -37,6 +46,18 @@ interface RemoteShutter {
      * session failed or was cancelled.
      */
     suspend fun trigger(onResult: (File?) -> Unit): Boolean
+
+    /** Ends blackout and slideshow and restarts their idle time. False while the remote is off. */
+    suspend fun wake(): Boolean = false
+
+    /** What phones may choose; null if the operator does not allow it. */
+    fun style(): RemoteStyle? = null
+
+    /** Applies a choice of [style] at the booth. False if it is not offered or the booth isn't [RemoteShutterState.READY]. */
+    suspend fun selectStyle(kind: RemoteStyleKind, id: String): Boolean = false
+
+    /** Small picture of a choice of [style] that has one. */
+    suspend fun stylePreview(kind: RemoteStyleKind, id: String): RemotePreview? = null
 }
 
 /**

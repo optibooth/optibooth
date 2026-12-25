@@ -51,9 +51,11 @@ var PB = (function () {
       if (box) box.classList.add('loaded');
       if (onLoad) onLoad(img);
     }
-    if (img.complete && img.naturalWidth) requestAnimationFrame(done);
+    // Decoded before it is shown: unpacking a large photo would otherwise stall the running animation.
+    function ready() { if (img.decode) img.decode().then(done, done); else done(); }
+    if (img.complete && img.naturalWidth) ready();
     else {
-      img.addEventListener('load', done, { once: true });
+      img.addEventListener('load', ready, { once: true });
       img.addEventListener('error', function () { img.classList.add('loaded'); var box = img.closest('.skel'); if (box) box.classList.add('loaded'); }, { once: true });
     }
   }
@@ -77,13 +79,13 @@ var PB = (function () {
     var c = document.createElement('canvas');
     c.className = 'confetti';
     document.body.appendChild(c);
-    var ctx = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var ctx = c.getContext('2d'), dpr = Math.min(1.5, window.devicePixelRatio || 1);
     var W = window.innerWidth, H = window.innerHeight;
     c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
     var colors = ['#fbe9c6', '#e8cfa0', '#c7a467', '#ffffff', '#f4a6b8', '#a5b4fc', '#86efac'];
     var ox = at && at.x != null ? at.x : W / 2, oy = at && at.y != null ? at.y : H * 0.35;
     var parts = [];
-    for (var i = 0; i < 150; i++) {
+    for (var i = 0; i < 90; i++) {
       var a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 10;
       parts.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7, w: 5 + Math.random() * 6, h: 8 + Math.random() * 9,
         r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35, c: colors[i % colors.length], round: Math.random() < 0.28 });
@@ -120,6 +122,127 @@ var PB = (function () {
       if (lbl) lbl.textContent = oldText;
     }, ms || 2600);
   }
+  // <dialog> at the bottom of the screen: the phone's back button, a tap beside it and [closeBtn] close it.
+  function sheet(dialog, closeBtn) {
+    var pushed = false;
+    dialog.tabIndex = -1;
+    function close() { if (dialog.open) dialog.close(); }
+    window.addEventListener('popstate', function () { pushed = false; close(); });
+    dialog.addEventListener('close', function () { if (pushed) { pushed = false; history.back(); } });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) close(); });
+    closeBtn.addEventListener('click', close);
+    return {
+      open: function () {
+        if (dialog.open) return;
+        dialog.showModal();
+        dialog.focus(); // not the close button: Safari would draw its focus ring there
+        history.pushState({ pbSheet: 1 }, '');
+        pushed = true;
+      },
+      close: close
+    };
+  }
+  // Per browser tab: the guest's own photo and, on the operator's phone, its remote link.
+  function recall(key) { try { return JSON.parse(sessionStorage.getItem('pb-' + key)); } catch (e) { return null; } }
+  function remember(key, value) {
+    try {
+      if (value == null) sessionStorage.removeItem('pb-' + key); else sessionStorage.setItem('pb-' + key, JSON.stringify(value));
+    } catch (e) {}
+  }
+  function here() { return location.pathname + location.search; }
+  // Fills the remembered links into the tab bar and everything else that leads to the same page.
+  // Without one the entry is as the server sent it, also when the page returns from the browser's cache.
+  function tabs() {
+    var body = document.body, nav = document.getElementById('tabs');
+    if (body.classList.contains('link-dead')) {
+      ['photo', 'remote'].forEach(function (k) { var m = recall(k); if (m && m.href === here()) remember(k, null); });
+    }
+    if (!nav) return;
+    ['photo', 'remote'].forEach(function (kind) {
+      var current = nav.querySelector('[data-tab="' + kind + '"][aria-current]');
+      // Guests get their remote link from the server on every page; a remembered one could be outdated.
+      var keep = kind === 'photo' || body.dataset.operator === 'true';
+      if (current && keep && !current.dataset.gone) remember(kind, { href: here(), thumb: body.dataset.thumb });
+      var m = recall(kind);
+      document.querySelectorAll('[data-tab="' + kind + '"]').forEach(function (a) {
+        if (!a.pbSent) a.pbSent = { href: a.getAttribute('href'), hidden: a.hidden };
+        if (a !== current && !a.dataset.off) {
+          var href = m ? m.href : a.pbSent.href;
+          if (href) a.href = href; else a.removeAttribute('href');
+          a.hidden = m ? false : a.pbSent.hidden;
+        }
+        var ico = a.querySelector('.tab-ico'), old = ico && ico.querySelector('img');
+        if (old) old.remove();
+        if (!ico || !m || !m.thumb) return;
+        var img = document.createElement('img');
+        img.alt = '';
+        img.src = m.thumb;
+        img.onerror = function () { img.remove(); };
+        ico.appendChild(img);
+      });
+    });
+    nav.hidden = nav.querySelectorAll('.tab:not([hidden])').length < 2;
+    body.classList.toggle('has-tabs', !nav.hidden);
+  }
+  // Opened by address: change to the booth's name once this phone has found the same booth under it.
+  // What the browser tab remembers belongs to the address, so it travels along behind the '#'.
+  var KEPT = ['photo', 'remote', 'ticket', 'visits'], CARRY = '#pb=';
+  function isPath(p) { return typeof p === 'string' && /^\/(?![\/\\])[\x21-\x7e]*$/.test(p); }
+  (function unpack() {
+    if (location.hash.indexOf(CARRY) !== 0) return;
+    var parts = location.hash.slice(CARRY.length).split('&'), kept = {};
+    try { kept = JSON.parse(decodeURIComponent(parts[0])) || {}; } catch (e) {}
+    ['photo', 'remote'].forEach(function (k) {
+      var m = kept[k];
+      if (m && isPath(m.href)) remember(k, { href: m.href, thumb: isPath(m.thumb) ? m.thumb : undefined });
+    });
+    if (/^[\w-]{8,64}$/.test(kept.ticket)) remember('ticket', kept.ticket);
+    if (Array.isArray(kept.visits)) remember('visits', kept.visits.filter(isPath));
+    history.replaceState(history.state, '', here() + (parts[1] ? '#' + parts[1] : ''));
+  })();
+  function useName() {
+    var name = document.body.dataset.name, busy = false, found = false, since = Date.now();
+    if (!name || !window.AbortController) return;
+    function target(path) {
+      var at = path.split('#'), kept = {};
+      KEPT.forEach(function (k) { var v = recall(k); if (v != null) kept[k] = k === 'visits' ? v.slice(-10) : v; });
+      return 'http://' + name + at[0] + CARRY + encodeURIComponent(JSON.stringify(kept)) + (at[1] ? '&' + at[1] : '');
+    }
+    var limit = new AbortController();
+    setTimeout(function () { limit.abort(); }, 8000);
+    document.addEventListener('pointerdown', function () { busy = true; }, { once: true, capture: true });
+    fetch('http://' + name + '/hello', { cache: 'no-store', signal: limit.signal })
+      .then(function (r) { return r.text(); })
+      .then(function (id) {
+        found = id === document.body.dataset.booth;
+        // Not under the finger of a guest who already uses the page: then with the next link.
+        if (found && !busy && Date.now() - since < 2500) location.replace(target(here() + location.hash));
+      })
+      .catch(function () {});
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-tab]'), path = a && a.getAttribute('href');
+      if (!found || !isPath(path) || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      location.href = target(path);
+    });
+  }
+  // Going back returns to the same place; browsers only do that for the page itself, not for the scroller.
+  function keepPlace() {
+    var box = document.getElementById('scroller'), nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (!box) return;
+    var y = (recall('places') || {})[here()];
+    if (nav && (nav.type === 'back_forward' || nav.type === 'reload') && y) box.scrollTop = y;
+    window.addEventListener('pagehide', function () {
+      var places = recall('places') || {}, known = Object.keys(places);
+      if (known.length > 30) delete places[known[0]];
+      places[here()] = Math.round(box.scrollTop);
+      remember('places', places);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', tabs);
+  document.addEventListener('DOMContentLoaded', keepPlace);
+  document.addEventListener('DOMContentLoaded', useName);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) tabs(); });
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart };
+  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, sheet: sheet, recall: recall, remember: remember, here: here, tabs: tabs };
 })();

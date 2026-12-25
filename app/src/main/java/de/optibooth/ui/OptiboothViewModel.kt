@@ -21,14 +21,13 @@ import de.optibooth.render.frame.FramePreviewStore
 import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
-import de.optibooth.settings.RemoteTriggerAccess
 import de.optibooth.settings.SettingsRepository
 import de.optibooth.share.GuestHotspot
 import de.optibooth.share.LanNetworkMonitor
 import de.optibooth.share.NoGuestHotspot
 import de.optibooth.share.NoLanNetworkMonitor
 import de.optibooth.share.PhotoShareCoordinator
-import de.optibooth.share.RemoteShutter
+import de.optibooth.share.RemoteIdleScreen
 import de.optibooth.share.RemoteShutterState
 import de.optibooth.share.RemoteShutterStatus
 import kotlinx.collections.immutable.persistentListOf
@@ -202,17 +201,16 @@ class OptiboothViewModel @Inject constructor(
         onBanner = ::showBanner
     )
 
-    /** Web remote (`/remote`): same gates as the on-screen shutter, run on the main thread. */
-    internal val remoteShutter: RemoteShutter = object : RemoteShutter {
-        override fun status(): RemoteShutterStatus = remoteShutterStatus(_uiState.value)
-
-        override suspend fun trigger(onResult: (File?) -> Unit): Boolean = withContext(dispatchers.mainImmediate) {
-            val s = _uiState.value
-            if (s.settings.remoteTriggerAccess == RemoteTriggerAccess.OFF) return@withContext false
-            if (remoteShutterStatus(s).state != RemoteShutterState.READY) return@withContext false
-            capture.start(onFinished = onResult)
-        }
-    }
+    /** Web remote (`/remote`). */
+    internal val remoteShutter = RemoteControl(
+        screen = { _uiState.value },
+        dispatchers = dispatchers,
+        capture = { onFinished -> capture.start(onFinished = onFinished) },
+        updateSettings = settings::mutate,
+        wakeScreen = { _events.trySend(OptiboothEvent.WakeScreen) },
+        templatePreview = { mode -> loadTemplatePreview(mode, _uiState.value.settings.mosaicGrid) },
+        framePreview = { frameId -> loadFramePreview(frameId) }
+    )
 
     init {
         _uiState.update {
@@ -680,6 +678,11 @@ class OptiboothViewModel @Inject constructor(
     /** Power-saver blackout: no one looks at the live view, so stop decoding frames. */
     fun setLiveViewPaused(paused: Boolean) {
         camera.setLiveViewPaused(paused)
+    }
+
+    /** Blackout or slideshow in front of the live view (null: neither), for the web remote. */
+    fun setIdleScreen(idle: RemoteIdleScreen?) {
+        remoteShutter.idleScreen = idle
     }
 
     // ------------------------------------------------------------------ banner

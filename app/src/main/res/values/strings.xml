@@ -427,7 +427,7 @@
     <string name="settings_share_active_in_network">Active on the network: %1$s</string>
     <string name="settings_share_no_wifi">No Wi-Fi/hotspot active</string>
     <string name="settings_share_guest_gallery">Guests may view all photos</string>
-    <string name="settings_share_guest_gallery_on">The download page shows “View all photos”</string>
+    <string name="settings_share_guest_gallery_on">“All photos” on the phone, including the single photos without frame</string>
     <string name="settings_share_guest_gallery_off">Off = guests only see their own photo</string>
     <string name="settings_remote_trigger">Remote shutter via smartphone</string>
     <string name="settings_remote_trigger_off">Off = photos can only be taken at the photo booth</string>
@@ -439,6 +439,9 @@
     <string name="settings_remote_trigger_option_everyone">Everyone</string>
     <string name="settings_remote_trigger_open_phone">Open the remote shutter on a smartphone</string>
     <string name="settings_remote_trigger_renew">Create new link (the old QR code stops working)</string>
+    <string name="settings_remote_style">Choose template, frame and look on the smartphone</string>
+    <string name="settings_remote_style_on">Same choices as on the photo booth screen</string>
+    <string name="settings_remote_style_off">Off = the smartphone only takes photos</string>
     <string name="cd_settings_qr_remote_trigger">Remote shutter QR code</string>
     <string name="banner_remote_link_renewed">New remote shutter link – old QR code blocked</string>
     <string name="settings_share_frame_upload_browser">Upload frames via browser</string>
@@ -471,7 +474,7 @@
     <string name="settings_share_preset_add">Add</string>
     <string name="settings_share_section_storage">Gallery storage</string>
     <string name="settings_share_system_gallery">Copy to system gallery</string>
-    <string name="settings_share_system_gallery_hint">Also save photos to Pictures › Optibooth</string>
+    <string name="settings_share_system_gallery_hint">Also save photos and the single shots of collages to Pictures › Optibooth. Deleting a collage keeps its single shots there</string>
     <string name="settings_share_storage_summary">%1$s · %2$s</string>
     <string name="settings_share_storage_gb">%1$s GB used</string>
     <string name="settings_share_storage_mb">%1$s MB used</string>

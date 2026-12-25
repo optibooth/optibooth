@@ -117,6 +117,22 @@ class PhotoStorageTest {
     }
 
     @Test
+    fun singleShotsOfACollageStayInTheGalleryUntilEverythingIsDeleted() {
+        val collage = capture("COLLAGE_4_C.jpg", byteArrayOf(1), byteArrayOf(2))
+        storage.exportSingleShots(collage.nameWithoutExtension, listOf(byteArrayOf(1), byteArrayOf(2)))
+        val singles = setOf("COLLAGE_4_C_shot1.jpg", "COLLAGE_4_C_shot2.jpg")
+
+        storage.delete(collage)
+        assertEquals("the operator keeps the single shots of a deleted collage", singles, gallery.exported.keys)
+        storage.deleteAll()
+        assertTrue("\"delete all\" must leave no public copy", gallery.exported.isEmpty())
+
+        storage.systemGalleryExportEnabled = false
+        storage.exportSingleShots("COLLAGE_4_D", listOf(byteArrayOf(1)))
+        assertTrue("no public copies while the operator switched them off", gallery.exported.isEmpty())
+    }
+
+    @Test
     fun deleteAllWipesEverything() {
         capture("IMG_1.jpg", byteArrayOf(1))
         capture("IMG_2.jpg", byteArrayOf(2))
@@ -215,5 +231,16 @@ class PhotoStorageTest {
         PhotoStorage(filesDir, gallery) { now }.sweepOrphans()
 
         assertEquals("the clean source belongs to a photo that still exists", 1, sourceFiles().size)
+    }
+
+    @Test
+    fun deletingAPhotoRemovesTheThumbnailsOfItsSingleShots() {
+        val photo = capture("IMG_1.jpg", byteArrayOf(1))
+        val thumbs = ShareThumbnails.dirFor(storage.photosDir).apply { mkdirs() }
+        val ofSource = File(thumbs, ShareThumbnails.prefixFor(sourceFiles().single().name) + "1.1.view.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+        storage.delete(photo)
+
+        assertFalse("nothing derived may outlive the photo", ofSource.exists())
     }
 }

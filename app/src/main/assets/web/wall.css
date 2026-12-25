@@ -5,8 +5,8 @@
 .stage{position:absolute;inset:0;overflow:hidden}
 .slide{position:absolute;inset:0;opacity:0;transition:opacity 1.4s var(--ease)}
 .slide.show{opacity:1}
-.slide .bg{position:absolute;inset:-8%;background:center/cover no-repeat;filter:blur(48px) saturate(1.5) brightness(.55);transform:scale(1.1)}
-.slide img,.slide video{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;padding:min(3.5vh,40px);box-sizing:border-box;filter:drop-shadow(0 30px 60px rgba(0,0,0,.65));transform-origin:var(--ox,50%) var(--oy,50%)}
+.slide .bg{position:absolute;left:40%;top:40%;width:20%;height:20%;background:center/cover no-repeat;filter:blur(10px) saturate(1.5) brightness(.55);transform:scale(6)}
+.slide img,.slide video{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;padding:min(3.5vh,40px);box-sizing:border-box;transform-origin:var(--ox,50%) var(--oy,50%)}
 .slide.show img,.slide.show video{animation:drift var(--dur,8s) linear forwards}
 @keyframes drift{from{transform:scale(1)}to{transform:scale(1.055)}}
 .slide.new img,.slide.new video{animation:arrive 1.3s var(--spring) both,drift var(--dur,8s) linear 1.3s forwards}

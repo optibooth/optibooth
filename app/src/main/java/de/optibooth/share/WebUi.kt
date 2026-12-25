@@ -56,7 +56,10 @@ internal object WebUi {
         append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">")
         append("<meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"dark\">")
         append("<meta name=\"theme-color\" content=\"#0a0c11\">")
-        append("<link rel=\"icon\" href=\"").append(FAVICON).append("\">")
+        append("<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"").append(escapeHtml(assets.url("icon-48.png"))).append("\">")
+        append("<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"").append(escapeHtml(assets.url("icon-192.png"))).append("\">")
+        append("<link rel=\"apple-touch-icon\" href=\"").append(escapeHtml(assets.url("icon-180.png"))).append("\">")
+        append("<link rel=\"manifest\" href=\"").append(MANIFEST_PATH).append("\"><meta name=\"apple-mobile-web-app-title\" content=\"Optibooth\">")
         append("<title>").append(escapeHtml(title)).append("</title>")
         val scripts = listOfNotNull(if (viewer) "viewer.js" else null, script)
         val styles = listOfNotNull("base.css", if (viewer) "viewer.css" else null, style)
@@ -80,14 +83,16 @@ internal object WebUi {
         "<div class=\"brand\"><span class=\"brand-mark\">$icon</span><span class=\"brand-text\">${escapeHtml(label)}</span></div>"
 
     /** Friendly full-page error (expired link, feature switched off, …) for HTML entry points. */
-    fun errorPage(assets: WebAssets, texts: WebTexts, icon: String, title: String, message: String): String = page(
+    fun errorPage(assets: WebAssets, texts: WebTexts, icon: String, title: String, message: String, linkDead: Boolean = false): String = page(
         assets = assets,
         texts = texts,
         title = "Optibooth – $title",
         body = "<main class=\"wrap center\"><div class=\"err-ico pop\">$icon</div>" +
             "<h1 class=\"rise\" style=\"--d:1\">${escapeHtml(title)}</h1>" +
             "<p class=\"muted rise\" style=\"--d:2\">${escapeHtml(message)}</p></main>",
-        style = "error.css"
+        style = "error.css",
+        // Pages must not lead to this link again; one that is only switched off stays remembered.
+        bodyClass = if (linkDead) "link-dead" else ""
     )
 
     /** Page without any further request, for peers that may load nothing else from the booth. */
@@ -110,6 +115,10 @@ internal object WebUi {
         val DOWNLOAD = svg("<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>")
         val SHARE = svg("<path d=\"M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7\"/><polyline points=\"16 6 12 2 8 6\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"15\"/>")
         val GRID = svg("<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>")
+        val COLLAGE = svg("<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"3\"/><path d=\"M12 3v18M12 12h9\"/>")
+        val FACE = svg("<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01\"/>")
+        val SUN = svg("<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>")
+        val QR = svg("<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><path d=\"M14 14h3v3M21 14v.01M14 21h.01M18 21h3v-3\"/>")
         val CLOSE = svg("<line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"/><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"/>")
         val LEFT = svg("<polyline points=\"15 18 9 12 15 6\"/>")
         val RIGHT = svg("<polyline points=\"9 18 15 12 9 6\"/>")
@@ -137,11 +146,10 @@ internal object WebUi {
         val SPARKLES = svg("<path d=\"M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>")
     }
 
-    private const val FAVICON =
-        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E" +
-            "%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fbe9c6'/%3E" +
-            "%3Cstop offset='1' stop-color='%23c7a467'/%3E%3C/linearGradient%3E%3C/defs%3E" +
-            "%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E" +
-            "%3Ccircle cx='32' cy='34' r='12' fill='none' stroke='%2317130b' stroke-width='5'/%3E" +
-            "%3Crect x='20' y='12' width='24' height='8' rx='3' fill='%2317130b'/%3E%3C/svg%3E"
+    const val MANIFEST_PATH = "/manifest.webmanifest"
+
+    /** Home screen entry. No start_url: it opens the page it was made from, with the access in its link. */
+    fun manifest(assets: WebAssets): String =
+        """{"name":"Optibooth","short_name":"Optibooth","display":"standalone","background_color":"#0a0c11","theme_color":"#0a0c11","icons":[""" +
+            listOf(192, 512).joinToString(",") { """{"src":"${assets.url("icon-$it.png")}","sizes":"${it}x$it","type":"image/png"}""" } + "]}"
 }

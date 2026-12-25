@@ -39,7 +39,7 @@ class PhotoStorage(
 
     val photosDir: File by lazy { File(filesDir, PHOTOS_DIR).apply { if (!exists()) mkdirs() } }
 
-    val sources: PhotoSourceStore by lazy { PhotoSourceStore(filesDir) }
+    val sources: PhotoSourceStore by lazy { PhotoSourceStore(filesDir) { ShareThumbnails.evict(shareThumbsDir, it) } }
 
     private val shareThumbsDir: File get() = ShareThumbnails.dirFor(photosDir)
 
@@ -135,6 +135,15 @@ class PhotoStorage(
         ShareThumbnails.evict(shareThumbsDir, target.name)
         if (exportToGallery && systemGalleryExportEnabled) export()
         refreshCount()
+    }
+
+    /**
+     * Copies the single [shots] of a collage into the public gallery as `<baseName>_shot<n>.jpg`.
+     * Deliberate: they stay there when the collage is deleted; only [deleteAll] removes them too.
+     */
+    fun exportSingleShots(baseName: String, shots: List<ByteArray>) {
+        if (!systemGalleryExportEnabled) return
+        shots.forEachIndexed { i, bytes -> systemGallery.export("${baseName}_shot${i + 1}.jpg", bytes, "image/jpeg") }
     }
 
     /**

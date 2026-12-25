@@ -18,12 +18,15 @@ import java.util.UUID
 internal class ThumbnailCache(
     private val cacheDir: File,
     private val encoder: (File) -> ByteArray?,
-    maxConcurrentDecodes: Int = 2
+    maxConcurrentDecodes: Int = 2,
+    /** End of the file names; tells the sizes of one photo apart that share [cacheDir]. */
+    private val suffix: String = ".jpg"
 ) {
+    private val ownVariant = Regex("\\d+\\.\\d+" + Regex.escape(suffix))
     private val decodePermits = Semaphore(maxConcurrentDecodes)
 
     internal fun cacheFileFor(source: File): File {
-        return File(cacheDir, "${ShareThumbnails.prefixFor(source.name)}${source.lastModified()}.${source.length()}.jpg")
+        return File(cacheDir, "${ShareThumbnails.prefixFor(source.name)}${source.lastModified()}.${source.length()}$suffix")
     }
 
     /** Returns the cached thumbnail file, encoding it if needed; null when encoding is impossible. */
@@ -60,7 +63,7 @@ internal class ThumbnailCache(
     /** Removes thumbnails of earlier versions of the same photo (different mtime/length). */
     private fun pruneStaleVariants(source: File, keep: File) {
         val prefix = ShareThumbnails.prefixFor(source.name)
-        cacheDir.listFiles { f -> f.name.startsWith(prefix) && f.name != keep.name && f.name.endsWith(".jpg") }
+        cacheDir.listFiles { f -> f.name.startsWith(prefix) && f.name != keep.name && ownVariant.matches(f.name.removePrefix(prefix)) }
             ?.forEach { it.delete() }
     }
 }

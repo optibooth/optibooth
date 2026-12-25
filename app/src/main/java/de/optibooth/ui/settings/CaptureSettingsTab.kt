@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
 import de.optibooth.R
+import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import de.optibooth.settings.MaxFileSizePreset
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.OutputFormat
@@ -60,8 +61,8 @@ internal fun CaptureSettingsTab(
         Spacer(modifier = Modifier.height(8.dp))
         TimeStepperSlider(
             label = stringResource(R.string.settings_capture_inter_shot),
-            value = settings.interShotSec.coerceIn(1, 5),
-            range = 1..5,
+            value = settings.interShotSec.coerceIn(INTER_SHOT_RANGE_SEC),
+            range = INTER_SHOT_RANGE_SEC,
             onValueChange = { onUpdate { s -> s.copy(interShotSec = it) } }
         )
     }

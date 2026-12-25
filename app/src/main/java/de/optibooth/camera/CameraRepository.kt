@@ -4,6 +4,7 @@ import kotlinx.coroutines.delay
 import de.optibooth.core.LocalizedException
 import de.optibooth.R
 import de.optibooth.core.LogTags
+import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import de.optibooth.settings.isComposite
 import android.content.Context
 import android.graphics.Bitmap
@@ -615,7 +616,7 @@ class CameraRepository(
                     )
                 } else {
                     val shots = mutableListOf<ByteArray>()
-                    val interShotMax = interShotSec.coerceIn(1, 5)
+                    val interShotMax = interShotSec.coerceIn(INTER_SHOT_RANGE_SEC)
                     var baseJob: Job? = null
                     var idx = 1
                     while (idx <= totalShots) {
@@ -692,6 +693,9 @@ class CameraRepository(
                         quality = quality,
                         outputFormat = outputFormat
                     )
+                    if (mode.isComposite) {
+                        storage.exportSingleShots(outFile.nameWithoutExtension, capturedShotsForSession)
+                    }
                 }
                 Log.i(
                     TAG,

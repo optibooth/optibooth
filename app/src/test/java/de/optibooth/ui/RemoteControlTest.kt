@@ -1,0 +1,105 @@
+package de.optibooth.ui
+
+import de.optibooth.camera.CameraLooks
+import de.optibooth.camera.CameraState
+import de.optibooth.core.DispatcherProvider
+import de.optibooth.settings.CameraLook
+import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.OptiboothSettings
+import de.optibooth.settings.PhotoLook
+import de.optibooth.settings.RemoteTriggerAccess
+import de.optibooth.share.RemoteIdleScreen
+import de.optibooth.share.RemoteStyleKind
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RemoteControlTest {
+
+    private var screen = OptiboothUiState(
+        cameraState = CameraState.Ready("TestCam"),
+        settings = OptiboothSettings(remoteTriggerAccess = RemoteTriggerAccess.EVERYONE, remoteStyleEnabled = true)
+    )
+    private var wakes = 0
+    private var captures = 0
+
+    private val remote = RemoteControl(
+        screen = { screen },
+        dispatchers = object : DispatcherProvider {
+            override val main: CoroutineDispatcher = Dispatchers.Unconfined
+            override val mainImmediate: CoroutineDispatcher = Dispatchers.Unconfined
+            override val io: CoroutineDispatcher = Dispatchers.Unconfined
+            override val default: CoroutineDispatcher = Dispatchers.Unconfined
+        },
+        capture = { captures++; true },
+        updateSettings = { change -> screen = screen.copy(settings = change(screen.settings)) },
+        wakeScreen = { wakes++ },
+        templatePreview = { null },
+        framePreview = { null }
+    )
+
+    private fun set(change: (OptiboothSettings) -> OptiboothSettings) {
+        screen = screen.copy(settings = change(screen.settings))
+    }
+
+    private fun select(kind: RemoteStyleKind, id: String) = runBlocking { remote.selectStyle(kind, id) }
+
+    @Test
+    fun nothingWorksWhileTheRemoteIsOff() {
+        set { it.copy(remoteTriggerAccess = RemoteTriggerAccess.OFF) }
+        assertFalse(runBlocking { remote.wake() })
+        assertFalse(runBlocking { remote.trigger {} })
+        assertNull(remote.style())
+        assertFalse(select(RemoteStyleKind.LOOK, "app:${PhotoLook.entries.last().name}"))
+        assertEquals(0, wakes + captures)
+    }
+
+    @Test
+    fun wakingDoesNotNeedThePermissionToChoose() {
+        set { it.copy(remoteStyleEnabled = false) }
+        remote.idleScreen = RemoteIdleScreen.BLACKOUT
+        assertEquals(RemoteIdleScreen.BLACKOUT, remote.status().idleScreen)
+        assertTrue(runBlocking { remote.wake() })
+        assertEquals(1, wakes)
+        assertNull(remote.style())
+        assertFalse(select(RemoteStyleKind.TEMPLATE, CaptureMode.COLLAGE_4.name))
+    }
+
+    @Test
+    fun aChoiceReachesTheBoothAndWakesIt() {
+        val before = remote.style()!!.revision
+        assertTrue(select(RemoteStyleKind.TEMPLATE, CaptureMode.COLLAGE_4.name))
+        assertEquals(CaptureMode.COLLAGE_4, screen.settings.captureMode)
+        assertEquals(1, wakes)
+        assertNotEquals("other phones must notice the change", before, remote.style()!!.revision)
+        assertTrue(select(RemoteStyleKind.FRAME, "random"))
+        assertEquals("random", screen.settings.selectedFrameId)
+    }
+
+    @Test
+    fun onlyOfferedChoicesAreAccepted() {
+        assertFalse(select(RemoteStyleKind.TEMPLATE, "NO_SUCH_TEMPLATE"))
+        assertFalse(select(RemoteStyleKind.FRAME, "../secret"))
+        val look = CameraLook.entries.first { it != CameraLook.STANDARD }
+        assertFalse("camera without looks", select(RemoteStyleKind.LOOK, "camera:${look.name}"))
+        screen = screen.copy(cameraLooks = CameraLooks(looks = listOf(CameraLook.STANDARD, look)))
+        assertTrue(select(RemoteStyleKind.LOOK, "camera:${look.name}"))
+        assertEquals(look, screen.settings.cameraLook)
+    }
+
+    @Test
+    fun aRunningSessionKeepsItsStyle() {
+        screen = screen.copy(capture = CaptureUiState(isCaptureActive = true))
+        assertNotNull(remote.style())
+        assertFalse(select(RemoteStyleKind.TEMPLATE, CaptureMode.COLLAGE_4.name))
+        assertFalse(runBlocking { remote.trigger {} })
+        assertEquals(0, wakes + captures)
+    }
+}

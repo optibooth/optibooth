@@ -424,7 +424,7 @@
     <string name="settings_share_active_in_network">Aktiv im Netzwerk: %1$s</string>
     <string name="settings_share_no_wifi">Kein WLAN/Hotspot aktiv</string>
     <string name="settings_share_guest_gallery">Gäste dürfen alle Fotos ansehen</string>
-    <string name="settings_share_guest_gallery_on">Download-Seite zeigt „Alle Fotos ansehen“</string>
+    <string name="settings_share_guest_gallery_on">„Alle Fotos“ auf dem Handy, auch die Einzelfotos ohne Rahmen</string>
     <string name="settings_share_guest_gallery_off">Aus = Gäste sehen nur ihr eigenes Foto</string>
     <string name="settings_remote_trigger">Fernauslöser per Smartphone</string>
     <string name="settings_remote_trigger_off">Aus = Auslösen nur an der Fotobox</string>
@@ -436,6 +436,9 @@
     <string name="settings_remote_trigger_option_everyone">Alle</string>
     <string name="settings_remote_trigger_open_phone">Fernauslöser auf dem Smartphone öffnen</string>
     <string name="settings_remote_trigger_renew">Neuen Link erzeugen (alter QR-Code wird ungültig)</string>
+    <string name="settings_remote_style">Vorlage, Rahmen und Look am Smartphone wählen</string>
+    <string name="settings_remote_style_on">Gleiche Auswahl wie am Bildschirm der Fotobox</string>
+    <string name="settings_remote_style_off">Aus = das Smartphone löst nur aus</string>
     <string name="cd_settings_qr_remote_trigger">QR-Code Fernauslöser</string>
     <string name="banner_remote_link_renewed">Neuer Fernauslöser-Link – alter QR-Code gesperrt</string>
     <string name="settings_share_frame_upload_browser">Rahmen per Browser hochladen</string>
@@ -468,7 +471,7 @@
     <string name="settings_share_preset_add">Hinzufügen</string>
     <string name="settings_share_section_storage">Galerie-Speicher</string>
     <string name="settings_share_system_gallery">Kopie in System-Galerie</string>
-    <string name="settings_share_system_gallery_hint">Fotos zusätzlich unter Bilder › Optibooth ablegen</string>
+    <string name="settings_share_system_gallery_hint">Fotos und die Einzelfotos der Collagen zusätzlich unter Bilder › Optibooth ablegen. Beim Löschen einer Collage bleiben ihre Einzelfotos dort</string>
     <string name="settings_share_storage_summary">%1$s · %2$s</string>
     <string name="settings_share_storage_gb">%1$s GB belegt</string>
     <string name="settings_share_storage_mb">%1$s MB belegt</string>

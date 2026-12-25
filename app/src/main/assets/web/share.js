@@ -4,7 +4,15 @@
   var shareBtn = document.getElementById('shareBtn'), downloadBtn = document.getElementById('downloadBtn');
   var glow = document.querySelector('.glow');
   var isVideo = data.video === 'true';
-  if (glow) PB.develop(glow);
+  // Opened from the gallery it may be anybody's: "my photo" stays the guest's own.
+  var mine = PB.recall('photo');
+  if ((PB.recall('visits') || []).indexOf(PB.here()) >= 0 && !(mine && mine.href === PB.here())) {
+    var tab = document.querySelector('.tab[data-tab="photo"]');
+    tab.removeAttribute('aria-current');
+    tab.hidden = true;
+    document.querySelector('.brand-text').textContent = PB.t('js.share.other');
+  }
+  if (glow) PB.develop(glow, function () { if (photo) photo.style.setProperty('--r', glow.naturalWidth / glow.naturalHeight); });
   if (img) PB.develop(img, function () {
     var key = 'pb-confetti-' + data.key;
     try {
@@ -18,8 +26,11 @@
     }, 650);
   });
   if (photo) photo.addEventListener('click', function () {
-    PB.viewer.open([{ thumb: img.currentSrc || img.src, full: data.full, dl: downloadBtn.href }], 0, function () { return img; });
+    PB.viewer.open([{ thumb: img.currentSrc || img.src, view: data.view, full: data.full, dl: downloadBtn.href }], 0, function () { return img; });
   });
+  var qrBtn = document.getElementById('qrBtn'), qrSheet = document.getElementById('qrSheet');
+  if (qrBtn && !qrSheet.showModal) qrBtn.hidden = true;
+  else if (qrBtn) qrBtn.addEventListener('click', PB.sheet(qrSheet, document.getElementById('qrClose')).open);
   downloadBtn.addEventListener('click', function () { PB.buzz(25); PB.done(downloadBtn, PB.t('js.share.download_started')); });
 
   // The booth serves plain HTTP on the LAN, so there is no secure context and therefore no Web
@@ -40,8 +51,7 @@
     downloadBtn.querySelector('span').textContent = PB.t('js.share.as_file');
     return;
   }
-  if (ios && !window.isSecureContext) {
-    var sheet = document.getElementById('saveSheet'), saveImg = document.getElementById('saveImg');
+  if (PB.holdToSave) {
     var photosBtn = document.createElement('button');
     photosBtn.type = 'button';
     photosBtn.id = 'photosBtn';
@@ -51,23 +61,7 @@
     document.getElementById('actions').classList.add('dual');
     downloadBtn.classList.replace('btn-primary', 'btn-secondary');
     downloadBtn.querySelector('span').textContent = PB.t('js.share.as_file');
-    var lastFocus = null;
-    photosBtn.addEventListener('click', function () {
-      PB.buzz(15);
-      lastFocus = document.activeElement;
-      saveImg.src = data.full;
-      sheet.hidden = false;
-      document.documentElement.classList.add('viewer-lock');
-      document.getElementById('saveClose').focus();
-    });
-    function closeSheet() {
-      sheet.hidden = true;
-      document.documentElement.classList.remove('viewer-lock');
-      if (lastFocus) lastFocus.focus();
-    }
-    document.getElementById('saveClose').addEventListener('click', closeSheet);
-    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+    photosBtn.addEventListener('click', function () { PB.savePhoto(data.full); });
     return;
   }
 
@@ -77,7 +71,7 @@
   fetch(data.full)
     .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
     .then(function (blob) {
-      var file = new File([blob], data.name, { type: blob.type || data.mime });
+      var file = new File([blob], data.file, { type: blob.type || data.mime });
       if (!navigator.canShare({ files: [file] })) return;
       shareBtn.hidden = false;
       downloadBtn.classList.replace('btn-primary', 'btn-secondary');
