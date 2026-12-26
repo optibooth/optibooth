@@ -395,8 +395,8 @@
     <string name="settings_capture_remote">Remote shutter &amp; keys</string>
     <string name="settings_capture_remote_hint">Bluetooth shutter, volume or camera key take a photo</string>
     <string name="settings_capture_admin_pin">Admin PIN</string>
-    <string name="settings_capture_pin_protected">Settings are protected</string>
-    <string name="settings_capture_pin_open">Settings are open to everyone</string>
+    <string name="settings_capture_pin_protected">Protects the settings, deleting, sharing, importing and the choice of the camera</string>
+    <string name="settings_capture_pin_open">Off · guests can also delete, share and import photos and open the settings</string>
     <string name="cd_settings_pin_remove">Remove PIN</string>
     <string name="settings_capture_pin_change">Change</string>
     <string name="settings_capture_pin_set">Set</string>
@@ -617,7 +617,7 @@
     <string name="settings_status_crash_time_pattern">MMM d, HH:mm</string>
 
     <!-- Printed on the recap template -->
-    <string name="recap_kicker">— CHRISTMAS RECAP —</string>
+    <string name="recap_kicker">— RECAP —</string>
     <string name="recap_title">The best moments</string>
 
 </resources>

@@ -143,9 +143,17 @@ data class EventProfile(
     val builtIn: Boolean = false
 )
 
-/** Profiles that ship with the app. Christmas is the first (and the booth's home) event. */
+/** Profiles that ship with the app. The first one fits any event and equals the default settings. */
 object BuiltInProfiles {
+    const val PARTY_ID = "builtin_party"
     const val CHRISTMAS_ID = "builtin_christmas"
+
+    fun party(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()) = EventProfile(
+        id = PARTY_ID,
+        name = EventTexts.of(locale).partyName,
+        builtIn = true,
+        settings = EventSettings(frameText = defaultFrameText(year, locale))
+    )
 
     /** Warm look, random frame per photo, the calendar year in the title. */
     fun christmas(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()) = EventProfile(
@@ -155,19 +163,19 @@ object BuiltInProfiles {
         settings = EventSettings(
             captureMode = CaptureMode.SINGLE,
             selectedFrameId = "random",
-            frameText = defaultFrameText(year, locale),
+            frameText = EventTexts.of(locale).christmasTitle(year),
             photoLook = PhotoLook.WARM_GOLD,
             attractModeEnabled = true
         )
     )
 
-    fun all(): List<EventProfile> = listOf(christmas())
+    fun all(): List<EventProfile> = listOf(party(), christmas())
 }
 
 @Serializable
 data class EventProfilesState(
     val custom: List<EventProfile> = emptyList(),
-    val activeId: String? = BuiltInProfiles.CHRISTMAS_ID
+    val activeId: String? = BuiltInProfiles.PARTY_ID
 ) {
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }

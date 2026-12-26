@@ -1,6 +1,5 @@
 package de.optibooth.ui
 
-import de.optibooth.settings.defaultFrameText
 import de.optibooth.core.LocalizedException
 import org.junit.Assert.assertNotNull
 
@@ -242,6 +241,73 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun withAPinGuestActionsThatLosePhotosOrLeaveTheAppAskForIt() = runTest {
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SetAdminPin("123456"))
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        advanceUntilIdle()
+        val photo = File(tempDir, "guest.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+        viewModel.events.test {
+            listOf(
+                OptiboothAction.DeletePhoto(photo),
+                OptiboothAction.SharePhoto(photo),
+                OptiboothAction.ImportGalleryPhoto,
+                OptiboothAction.PickCustomOverlay,
+                OptiboothAction.SelectCamera("fake"),
+                OptiboothAction.ForceReconnect,
+                OptiboothAction.CollageEditor(CollageEditorAction.SaveCollage(overwrite = true))
+            ).forEach { action ->
+                viewModel.onAction(action)
+                advanceUntilIdle()
+                assertTrue("$action must ask for the PIN (operatorOnly)", viewModel.uiState.value.pinPrompt != null)
+                viewModel.onAction(OptiboothAction.DismissAdminPin)
+            }
+            expectNoEvents()
+        }
+        assertTrue(photo.exists())
+        assertEquals("", viewModel.uiState.value.settings.cameraProviderId)
+    }
+
+    @Test
+    fun theRightPinRunsOnlyTheActionItWasAskedFor() = runTest {
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SetAdminPin("123456"))
+        advanceUntilIdle()
+        val kept = File(tempDir, "kept.jpg").apply { writeBytes(byteArrayOf(1)) }
+        val deleted = File(tempDir, "deleted.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+        viewModel.onAction(OptiboothAction.DeletePhoto(kept))
+        viewModel.onAction(OptiboothAction.DismissAdminPin)
+        viewModel.onAction(OptiboothAction.DeletePhoto(deleted))
+        viewModel.onAction(OptiboothAction.SubmitAdminPin("123456"))
+        advanceUntilIdle()
+
+        assertFalse(deleted.exists())
+        assertTrue("a dismissed prompt must drop its action", kept.exists())
+        assertNull(viewModel.uiState.value.pinPrompt)
+        assertFalse(viewModel.uiState.value.showSettings)
+
+        // Inside the settings the PIN was already entered.
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.onAction(OptiboothAction.SubmitAdminPin("123456"))
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SelectCamera("fake"))
+        assertNull(viewModel.uiState.value.pinPrompt)
+        assertEquals("fake", viewModel.uiState.value.settings.cameraProviderId)
+    }
+
+    @Test
+    fun guestsMayReconnectALostCameraDespiteThePin() = runTest {
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SetAdminPin("123456"))
+        fakeRepo._cameraState.value = CameraState.Disconnected
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.ForceReconnect)
+        assertNull(viewModel.uiState.value.pinPrompt)
+    }
+
+    @Test
     fun newPinsShorterThanSixDigitsAreRejected() = runTest {
         advanceUntilIdle()
         viewModel.onAction(OptiboothAction.SetAdminPin("1234"))
@@ -253,7 +319,7 @@ class OptiboothViewModelTest {
     fun eventProfilesSaveApplyUpdateAndDelete() = runTest {
         advanceUntilIdle()
         val christmas = de.optibooth.settings.BuiltInProfiles.CHRISTMAS_ID
-        assertEquals(christmas, viewModel.uiState.value.profiles.activeId)
+        assertEquals(de.optibooth.settings.BuiltInProfiles.PARTY_ID, viewModel.uiState.value.profiles.activeId)
 
         viewModel.updateSettings { it.copy(frameText = "Silvester", captureMode = CaptureMode.FILMSTRIP_3) }
         viewModel.onAction(OptiboothAction.SaveProfileAs("Silvester"))
@@ -269,7 +335,7 @@ class OptiboothViewModelTest {
         viewModel.onAction(OptiboothAction.ApplyProfile(christmas))
         advanceUntilIdle()
         assertEquals(CaptureMode.SINGLE, viewModel.uiState.value.settings.captureMode)
-        assertTrue(viewModel.uiState.value.settings.frameText.startsWith(defaultFrameText().substringBeforeLast(' ')))
+        assertEquals(de.optibooth.settings.BuiltInProfiles.christmas().settings.frameText, viewModel.uiState.value.settings.frameText)
 
         viewModel.onAction(OptiboothAction.ApplyProfile(saved.id))
         advanceUntilIdle()

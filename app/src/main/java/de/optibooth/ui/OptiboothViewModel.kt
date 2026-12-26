@@ -103,7 +103,6 @@ class OptiboothViewModel @Inject constructor(
         scope = viewModelScope,
         dispatchers = dispatchers,
         state = SubState({ _uiState.value.pinPrompt }, { tr -> _uiState.update { it.copy(pinPrompt = tr(it.pinPrompt)) } }),
-        onUnlocked = { openSettings() },
         onBanner = { text, isError -> showBanner(text, isError) },
         clock = clock::nowMs
     )
@@ -304,7 +303,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)
             OptiboothAction.ToggleMirror -> toggleMirror()
             OptiboothAction.MiniPreviewClick -> capture.openReviewInGallery()
-            OptiboothAction.OpenSettings -> adminPin.request()
+            OptiboothAction.OpenSettings -> adminPin.request(::openSettings)
             is OptiboothAction.SubmitAdminPin -> adminPin.submit(action.pin)
             OptiboothAction.DismissAdminPin -> adminPin.dismiss()
             is OptiboothAction.SetAdminPin -> adminPin.setPin(action.pin)
@@ -345,25 +344,41 @@ class OptiboothViewModel @Inject constructor(
             }
             is OptiboothAction.SetExposure -> camera.setExposure(action.param, action.value)
             OptiboothAction.RequestCameraPermission -> _events.trySend(OptiboothEvent.RequestCameraPermission(userInitiated = true))
-            is OptiboothAction.SelectCamera -> selectCamera(action.providerId)
-            OptiboothAction.PickCustomOverlay -> _events.trySend(OptiboothEvent.PickCustomOverlay)
+            is OptiboothAction.SelectCamera -> operatorOnly { selectCamera(action.providerId) }
+            OptiboothAction.PickCustomOverlay -> operatorOnly { _events.trySend(OptiboothEvent.PickCustomOverlay) }
             is OptiboothAction.DeleteCustomOverlay -> deleteCustomOverlay(action.frameId)
             is OptiboothAction.OpenFrameEditor -> frameEditor.open(action.frameId)
             OptiboothAction.CloseFrameEditor -> frameEditor.close()
             is OptiboothAction.SelectFramePart -> frameEditor.selectPart(action.partId)
             is OptiboothAction.UpdateFramePart -> frameEditor.updatePart(action.partId, action.anchor, action.fit)
             OptiboothAction.RedetectFrame -> frameEditor.redetect()
-            OptiboothAction.ForceReconnect -> forceReconnect()
+            // Guests may bring a lost camera back, but not interrupt a working one.
+            OptiboothAction.ForceReconnect -> when (_uiState.value.cameraState) {
+                is CameraState.Ready, CameraState.Capturing -> operatorOnly { forceReconnect() }
+                else -> forceReconnect()
+            }
             OptiboothAction.OpenGallery -> gallery.open()
             OptiboothAction.CloseGallery -> gallery.close()
-            OptiboothAction.ImportGalleryPhoto -> _events.trySend(OptiboothEvent.PickGalleryPhoto)
+            OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
             is OptiboothAction.SelectGalleryPhoto -> gallery.select(action.file)
-            is OptiboothAction.DeletePhoto -> gallery.delete(action.file)
-            is OptiboothAction.SharePhoto -> _events.trySend(OptiboothEvent.SharePhoto(action.file))
+            is OptiboothAction.DeletePhoto -> operatorOnly { gallery.delete(action.file) }
+            is OptiboothAction.SharePhoto -> operatorOnly { _events.trySend(OptiboothEvent.SharePhoto(action.file)) }
             OptiboothAction.DeleteAllPhotos -> gallery.deleteAll()
             is OptiboothAction.OpenCollageEditor -> openCollageEditor(action.initialPhoto)
-            is OptiboothAction.CollageEditor -> collageEditorController.onAction(action.action)
+            is OptiboothAction.CollageEditor -> {
+                val edit = action.action
+                val replacesPhoto = edit is CollageEditorAction.SaveCollage && edit.overwrite
+                if (replacesPhoto) operatorOnly { collageEditorController.onAction(edit) } else collageEditorController.onAction(edit)
+            }
         }
+    }
+
+    /**
+     * Guest screens offer [action] too, but it loses photos, leaves the app or changes the camera:
+     * with an admin PIN set it asks for the PIN each time. The settings are already behind it.
+     */
+    private fun operatorOnly(action: () -> Unit) {
+        if (_uiState.value.showSettings) action() else adminPin.request(action)
     }
 
     // ------------------------------------------------------------------ capture

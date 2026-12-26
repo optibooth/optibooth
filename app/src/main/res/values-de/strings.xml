@@ -392,8 +392,8 @@
     <string name="settings_capture_remote">Fernauslöser &amp; Tasten</string>
     <string name="settings_capture_remote_hint">Bluetooth-Auslöser, Lautstärke- oder Kamerataste lösen aus</string>
     <string name="settings_capture_admin_pin">Admin-PIN</string>
-    <string name="settings_capture_pin_protected">Einstellungen sind geschützt</string>
-    <string name="settings_capture_pin_open">Einstellungen für alle offen</string>
+    <string name="settings_capture_pin_protected">Schützt Einstellungen, Löschen, Teilen, Importieren und die Kamerawahl</string>
+    <string name="settings_capture_pin_open">Aus · Gäste können auch Fotos löschen, teilen und importieren und die Einstellungen öffnen</string>
     <string name="cd_settings_pin_remove">PIN entfernen</string>
     <string name="settings_capture_pin_change">Ändern</string>
     <string name="settings_capture_pin_set">Festlegen</string>
@@ -614,7 +614,7 @@
     <string name="settings_status_crash_time_pattern">d. MMM, HH:mm</string>
 
     <!-- Printed on the recap template -->
-    <string name="recap_kicker">— WEIHNACHTS RECAP —</string>
+    <string name="recap_kicker">— RECAP —</string>
     <string name="recap_title">Die schönsten Momente</string>
 
 </resources>

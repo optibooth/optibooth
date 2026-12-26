@@ -217,9 +217,9 @@ enum class WifiSecurity(val qrType: String) {
     OPEN("nopass")
 }
 
-/** Default title for frames and collage footers; follows the calendar and the device language. */
+/** Default title for frames and collage footers, fits any event; follows the calendar and the device language. */
 fun defaultFrameText(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()): String =
-    EventTexts.of(locale).christmasTitle(year)
+    EventTexts.of(locale).partyTitle(year)
 
 @Serializable
 data class OptiboothSettings(
