@@ -17,19 +17,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.util.UUID
 
 internal val Context.optiboothDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "optibooth_datastore"
-)
-
-@Serializable
-data class AiPreset(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String,
-    val prompt: String
 )
 
 /**
@@ -226,9 +217,9 @@ enum class WifiSecurity(val qrType: String) {
     OPEN("nopass")
 }
 
-/** Default title for frames and collage footers; follows the calendar and the device language. */
+/** Default title for frames and collage footers, fits any event; follows the calendar and the device language. */
 fun defaultFrameText(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()): String =
-    EventTexts.of(locale).christmasTitle(year)
+    EventTexts.of(locale).partyTitle(year)
 
 @Serializable
 data class OptiboothSettings(
@@ -312,12 +303,8 @@ data class OptiboothSettings(
 
 interface SettingsRepository {
     val settingsFlow: Flow<OptiboothSettings>
-    val presetsFlow: Flow<List<AiPreset>>
     suspend fun load(): OptiboothSettings
     suspend fun save(settings: OptiboothSettings)
-    fun defaultPresets(): List<AiPreset>
-    suspend fun loadPresets(): List<AiPreset>
-    suspend fun savePresets(presets: List<AiPreset>)
 
     /** Camera that last reached Ready; own key, so the debounced settings save never touches it. */
     suspend fun loadLastConnectedCamera(): String?
@@ -328,11 +315,12 @@ interface SettingsRepository {
     suspend fun savePinThrottle(throttle: PinThrottle)
 }
 
-class SettingsStore(private val context: Context) : SettingsRepository {
+class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRepository {
 
     companion object {
         private val KEY_SETTINGS_JSON = stringPreferencesKey("settings_json")
-        private val KEY_PRESETS_JSON = stringPreferencesKey("ai_presets_json")
+        /** Prompts of the AI effect (removed after v1.6.0); only used to delete them. */
+        private val KEY_REMOVED_AI_PRESETS = stringPreferencesKey("ai_presets_json")
         /** Raw settings JSON that failed to decode (see [SettingsCodec]); written once per distinct value. */
         internal val KEY_SETTINGS_BACKUP = stringPreferencesKey("settings_json_unreadable_backup")
         private val KEY_LAST_CONNECTED_CAMERA = stringPreferencesKey("last_connected_camera_id")
@@ -347,9 +335,6 @@ class SettingsStore(private val context: Context) : SettingsRepository {
         }
     }
 
-    private val dataStore: DataStore<Preferences>
-        get() = context.optiboothDataStore
-
     override val settingsFlow: Flow<OptiboothSettings> = dataStore.data.map { prefs ->
         val raw = prefs[KEY_SETTINGS_JSON]
         if (raw != null) {
@@ -359,17 +344,9 @@ class SettingsStore(private val context: Context) : SettingsRepository {
         }
     }
 
-    override val presetsFlow: Flow<List<AiPreset>> = dataStore.data.map { prefs ->
-        val raw = prefs[KEY_PRESETS_JSON]
-        if (raw != null) {
-            decodePresetsOrDefault(raw)
-        } else {
-            defaultPresets()
-        }
-    }
-
     override suspend fun load(): OptiboothSettings {
         val prefs = dataStore.data.first()
+        if (KEY_REMOVED_AI_PRESETS in prefs) removeAiPresets()
         val raw = prefs[KEY_SETTINGS_JSON]
         if (raw != null) {
             val decoded = SettingsCodec.decode(raw)
@@ -378,6 +355,12 @@ class SettingsStore(private val context: Context) : SettingsRepository {
         }
         // Saved right away: the default event title keeps the language of the first start.
         return OptiboothSettings().also { save(it) }
+    }
+
+    /** Cleanup only: a failure must not keep the settings from loading. */
+    private suspend fun removeAiPresets() {
+        runCatching { dataStore.edit { it.remove(KEY_REMOVED_AI_PRESETS) } }
+            .onFailure { Log.w(TAG, "AI_PRESETS_REMOVE_FAIL", it) }
     }
 
     override suspend fun loadLastConnectedCamera(): String? =
@@ -415,57 +398,5 @@ class SettingsStore(private val context: Context) : SettingsRepository {
         dataStore.edit { prefs ->
             prefs[KEY_SETTINGS_JSON] = encoded
         }
-    }
-
-    override fun defaultPresets(): List<AiPreset> = listOf(
-        AiPreset(
-            id = "preset_xmas_magic",
-            name = context.getString(R.string.ai_preset_christmas_name),
-            prompt = context.getString(R.string.ai_preset_christmas_prompt)
-        ),
-        AiPreset(
-            id = "preset_3d_cartoon",
-            name = context.getString(R.string.ai_preset_cartoon_name),
-            prompt = context.getString(R.string.ai_preset_cartoon_prompt)
-        ),
-        AiPreset(
-            id = "preset_vintage_glam",
-            name = context.getString(R.string.ai_preset_vintage_name),
-            prompt = context.getString(R.string.ai_preset_vintage_prompt)
-        ),
-        AiPreset(
-            id = "preset_winter_wonder",
-            name = context.getString(R.string.ai_preset_winter_name),
-            prompt = context.getString(R.string.ai_preset_winter_prompt)
-        ),
-        AiPreset(
-            id = "preset_neon_party",
-            name = context.getString(R.string.ai_preset_neon_name),
-            prompt = context.getString(R.string.ai_preset_neon_prompt)
-        )
-    )
-
-    override suspend fun loadPresets(): List<AiPreset> {
-        val prefs = dataStore.data.first()
-        val raw = prefs[KEY_PRESETS_JSON]
-        if (raw != null) {
-            return decodePresetsOrDefault(raw)
-        }
-        return defaultPresets().also { savePresets(it) }
-    }
-
-    override suspend fun savePresets(presets: List<AiPreset>) {
-        val encoded = json.encodeToString(presets)
-        dataStore.edit { prefs ->
-            prefs[KEY_PRESETS_JSON] = encoded
-        }
-    }
-
-    private fun decodePresetsOrDefault(raw: String): List<AiPreset> {
-        return runCatching {
-            val decoded = json.decodeFromString<List<AiPreset>>(raw)
-                .filter { it.name.isNotBlank() && it.prompt.isNotBlank() }
-            decoded.ifEmpty { defaultPresets() }
-        }.getOrElse { defaultPresets() }
     }
 }

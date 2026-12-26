@@ -1,6 +1,5 @@
 package de.optibooth.ui
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Share
@@ -35,8 +33,6 @@ import de.optibooth.R
 internal enum class DetailActionStyle {
     /** Main call to action (champagne fill). */
     Primary,
-    /** The AI effect entry point (dark violet / elevated fill with champagne outline). */
-    Accent,
     /** Secondary tool (outlined, champagne content). */
     Secondary,
     /** Irreversible action (outlined, red content). */
@@ -62,19 +58,17 @@ internal data class DetailAction(
     val onClick: () -> Unit
 )
 
-/** Builds the detail actions in side-panel order (share → AI → collage → delete → done). */
+/** Builds the detail actions in side-panel order (share → collage → delete → done). */
 @Composable
 internal fun detailActions(
     actionLabel: String,
     onShare: (() -> Unit)?,
-    onAiEffect: (() -> Unit)?,
     onOpenCollage: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onDone: () -> Unit,
     isClip: Boolean = false
 ): List<DetailAction> {
     val shareLabel = stringResource(R.string.common_share)
-    val aiLabel = stringResource(R.string.detail_ai_effect)
     val collageLabel = stringResource(R.string.detail_edit_in_collage)
     val collageBarLabel = stringResource(R.string.detail_collage)
     val deleteLabel = stringResource(if (isClip) R.string.detail_delete_clip else R.string.detail_delete_photo)
@@ -83,16 +77,13 @@ internal fun detailActions(
         if (onShare != null) {
             add(DetailAction(Icons.Rounded.Share, shareLabel, barIconOnly = true, barOrder = 1, style = DetailActionStyle.Primary, onClick = onShare))
         }
-        if (onAiEffect != null) {
-            add(DetailAction(Icons.Rounded.AutoAwesome, aiLabel, barOrder = 2, style = DetailActionStyle.Accent, onClick = onAiEffect))
-        }
         if (onOpenCollage != null) {
             add(DetailAction(Icons.Rounded.AutoAwesomeMosaic, collageLabel, barLabel = collageBarLabel, barOrder = 0, style = DetailActionStyle.Secondary, onClick = onOpenCollage))
         }
         if (onDelete != null) {
-            add(DetailAction(Icons.Rounded.DeleteOutline, deleteLabel, barLabel = deleteBarLabel, barIconOnly = true, barOrder = 3, style = DetailActionStyle.Destructive, onClick = onDelete))
+            add(DetailAction(Icons.Rounded.DeleteOutline, deleteLabel, barLabel = deleteBarLabel, barIconOnly = true, barOrder = 2, style = DetailActionStyle.Destructive, onClick = onDelete))
         }
-        add(DetailAction(null, actionLabel, barOrder = 4, style = DetailActionStyle.Primary, onClick = onDone))
+        add(DetailAction(null, actionLabel, barOrder = 3, style = DetailActionStyle.Primary, onClick = onDone))
     }
 }
 
@@ -121,15 +112,6 @@ private fun DetailBarButton(action: DetailAction) {
                 ActionIcon(action, spacing = 6)
                 Text(action.barLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
-        }
-        DetailActionStyle.Accent -> Button(
-            onClick = action.onClick,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B2340), contentColor = AccentChampagne),
-            shape = shape,
-            modifier = Modifier.border(1.dp, AccentChampagne.copy(alpha = 0.45f), shape)
-        ) {
-            ActionIcon(action, spacing = 6)
-            Text(action.barLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         DetailActionStyle.Secondary, DetailActionStyle.Destructive -> {
             val tint = if (action.style == DetailActionStyle.Destructive) StatusRed else AccentChampagne
@@ -167,15 +149,6 @@ private fun DetailPanelButton(action: DetailAction) {
             ActionIcon(action, spacing = 8)
             // The icon-less "done" action is the screen's exit and reads a bit larger.
             Text(action.label, fontSize = if (action.icon == null) 15.sp else 14.sp, fontWeight = FontWeight.SemiBold)
-        }
-        DetailActionStyle.Accent -> Button(
-            onClick = action.onClick,
-            colors = ButtonDefaults.buttonColors(containerColor = SurfaceElevated, contentColor = AccentChampagne),
-            shape = shape,
-            modifier = fullWidth.border(1.dp, AccentChampagne.copy(alpha = 0.5f), shape)
-        ) {
-            ActionIcon(action, spacing = 8)
-            Text(action.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         DetailActionStyle.Secondary -> OutlinedButton(onClick = action.onClick, shape = shape, modifier = fullWidth) {
             ActionIcon(action, spacing = 8, tint = AccentChampagne)

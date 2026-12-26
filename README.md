@@ -30,8 +30,8 @@ Built for an Android tablet + Sony α7 IV at a Christmas party, written to survi
 - **Attract mode**: an idle booth turns into a slideshow of recent photos with a big “tap for your photo” button.
 
 **Operator**
-- **Event profiles**: the event part of the settings (template, frames, title, look, timing, attract mode) as named profiles. *Christmas* ships built in; own profiles can be exported/imported as `.optibooth.zip` including their frames. Device, PIN, Wi-Fi and sharing settings (guest gallery, photo wall) never leave the tablet.
-- Collage editor, frame editor, gallery, admin PIN, kiosk mode (lock task / device owner), power saver.
+- **Event profiles**: the event part of the settings (template, frames, title, look, timing, attract mode) as named profiles. *Party* (the neutral default) and *Christmas* ship built in; own profiles can be exported/imported as `.optibooth.zip` including their frames. Device, PIN, Wi-Fi and sharing settings (guest gallery, photo wall) never leave the tablet.
+- Collage editor, frame editor, gallery, admin PIN (settings, deleting, sharing, importing, choice of the camera), kiosk mode (lock task / device owner), power saver.
 - **Self-healing**: live-view watchdog reconnects a stalled camera, sessions refuse to start on a full disk, a local crash journal can be shared from *Settings → System*.
 
 ## Requirements

@@ -49,7 +49,6 @@ class PersistedSchemaTest {
         EventProfilesState.serializer() to listOf("custom", "activeId"),
         EventProfileArchive.Manifest.serializer() to listOf("format", "name", "settings", "frames"),
         EventProfileArchive.FrameRef.serializer() to listOf("id", "label", "file"),
-        AiPreset.serializer() to listOf("id", "name", "prompt"),
         PhotoRecipe.serializer() to listOf(
             "mode", "frameId", "frameText", "showFooter", "framesOnCollages", "mosaicGrid", "photoLook",
             "smartCropEnabled", "framePool", "quality", "outputFormat", "slots", "slotCount", "frameSeed",

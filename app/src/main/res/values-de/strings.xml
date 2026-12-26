@@ -27,7 +27,6 @@
     <string name="settings_about_licenses">Open-Source-Lizenzen</string>
     <string name="licenses_count">%1$d Bibliotheken</string>
     <!-- Share sheet target label (Share → …) -->
-    <string name="share_target_label">Zur Fotobox hinzufügen</string>
     <!-- Boomerang -->
     <string name="capture_boomerang_recording">Boomerang läuft – bewegt euch!</string>
     <string name="capture_boomerang_processing">Boomerang wird erstellt …</string>
@@ -175,8 +174,6 @@
     <string name="main_blocked_network_text">Gäste laden ihre Fotos per QR-Code im lokalen Netzwerk. Der Zugriff lässt sich in den App-Einstellungen wieder erlauben.</string>
     <string name="main_share_photo_chooser">Foto teilen</string>
     <string name="main_share_failed">Teilen fehlgeschlagen</string>
-    <string name="main_share_failed_long">Teilen fehlgeschlagen.</string>
-    <string name="main_prompt_copied">Prompt kopiert</string>
     <string name="powersave_tap_to_wake">Tippen zum Aufwecken</string>
     <string name="cd_powersave_blackout">Energiesparen aktiv – zum Aufwachen tippen</string>
     <string name="shutter_pick_template">Vorlage wählen</string>
@@ -258,7 +255,6 @@
     <string name="cd_detail_previous_photo">Vorheriges Bild</string>
     <string name="cd_detail_next_photo">Nächstes Bild</string>
     <string name="cd_detail_captured_photo">Aufgenommenes Foto</string>
-    <string name="detail_ai_effect">KI-Effekt</string>
     <string name="detail_collage">Collage</string>
     <string name="detail_edit_in_collage">In Collage bearbeiten</string>
     <string name="detail_delete_photo">Foto löschen</string>
@@ -396,8 +392,8 @@
     <string name="settings_capture_remote">Fernauslöser &amp; Tasten</string>
     <string name="settings_capture_remote_hint">Bluetooth-Auslöser, Lautstärke- oder Kamerataste lösen aus</string>
     <string name="settings_capture_admin_pin">Admin-PIN</string>
-    <string name="settings_capture_pin_protected">Einstellungen sind geschützt</string>
-    <string name="settings_capture_pin_open">Einstellungen für alle offen</string>
+    <string name="settings_capture_pin_protected">Schützt Einstellungen, Löschen, Teilen, Importieren und die Kamerawahl</string>
+    <string name="settings_capture_pin_open">Aus · Gäste können auch Fotos löschen, teilen und importieren und die Einstellungen öffnen</string>
     <string name="cd_settings_pin_remove">PIN entfernen</string>
     <string name="settings_capture_pin_change">Ändern</string>
     <string name="settings_capture_pin_set">Festlegen</string>
@@ -463,12 +459,6 @@
     <string name="settings_share_gallery_off">Aus = keine Betreiber-Galerie</string>
     <string name="settings_share_gallery_open_phone">Galerie auf dem Smartphone öffnen</string>
     <string name="cd_settings_qr_gallery">QR-Code Foto-Galerie</string>
-    <string name="settings_share_section_presets">KI-Presets</string>
-    <string name="settings_share_preset_editing">%1$s (in Bearbeitung)</string>
-    <string name="settings_share_preset_form_close">Formular schließen</string>
-    <string name="settings_share_preset_new_button">+ Neues Preset</string>
-    <string name="settings_share_preset_defaults">Standard-Presets</string>
-    <string name="settings_share_preset_add">Hinzufügen</string>
     <string name="settings_share_section_storage">Galerie-Speicher</string>
     <string name="settings_share_system_gallery">Kopie in System-Galerie</string>
     <string name="settings_share_system_gallery_hint">Fotos und die Einzelfotos der Collagen zusätzlich unter Bilder › Optibooth ablegen. Beim Löschen einer Collage bleiben ihre Einzelfotos dort</string>
@@ -476,33 +466,13 @@
     <string name="settings_share_storage_gb">%1$s GB belegt</string>
     <string name="settings_share_storage_mb">%1$s MB belegt</string>
     <string name="settings_share_delete_all">Alle löschen</string>
-    <string name="settings_share_reset_presets_title">Standard-Presets wiederherstellen?</string>
-    <string name="settings_share_reset_presets_text">Alle eigenen KI-Presets werden durch die Standard-Vorlagen ersetzt.</string>
     <plurals name="settings_share_delete_all_title">
         <item quantity="one">%d Foto löschen?</item>
         <item quantity="other">Alle %d Fotos löschen?</item>
     </plurals>
     <string name="settings_share_delete_all_text">Alle gespeicherten Fotos und Collagen werden dauerhaft vom Gerät entfernt.</string>
 
-    <!-- AI presets, supported devices -->
-    <string name="preset_sheet_title">KI-Effekt (Gemini)</string>
-    <string name="preset_delete_confirm_title">Preset „%1$s“ löschen?</string>
-    <string name="preset_edit">Bearbeiten</string>
-    <string name="preset_new">Neues Preset</string>
-    <string name="preset_form_title_new">Neues Preset anlegen</string>
-    <string name="preset_form_title_edit">Preset bearbeiten</string>
-    <string name="preset_name_label">Preset-Name</string>
-    <string name="preset_prompt_label">Prompt</string>
-    <string name="preset_save">Preset speichern</string>
-    <string name="preset_active_prompt_label">Aktiver Prompt</string>
-    <string name="preset_unsaved_prompt">Ungespeicherte Änderung am Prompt</string>
-    <string name="preset_save_into">In \'%1$s\' speichern</string>
-    <string name="preset_launch_gemini">Direkt in Gemini</string>
-    <string name="preset_choose_app">App wählen</string>
-    <string name="preset_delete">Preset löschen</string>
-    <string name="preset_share_image_only">Nur Bild teilen</string>
-    <string name="preset_unsaved_title">Ungespeicherte Änderungen</string>
-    <string name="preset_unsaved_message">Du hast ein Preset bearbeitet, aber noch nicht gespeichert.</string>
+    <!-- Supported devices -->
     <string name="devices_status_connected">Verbunden</string>
     <string name="devices_status_disconnected">Nicht verbunden</string>
     <string name="devices_help_usb">Per USB-C anschließen, Kamera einschalten, USB-Modus „PC-Fernbedienung“</string>
@@ -644,18 +614,7 @@
     <string name="settings_status_crash_time_pattern">d. MMM, HH:mm</string>
 
     <!-- Printed on the recap template -->
-    <string name="recap_kicker">— WEIHNACHTS RECAP —</string>
+    <string name="recap_kicker">— RECAP —</string>
     <string name="recap_title">Die schönsten Momente</string>
 
-    <!-- Default AI presets (copied into the user's presets on first start) -->
-    <string name="ai_preset_christmas_name">Weihnachts-Zauber</string>
-    <string name="ai_preset_christmas_prompt">Verwandle dieses Foto in eine festliche Weihnachtsszene mit warmem Lichterglanz, sanftem Schneefall und gemütlicher Festtagsstimmung, behalte die Gesichter und Personen exakt bei.</string>
-    <string name="ai_preset_cartoon_name">3D Cartoon-Look</string>
-    <string name="ai_preset_cartoon_prompt">Stilisiere die Personen auf diesem Foto als charmante 3D-Animationsfilm-Charaktere mit weicher Kinobeleuchtung, lebendigen Farben und erkennbaren Gesichtszügen.</string>
-    <string name="ai_preset_vintage_name">Vintage Film-Glam</string>
-    <string name="ai_preset_vintage_prompt">Gib diesem Foto einen edlen analogen 35mm-Film-Look mit warmen Hauttönen, leichtem Filmkorn und stilvoller Party-Beleuchtung.</string>
-    <string name="ai_preset_winter_name">Winter-Wunderland</string>
-    <string name="ai_preset_winter_prompt">Platziere die Personen in einem märchenhaften verschneiten Winterwald bei Sonnenuntergang mit funkelnden Lichtern, behalte die Personen unverändert bei.</string>
-    <string name="ai_preset_neon_name">Neon Cyberpunk</string>
-    <string name="ai_preset_neon_prompt">Verwandle den Hintergrund in eine futuristische Neon-Party-Szene mit Magenta- und Cyan-Lichtakzenten, behalte die Personen realistisch bei.</string>
 </resources>

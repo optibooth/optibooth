@@ -18,7 +18,6 @@ import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
 import de.optibooth.storage.PhotoLibrary
 import de.optibooth.render.frame.FramePreviewStore
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.SettingsRepository
@@ -70,7 +69,6 @@ class OptiboothViewModel @Inject constructor(
     documentIo: de.optibooth.settings.DocumentIo = de.optibooth.settings.NoDocumentIo,
     private val diagnostics: de.optibooth.diagnostics.Diagnostics = de.optibooth.diagnostics.NoDiagnostics,
     private val frameCoordinator: FramePreviewCoordinator = FramePreviewCoordinator(frames),
-    private val presetController: AiPresetController = AiPresetController(settingsStore),
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     /** Wall clock for the PIN backoff (tests pass a fake). */
     clock: Clock = Clock.System
@@ -105,7 +103,6 @@ class OptiboothViewModel @Inject constructor(
         scope = viewModelScope,
         dispatchers = dispatchers,
         state = SubState({ _uiState.value.pinPrompt }, { tr -> _uiState.update { it.copy(pinPrompt = tr(it.pinPrompt)) } }),
-        onUnlocked = { openSettings() },
         onBanner = { text, isError -> showBanner(text, isError) },
         clock = clock::nowMs
     )
@@ -250,10 +247,6 @@ class OptiboothViewModel @Inject constructor(
             requestCameraPermissionIfNeeded(initialProviderId, userInitiated = false)
 
             launch {
-                val presets = settings.loadPresets()
-                _uiState.update { it.copy(aiPresets = presets.toImmutableList()) }
-            }
-            launch {
                 if (withContext(dispatchers.io) { runCatching { diagnostics.consumeUnseenCrash() }.getOrDefault(false) }) {
                     showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true)
                 }
@@ -310,7 +303,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)
             OptiboothAction.ToggleMirror -> toggleMirror()
             OptiboothAction.MiniPreviewClick -> capture.openReviewInGallery()
-            OptiboothAction.OpenSettings -> adminPin.request()
+            OptiboothAction.OpenSettings -> adminPin.request(::openSettings)
             is OptiboothAction.SubmitAdminPin -> adminPin.submit(action.pin)
             OptiboothAction.DismissAdminPin -> adminPin.dismiss()
             is OptiboothAction.SetAdminPin -> adminPin.setPin(action.pin)
@@ -351,29 +344,41 @@ class OptiboothViewModel @Inject constructor(
             }
             is OptiboothAction.SetExposure -> camera.setExposure(action.param, action.value)
             OptiboothAction.RequestCameraPermission -> _events.trySend(OptiboothEvent.RequestCameraPermission(userInitiated = true))
-            is OptiboothAction.SelectCamera -> selectCamera(action.providerId)
-            OptiboothAction.PickCustomOverlay -> _events.trySend(OptiboothEvent.PickCustomOverlay)
+            is OptiboothAction.SelectCamera -> operatorOnly { selectCamera(action.providerId) }
+            OptiboothAction.PickCustomOverlay -> operatorOnly { _events.trySend(OptiboothEvent.PickCustomOverlay) }
             is OptiboothAction.DeleteCustomOverlay -> deleteCustomOverlay(action.frameId)
             is OptiboothAction.OpenFrameEditor -> frameEditor.open(action.frameId)
             OptiboothAction.CloseFrameEditor -> frameEditor.close()
             is OptiboothAction.SelectFramePart -> frameEditor.selectPart(action.partId)
             is OptiboothAction.UpdateFramePart -> frameEditor.updatePart(action.partId, action.anchor, action.fit)
             OptiboothAction.RedetectFrame -> frameEditor.redetect()
-            OptiboothAction.ForceReconnect -> forceReconnect()
+            // Guests may bring a lost camera back, but not interrupt a working one.
+            OptiboothAction.ForceReconnect -> when (_uiState.value.cameraState) {
+                is CameraState.Ready, CameraState.Capturing -> operatorOnly { forceReconnect() }
+                else -> forceReconnect()
+            }
             OptiboothAction.OpenGallery -> gallery.open()
             OptiboothAction.CloseGallery -> gallery.close()
-            OptiboothAction.ImportGalleryPhoto -> _events.trySend(OptiboothEvent.PickGalleryPhoto)
+            OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
             is OptiboothAction.SelectGalleryPhoto -> gallery.select(action.file)
-            is OptiboothAction.DeletePhoto -> gallery.delete(action.file)
-            is OptiboothAction.SharePhoto -> _events.trySend(OptiboothEvent.SharePhoto(action.file))
+            is OptiboothAction.DeletePhoto -> operatorOnly { gallery.delete(action.file) }
+            is OptiboothAction.SharePhoto -> operatorOnly { _events.trySend(OptiboothEvent.SharePhoto(action.file)) }
             OptiboothAction.DeleteAllPhotos -> gallery.deleteAll()
-            is OptiboothAction.LaunchGeminiShare -> launchGeminiShare(action.file, action.prompt, action.preferApp)
-            is OptiboothAction.SaveAiPreset -> saveAiPreset(action.preset)
-            is OptiboothAction.DeleteAiPreset -> deleteAiPreset(action.id)
-            OptiboothAction.ResetAiPresets -> resetAiPresets()
             is OptiboothAction.OpenCollageEditor -> openCollageEditor(action.initialPhoto)
-            is OptiboothAction.CollageEditor -> collageEditorController.onAction(action.action)
+            is OptiboothAction.CollageEditor -> {
+                val edit = action.action
+                val replacesPhoto = edit is CollageEditorAction.SaveCollage && edit.overwrite
+                if (replacesPhoto) operatorOnly { collageEditorController.onAction(edit) } else collageEditorController.onAction(edit)
+            }
         }
+    }
+
+    /**
+     * Guest screens offer [action] too, but it loses photos, leaves the app or changes the camera:
+     * with an admin PIN set it asks for the PIN each time. The settings are already behind it.
+     */
+    private fun operatorOnly(action: () -> Unit) {
+        if (_uiState.value.showSettings) action() else adminPin.request(action)
     }
 
     // ------------------------------------------------------------------ capture
@@ -578,52 +583,10 @@ class OptiboothViewModel @Inject constructor(
     suspend fun loadTemplatePreview(mode: CaptureMode, mosaicGrid: Int, frameText: String? = null): Bitmap? =
         frameCoordinator.loadTemplatePreview(mode, frameText ?: _uiState.value.settings.frameText, mosaicGrid)
 
-    // ------------------------------------------------------------------ presets / AI share
-
-    fun saveAiPreset(preset: AiPreset) {
-        viewModelScope.launch {
-            val updated = presetController.upsert(_uiState.value.aiPresets, preset)
-            _uiState.update { it.copy(aiPresets = updated.toImmutableList()) }
-        }
-    }
-
-    fun deleteAiPreset(presetId: String) {
-        viewModelScope.launch {
-            val updated = presetController.delete(_uiState.value.aiPresets, presetId)
-            _uiState.update { it.copy(aiPresets = updated.toImmutableList()) }
-        }
-    }
-
-    fun resetAiPresets() {
-        viewModelScope.launch {
-            val defaults = presetController.reset()
-            _uiState.update { it.copy(aiPresets = defaults.toImmutableList()) }
-        }
-    }
-
-    fun launchGeminiShare(file: File, prompt: String, preferGeminiApp: Boolean) {
-        _events.trySend(OptiboothEvent.ShareToGemini(file, prompt.trim(), preferGeminiApp))
-    }
-
     // ------------------------------------------------------------------ camera / platform
 
     /** A USB device was attached while the app is running (launch/new intent from the system). */
     fun onUsbDeviceAttached() = camera.onUsbAttachedIntent()
-
-    /**
-     * An image shared from another app ("Teilen" → Optibooth). Ignored in kiosk mode: guests
-     * must not be able to push arbitrary pictures into the booth's gallery and share pages.
-     */
-    fun onSharedImage(uri: Uri) {
-        viewModelScope.launch {
-            settings.awaitLoaded()
-            if (settings.value.kioskModeEnabled) {
-                de.optibooth.core.Log.i(TAG, "SHARED_IMAGE_IGNORED kiosk")
-                return@launch
-            }
-            importPhotoToGallery(uri)
-        }
-    }
 
     fun onCameraPermissionGranted() {
         if (_uiState.value.activeProviderInfo?.requiresCameraPermission == true) {

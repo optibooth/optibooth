@@ -101,11 +101,14 @@ class EventProfilesTest {
     }
 
     @Test
-    fun christmasIsTheFirstBuiltInAndActiveByDefault() {
+    fun theNeutralBuiltInIsActiveByDefaultAndMatchesTheDefaultSettings() {
         val state = EventProfilesState()
-        assertEquals(BuiltInProfiles.CHRISTMAS_ID, state.all.first().id)
-        assertEquals(BuiltInProfiles.CHRISTMAS_ID, state.active?.id)
+        assertEquals(listOf(BuiltInProfiles.PARTY_ID, BuiltInProfiles.CHRISTMAS_ID), state.all.map { it.id })
+        assertEquals(BuiltInProfiles.PARTY_ID, state.active?.id)
         assertTrue(state.active!!.builtIn)
+        assertEquals("a fresh install must not show its profile as modified", EventSettings.of(OptiboothSettings()), state.active!!.settings)
+        val germanParty = BuiltInProfiles.party(2031, Locale.GERMANY)
+        assertEquals("Feier" to "Unsere Feier 2031", germanParty.name to germanParty.settings.frameText)
         assertEquals("Merry Christmas 2031", BuiltInProfiles.christmas(2031, Locale.US).settings.frameText)
         val german = BuiltInProfiles.christmas(2031, Locale.GERMANY)
         assertEquals("Weihnachten" to "Frohe Weihnachten 2031", german.name to german.settings.frameText)

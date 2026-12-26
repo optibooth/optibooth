@@ -25,7 +25,6 @@ import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.diagnostics.CrashReport
 import de.optibooth.render.frame.FrameOption
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.EventProfile
 import de.optibooth.settings.EventProfilesState
 import de.optibooth.settings.EventSettings
@@ -118,7 +117,6 @@ class SettingsScreenshotTest {
                     settings = OptiboothSettings(frameText = "Merry Christmas 2026"),
                     cameraPicker = cameraPicker(emptyList(), emptySet(), null),
                     availableFrames = listOf(FrameOption("none", "No frame", null), FrameOption("random", "Random", null)),
-                    aiPresets = listOf(AiPreset(id = "p1", name = "Watercolor", prompt = "Paint it")),
                     serverIp = "192.168.1.20:8080",
                     frameUploadQr = null,
                     frameUploadUrl = null,
@@ -149,9 +147,6 @@ class SettingsScreenshotTest {
                     onAction = {},
                     onPickCustomOverlay = {},
                     onDeleteCustomOverlay = {},
-                    onSaveAiPreset = {},
-                    onDeleteAiPreset = {},
-                    onResetAiPresets = {},
                     onForceReconnect = {},
                     onOpenPtpDiagnostics = {},
                     onClosePtpDiagnostics = {},
