@@ -18,7 +18,6 @@ import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
 import de.optibooth.storage.PhotoLibrary
 import de.optibooth.render.frame.FramePreviewStore
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.SettingsRepository
@@ -70,7 +69,6 @@ class OptiboothViewModel @Inject constructor(
     documentIo: de.optibooth.settings.DocumentIo = de.optibooth.settings.NoDocumentIo,
     private val diagnostics: de.optibooth.diagnostics.Diagnostics = de.optibooth.diagnostics.NoDiagnostics,
     private val frameCoordinator: FramePreviewCoordinator = FramePreviewCoordinator(frames),
-    private val presetController: AiPresetController = AiPresetController(settingsStore),
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     /** Wall clock for the PIN backoff (tests pass a fake). */
     clock: Clock = Clock.System
@@ -250,10 +248,6 @@ class OptiboothViewModel @Inject constructor(
             requestCameraPermissionIfNeeded(initialProviderId, userInitiated = false)
 
             launch {
-                val presets = settings.loadPresets()
-                _uiState.update { it.copy(aiPresets = presets.toImmutableList()) }
-            }
-            launch {
                 if (withContext(dispatchers.io) { runCatching { diagnostics.consumeUnseenCrash() }.getOrDefault(false) }) {
                     showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true)
                 }
@@ -367,10 +361,6 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.DeletePhoto -> gallery.delete(action.file)
             is OptiboothAction.SharePhoto -> _events.trySend(OptiboothEvent.SharePhoto(action.file))
             OptiboothAction.DeleteAllPhotos -> gallery.deleteAll()
-            is OptiboothAction.LaunchGeminiShare -> launchGeminiShare(action.file, action.prompt, action.preferApp)
-            is OptiboothAction.SaveAiPreset -> saveAiPreset(action.preset)
-            is OptiboothAction.DeleteAiPreset -> deleteAiPreset(action.id)
-            OptiboothAction.ResetAiPresets -> resetAiPresets()
             is OptiboothAction.OpenCollageEditor -> openCollageEditor(action.initialPhoto)
             is OptiboothAction.CollageEditor -> collageEditorController.onAction(action.action)
         }
@@ -578,52 +568,10 @@ class OptiboothViewModel @Inject constructor(
     suspend fun loadTemplatePreview(mode: CaptureMode, mosaicGrid: Int, frameText: String? = null): Bitmap? =
         frameCoordinator.loadTemplatePreview(mode, frameText ?: _uiState.value.settings.frameText, mosaicGrid)
 
-    // ------------------------------------------------------------------ presets / AI share
-
-    fun saveAiPreset(preset: AiPreset) {
-        viewModelScope.launch {
-            val updated = presetController.upsert(_uiState.value.aiPresets, preset)
-            _uiState.update { it.copy(aiPresets = updated.toImmutableList()) }
-        }
-    }
-
-    fun deleteAiPreset(presetId: String) {
-        viewModelScope.launch {
-            val updated = presetController.delete(_uiState.value.aiPresets, presetId)
-            _uiState.update { it.copy(aiPresets = updated.toImmutableList()) }
-        }
-    }
-
-    fun resetAiPresets() {
-        viewModelScope.launch {
-            val defaults = presetController.reset()
-            _uiState.update { it.copy(aiPresets = defaults.toImmutableList()) }
-        }
-    }
-
-    fun launchGeminiShare(file: File, prompt: String, preferGeminiApp: Boolean) {
-        _events.trySend(OptiboothEvent.ShareToGemini(file, prompt.trim(), preferGeminiApp))
-    }
-
     // ------------------------------------------------------------------ camera / platform
 
     /** A USB device was attached while the app is running (launch/new intent from the system). */
     fun onUsbDeviceAttached() = camera.onUsbAttachedIntent()
-
-    /**
-     * An image shared from another app ("Teilen" → Optibooth). Ignored in kiosk mode: guests
-     * must not be able to push arbitrary pictures into the booth's gallery and share pages.
-     */
-    fun onSharedImage(uri: Uri) {
-        viewModelScope.launch {
-            settings.awaitLoaded()
-            if (settings.value.kioskModeEnabled) {
-                de.optibooth.core.Log.i(TAG, "SHARED_IMAGE_IGNORED kiosk")
-                return@launch
-            }
-            importPhotoToGallery(uri)
-        }
-    }
 
     fun onCameraPermissionGranted() {
         if (_uiState.value.activeProviderInfo?.requiresCameraPermission == true) {

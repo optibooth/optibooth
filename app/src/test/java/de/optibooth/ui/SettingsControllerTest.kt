@@ -2,7 +2,6 @@ package de.optibooth.ui
 
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.kiosk.PinThrottle
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,12 +20,8 @@ class SettingsControllerTest {
     private class Store(private var failures: Int) : SettingsRepository {
         var stored = OptiboothSettings(adminPinHash = "hash", frameText = "Party")
         override val settingsFlow = emptyFlow<OptiboothSettings>()
-        override val presetsFlow = emptyFlow<List<AiPreset>>()
         override suspend fun load(): OptiboothSettings = if (failures-- > 0) throw IOException("read error") else stored
         override suspend fun save(settings: OptiboothSettings) { stored = settings }
-        override fun defaultPresets() = emptyList<AiPreset>()
-        override suspend fun loadPresets() = emptyList<AiPreset>()
-        override suspend fun savePresets(presets: List<AiPreset>) = Unit
         override suspend fun loadLastConnectedCamera(): String? = null
         override suspend fun saveLastConnectedCamera(providerId: String) = Unit
         override suspend fun loadPinThrottle() = PinThrottle()

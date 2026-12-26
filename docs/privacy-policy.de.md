@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Optibooth (Android-App)
 
-Stand: 23. Dezember 2026
+Stand: 26. Dezember 2026
 
 <!-- German translation of privacy-policy.md; keep both in sync. Fill in name and postal address of the provider in section 1
      before publishing. -->
@@ -51,7 +51,7 @@ ML Kit sendet, sofern das Gerät mit dem Internet verbunden ist, technische Diag
 
 ## 6. Teilen an andere Apps
 
-Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App ein Foto über die Android-Teilen-Funktion an eine andere App (z. B. Google Gemini zur Bildbearbeitung). Ebenso kann der Betreiber das Absturzprotokoll, das App-Protokoll und die Kamera-Diagnose teilen (technische Daten der angeschlossenen Kamera wie Modell, Firmware und unterstützte Funktionen; keine Seriennummer, keine Bilder). Für die Verarbeitung in der Ziel-App gelten deren Datenschutzbestimmungen. Umgekehrt können Bilder aus anderen Apps über „Teilen → Zur Fotobox hinzufügen“ in die Galerie übernommen werden (im Kiosk-Modus gesperrt).
+Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App ein Foto über die Android-Teilen-Funktion an eine andere App. Ebenso kann der Betreiber das Absturzprotokoll, das App-Protokoll und die Kamera-Diagnose teilen (technische Daten der angeschlossenen Kamera wie Modell, Firmware und unterstützte Funktionen; keine Seriennummer, keine Bilder). Für die Verarbeitung in der Ziel-App gelten deren Datenschutzbestimmungen.
 
 ## 7. Berechtigungen
 

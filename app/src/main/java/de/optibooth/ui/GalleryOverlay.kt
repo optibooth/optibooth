@@ -56,7 +56,6 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import de.optibooth.R
-import de.optibooth.settings.AiPreset
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
@@ -84,15 +83,11 @@ internal fun GalleryOverlay(
     selectedUrl: String?,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
-    aiPresets: List<AiPreset>,
     onImportPhoto: () -> Unit,
     onSelectPhoto: (File?) -> Unit,
     onDeletePhoto: (File) -> Unit,
     onSharePhoto: (File) -> Unit,
     versions: Map<String, Long> = emptyMap(),
-    onLaunchGeminiShare: (File, String, Boolean) -> Unit,
-    onSaveAiPreset: (AiPreset) -> Unit,
-    onDeleteAiPreset: (String) -> Unit,
     onOpenCollageEditor: (File?) -> Unit,
     onClose: () -> Unit
 ) {
@@ -105,14 +100,10 @@ internal fun GalleryOverlay(
             shareUrl = selectedUrl,
             wifiQr = wifiQr,
             wifiSsid = wifiSsid,
-            aiPresets = aiPresets,
             actionLabel = stringResource(R.string.common_back),
             onSelectPhoto = onSelectPhoto,
             onDelete = onDeletePhoto,
             onShare = onSharePhoto,
-            onLaunchGeminiShare = onLaunchGeminiShare,
-            onSaveAiPreset = onSaveAiPreset,
-            onDeleteAiPreset = onDeleteAiPreset,
             onOpenCollageEditor = { file -> onOpenCollageEditor(file) },
             onDismiss = { onSelectPhoto(null) }
         )

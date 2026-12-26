@@ -31,7 +31,6 @@ import de.optibooth.collage.CollageSlotState
 import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.LiveViewQuality
 import de.optibooth.settings.OutputFormat
@@ -121,7 +120,6 @@ class OptiboothViewModelTest {
             soundFeedback = fakeSound,
             lanNetwork = lanNetwork,
             frameCoordinator = FramePreviewCoordinator(fakeRepo.overlayRenderer, testDispatchers),
-            presetController = AiPresetController(fakeSettings),
             dispatchers = testDispatchers,
             clock = { nowMs }
         )
@@ -137,7 +135,6 @@ class OptiboothViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals(fakeSettings.currentSettings, state.settings)
-        assertEquals(2, state.aiPresets.size)
         assertEquals(1, state.availableProviders.size)
 
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
@@ -311,38 +308,6 @@ class OptiboothViewModelTest {
         testDispatcher.scheduler.runCurrent()
         assertFalse(viewModel.uiState.value.isCaptureActive)
         assertEquals(UiText.Res(R.string.banner_storage_full), viewModel.uiState.value.bannerMessage?.text)
-    }
-
-    @Test
-    fun aiPresetCrudAndResetWork() = runTest {
-        advanceUntilIdle()
-        val custom = AiPreset(id = "custom_1", name = "Custom", prompt = "Prompt")
-        viewModel.saveAiPreset(custom)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.aiPresets.any { it.id == "custom_1" })
-
-        viewModel.deleteAiPreset("custom_1")
-        advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.aiPresets.any { it.id == "custom_1" })
-
-        viewModel.resetAiPresets()
-        advanceUntilIdle()
-        assertEquals(fakeSettings.defaultPresets(), viewModel.uiState.value.aiPresets)
-    }
-
-    @Test
-    fun launchGeminiShareEmitsEventThroughChannel() = runTest {
-        advanceUntilIdle()
-        val file = File(tempDir, "test.jpg")
-        viewModel.events.test {
-            viewModel.launchGeminiShare(file, "  Festlich  ", true)
-            val event = awaitItem()
-            assertTrue(event is OptiboothEvent.ShareToGemini)
-            val share = event as OptiboothEvent.ShareToGemini
-            assertEquals(file, share.file)
-            assertEquals("Festlich", share.prompt)
-            assertTrue(share.preferGeminiApp)
-        }
     }
 
     @Test
@@ -929,15 +894,9 @@ class OptiboothViewModelTest {
 
     private class FakeSettingsRepository : SettingsRepository {
         var currentSettings = OptiboothSettings(selectedFrameId = "none", httpShareEnabled = false)
-        var currentPresets = listOf(
-            AiPreset(id = "p1", name = "Preset 1", prompt = "Prompt 1"),
-            AiPreset(id = "p2", name = "Preset 2", prompt = "Prompt 2")
-        )
         private val _settingsFlow = MutableStateFlow(currentSettings)
-        private val _presetsFlow = MutableStateFlow(currentPresets)
 
         override val settingsFlow: Flow<OptiboothSettings> = _settingsFlow
-        override val presetsFlow: Flow<List<AiPreset>> = _presetsFlow
         override suspend fun load(): OptiboothSettings = currentSettings
         var saveCount = 0
         var lastConnectedCamera: String? = null
@@ -950,14 +909,6 @@ class OptiboothViewModelTest {
             saveCount++
             currentSettings = settings
             _settingsFlow.value = settings
-        }
-        override fun defaultPresets(): List<AiPreset> = listOf(
-            AiPreset(id = "def1", name = "Default", prompt = "Default prompt")
-        )
-        override suspend fun loadPresets(): List<AiPreset> = currentPresets
-        override suspend fun savePresets(presets: List<AiPreset>) {
-            currentPresets = presets
-            _presetsFlow.value = presets
         }
     }
 
