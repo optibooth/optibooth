@@ -36,7 +36,7 @@ class SonyControlTest {
             }
         }
     }
-    private val driver = SonyDriver(PtpSession(camera, readBufferSize = 64), SonyProfile(afTimeoutMs = 60, shutterHoldMs = 0)) {
+    private val driver = SonyDriver(PtpSession(camera, readBufferSize = 64), fastProfiles()) {
         ZonedDateTime.parse("2026-12-24T18:05:09+01:00")
     }.apply { open() }
 

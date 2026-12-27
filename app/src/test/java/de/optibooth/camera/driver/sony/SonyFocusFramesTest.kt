@@ -99,7 +99,7 @@ class SonyFocusFramesTest {
                 else -> null
             }
         }
-        val driver = SonyDriver(PtpSession(camera), SonyProfile(afTimeoutMs = 500, shutterHoldMs = 0)).apply { open() }
+        val driver = SonyDriver(PtpSession(camera), fastProfiles(afTimeoutMs = 500)).apply { open() }
         driver.capture(
             ShotRequest(
                 useAf = true,

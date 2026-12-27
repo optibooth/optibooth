@@ -58,7 +58,7 @@ class SonyLegacyBodyTest {
     private var listsNothing = false
     private var readsWhileHeld = 0
 
-    private fun driver() = SonyDriver(PtpSession(camera), SonyProfile(afTimeoutMs = 60, shutterHoldMs = 0)).apply { open() }
+    private fun driver() = SonyDriver(PtpSession(camera), fastProfiles()).apply { open() }
 
     @Test
     fun theRecordedPropertySetIsReadCompletely() {

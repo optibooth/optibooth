@@ -10,19 +10,8 @@ import de.optibooth.ptp.PtpSession
  * change at any time on the body itself, so [check] is called again and again.
  */
 internal class SonyFocusSetup(private val sony: SonyPtp) {
-    private class Setting(val code: Int, val wanted: Long, val problem: FocusProblem)
-
     private companion object {
         const val TAG = LogTags.APP
-
-        val SETTINGS = listOf(
-            Setting(SonyPtp.PROP_FOCUS_MODE, SonyPtp.FOCUS_MODE_AF_C, FocusProblem.NOT_CONTINUOUS),
-            Setting(SonyPtp.PROP_FOCUS_AREA, SonyPtp.FOCUS_AREA_WIDE, FocusProblem.FOCUS_AREA),
-            // Left on "animal" the body ignores people; without the frame display it reports faces only once focused.
-            Setting(SonyPtp.PROP_SUBJECT_RECOGNITION, 2, FocusProblem.FACE_RECOGNITION),
-            Setting(SonyPtp.PROP_RECOGNITION_TARGET, 1, FocusProblem.FACE_RECOGNITION),
-            Setting(SonyPtp.PROP_FACE_FRAME_DISPLAY, 2, FocusProblem.FACE_RECOGNITION)
-        )
     }
 
     /** Value a setting had when the app tried to change it: a body that keeps it is not asked again and again. */
@@ -36,13 +25,13 @@ internal class SonyFocusSetup(private val sony: SonyPtp) {
 
     /** @param pointWanted the focus point on the body is ours and in use. @return what is still wrong */
     fun check(pointWanted: Boolean): Set<FocusProblem> {
-        if (sony.isLegacy) return emptySet()
+        val settings = sony.profile.focusSettings.ifEmpty { return emptySet() }
         var props = sony.readAllExtProps()?.takeIf { it.isNotEmpty() } ?: return problems
-        if (sony.holdsFocus && SETTINGS.any { it.isToBeSet(props) }) {
+        if (sony.holdsFocus && settings.any { it.property.isToBeSet(props) }) {
             sony.holdFocus(false) // half-pressed, the body locks its settings
             props = sony.readAllExtProps()?.takeIf { it.isNotEmpty() } ?: return problems
         }
-        val found = SETTINGS.mapNotNullTo(LinkedHashSet()) { setting -> setting.problem.takeIf { !correct(setting, props) } }
+        val found = settings.mapNotNullTo(LinkedHashSet()) { setting -> setting.problem.takeIf { !correct(setting.property, props) } }
         if (props[SonyPtp.PROP_FOCUS_MODE]?.current == SonyPtp.FOCUS_MODE_MANUAL) {
             found -= FocusProblem.NOT_CONTINUOUS
             found += FocusProblem.MANUAL_FOCUS
@@ -54,23 +43,23 @@ internal class SonyFocusSetup(private val sony: SonyPtp) {
         return found
     }
 
-    private fun Setting.isToBeSet(props: Map<Int, SonyDeviceProp>): Boolean {
+    private fun SonyProfile.PropertyValue.isToBeSet(props: Map<Int, SonyDeviceProp>): Boolean {
         val prop = props[code] ?: return false
-        return prop.current != wanted && tried[code] != prop.current && !prop.isManualFocus && wanted in prop.values
+        return prop.current != value && tried[code] != prop.current && !prop.isManualFocus && value in prop.values
     }
 
     private val SonyDeviceProp.isManualFocus get() = code == SonyPtp.PROP_FOCUS_MODE && current == SonyPtp.FOCUS_MODE_MANUAL
 
     /** @return false if the body stays on another value; a setting it does not have is fine. */
-    private fun correct(setting: Setting, props: Map<Int, SonyDeviceProp>): Boolean {
+    private fun correct(setting: SonyProfile.PropertyValue, props: Map<Int, SonyDeviceProp>): Boolean {
         val prop = props[setting.code] ?: return true
-        if (prop.current == setting.wanted) {
+        if (prop.current == setting.value) {
             tried -= setting.code
             return true
         }
         if (!setting.isToBeSet(props) || !prop.writable) return false
         tried[setting.code] = prop.current
-        return sony.setExtProperty(setting.code, prop.dataType, setting.wanted) == PtpSession.RC_OK
+        return sony.setExtProperty(setting.code, prop.dataType, setting.value) == PtpSession.RC_OK
     }
 
     /**

@@ -11,7 +11,7 @@ Offline photo booth `de.optibooth`: Sony PTP/USB · CameraX · Ktor LAN share. R
 - Persisted = API: never rename/remove enum entries or `@Serializable` field names (pinned by tests).
 - Files (photos, MP4, derivatives) only via `storage/PhotoStorage`; writes via `AtomicFiles`.
 - `OptiboothViewModel` orchestrates; state lives in slice controllers (`ui/UiState.kt`). No I/O on Main (`DispatcherProvider`).
-- USB cameras: lookup model → vendor → generic PTP (`camera/driver/CameraDrivers`). New model = one `Model(...)` entry in `driver/<vendor>/<Vendor>Vendor.kt` (`tested = true` only after a real hardware run); new vendor = `CameraVendor` + `CameraDriver` in `driver/<vendor>/`, listed in `CameraDrivers.VENDORS`. No vendor code outside `driver/<vendor>/`.
+- USB cameras: lookup model → vendor → generic PTP (`camera/driver/CameraDrivers`). Bodies differ only by profile data (`driver/sony/SonyProfile.kt`), chosen by the protocol version they report; driver code never asks for a model or version (`SonyProfileTest`). New model = one `Model(...)` entry in `driver/<vendor>/<Vendor>Vendor.kt` (`tested = true` only after a real hardware run); new vendor = `CameraVendor` + `CameraDriver` in `driver/<vendor>/`, listed in `CameraDrivers.VENDORS`. No vendor code outside `driver/<vendor>/`.
 - Packages: `camera/ ptp/ usb/` hardware · `render/` image/frames/collage · `collage/` editor models · `storage/ io/` files · `share/` LAN server · `ui/` Compose+slices · `core/` base. Layering: `PackageDependencyTest`. Non-UI model in Compose → `app/compose-stability.conf`.
 - UX: native OS mechanisms, icons instead of bare text, no workaround prose in the UI.
 
