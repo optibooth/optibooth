@@ -1,5 +1,8 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.needsLiveView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.BoxScope
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -96,6 +99,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 internal val TEMPLATE_TILE_MIN_WIDTH = 148.dp
+/** Three templates side by side on a phone. */
+internal val TEMPLATE_TILE_MIN_WIDTH_COMPACT = 96.dp
 internal val FRAME_TILE_MIN_WIDTH = 104.dp
 
 /**
@@ -189,7 +194,8 @@ internal fun SettingsSectionCard(
                     text = title,
                     color = AccentChampagne,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = if (summary != null) Modifier.weight(1f) else Modifier
                 )
                 if (summary != null) {
                     Text(
@@ -349,6 +355,33 @@ internal fun FramePreviewTile(
     LaunchedEffect(frame.id, textKey) {
         previewBmp = if (frame.id == "none" || frame.id == "random") null else onLoadPreview(frame.id, debouncedText)
     }
+    PreviewTile(label = frame.label, selected = selected, onClick = onClick, modifier = modifier) {
+        val bmp = previewBmp
+        if (frame.id == "none") {
+            Icon(Icons.Rounded.HideImage, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
+        } else if (frame.id == "random") {
+            Icon(
+                Icons.Rounded.Shuffle,
+                contentDescription = null,
+                tint = if (selected) AccentChampagne else Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(28.dp)
+            )
+        } else if (bmp != null) {
+            val imgBmp = remember(bmp) { bmp.asImageBitmap() }
+            Image(bitmap = imgBmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** Radio option with a 3:2 picture of what it does (frames, looks). [content] is decoration: the label speaks. */
+@Composable
+internal fun PreviewTile(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -359,7 +392,7 @@ internal fun FramePreviewTile(
                 color = if (selected) AccentChampagne else GlassBorder,
                 shape = RoundedCornerShape(12.dp)
             )
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(8.dp)
     ) {
         Box(
@@ -370,35 +403,32 @@ internal fun FramePreviewTile(
                 .background(Color(0xFF282D38)),
             contentAlignment = Alignment.Center
         ) {
-            val bmp = previewBmp
-            if (frame.id == "none") {
-                Icon(Icons.Rounded.HideImage, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
-            } else if (frame.id == "random") {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = null,
-                    tint = if (selected) AccentChampagne else Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.size(28.dp)
-                )
-            } else if (bmp != null) {
-                val imgBmp = remember(bmp) { bmp.asImageBitmap() }
-                Image(
-                    bitmap = imgBmp,
-                    contentDescription = frame.label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            Box(modifier = Modifier.matchParentSize().clearAndSetSemantics {}, contentAlignment = Alignment.Center, content = content)
+            if (selected) SelectedBadge(Modifier.align(Alignment.TopEnd))
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = frame.label,
+            text = label,
             color = if (selected) AccentChampagne else Color.White,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun SelectedBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(4.dp)
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(AccentChampagne),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -489,19 +519,7 @@ internal fun TemplatePreviewTile(
                     Icon(captureModeIcon(mode), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(AccentChampagne),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(14.dp))
-                }
-            }
+            if (selected) SelectedBadge(Modifier.align(Alignment.TopEnd))
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -509,6 +527,7 @@ internal fun TemplatePreviewTile(
             color = if (selected) AccentChampagne else Color.White,
             fontSize = 11.sp,
             lineHeight = 13.sp,
+            textAlign = TextAlign.Center,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 2,
             minLines = 2,
@@ -540,7 +559,7 @@ internal fun TemplatePicker(
     onMosaicGridChange: ((Int) -> Unit)? = null
 ) {
     AdaptiveTileGrid(
-        items = CaptureMode.entries,
+        items = CaptureMode.entries.filterNot { it.needsLiveView }, // clips cannot be made from photos
         minTileWidth = TEMPLATE_TILE_MIN_WIDTH,
         modifier = modifier.selectableGroup()
     ) { mode, tileModifier ->

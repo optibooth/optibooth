@@ -304,17 +304,27 @@ def launch():
 
 
 def pick_usb_camera():
-    """Taps the USB entry of the camera menu: by position, its name depends on the build."""
+    """Picks the camera that is not one of the tablet: its name depends on the build."""
+    S = Run.S
+    names = open_camera_choice()
+    usb = [n for n in names if n not in (S("camera_front"), S("camera_back"))]
+    if not usb:
+        raise Fail(f"no USB camera in the camera menu: {', '.join(names)}")
+    tap(usb[0])
+
+
+def open_camera_choice():
+    """Opens the camera drop-down of the quick menu; returns the names in it, top to bottom."""
     S = Run.S
     tap(S("cd_camera_menu"))
+    wait_label(S("common_supported_devices"))
+    closed = {(n.text, n.y) for n in screen()}
+    tap(S("common_camera"))
 
-    def chip():
-        nodes = screen()
-        top, bottom = find(nodes, S("common_connected_cameras")), find(nodes, S("common_supported_devices"))
-        return top and bottom and next((n for n in nodes if top.y < n.y < bottom.y and n.text
-                                        and n.text not in (S("camera_front"), S("camera_back"))), None)
-    n = wait_for("USB camera in the camera menu", chip, 8)
-    swipe(n.x, n.y)
+    def options():
+        fresh = [n for n in screen() if n.text and (n.text, n.y) not in closed]
+        return [n.text for n in sorted(fresh, key=lambda n: n.y)] if len(fresh) > 1 else None
+    return wait_for("camera drop-down", options, 8)
 
 
 def ready():
@@ -353,7 +363,7 @@ def want(quality=None, mode="SINGLE"):
         open_settings()
         tap(S("settings_tab_capture"))
 
-        def in_photo_section(n, nodes):  # live view quality has the same chip labels
+        def in_photo_section(n, nodes):  # live view quality has the same labels
             top, bottom = find(nodes, S("settings_camera_photo_quality")), find(nodes, S("settings_camera_file_format"))
             return top and bottom and top.y < n.y < bottom.y
         tap(S(f"quality_{quality.lower()}"), where=in_photo_section)
@@ -478,36 +488,24 @@ def _():
     return shoot(lambda: swipe(button.x, button.y), "FULL", shots=4, timeout=75)
 
 
-@check("autofocus", "AF button locks the focus without a point, a tap sets one until the next photo")
+@check("autofocus", "a tap in the live view focuses there, the point is gone after the next photo")
 def _():
     ready()
     if not Run.live_view:
-        raise Skip("no live view: the AF button is hidden")
-    for attempt in (1, 2):  # a dark or flat scene may need a second try
-        mark = Run.log.mark()
-        tap(Run.S("cd_af_idle"))
-        i, m = Run.log.wait(r"AF_ONLY locked=(\w+) (.+)", mark, 8)
-        if re.search(r"0x(?!2001\b)", m[2]):
-            raise Fail(f"camera refused an AF control: {m[0]}")
-        if m[1] == "true":
-            Run.log.wait(r"AF_LOCKED", mark, 1)
-            break
-        time.sleep(1)
-    else:
-        raise Fail(f"no focus lock in 2 attempts (scene too dark or flat?): {m[0]}")
-    if Run.log.find(r"REMOTE_TOUCH_AF", mark):
-        raise Fail("the AF button set a focus point: it would outrank the faces")
+        raise Skip("no live view: nothing to tap on")
     button, mark = want(), Run.log.mark()
     size = re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays"))
     swipe(int(size[1]) // 2, int(size[2]) * 2 // 5)
     Run.log.wait(r"REMOTE_TOUCH_AF_D2E4 .*rc=0x2001", mark, 5, "focus point after a tap in the live view")
-    Run.log.wait(r"AF_ONLY locked=", mark, 5)
+    _, m = Run.log.wait(r"AF_ONLY locked=(\w+) (.+)", mark, 8)
+    if re.search(r"0x(?!2001\b)", m[2]):
+        raise Fail(f"camera refused an AF control: {m[0]}")
     # The body keeps the point until it is cancelled: without this photo the check would leave it behind.
     photo = shoot(lambda: swipe(button.x, button.y), setting("photoQuality"))
     _, end = Run.log.wait(r"REMOTE_TOUCH_CANCEL rc=0x(\w+)", mark, 5, "focus point cancelled after the photo")
     if end[1] != "2001":
         raise Fail(f"camera refused to drop the focus point: rc=0x{end[1]}")
-    return f"{m[0]} (attempt {attempt}); {photo}; focus point cancelled"
+    return f"{m[0]}; {photo}; focus point cancelled"
 
 
 @check("volume-key", "volume key fires the shutter and does not change the volume")
@@ -569,7 +567,7 @@ def _():
 def _():
     ready()
     mark = Run.log.mark()
-    tap(Run.S("cd_camera_menu"))
+    open_camera_choice()
     tap(Run.S("camera_front"))
     Run.log.wait("CAMERAX_READY id=onboard_front", mark, 15)
     back = Run.log.mark()

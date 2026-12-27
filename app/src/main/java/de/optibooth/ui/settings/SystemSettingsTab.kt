@@ -1,11 +1,10 @@
 package de.optibooth.ui.settings
 
+import de.optibooth.ui.components.ConfirmDeleteDialog
+import de.optibooth.ui.OptionDropdownRow
 import androidx.compose.ui.graphics.Color
-import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +50,6 @@ import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.GlassBorder
 import de.optibooth.ui.OptiboothAction
 import de.optibooth.ui.SettingsSectionCard
-import de.optibooth.ui.SettingsSubLabel
 import de.optibooth.ui.SettingsSwitchRow
 import de.optibooth.ui.SettingsTransform
 import de.optibooth.ui.StatusRed
@@ -60,7 +57,7 @@ import de.optibooth.ui.SurfaceCard
 import de.optibooth.ui.SystemStatus
 import de.optibooth.ui.TextSecondary
 import de.optibooth.ui.TimeStepperSlider
-import de.optibooth.ui.components.AdminPinDialog
+import de.optibooth.ui.components.NewAdminPinDialog
 import de.optibooth.ui.components.icon
 import de.optibooth.ui.text
 import kotlin.math.min
@@ -92,6 +89,7 @@ private fun AccessSection(
     onSetAdminPin: (String?) -> Unit
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
+    var confirmPinRemoval by remember { mutableStateOf(false) }
     SettingsSectionCard(icon = Icons.Rounded.Lock, title = stringResource(R.string.settings_system_section_access)) {
         Row(
             modifier = Modifier
@@ -112,7 +110,7 @@ private fun AccessSection(
                 )
             }
             if (settings.adminPinHash != null) {
-                IconButton(onClick = { onSetAdminPin(null) }) {
+                IconButton(onClick = { confirmPinRemoval = true }) {
                     Icon(Icons.Rounded.LockOpen, contentDescription = stringResource(R.string.cd_settings_pin_remove), tint = Color.White)
                 }
             }
@@ -136,19 +134,29 @@ private fun AccessSection(
         )
     }
     if (showPinDialog) {
-        AdminPinDialog(
-            title = stringResource(R.string.settings_capture_pin_new),
-            confirmLabel = stringResource(R.string.common_save),
-            onSubmit = { pin ->
+        NewAdminPinDialog(
+            onSave = { pin ->
                 showPinDialog = false
                 onSetAdminPin(pin)
             },
             onDismiss = { showPinDialog = false }
         )
     }
+    if (confirmPinRemoval) {
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.settings_capture_pin_remove_title),
+            text = stringResource(R.string.settings_capture_pin_remove_hint),
+            confirmLabel = stringResource(R.string.settings_frames_remove),
+            icon = Icons.Rounded.LockOpen,
+            onConfirm = {
+                confirmPinRemoval = false
+                onSetAdminPin(null)
+            },
+            onDismiss = { confirmPinRemoval = false }
+        )
+    }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PowerSavingSection(settings: OptiboothSettings, onUpdate: (SettingsTransform) -> Unit) {
     SettingsSectionCard(
@@ -165,18 +173,13 @@ private fun PowerSavingSection(settings: OptiboothSettings, onUpdate: (SettingsT
         if (settings.powerSavingEnabled) {
             HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
             Spacer(modifier = Modifier.height(4.dp))
-            SettingsSubLabel(stringResource(R.string.settings_capture_idle))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IDLE_PRESETS_SEC.forEach { sec ->
-                    FilterChip(
-                        selected = settings.powerSavingIdleSec == sec,
-                        onClick = { onUpdate { s -> s.copy(powerSavingIdleSec = sec) } },
-                        label = {
-                            Text(idleLabel(sec))
-                        }
-                    )
-                }
-            }
+            OptionDropdownRow(
+                title = stringResource(R.string.settings_capture_idle),
+                options = IDLE_PRESETS_SEC,
+                selected = settings.powerSavingIdleSec,
+                optionLabel = { idleLabel(it) },
+                onSelect = { onUpdate { s -> s.copy(powerSavingIdleSec = it) } }
+            )
             Spacer(modifier = Modifier.height(8.dp))
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_capture_dim),

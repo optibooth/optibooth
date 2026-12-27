@@ -367,7 +367,6 @@ internal fun SettingsOverlay(
                                 SettingsTab.CAPTURE -> CaptureSettingsTab(
                                     settings = settings,
                                     canBurst = canBurst,
-                                    chipColors = chipColors,
                                     onUpdate = onUpdate
                                 )
 
@@ -416,7 +415,6 @@ internal fun SettingsOverlay(
                                     focusProblems = focusProblems,
                                     health = cameraHealth,
                                     onSetExposure = { p, v -> onAction(OptiboothAction.SetExposure(p, v)) },
-                                    chipColors = chipColors,
                                     onUpdate = onUpdate,
                                     onForceReconnect = onForceReconnect,
                                     onOpenPtpDiagnostics = onOpenPtpDiagnostics,

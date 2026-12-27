@@ -103,7 +103,8 @@ internal class CaptureSessionController(
         val storedFramePool = settings.collageFramePool.filterTo(mutableSetOf()) { it in realFramePool }
         val randomPool = randomFramePool(storedFramePool, current.availableFrames)
         val frameId = resolveActiveFrameId(settings.selectedFrameId, randomPool)
-        val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID) randomPool else storedFramePool
+        // The mix belongs to "random": a frame picked by name, or none, is what every photo gets.
+        val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID) randomPool else emptySet()
         val collageConfig = CollageConfig(
             showFooter = settings.collageShowFooter,
             framesOnCollages = settings.framesOnCollages,

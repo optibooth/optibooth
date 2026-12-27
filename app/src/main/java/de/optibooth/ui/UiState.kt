@@ -116,7 +116,6 @@ data class OptiboothUiState(
     val availableFrames: ImmutableList<FrameOption> = persistentListOf(),
     val capture: CaptureUiState = CaptureUiState(),
     val gallery: GalleryUiState = GalleryUiState(),
-    val isMirrored: Boolean = true,
     val savedCount: Int = 0,
     val bannerMessage: BannerMessage? = null,
     val settings: OptiboothSettings = OptiboothSettings(),
@@ -157,6 +156,8 @@ data class OptiboothUiState(
 
     /** [settings] limited to what the connected camera can do: what the booth screen shows and captures. */
     val boothSettings: OptiboothSettings get() = settings.servedBy(cameraTraits)
+
+    val isMirrored: Boolean get() = settings.mirrorPhotos
 
     /** The diagnostics have arrived (not the "reading" placeholder). */
     val canShareDiagnostics: Boolean get() = ptpDiagnostics is UiText.Plain

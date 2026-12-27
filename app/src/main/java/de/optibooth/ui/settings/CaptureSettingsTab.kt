@@ -1,9 +1,7 @@
 package de.optibooth.ui.settings
 
-import androidx.annotation.OptIn
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import de.optibooth.ui.OptionDropdownRow
+import de.optibooth.ui.OptionSegments
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -11,14 +9,10 @@ import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SelectableChipColors
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
 import de.optibooth.R
 import de.optibooth.settings.INTER_SHOT_RANGE_SEC
@@ -35,13 +29,11 @@ import de.optibooth.ui.TimeStepperSlider
 import de.optibooth.ui.components.icon
 import de.optibooth.ui.joinSummary
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CaptureSettingsTab(
     settings: OptiboothSettings,
     /** The camera takes many photos a second. */
     canBurst: Boolean,
-    chipColors: SelectableChipColors,
     onUpdate: (SettingsTransform) -> Unit
 ) {
     SettingsSectionCard(icon = Icons.Rounded.Timer, title = stringResource(R.string.settings_capture_section_timing)) {
@@ -68,19 +60,12 @@ internal fun CaptureSettingsTab(
     }
 
     SettingsSectionCard(icon = Icons.Rounded.HighQuality, title = stringResource(R.string.settings_camera_photo_quality)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            PhotoQuality.entries.forEach { qual ->
-                FilterChip(
-                    selected = settings.photoQuality == qual,
-                    onClick = { onUpdate { s -> s.copy(photoQuality = qual) } },
-                    label = { Text(stringResource(qual.labelRes)) },
-                    colors = chipColors
-                )
-            }
-        }
+        OptionSegments(
+            options = PhotoQuality.entries,
+            selected = settings.photoQuality,
+            optionLabel = { stringResource(it.labelRes) },
+            onSelect = { onUpdate { s -> s.copy(photoQuality = it) } }
+        )
     }
 
     SettingsSectionCard(
@@ -88,33 +73,20 @@ internal fun CaptureSettingsTab(
         title = stringResource(R.string.settings_camera_file_format),
         summary = joinSummary(stringResource(settings.outputFormat.labelRes), stringResource(settings.maxFileSizePreset.labelRes))
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            OutputFormat.entries.forEach { fmt ->
-                FilterChip(
-                    selected = settings.outputFormat == fmt,
-                    onClick = { onUpdate { s -> s.copy(outputFormat = fmt) } },
-                    label = { Text(stringResource(fmt.labelRes)) },
-                    colors = chipColors
-                )
-            }
-        }
+        OptionSegments(
+            options = OutputFormat.entries,
+            selected = settings.outputFormat,
+            optionLabel = { stringResource(it.labelRes) },
+            onSelect = { onUpdate { s -> s.copy(outputFormat = it) } }
+        )
         Spacer(modifier = Modifier.height(6.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            MaxFileSizePreset.entries.forEach { preset ->
-                FilterChip(
-                    selected = settings.maxFileSizePreset == preset,
-                    onClick = { onUpdate { s -> s.copy(maxFileSizePreset = preset) } },
-                    label = { Text(stringResource(preset.labelRes)) },
-                    colors = chipColors
-                )
-            }
-        }
+        OptionDropdownRow(
+            title = stringResource(R.string.settings_camera_max_size),
+            options = MaxFileSizePreset.entries,
+            selected = settings.maxFileSizePreset,
+            optionLabel = { stringResource(it.labelRes) },
+            onSelect = { onUpdate { s -> s.copy(maxFileSizePreset = it) } }
+        )
     }
 
     SettingsSectionCard(icon = Icons.Rounded.Tune, title = stringResource(R.string.settings_capture_section_trigger)) {

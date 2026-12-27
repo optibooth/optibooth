@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -43,8 +42,6 @@ import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.West
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -205,7 +202,6 @@ fun FrameAdjustOverlay(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PartRow(
     part: FramePart,
@@ -246,29 +242,17 @@ private fun PartRow(
             }
         }
         AnimatedVisibility(visible = selected) {
-            Row(modifier = Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AnchorGrid(selected = part.anchor, enabled = enabled, onSelect = onAnchor)
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    SettingsSubLabel(stringResource(R.string.frame_adjust_behavior))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FrameFit.entries.forEach { fit ->
-                            val allowed = fit == FrameFit.FIXED || part.anchor.isEdge
-                            FilterChip(
-                                selected = part.fit == fit,
-                                enabled = enabled && allowed,
-                                onClick = { onFit(fit) },
-                                label = { Text(stringResource(fit.labelRes), fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = SurfaceCard,
-                                    labelColor = Color.White.copy(alpha = 0.86f),
-                                    selectedContainerColor = AccentChampagne,
-                                    selectedLabelColor = Color.Black
-                                )
-                            )
-                        }
-                    }
-                }
+                OptionDropdownRow(
+                    title = stringResource(R.string.frame_adjust_behavior),
+                    // only bands along an edge can stretch or repeat
+                    options = if (part.anchor.isEdge) FrameFit.entries else listOf(FrameFit.FIXED),
+                    selected = part.fit,
+                    optionLabel = { stringResource(it.labelRes) },
+                    onSelect = onFit,
+                    enabled = enabled && part.anchor.isEdge
+                )
             }
         }
     }
@@ -299,7 +283,7 @@ private fun AnchorGrid(selected: FrameAnchor, enabled: Boolean, onSelect: (Frame
                         val anchorDescription = stringResource(R.string.cd_frame_adjust_anchor, stringResource(anchor.labelRes))
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (isSel) AccentChampagne else SurfaceCard)
                                 .border(1.dp, if (isSel) AccentChampagne else GlassBorder, RoundedCornerShape(8.dp))

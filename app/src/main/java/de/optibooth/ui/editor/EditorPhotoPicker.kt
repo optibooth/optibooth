@@ -1,5 +1,6 @@
 package de.optibooth.ui.editor
 
+import de.optibooth.ui.OptionSegments
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +24,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -65,12 +64,6 @@ internal fun SlotPhotoPickerSheet(
     val context = LocalPlatformContext.current
     var showSources by remember(sourceFiles.isNotEmpty()) { mutableStateOf(sourceFiles.isNotEmpty()) }
     val activeFiles = if (showSources && sourceFiles.isNotEmpty()) sourceFiles else galleryFiles
-    val chipColors = FilterChipDefaults.filterChipColors(
-        containerColor = SurfaceElevated,
-        labelColor = Color.White.copy(alpha = 0.86f),
-        selectedContainerColor = AccentChampagne,
-        selectedLabelColor = Color.Black
-    )
 
     Column(
         modifier = Modifier
@@ -98,20 +91,16 @@ internal fun SlotPhotoPickerSheet(
 
         if (sourceFiles.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = showSources,
-                    onClick = { showSources = true },
-                    label = { Text(stringResource(R.string.editor_picker_sources, sourceFiles.size)) },
-                    colors = chipColors
-                )
-                FilterChip(
-                    selected = !showSources,
-                    onClick = { showSources = false },
-                    label = { Text(stringResource(R.string.common_gallery_count, galleryFiles.size)) },
-                    colors = chipColors
-                )
-            }
+            OptionSegments(
+                options = listOf(true, false),
+                selected = showSources,
+                optionLabel = { sources ->
+                    if (sources) stringResource(R.string.editor_picker_sources, sourceFiles.size)
+                    else stringResource(R.string.common_gallery_count, galleryFiles.size)
+                },
+                onSelect = { showSources = it },
+                maxWidth = 420.dp
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))

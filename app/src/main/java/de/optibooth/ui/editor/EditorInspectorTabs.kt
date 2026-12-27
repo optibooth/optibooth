@@ -1,9 +1,12 @@
 package de.optibooth.ui.editor
 
+import androidx.compose.foundation.selection.selectableGroup
+import de.optibooth.ui.components.LookSample
+import de.optibooth.ui.PreviewTile
+import de.optibooth.ui.OptionSegments
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,12 +16,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
@@ -69,7 +70,6 @@ import de.optibooth.ui.TemplatePicker
 internal fun LayoutTabContent(
     state: CollageEditorUiState,
     isCompact: Boolean,
-    chipColors: SelectableChipColors,
     onAction: (CollageEditorAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
     onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?
@@ -118,34 +118,20 @@ internal fun LayoutTabContent(
 
     HorizontalDivider(color = GlassBorder)
     SettingsSubLabel(stringResource(R.string.editor_export_quality))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        PhotoQuality.entries.forEach { q ->
-            FilterChip(
-                selected = state.config.quality == q,
-                onClick = { onAction(CollageEditorAction.UpdateConfig { it.copy(quality = q) }) },
-                label = { Text(stringResource(q.labelRes)) },
-                colors = chipColors
-            )
-        }
-    }
+    OptionSegments(
+        options = PhotoQuality.entries,
+        selected = state.config.quality,
+        optionLabel = { stringResource(it.labelRes) },
+        onSelect = { q -> onAction(CollageEditorAction.UpdateConfig { it.copy(quality = q) }) }
+    )
 
     SettingsSubLabel(stringResource(R.string.editor_file_format))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        OutputFormat.entries.forEach { fmt ->
-            FilterChip(
-                selected = state.config.outputFormat == fmt,
-                onClick = { onAction(CollageEditorAction.UpdateConfig { it.copy(outputFormat = fmt) }) },
-                label = { Text(stringResource(fmt.labelRes)) },
-                colors = chipColors
-            )
-        }
-    }
+    OptionSegments(
+        options = OutputFormat.entries,
+        selected = state.config.outputFormat,
+        optionLabel = { stringResource(it.labelRes) },
+        onSelect = { fmt -> onAction(CollageEditorAction.UpdateConfig { it.copy(outputFormat = fmt) }) }
+    )
 }
 
 @Composable
@@ -278,25 +264,17 @@ private fun FrameTargetSelector(
 @Composable
 internal fun LookFxTabContent(
     state: CollageEditorUiState,
-    chipColors: SelectableChipColors,
     onAction: (CollageEditorAction) -> Unit,
     onPickCustomOverlay: () -> Unit
 ) {
     SettingsSubLabel(stringResource(R.string.editor_look_filter))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        PhotoLook.entries.forEach { look ->
-            FilterChip(
-                selected = state.config.photoLook == look,
-                onClick = {
-                    onAction(CollageEditorAction.UpdateConfig { it.copy(photoLook = look) })
-                },
-                label = { Text(stringResource(look.labelRes)) },
-                colors = chipColors
-            )
-        }
+    AdaptiveTileGrid(items = PhotoLook.entries, minTileWidth = FRAME_TILE_MIN_WIDTH, modifier = Modifier.selectableGroup()) { look, tileModifier ->
+        PreviewTile(
+            label = stringResource(look.labelRes),
+            selected = state.config.photoLook == look,
+            onClick = { onAction(CollageEditorAction.UpdateConfig { it.copy(photoLook = look) }) },
+            modifier = tileModifier
+        ) { LookSample(look) }
     }
 
     ImportFrameButton(onPickCustomOverlay)

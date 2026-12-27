@@ -1,5 +1,11 @@
 package de.optibooth.settings
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import java.time.LocalDate
 import java.util.Locale
 import android.content.Context
@@ -78,6 +84,14 @@ data class EventSettings(
         attractShowPhotos = attractShowPhotos
     )
 
+    /**
+     * Same event: a look the camera was never asked for equals its standard, which [applyTo] writes
+     * once the camera was changed from here.
+     */
+    fun sameAs(other: EventSettings): Boolean = normalized() == other.normalized()
+
+    private fun normalized() = copy(cameraLook = cameraLook ?: CameraLook.STANDARD, skinSmoothing = skinSmoothing ?: SkinSmoothing.OFF)
+
     /** Frame ids this event depends on (user uploads only; "none"/"random" are always there). */
     fun referencedFrameIds(): Set<String> =
         (collageFramePool + selectedFrameId).filterTo(linkedSetOf()) { it.startsWith(CUSTOM_FRAME_PREFIX) }
@@ -130,7 +144,7 @@ data class EventSettings(
             "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled", "remoteTriggerAccess",
             "remoteStyleEnabled",
             "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
-            "photoWallEnabled", "burstBoomerang"
+            "photoWallEnabled", "burstBoomerang", "mirrorPhotos"
         )
     }
 }
@@ -193,28 +207,54 @@ object BuiltInProfiles {
 @Serializable
 data class EventProfilesState(
     val custom: List<EventProfile> = emptyList(),
-    val activeId: String? = BuiltInProfiles.PARTY_ID
+    val activeId: String? = BuiltInProfiles.PARTY_ID,
+    /**
+     * Unsaved changes of the profiles that are not active, by profile id: switching to another
+     * event and back must not lose them. Those of the active profile are the current settings.
+     */
+    val edited: Map<String, EventSettings> = emptyMap()
 ) {
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }
+
+    /** [profile] as the booth would run it, unsaved changes included; [current]: the settings in use. */
+    fun settingsOf(profile: EventProfile, current: EventSettings): EventSettings =
+        if (profile.id == activeId) current else edited[profile.id] ?: profile.settings
+
+    fun isModified(profile: EventProfile, current: EventSettings): Boolean =
+        !settingsOf(profile, current).sameAs(profile.settings)
+
+    /** Makes [id] active and keeps what was changed in the profile left behind. */
+    fun switchTo(id: String, current: EventSettings): EventProfilesState {
+        val left = active ?: return copy(activeId = id, edited = edited - id)
+        val kept = if (isModified(left, current)) edited + (left.id to current) else edited - left.id
+        return copy(activeId = id, edited = kept - id)
+    }
 }
 
+/** [incomplete]: some profiles could not be read; the original is kept as a backup. */
+data class LoadedProfiles(val state: EventProfilesState, val incomplete: Boolean = false)
+
 interface EventProfileRepository {
-    suspend fun load(): EventProfilesState
+    /** Throws if the stored profiles cannot be read right now: saving would then replace them. */
+    suspend fun load(): LoadedProfiles
     suspend fun save(state: EventProfilesState)
 }
 
 class InMemoryEventProfiles(private var state: EventProfilesState = EventProfilesState()) : EventProfileRepository {
-    override suspend fun load() = state
+    override suspend fun load() = LoadedProfiles(state)
     override suspend fun save(state: EventProfilesState) {
         this.state = state
     }
 }
 
 class EventProfileStore(private val context: Context) : EventProfileRepository {
-    override suspend fun load(): EventProfilesState {
-        val raw = context.optiboothDataStore.data.first()[KEY] ?: return EventProfilesState()
-        return runCatching { SettingsStore.json.decodeFromString<EventProfilesState>(raw) }.getOrDefault(EventProfilesState())
+    override suspend fun load(): LoadedProfiles {
+        val raw = context.optiboothDataStore.data.first()[KEY] ?: return LoadedProfiles(EventProfilesState())
+        val loaded = decode(raw)
+        // Before anything can overwrite the original; a failure counts as unreadable.
+        if (loaded.incomplete) context.optiboothDataStore.edit { it[KEY_BACKUP] = raw }
+        return loaded
     }
 
     override suspend fun save(state: EventProfilesState) {
@@ -222,8 +262,24 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
         context.optiboothDataStore.edit { it[KEY] = encoded }
     }
 
-    private companion object {
-        val KEY = stringPreferencesKey("event_profiles_json")
+    internal companion object {
+        private val KEY = stringPreferencesKey("event_profiles_json")
+        /** Original of profiles that could only be read in part. */
+        private val KEY_BACKUP = stringPreferencesKey("event_profiles_json_unreadable_backup")
+
+        /** One damaged profile must not take the others with it. */
+        fun decode(raw: String): LoadedProfiles {
+            val json = SettingsStore.json
+            runCatching { json.decodeFromString<EventProfilesState>(raw) }.onSuccess { return LoadedProfiles(it) }
+            val root = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                ?: return LoadedProfiles(EventProfilesState(), incomplete = true)
+            val custom = (root["custom"] as? JsonArray).orEmpty()
+                .mapNotNull { runCatching { json.decodeFromJsonElement<EventProfile>(it) }.getOrNull() }
+            val edited = (root["edited"] as? JsonObject).orEmpty()
+                .mapNotNull { (id, s) -> runCatching { id to json.decodeFromJsonElement<EventSettings>(s) }.getOrNull() }.toMap()
+            val activeId = (root["activeId"] as? JsonPrimitive)?.contentOrNull
+            return LoadedProfiles(EventProfilesState(custom, activeId, edited), incomplete = true)
+        }
     }
 }
 

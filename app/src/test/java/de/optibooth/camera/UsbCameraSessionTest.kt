@@ -572,7 +572,7 @@ class UsbCameraSessionTest {
         awaitState(what = "face") { provider.faces.value.size == 1 }
         Thread.sleep(200)
         assertEquals("held on a point, the body hides the faces", SonyPtp.CTRL_UP, halfPress())
-        provider.triggerFocus(null, null) {} // the focus button
+        provider.triggerFocus(null, null) {} // without a point
         awaitState(what = "faces decide again") { halfPress() == SonyPtp.CTRL_DOWN }
     }
 

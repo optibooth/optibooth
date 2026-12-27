@@ -1,11 +1,12 @@
 package de.optibooth.ui.components
 
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import de.optibooth.ui.OptionDropdownRow
 import de.optibooth.camera.FocusProblem
 import kotlinx.collections.immutable.ImmutableSet
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.CenterFocusWeak
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,8 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,15 +32,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -65,27 +60,20 @@ import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.CameraState
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.AccentChampagne
-import de.optibooth.ui.AfStatus
 import de.optibooth.ui.GlassBorder
 import de.optibooth.ui.GlassIconPill
-import de.optibooth.ui.StatusGreen
 import de.optibooth.ui.StatusPill
-import de.optibooth.ui.StatusRed
 import de.optibooth.ui.SurfaceCard
 import de.optibooth.ui.TextSecondary
 import de.optibooth.ui.glassBorderBrush
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.TopStatusAndQuickMenu(
     cameraState: CameraState,
-    /** False: nothing to focus on, the focus button is hidden. */
-    hasLiveView: Boolean,
     /** The connected model has not been checked on real hardware. */
     untestedCamera: Boolean,
     focusProblems: ImmutableSet<FocusProblem>,
     health: CameraHealth,
-    afStatus: AfStatus?,
     savedCount: Int,
     /** A captured photo is flying into the gallery pill (bounce). */
     isPhotoFlying: Boolean,
@@ -101,7 +89,6 @@ fun BoxScope.TopStatusAndQuickMenu(
     onToggleStatusMenu: () -> Unit,
     onDismissMenus: () -> Unit,
     onGalleryTargetPositioned: (Float, Float) -> Unit,
-    onAfClick: () -> Unit,
     onOpenGallery: () -> Unit,
     onToggleMirror: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -131,33 +118,6 @@ fun BoxScope.TopStatusAndQuickMenu(
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 6.dp else 10.dp)) {
-            if (cameraState is CameraState.Ready && hasLiveView) {
-                GlassIconPill(
-                    icon = when (afStatus) {
-                        AfStatus.SUCCESS -> Icons.Rounded.CheckCircle
-                        AfStatus.FAILED -> Icons.Rounded.CenterFocusWeak
-                        else -> Icons.Rounded.CenterFocusStrong
-                    },
-                    label = null,
-                    contentDescription = stringResource(
-                        when (afStatus) {
-                            AfStatus.FOCUSING -> R.string.cd_af_focusing
-                            AfStatus.SUCCESS -> R.string.cd_af_success
-                            AfStatus.FAILED -> R.string.cd_af_failed
-                            AfStatus.FIXED_FOCUS -> R.string.cd_af_fixed
-                            AfStatus.IDLE, null -> R.string.cd_af_idle
-                        }
-                    ),
-                    tint = when (afStatus) {
-                        AfStatus.FOCUSING, AfStatus.FIXED_FOCUS -> AccentChampagne
-                        AfStatus.SUCCESS -> StatusGreen
-                        AfStatus.FAILED -> StatusRed
-                        AfStatus.IDLE, null -> Color.White
-                    },
-                    highlighted = afStatus != null,
-                    onClick = onAfClick
-                )
-            }
             if (savedCount > 0) {
                 val galleryScale by animateFloatAsState(
                     targetValue = if (isPhotoFlying) 1.18f else 1f,
@@ -191,6 +151,7 @@ fun BoxScope.TopStatusAndQuickMenu(
                 contentDescription = stringResource(R.string.common_mirror),
                 tint = if (isMirrored) AccentChampagne else Color.White.copy(alpha = 0.75f),
                 highlighted = isMirrored,
+                checked = isMirrored,
                 onClick = onToggleMirror
             )
             GlassIconPill(
@@ -225,16 +186,27 @@ fun BoxScope.TopStatusAndQuickMenu(
                 .border(1.dp, glassBorderBrush(highlighted = true), RoundedCornerShape(20.dp))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = cameraPicker.active?.displayName ?: stringResource(R.string.common_camera),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (cameraPicker.hasChoice) {
+                        CameraDropdown(
+                            cameraPicker = cameraPicker,
+                            showTitle = false,
+                            onSelect = {
+                                onSelectCamera(it)
+                                onDismissMenus()
+                            }
+                        )
+                    } else {
+                        Text(
+                            text = cameraPicker.active?.displayName ?: stringResource(R.string.common_camera),
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     if (untestedCamera) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Science, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
@@ -259,51 +231,6 @@ fun BoxScope.TopStatusAndQuickMenu(
                             color = AccentChampagne,
                             fontSize = 12.sp
                         )
-                    }
-                }
-
-                if (cameraPicker.hasChoice) {
-                    HorizontalDivider(color = GlassBorder)
-                    Text(
-                        text = stringResource(R.string.common_connected_cameras),
-                        color = Color.White.copy(alpha = 0.65f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        cameraPicker.selectable.forEach { option ->
-                            val provider = option.info
-                            val isConnected = option.connected
-                            FilterChip(
-                                selected = option.active,
-                                onClick = {
-                                    onSelectCamera(provider.id)
-                                    onDismissMenus()
-                                },
-                                leadingIcon = {
-                                    Icon(provider.kind.icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                                },
-                                label = {
-                                    Text(
-                                        text = if (isConnected) {
-                                            provider.displayName
-                                        } else {
-                                            stringResource(R.string.common_provider_disconnected, provider.displayName)
-                                        },
-                                        fontSize = 12.sp
-                                    )
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = AccentChampagne,
-                                    selectedLabelColor = Color.Black,
-                                    labelColor = Color.White
-                                )
-                            )
-                        }
                     }
                 }
 
@@ -333,4 +260,21 @@ fun BoxScope.TopStatusAndQuickMenu(
             }
         }
     }
+}
+
+/** Camera choice as a drop-down; shared by the quick menu and the settings. */
+@Composable
+internal fun CameraDropdown(cameraPicker: CameraPickerState, showTitle: Boolean = true, onSelect: (String) -> Unit) {
+    OptionDropdownRow(
+        title = stringResource(R.string.common_camera),
+        options = cameraPicker.selectable,
+        selected = cameraPicker.selectable.firstOrNull { it.active },
+        optionLabel = {
+            if (it.connected) it.info.displayName else stringResource(R.string.common_provider_disconnected, it.info.displayName)
+        },
+        onSelect = { onSelect(it.info.id) },
+        enabled = cameraPicker.selectable.any { !it.active },
+        showTitle = showTitle,
+        optionIcon = { it.info.kind.icon }
+    )
 }

@@ -101,7 +101,7 @@ private fun DetailBarButton(action: DetailAction) {
     when (action.style) {
         DetailActionStyle.Primary -> if (action.barIconOnly && action.icon != null) {
             FilledTonalIconButton(onClick = action.onClick, modifier = Modifier.size(48.dp)) {
-                Icon(action.icon, contentDescription = action.barLabel, tint = AccentChampagne)
+                Icon(action.icon, contentDescription = action.barLabel)
             }
         } else {
             Button(

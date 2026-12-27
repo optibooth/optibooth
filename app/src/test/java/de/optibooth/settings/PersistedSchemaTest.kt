@@ -31,7 +31,7 @@ class PersistedSchemaTest {
             "guestGalleryEnabled", "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled",
             "remoteTriggerAccess", "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
-            "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang",
+            "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang", "mirrorPhotos",
             "remoteStyleEnabled"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
@@ -46,7 +46,7 @@ class PersistedSchemaTest {
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),
         EventProfile.serializer() to listOf("id", "name", "settings", "builtIn"),
-        EventProfilesState.serializer() to listOf("custom", "activeId"),
+        EventProfilesState.serializer() to listOf("custom", "activeId", "edited"),
         EventProfileArchive.Manifest.serializer() to listOf("format", "name", "settings", "frames"),
         EventProfileArchive.FrameRef.serializer() to listOf("id", "label", "file"),
         PhotoRecipe.serializer() to listOf(

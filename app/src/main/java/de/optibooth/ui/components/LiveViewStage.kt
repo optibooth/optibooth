@@ -47,7 +47,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -104,13 +103,16 @@ fun LiveViewBackground(
         derivedStateOf { lvState.value?.let { IntSize(it.width, it.height) } }
     }
     val liveViewDescription = stringResource(R.string.cd_live_view)
-    val size = frameSize ?: return
-    val lookEffect = remember(photoLook, size) {
-        liveViewLookEffect(photoLook, size.width.toFloat(), size.height.toFloat())
+    if (frameSize == null) return
+    // The effect runs in the pixels of this layer, not of the camera image: its vignette would end up off-center.
+    var layerSize by remember { mutableStateOf(IntSize.Zero) }
+    val lookEffect = remember(photoLook, layerSize) {
+        if (layerSize == IntSize.Zero) null else liveViewLookEffect(photoLook, layerSize.width.toFloat(), layerSize.height.toFloat())
     }
     Canvas(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { layerSize = it }
             .semantics { contentDescription = liveViewDescription }
             .graphicsLayer {
                 scaleX = if (isMirrored) -1f else 1f
@@ -428,7 +430,7 @@ private fun CropGuide(keep: FloatArray, label: String) {
 }
 
 /** GPU grading of the live view on API 33+; null below or for [PhotoLook.NONE]. */
-private fun liveViewLookEffect(look: PhotoLook, widthPx: Float, heightPx: Float): RenderEffect? {
+internal fun liveViewLookEffect(look: PhotoLook, widthPx: Float, heightPx: Float): RenderEffect? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
     return GpuEffectsRenderer.createLiveViewEffect(look, widthPx, heightPx)?.asComposeRenderEffect()
 }

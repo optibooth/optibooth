@@ -1,9 +1,9 @@
 package de.optibooth.ui.components
 
+import de.optibooth.ui.OptionSegments
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -100,10 +99,13 @@ internal fun AppLogDialog(lines: ImmutableList<String>, onAction: (OptiboothActi
                     ToolButton(Icons.Rounded.DeleteOutline, R.string.app_log_clear, enabled = lines.isNotEmpty()) { onAction(OptiboothAction.ClearAppLog) }
                     ToolButton(Icons.Rounded.Close, R.string.common_close, onClick = onClose)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !problemsOnly, onClick = { problemsOnly = false }, label = { Text(stringResource(R.string.app_log_filter_all)) })
-                    FilterChip(selected = problemsOnly, onClick = { problemsOnly = true }, label = { Text(stringResource(R.string.app_log_filter_problems)) })
-                }
+                OptionSegments(
+                    options = listOf(false, true),
+                    selected = problemsOnly,
+                    optionLabel = { stringResource(if (it) R.string.app_log_filter_problems else R.string.app_log_filter_all) },
+                    onSelect = { problemsOnly = it },
+                    maxWidth = 360.dp
+                )
                 if (shown.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.app_log_empty), color = TextSecondary, fontSize = 14.sp)

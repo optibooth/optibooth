@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,7 +35,6 @@ import de.optibooth.ui.BoothTheme
 import de.optibooth.ui.GuestWifiUiState
 import de.optibooth.ui.SettingsOverlay
 import de.optibooth.ui.SurfaceCard
-import de.optibooth.ui.SurfaceElevated
 import de.optibooth.ui.SystemStatus
 import de.optibooth.ui.cameraPicker
 import de.optibooth.ui.settings.AttractModeSection
@@ -87,14 +85,6 @@ class SettingsScreenshotTest {
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
-
-    @Composable
-    private fun chipColors() = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = AccentChampagne,
-        selectedLabelColor = Color.Black,
-        containerColor = SurfaceElevated,
-        labelColor = Color.White
-    )
 
     @Composable
     private fun fieldColors() = OutlinedTextFieldDefaults.colors(
@@ -204,7 +194,6 @@ class SettingsScreenshotTest {
                     ExposureControl(ExposureParam.EV, 0, listOf(-1000L, -667, -333, 0, 333, 667, 1000), writable = true, labels = SonyExposureLabels)
                 )
             ),
-            chipColors = chipColors(),
             onSet = { _, _ -> }
         )
     }

@@ -54,7 +54,7 @@ class OptiboothScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(text(R.string.cd_af_idle)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.common_mirror)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(text(R.string.common_settings)).assertIsDisplayed()
     }
 }

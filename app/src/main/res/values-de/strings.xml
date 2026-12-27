@@ -50,21 +50,30 @@
     <string name="settings_profiles_intro">Ein Profil merkt sich Vorlage, Rahmen, Titel, Look, Timer und Attract-Modus. Gerät, PIN, WLAN und Freigaben bleiben unberührt.</string>
     <string name="settings_profiles_builtin">Integriert</string>
     <string name="settings_profiles_modified">Geändert</string>
+    <string name="cd_settings_profile_menu">Mehr zu %1$s</string>
+    <string name="settings_profiles_discard_title">Änderungen an „%1$s“ verwerfen?</string>
+    <string name="settings_profiles_discard">Änderungen verwerfen</string>
     <string name="settings_profiles_update">In „%1$s“ speichern</string>
     <string name="settings_profiles_save_as">Als neues Profil</string>
     <string name="settings_profiles_import">Importieren</string>
-    <string name="settings_profiles_export">%1$s exportieren</string>
-    <string name="settings_profiles_rename">%1$s umbenennen</string>
+    <string name="settings_profiles_export">Exportieren</string>
+    <string name="settings_profiles_rename">Umbenennen</string>
     <string name="settings_profiles_rename_title">Profil umbenennen</string>
     <string name="settings_profiles_save_title">Aktuelle Einstellungen als Profil</string>
     <string name="settings_profiles_name">Name</string>
     <string name="settings_profiles_delete_title">Profil „%1$s“ löschen?</string>
     <string name="banner_profile_applied">Profil „%1$s“ aktiv</string>
+    <string name="banner_profile_applied_kept">Profil „%1$s“ aktiv · Änderungen an „%2$s“ bleiben erhalten</string>
     <string name="banner_profile_saved">Profil „%1$s“ gespeichert</string>
     <string name="banner_profile_updated">Profil „%1$s“ aktualisiert</string>
+    <string name="banner_profile_discarded">Änderungen an „%1$s“ verworfen</string>
     <string name="banner_profile_exported">Profil „%1$s“ exportiert</string>
     <string name="banner_profile_export_failed">Export fehlgeschlagen</string>
     <string name="banner_profile_import_failed">Keine gültige Profil-Datei</string>
+    <string name="banner_profiles_load_failed">Profile nicht lesbar; Änderungen daran werden nicht gespeichert</string>
+    <string name="banner_profiles_incomplete">Einige Profile waren beschädigt und fehlen</string>
+    <string name="banner_profiles_not_saved">Profil konnte nicht gespeichert werden</string>
+    <string name="banner_settings_load_failed">Einstellungen nicht lesbar; Änderungen gelten nur bis zum nächsten Start</string>
     <!-- Attract mode -->
     <string name="attract_cta">Tippen für dein Foto</string>
     <string name="cd_attract_dismiss">Zur Live-Ansicht</string>
@@ -120,6 +129,7 @@
     <string name="settings_share_section_links">Fernauslöser &amp; weitere Links</string>
     <string name="common_cancel">Abbrechen</string>
     <string name="common_save">Speichern</string>
+    <string name="common_next">Weiter</string>
     <string name="common_close">Schließen</string>
     <string name="common_delete">Löschen</string>
     <string name="common_reset">Zurücksetzen</string>
@@ -234,11 +244,6 @@
     <string name="cd_countdown_resume">Countdown fortsetzen</string>
     <string name="cd_countdown_pause">Countdown pausieren</string>
     <string name="cd_countdown_cancel">Countdown abbrechen</string>
-    <string name="cd_af_focusing">Autofokus läuft</string>
-    <string name="cd_af_success">Fokus gefunden</string>
-    <string name="cd_af_failed">Kein Fokus – erneut fokussieren</string>
-    <string name="cd_af_fixed">Fixfokus</string>
-    <string name="cd_af_idle">Autofokus</string>
     <string name="cd_gallery">Galerie</string>
     <string name="cd_look_quick_control">Look und Rahmen</string>
 
@@ -271,6 +276,7 @@
     <string name="frame_adjust_anchor">Anker</string>
     <string name="cd_frame_adjust_anchor">Anker %1$s</string>
     <string name="pin_wrong">Falsche PIN</string>
+    <string name="pin_mismatch">PINs stimmen nicht überein, bitte neu beginnen</string>
     <string name="diagnostics_reading">Lese Kamera-Properties…</string>
     <string name="app_log_title">App-Protokoll</string>
     <string name="app_log_hint">Was Fotobox und Kamera getan haben, läuft immer mit</string>
@@ -358,6 +364,7 @@
     <string name="settings_camera_live_quality">Live-Sucher-Qualität</string>
     <string name="settings_camera_photo_quality">Foto- &amp; Collage-Qualität</string>
     <string name="settings_camera_file_format">Dateiformat &amp; Größen-Optimierung</string>
+    <string name="settings_camera_max_size">Maximale Dateigröße</string>
     <string name="settings_camera_section_live">Live-Bild &amp; Diagnose</string>
     <string name="settings_camera_reconnect">Kamera neu verbinden</string>
     <string name="settings_camera_diagnostics_open">Kamera-Diagnose (PTP)</string>
@@ -398,6 +405,9 @@
     <string name="settings_capture_pin_change">Ändern</string>
     <string name="settings_capture_pin_set">Festlegen</string>
     <string name="settings_capture_pin_new">Neue Admin-PIN</string>
+    <string name="settings_capture_pin_repeat">PIN wiederholen</string>
+    <string name="settings_capture_pin_remove_title">Admin-PIN entfernen?</string>
+    <string name="settings_capture_pin_remove_hint">Gäste können dann Fotos löschen, teilen und importieren und die Einstellungen öffnen.</string>
     <string name="settings_frames_delete_title">Rahmen löschen?</string>
     <string name="settings_frames_section_overlay">Foto-Rahmen (Overlay)</string>
     <string name="settings_frames_import">PNG / SVG importieren</string>
@@ -407,7 +417,8 @@
     <string name="settings_frames_text_label">Titel / Event-Text (leer = ohne Text)</string>
     <string name="settings_frames_on_collages">Rahmen auf Collagen</string>
     <string name="settings_frames_on_collages_hint">Jedes Collage-Foto bekommt den Rahmen (Mosaike ausgenommen)</string>
-    <string name="settings_frames_mix_label">Rahmen-Mix (Zufall pro Bild, optional)</string>
+    <string name="settings_frames_mix_label">Zufall wählt aus</string>
+    <string name="settings_frames_mix_all">Alle Rahmen, die zu jedem Anlass passen</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d Rahmen im Zufalls-Mix</item>
         <item quantity="other">%d Rahmen im Zufalls-Mix</item>
@@ -507,6 +518,7 @@
 
     <!-- Looks, formats and quality levels -->
     <string name="look_none">Original</string>
+    <string name="look_tab">Look</string>
     <string name="look_warm_gold">Warm &amp; Gold</string>
     <string name="look_vintage_film">Vintage Film</string>
     <string name="look_bw_high_contrast">S/W Kontrast</string>

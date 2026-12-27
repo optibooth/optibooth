@@ -47,6 +47,9 @@ internal val TextSecondary = Color.White.copy(alpha = 0.74f)
 private val BoothDarkColorScheme = darkColorScheme(
     primary = AccentChampagne,
     onPrimary = Color.Black,
+    // selected chips, segmented buttons and menu entries, including their icons
+    secondaryContainer = AccentChampagne,
+    onSecondaryContainer = Color.Black,
     background = SurfaceDark,
     surface = SurfaceCard,
     surfaceVariant = SurfaceElevated,

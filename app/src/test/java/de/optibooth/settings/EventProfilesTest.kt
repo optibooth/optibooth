@@ -1,5 +1,6 @@
 package de.optibooth.settings
 
+import kotlinx.serialization.encodeToString
 import de.optibooth.render.frame.BundledFrames
 import java.io.File
 import java.time.LocalDate
@@ -17,6 +18,40 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class EventProfilesTest {
+
+    @Test
+    fun aProfileIsNotModifiedByApplyingIt() {
+        // The camera look was used before: applyTo writes its standard instead of null.
+        val used = OptiboothSettings(cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.HIGH)
+        val state = EventProfilesState()
+        val party = state.active!!
+        val applied = EventSettings.of(party.settings.applyTo(used))
+        assertFalse("applying a profile must not mark it as modified", state.isModified(party, applied))
+        assertTrue(state.isModified(party, applied.copy(cameraLook = CameraLook.FILM)))
+    }
+
+    @Test
+    fun oneDamagedProfileDoesNotTakeTheOthersWithIt() {
+        val good = EventProfile(id = "good", name = "Anna", settings = EventSettings(frameText = "Anna turns 30"))
+        val state = EventProfilesState(custom = listOf(good, good.copy(id = "bad", name = "BROKEN")), activeId = "good")
+        val raw = SettingsStore.json.encodeToString(state)
+        assertEquals(LoadedProfiles(state), EventProfileStore.decode(raw))
+
+        val damaged = EventProfileStore.decode(raw.replace("\"BROKEN\"", "{}"))
+        assertTrue("the loss must be reported", damaged.incomplete)
+        assertEquals(listOf(good), damaged.state.custom)
+        assertEquals("good", damaged.state.activeId)
+        assertTrue(EventProfileStore.decode("not json").incomplete)
+    }
+
+    @Test
+    fun changesOfInactiveProfilesSurviveARestart() {
+        val changed = EventSettings(frameText = "Anna turns 30")
+        val state = EventProfilesState().switchTo(BuiltInProfiles.WEDDING_ID, changed)
+        val restored = SettingsStore.json.decodeFromString<EventProfilesState>(SettingsStore.json.encodeToString(state))
+        val party = restored.all.single { it.id == BuiltInProfiles.PARTY_ID }
+        assertEquals(changed, restored.settingsOf(party, restored.active!!.settings))
+    }
 
     @Test
     fun applyingAProfileOnlyTouchesEventFields() {
