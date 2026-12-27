@@ -1,5 +1,8 @@
 package de.optibooth.ui.settings
 
+import androidx.compose.material3.Text
+import de.optibooth.ui.TextSecondary
+import androidx.compose.ui.unit.sp
 import de.optibooth.ui.OptionDropdownRow
 import de.optibooth.ui.OptionSegments
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +68,18 @@ internal fun CaptureSettingsTab(
             selected = settings.photoQuality,
             optionLabel = { stringResource(it.labelRes) },
             onSelect = { onUpdate { s -> s.copy(photoQuality = it) } }
+        )
+        Text(
+            text = stringResource(
+                when (settings.photoQuality) {
+                    PhotoQuality.LOW -> R.string.quality_hint_low
+                    PhotoQuality.MEDIUM -> R.string.quality_hint_medium
+                    PhotoQuality.FULL -> R.string.quality_hint_full
+                }
+            ),
+            color = TextSecondary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 4.dp, top = 6.dp)
         )
     }
 

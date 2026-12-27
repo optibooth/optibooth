@@ -186,7 +186,7 @@ internal class CaptureSessionController(
             if (sessionJob === job || sessionJob == null) {
                 camera.setCapturePaused(false) // a late tap must not outlive its session
                 // an immersive session only outlives its flow as the review of a saved collage
-                state.update { it.copy(isCaptureActive = false, immersive = it.immersive?.takeIf { im -> im.result != null }) }
+                state.update { it.copy(isCaptureActive = false, isRendering = false, immersive = it.immersive?.takeIf { im -> im.result != null }) }
             }
             report(null)
         }
@@ -227,6 +227,7 @@ internal class CaptureSessionController(
                     collageShotIndex = if (event.total > 1) event.index else 0,
                     collageShotTotal = if (event.total > 1) event.total else 0,
                     canRetakeLastShot = false,
+                    isRendering = false,
                     immersive = it.immersive?.copy(focusShot = event.index - 1)
                 )
             }
@@ -266,6 +267,7 @@ internal class CaptureSessionController(
                 if (screen().settings.soundEnabled) sound.playShutterBeep()
                 flash()
                 freezeImmersiveShot()
+                state.update { it.copy(isRendering = it.collageShotIndex == it.collageShotTotal) } // both 0 for a single photo
             }
             is CaptureEvent.CollageProgress -> onCollageProgress(event.base, event.filled)
             is CaptureEvent.IntermediateShot -> state.update {
@@ -292,6 +294,7 @@ internal class CaptureSessionController(
                         collageShotIndex = 0,
                         collageShotTotal = 0,
                         canRetakeLastShot = false,
+                        isRendering = false,
                         boomerangRecording = null,
                         boomerangProcessing = false
                     )
@@ -401,6 +404,7 @@ internal class CaptureSessionController(
             it.copy(
                 immersive = null,
                 isCaptureActive = false,
+                isRendering = false,
                 countdown = null,
                 shotProgressText = null,
                 boomerangRecording = null,

@@ -117,6 +117,9 @@
     <string name="cd_wifi_qr">QR code to join the Wi-Fi %1$s</string>
     <string name="detail_qr_step_wifi">Wi-Fi</string>
     <string name="detail_qr_step_photo">Photo</string>
+    <string name="detail_qr_next">Connected? Next: photo</string>
+    <string name="detail_qr_same_wifi">Your phone must be in the same Wi-Fi as the photo booth</string>
+    <string name="detail_offline">No Wi-Fi: downloading is not possible right now. Your photo is saved.</string>
     <string name="detail_qr_wifi_caption">Scan to join “%1$s”</string>
     <!-- Photo wall -->
     <string name="settings_wall">Photo wall</string>
@@ -152,6 +155,7 @@
 
     <!-- Capture session -->
     <string name="capture_in_progress">Capturing…</string>
+    <string name="capture_rendering">Creating your picture…</string>
     <string name="capture_shot_progress">Photo %1$d / %2$d</string>
 
     <!-- Banner messages (controllers / ViewModel) -->
@@ -239,7 +243,6 @@
     <string name="capture_retake_last">Retake last picture</string>
     <string name="capture_crop_guide_label">Crop %1$s · Photo %2$d/%3$d</string>
     <string name="look_panel_title">Look · Frame</string>
-    <string name="preview_tap_countdown">Tap (%1$ds)</string>
     <string name="cd_live_view">Live view</string>
     <string name="cd_capture_preview">Preview</string>
     <string name="cd_immersive_stage">Collage with the live view in the current photo</string>
@@ -258,6 +261,8 @@
     <string name="gallery_empty_body">Take a photo or import a picture from the device.</string>
     <string name="detail_date_pattern">MMM d, yyyy • HH:mm</string>
     <string name="detail_page_counter">%1$d / %2$d</string>
+    <string name="preview_get_photo">Get photo</string>
+    <string name="preview_view_photo">View photo</string>
     <string name="detail_qr_code">QR code</string>
     <string name="cd_detail_show_qr">Show QR code</string>
     <string name="cd_detail_previous_photo">Previous picture</string>
@@ -421,7 +426,8 @@
     <string name="settings_frames_on_collages">Frames on collages</string>
     <string name="settings_frames_on_collages_hint">Every collage photo gets the frame (except mosaics)</string>
     <string name="settings_frames_mix_label">Random picks from</string>
-    <string name="settings_frames_mix_all">All frames that fit any event</string>
+    <string name="settings_frames_mix_own">All your own frames</string>
+    <string name="settings_frames_mix_empty">Nothing chosen: photos get no frame</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d frame in the random mix</item>
         <item quantity="other">%d frames in the random mix</item>
@@ -484,7 +490,7 @@
         <item quantity="one">Delete %d photo?</item>
         <item quantity="other">Delete all %d photos?</item>
     </plurals>
-    <string name="settings_share_delete_all_text">All saved photos and collages are permanently removed from the device.</string>
+    <string name="settings_share_delete_all_text">All saved photos and collages are permanently removed from the device, including the copies in Pictures › Optibooth and Movies › Optibooth. To keep them, copy them to another device first.</string>
 
     <!-- Supported devices -->
     <string name="devices_status_connected">Connected</string>
@@ -543,7 +549,7 @@
     <string name="skin_high">High</string>
     <string name="format_jpeg">JPEG (universal)</string>
     <string name="format_webp">WebP (compact)</string>
-    <string name="max_size_unlimited">Unlimited · Print (recommended)</string>
+    <string name="max_size_unlimited">Unlimited (recommended)</string>
     <string name="max_size_4mb">Max 4 MB</string>
     <string name="max_size_2mb">Max 2 MB</string>
     <string name="max_size_1mb">Max 1 MB (quick share)</string>
@@ -551,6 +557,9 @@
     <string name="quality_low">Low (fast)</string>
     <string name="quality_medium">Medium</string>
     <string name="quality_full">Full (max)</string>
+    <string name="quality_hint_low">Up to 1920 px · for phones and small prints</string>
+    <string name="quality_hint_medium">Up to 3840 px · for prints up to A4</string>
+    <string name="quality_hint_full">Everything the camera delivers · takes longest</string>
 
     <!-- Adaptive frame parts -->
     <string name="anchor_top_left">Top left</string>

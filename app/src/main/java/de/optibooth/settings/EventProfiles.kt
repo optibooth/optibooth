@@ -177,10 +177,15 @@ object BuiltInProfiles {
         val texts = EventTexts.of(locale)
         return listOf(
             profile(PARTY_ID, texts.party, EventSettings(frameText = defaultFrameText(today.year, locale))),
-            // random without a mix: also takes the operator's own frames
             profile(
                 CHRISTMAS_ID, texts.christmas,
-                EventSettings(selectedFrameId = "random", frameText = texts.christmas.title(today.year), photoLook = PhotoLook.WARM_GOLD)
+                EventSettings(
+                    selectedFrameId = "random",
+                    collageFramePool = listOf("gingerbread", "santa", "reindeer", "penguin", "presents", "christmas_trees")
+                        .mapTo(linkedSetOf()) { bundledFrameId("$it.png") },
+                    frameText = texts.christmas.title(today.year),
+                    photoLook = PhotoLook.WARM_GOLD
+                )
             ),
             profile(
                 NEW_YEAR_ID, texts.newYear,

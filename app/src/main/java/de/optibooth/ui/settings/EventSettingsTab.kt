@@ -170,6 +170,8 @@ internal fun EventProfilesSection(
             if (idx < profiles.all.lastIndex) HorizontalDivider(color = GlassBorder)
         }
         Spacer(modifier = Modifier.padding(top = 8.dp))
+        EventTextField(settings, textFieldColors) { onAction(OptiboothAction.UpdateSettings(it)) }
+        Spacer(modifier = Modifier.padding(top = 10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (modified && !active.builtIn) {
                 Button(

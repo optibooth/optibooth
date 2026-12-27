@@ -146,9 +146,13 @@ fun BoxScope.CaptureAndCountdownOverlays(
         onShutterClick = onShutterClick
     )
 
+    // The camera is ready again while the picture is still being made: without this, nothing seems to happen.
+    val isRendering = capture.isRendering && cameraState !is CameraState.Capturing &&
+        capture.boomerangRecording == null && !capture.boomerangProcessing
     CapturingIndicator(
-        visible = cameraState is CameraState.Capturing,
-        shotProgressText = capture.shotProgressText
+        visible = cameraState is CameraState.Capturing || isRendering,
+        text = (if (isRendering) UiText.Res(R.string.capture_rendering) else capture.shotProgressText)?.asString()
+            ?: stringResource(R.string.capture_in_progress)
     )
 
     BoomerangIndicator(recording = capture.boomerangRecording, processing = capture.boomerangProcessing)
@@ -289,7 +293,7 @@ private fun BoxScope.BoomerangIndicator(recording: Float?, processing: Boolean) 
 }
 
 @Composable
-private fun BoxScope.CapturingIndicator(visible: Boolean, shotProgressText: UiText?) {
+private fun BoxScope.CapturingIndicator(visible: Boolean, text: String) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.9f),
@@ -301,7 +305,7 @@ private fun BoxScope.CapturingIndicator(visible: Boolean, shotProgressText: UiTe
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = GlassBg,
+            color = SurfaceCard.copy(alpha = 0.94f), // readable on light templates, too
             modifier = Modifier.border(1.dp, glassBorderBrush(highlighted = true), RoundedCornerShape(24.dp))
         ) {
             Row(
@@ -315,7 +319,7 @@ private fun BoxScope.CapturingIndicator(visible: Boolean, shotProgressText: UiTe
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = shotProgressText?.asString() ?: stringResource(R.string.capture_in_progress),
+                    text = text,
                     color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -517,7 +521,8 @@ private fun FlashOverlay(visible: Boolean) {
 @Composable
 internal fun BoxScope.StatusBannerOverlay(
     bannerMessage: BannerMessage?,
-    isCapturing: Boolean
+    isCapturing: Boolean,
+    onDismiss: () -> Unit
 ) {
     val bannerTopPad = if (isCapturing) 128.dp else 76.dp
     // Keep the last message during the exit animation instead of fading out an empty red pill.
@@ -543,6 +548,8 @@ internal fun BoxScope.StatusBannerOverlay(
                     if (isError) StatusRed.copy(alpha = 0.6f) else StatusGreen.copy(alpha = 0.6f),
                     RoundedCornerShape(16.dp)
                 )
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClickLabel = stringResource(R.string.common_close), onClick = onDismiss)
                 .semantics { liveRegion = LiveRegionMode.Polite }
         ) {
             Row(

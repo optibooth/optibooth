@@ -1,5 +1,6 @@
 package de.optibooth.ui.components
 
+import androidx.compose.material.icons.rounded.ZoomIn
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -131,6 +132,7 @@ fun ImmersiveCollageLayer(
     isMirrored: Boolean,
     photoLook: PhotoLook,
     reviewInteractive: Boolean,
+    canDownload: Boolean,
     reviewRemainingSec: Int,
     reviewSec: Int,
     onOpenResult: () -> Unit
@@ -153,6 +155,7 @@ fun ImmersiveCollageLayer(
                 isMirrored = isMirrored,
                 photoLook = photoLook,
                 reviewInteractive = reviewInteractive && immersive != null,
+                canDownload = canDownload,
                 reviewRemainingSec = reviewRemainingSec,
                 reviewSec = reviewSec,
                 onOpenResult = onOpenResult
@@ -171,6 +174,7 @@ private fun ImmersiveCollageStage(
     isMirrored: Boolean,
     photoLook: PhotoLook,
     reviewInteractive: Boolean,
+    canDownload: Boolean,
     reviewRemainingSec: Int,
     reviewSec: Int,
     onOpenResult: () -> Unit
@@ -480,6 +484,7 @@ private fun ImmersiveCollageStage(
         // 4) review: tap the collage for its QR code
         if (reviewInteractive && immersive.result != null) {
             ReviewHint(
+                canDownload = canDownload,
                 remainingSec = reviewRemainingSec,
                 totalSec = reviewSec,
                 onClick = onOpenResult
@@ -489,7 +494,7 @@ private fun ImmersiveCollageStage(
 }
 
 @Composable
-private fun ReviewHint(remainingSec: Int, totalSec: Int, onClick: () -> Unit) {
+private fun ReviewHint(canDownload: Boolean, remainingSec: Int, totalSec: Int, onClick: () -> Unit) {
     val progress by animateFloatAsState(
         targetValue = (remainingSec / totalSec.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
         animationSpec = tween(900, easing = LinearEasing),
@@ -502,7 +507,7 @@ private fun ReviewHint(remainingSec: Int, totalSec: Int, onClick: () -> Unit) {
     ) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color.Black.copy(alpha = 0.72f),
+            color = AccentChampagne,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .safeDrawingPadding()
@@ -515,27 +520,26 @@ private fun ReviewHint(remainingSec: Int, totalSec: Int, onClick: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Rounded.QrCode2, contentDescription = null, tint = AccentChampagne, modifier = Modifier.size(22.dp))
+                    Icon(if (canDownload) Icons.Rounded.QrCode2 else Icons.Rounded.ZoomIn, contentDescription = null, tint = Color.Black, modifier = Modifier.size(28.dp))
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = stringResource(R.string.preview_tap_countdown, remainingSec),
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = TextStyle(fontFeatureSettings = "tnum")
+                        text = stringResource(if (canDownload) R.string.preview_get_photo else R.string.preview_view_photo),
+                        color = Color.Black,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color.White.copy(alpha = 0.15f))
+                        .background(Color.Black.copy(alpha = 0.25f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progress)
                             .height(3.dp)
-                            .background(AccentChampagne)
+                            .background(Color.Black)
                     )
                 }
             }

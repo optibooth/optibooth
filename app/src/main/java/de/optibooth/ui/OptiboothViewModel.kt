@@ -145,7 +145,7 @@ class OptiboothViewModel @Inject constructor(
         screen = { _uiState.value },
         onBanner = ::showBanner,
         onClearBanner = { _uiState.update { it.copy(bannerMessage = null) } },
-        onOpenInGallery = { file -> gallery.openWith(file) },
+        onOpenInGallery = { file -> gallery.openWith(file, fromReview = true) },
         baseRenderer = { shots, mode, mirror, frameId, frameText, config ->
             frameCoordinator.loadCollageBase(shots, mode, mirror, frameId, frameText, config, CaptureSessionController.IMMERSIVE_BASE_MAX_PX)
         }
@@ -357,6 +357,7 @@ class OptiboothViewModel @Inject constructor(
             }
             OptiboothAction.OpenGallery -> gallery.open()
             OptiboothAction.CloseGallery -> gallery.close()
+            OptiboothAction.DismissBanner -> dismissBanner()
             OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
             is OptiboothAction.SelectGalleryPhoto -> gallery.select(action.file)
             is OptiboothAction.DeletePhoto -> operatorOnly { gallery.delete(action.file) }
@@ -652,9 +653,14 @@ class OptiboothViewModel @Inject constructor(
         bannerJob?.cancel()
         bannerJob = viewModelScope.launch {
             _uiState.update { it.copy(bannerMessage = BannerMessage(msg, isError)) }
-            delay(BANNER_DURATION_MS)
+            delay(if (isError) ERROR_BANNER_DURATION_MS else BANNER_DURATION_MS)
             _uiState.update { if (it.bannerMessage?.text == msg) it.copy(bannerMessage = null) else it }
         }
+    }
+
+    private fun dismissBanner() {
+        bannerJob?.cancel()
+        _uiState.update { it.copy(bannerMessage = null) }
     }
 
     override fun onCleared() {
@@ -668,7 +674,9 @@ class OptiboothViewModel @Inject constructor(
     internal companion object {
         const val SETTINGS_SAVE_DEBOUNCE_MS = SettingsController.SAVE_DEBOUNCE_MS
         const val FRAME_TEXT_DEBOUNCE_MS = 350L
-        const val BANNER_DURATION_MS = 3200L
+        const val BANNER_DURATION_MS = 3_200L
+        /** Errors tell what to do: long enough to walk up and read them, a tap closes them. */
+        const val ERROR_BANNER_DURATION_MS = 9_000L
         const val ATTRACT_PHOTO_LIMIT = 30
         private const val TAG = "OptiboothViewModel"
         private const val APP_LOG_LINES = 3_000

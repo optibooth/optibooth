@@ -84,6 +84,7 @@ class CollageFocusScreenshotTest {
                     isMirrored = true,
                     photoLook = PhotoLook.NONE,
                     reviewInteractive = false,
+                    canDownload = true,
                     reviewRemainingSec = 0,
                     reviewSec = 5,
                     onOpenResult = {}

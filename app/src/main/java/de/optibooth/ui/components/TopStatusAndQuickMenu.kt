@@ -109,7 +109,7 @@ fun BoxScope.TopStatusAndQuickMenu(
         StatusPill(
             cameraState = cameraState,
             highlighted = statusMenuExpanded,
-            warning = health.warnings.isNotEmpty(),
+            warning = health.warnings.isNotEmpty() || focusProblems.isNotEmpty(),
             onClick = onToggleStatusMenu,
             modifier = Modifier
                 .weight(1f, fill = false)
