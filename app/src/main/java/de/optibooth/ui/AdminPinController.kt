@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Operator PIN in front of the settings: prompt state, PBKDF2 verify/hash off the main thread,
+ * Operator PIN in front of the settings and of [OptiboothViewModel.operatorOnly] actions: prompt state, PBKDF2 verify/hash off the main thread,
  * persisted exponential backoff after wrong attempts, and upgrade of legacy hashes on unlock.
  */
 internal class AdminPinController(
@@ -19,21 +19,24 @@ internal class AdminPinController(
     private val scope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
     private val state: SubState<PinPromptState?>,
-    private val onUnlocked: () -> Unit,
     private val onBanner: (UiText, Boolean) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val mutex = Mutex()
     private var throttle: PinThrottle? = null
 
+    /** What the open prompt was asked for; runs once, after the right PIN. */
+    private var pending: (() -> Unit)? = null
+
     private suspend fun throttle(): PinThrottle = throttle ?: settings.loadPinThrottle().also { throttle = it }
 
-    /** Settings are operator-only once a PIN is set; guests get the PIN prompt instead. */
-    fun request() {
+    /** Runs [action] right away without a PIN; once one is set, guests get the PIN prompt instead. */
+    fun request(action: () -> Unit) {
         if (settings.value.adminPinHash == null) {
-            onUnlocked()
+            action()
             return
         }
+        pending = action
         state.update { PinPromptState() }
         scope.launch {
             val t = mutex.withLock { throttle() }
@@ -42,7 +45,10 @@ internal class AdminPinController(
         }
     }
 
-    fun dismiss() = state.update { null }
+    fun dismiss() {
+        pending = null
+        state.update { null }
+    }
 
     fun submit(pin: String) {
         val prompt = state.value ?: return
@@ -60,9 +66,10 @@ internal class AdminPinController(
                 val ok = withContext(dispatchers.default) { AdminPin.matches(pin, stored) }
                 if (ok) {
                     if (current != PinThrottle()) save(PinThrottle())
-                    val cancelled = state.value == null
-                    state.update { null }
-                    if (!cancelled) onUnlocked()
+                    // null if the prompt was dismissed while the PIN was being checked
+                    val action = pending
+                    dismiss()
+                    action?.invoke()
                 } else {
                     val next = current.afterFailure(clock())
                     save(next)

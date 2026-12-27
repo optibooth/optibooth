@@ -21,6 +21,7 @@ import de.optibooth.render.OverlayRenderer
 import de.optibooth.camera.UsbCameraProvider
 import de.optibooth.settings.SettingsRepository
 import de.optibooth.settings.SettingsStore
+import de.optibooth.settings.optiboothDataStore
 import de.optibooth.share.AppHotspotController
 import de.optibooth.share.ConnectivityLanNetworkMonitor
 import de.optibooth.share.GuestHotspot
@@ -54,7 +55,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideSettingsRepository(@ApplicationContext context: Context): SettingsRepository =
-        SettingsStore(context)
+        SettingsStore(context.optiboothDataStore)
 
     @Provides
     @Singleton

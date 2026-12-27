@@ -29,7 +29,6 @@
     <string name="settings_about_licenses">Open-source licenses</string>
     <string name="licenses_count">%1$d libraries</string>
     <!-- Share sheet target label (Share → …) -->
-    <string name="share_target_label">Add to photo booth</string>
     <!-- Boomerang -->
     <string name="capture_boomerang_recording">Boomerang running – move!</string>
     <string name="capture_boomerang_processing">Creating boomerang …</string>
@@ -177,8 +176,6 @@
     <string name="main_blocked_network_text">Guests download their photos via QR code over the local network. You can allow access again in the app settings.</string>
     <string name="main_share_photo_chooser">Share photo</string>
     <string name="main_share_failed">Sharing failed</string>
-    <string name="main_share_failed_long">Sharing failed.</string>
-    <string name="main_prompt_copied">Prompt copied</string>
     <string name="powersave_tap_to_wake">Tap to wake</string>
     <string name="cd_powersave_blackout">Power saving active – tap to wake</string>
     <string name="shutter_pick_template">Choose template</string>
@@ -261,7 +258,6 @@
     <string name="cd_detail_previous_photo">Previous picture</string>
     <string name="cd_detail_next_photo">Next picture</string>
     <string name="cd_detail_captured_photo">Captured photo</string>
-    <string name="detail_ai_effect">AI effect</string>
     <string name="detail_collage">Collage</string>
     <string name="detail_edit_in_collage">Edit in collage</string>
     <string name="detail_delete_photo">Delete photo</string>
@@ -399,8 +395,8 @@
     <string name="settings_capture_remote">Remote shutter &amp; keys</string>
     <string name="settings_capture_remote_hint">Bluetooth shutter, volume or camera key take a photo</string>
     <string name="settings_capture_admin_pin">Admin PIN</string>
-    <string name="settings_capture_pin_protected">Settings are protected</string>
-    <string name="settings_capture_pin_open">Settings are open to everyone</string>
+    <string name="settings_capture_pin_protected">Protects the settings, deleting, sharing, importing and the choice of the camera</string>
+    <string name="settings_capture_pin_open">Off · guests can also delete, share and import photos and open the settings</string>
     <string name="cd_settings_pin_remove">Remove PIN</string>
     <string name="settings_capture_pin_change">Change</string>
     <string name="settings_capture_pin_set">Set</string>
@@ -466,12 +462,6 @@
     <string name="settings_share_gallery_off">Off = no operator gallery</string>
     <string name="settings_share_gallery_open_phone">Open the gallery on a smartphone</string>
     <string name="cd_settings_qr_gallery">Photo gallery QR code</string>
-    <string name="settings_share_section_presets">AI presets</string>
-    <string name="settings_share_preset_editing">%1$s (editing)</string>
-    <string name="settings_share_preset_form_close">Close form</string>
-    <string name="settings_share_preset_new_button">+ New preset</string>
-    <string name="settings_share_preset_defaults">Default presets</string>
-    <string name="settings_share_preset_add">Add</string>
     <string name="settings_share_section_storage">Gallery storage</string>
     <string name="settings_share_system_gallery">Copy to system gallery</string>
     <string name="settings_share_system_gallery_hint">Also save photos and the single shots of collages to Pictures › Optibooth. Deleting a collage keeps its single shots there</string>
@@ -479,33 +469,13 @@
     <string name="settings_share_storage_gb">%1$s GB used</string>
     <string name="settings_share_storage_mb">%1$s MB used</string>
     <string name="settings_share_delete_all">Delete all</string>
-    <string name="settings_share_reset_presets_title">Restore default presets?</string>
-    <string name="settings_share_reset_presets_text">All your own AI presets are replaced by the defaults.</string>
     <plurals name="settings_share_delete_all_title">
         <item quantity="one">Delete %d photo?</item>
         <item quantity="other">Delete all %d photos?</item>
     </plurals>
     <string name="settings_share_delete_all_text">All saved photos and collages are permanently removed from the device.</string>
 
-    <!-- AI presets, supported devices -->
-    <string name="preset_sheet_title">AI effect (Gemini)</string>
-    <string name="preset_delete_confirm_title">Delete preset “%1$s”?</string>
-    <string name="preset_edit">Edit</string>
-    <string name="preset_new">New preset</string>
-    <string name="preset_form_title_new">Create new preset</string>
-    <string name="preset_form_title_edit">Edit preset</string>
-    <string name="preset_name_label">Preset name</string>
-    <string name="preset_prompt_label">Prompt</string>
-    <string name="preset_save">Save preset</string>
-    <string name="preset_active_prompt_label">Active prompt</string>
-    <string name="preset_unsaved_prompt">Unsaved change to the prompt</string>
-    <string name="preset_save_into">Save to \'%1$s\'</string>
-    <string name="preset_launch_gemini">Open in Gemini</string>
-    <string name="preset_choose_app">Choose app</string>
-    <string name="preset_delete">Delete preset</string>
-    <string name="preset_share_image_only">Share picture only</string>
-    <string name="preset_unsaved_title">Unsaved changes</string>
-    <string name="preset_unsaved_message">You edited a preset but have not saved it yet.</string>
+    <!-- Supported devices -->
     <string name="devices_status_connected">Connected</string>
     <string name="devices_status_disconnected">Not connected</string>
     <string name="devices_help_usb">Connect via USB-C, turn the camera on, USB mode “PC Remote”</string>
@@ -647,18 +617,7 @@
     <string name="settings_status_crash_time_pattern">MMM d, HH:mm</string>
 
     <!-- Printed on the recap template -->
-    <string name="recap_kicker">— CHRISTMAS RECAP —</string>
+    <string name="recap_kicker">— RECAP —</string>
     <string name="recap_title">The best moments</string>
 
-    <!-- Default AI presets (copied into the user's presets on first start) -->
-    <string name="ai_preset_christmas_name">Christmas magic</string>
-    <string name="ai_preset_christmas_prompt">Turn this photo into a festive Christmas scene with warm fairy lights, gentle snowfall and a cozy holiday mood; keep the faces and people exactly as they are.</string>
-    <string name="ai_preset_cartoon_name">3D cartoon look</string>
-    <string name="ai_preset_cartoon_prompt">Stylize the people in this photo as charming 3D animated film characters with soft cinematic lighting, vivid colors and recognizable facial features.</string>
-    <string name="ai_preset_vintage_name">Vintage film glam</string>
-    <string name="ai_preset_vintage_prompt">Give this photo a refined analog 35mm film look with warm skin tones, light film grain and stylish party lighting.</string>
-    <string name="ai_preset_winter_name">Winter wonderland</string>
-    <string name="ai_preset_winter_prompt">Place the people in a fairytale snowy winter forest at sunset with sparkling lights; leave the people unchanged.</string>
-    <string name="ai_preset_neon_name">Neon cyberpunk</string>
-    <string name="ai_preset_neon_prompt">Turn the background into a futuristic neon party scene with magenta and cyan light accents; keep the people realistic.</string>
 </resources>

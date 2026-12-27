@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,8 +76,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
-import de.optibooth.settings.AiPreset
-import de.optibooth.ui.components.inertUnderModal
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -97,14 +94,10 @@ internal fun PhotoDetailOverlay(
     shareUrl: String?,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
-    aiPresets: List<AiPreset>,
     actionLabel: String,
     onSelectPhoto: (File?) -> Unit,
     onDelete: ((File) -> Unit)? = null,
     onShare: ((File) -> Unit)? = null,
-    onLaunchGeminiShare: (File, String, Boolean) -> Unit,
-    onSaveAiPreset: (AiPreset) -> Unit,
-    onDeleteAiPreset: (String) -> Unit,
     onOpenCollageEditor: ((File) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -116,7 +109,6 @@ internal fun PhotoDetailOverlay(
 
     var showControls by remember { mutableStateOf(true) }
     var showQrSheet by remember { mutableStateOf(false) }
-    var showGeminiSheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var currentZoom by remember { mutableFloatStateOf(1f) }
 
@@ -169,12 +161,11 @@ internal fun PhotoDetailOverlay(
         }
     }
 
-    // Clips can be shared and deleted; AI effects and the collage editor work on stills only.
+    // Clips can be shared and deleted; the collage editor works on stills only.
     val isClip = de.optibooth.io.MediaFiles.isVideo(currentFile)
     val actions = detailActions(
         actionLabel = actionLabel,
         onShare = onShare?.let { share -> { share(currentFile) } },
-        onAiEffect = if (isClip) null else ({ showGeminiSheet = true }),
         onOpenCollage = if (isClip) null else onOpenCollageEditor?.let { open -> { open(currentFile) } },
         isClip = isClip,
         onDelete = onDelete?.let {
@@ -194,8 +185,7 @@ internal fun PhotoDetailOverlay(
         val isWideLandscape = maxWidth >= 780.dp
         val showSidePanel = isWideLandscape && showControls && currentZoom <= 1.05f
 
-        // Everything below the AI preset sheet is hidden from screen readers while it is open.
-        Row(modifier = Modifier.fillMaxSize().inertUnderModal(showGeminiSheet)) {
+        Row(modifier = Modifier.fillMaxSize()) {
             // Left / Main Photo Viewport
             Box(
                 modifier = Modifier
@@ -205,7 +195,7 @@ internal fun PhotoDetailOverlay(
                 HorizontalPager(
                     state = pagerState,
                     key = { page -> files.getOrNull(page)?.absolutePath ?: page },
-                    userScrollEnabled = currentZoom <= 1.03f && !showGeminiSheet && !showDeleteConfirm,
+                    userScrollEnabled = currentZoom <= 1.03f && !showDeleteConfirm,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
                     val pageFile = files.getOrNull(page) ?: selectedFile
@@ -495,25 +485,6 @@ internal fun PhotoDetailOverlay(
                         Text(stringResource(R.string.common_cancel), color = Color.White)
                     }
                 }
-            )
-        }
-
-        // Gemini / NanoBanana Preset Absprung Sheet
-        AnimatedVisibility(
-            visible = showGeminiSheet,
-            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.95f),
-            exit = fadeOut(tween(120))
-        ) {
-            GeminiPresetSheet(
-                file = currentFile,
-                presets = aiPresets,
-                onLaunch = { prompt, preferGeminiApp ->
-                    showGeminiSheet = false
-                    onLaunchGeminiShare(currentFile, prompt, preferGeminiApp)
-                },
-                onSavePreset = onSaveAiPreset,
-                onDeletePreset = onDeleteAiPreset,
-                onDismiss = { showGeminiSheet = false }
             )
         }
     }

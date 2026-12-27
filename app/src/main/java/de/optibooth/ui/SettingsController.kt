@@ -3,7 +3,6 @@ package de.optibooth.ui
 import de.optibooth.core.Log
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.kiosk.PinThrottle
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -129,9 +128,6 @@ internal class SettingsController(
     suspend fun savePinThrottle(throttle: PinThrottle) {
         runCatching { store.savePinThrottle(throttle) }.onFailure { Log.w(TAG, "PIN_THROTTLE_SAVE_FAIL", it) }
     }
-
-    suspend fun loadPresets(): List<AiPreset> =
-        runCatching { store.loadPresets() }.getOrElse { store.defaultPresets() }
 
     /** Applies [transform] to the current settings; no-op when nothing changes. */
     fun mutate(transform: SettingsTransform) {

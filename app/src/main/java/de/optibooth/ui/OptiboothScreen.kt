@@ -29,7 +29,6 @@ import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollageTemplates
 import de.optibooth.render.frame.FrameAnchor
 import de.optibooth.render.frame.FrameFit
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.ui.components.AppLogDialog
 import de.optibooth.ui.components.AdminPinDialog
@@ -111,10 +110,6 @@ sealed interface OptiboothAction {
     /** null removes the PIN. */
     data class SetAdminPin(val pin: String?) : OptiboothAction
     data object DeleteAllPhotos : OptiboothAction
-    data class LaunchGeminiShare(val file: File, val prompt: String, val preferApp: Boolean) : OptiboothAction
-    data class SaveAiPreset(val preset: AiPreset) : OptiboothAction
-    data class DeleteAiPreset(val id: String) : OptiboothAction
-    data object ResetAiPresets : OptiboothAction
     data class OpenCollageEditor(val initialPhoto: File? = null) : OptiboothAction
     data class CollageEditor(val action: CollageEditorAction) : OptiboothAction
     data class OpenFrameEditor(val frameId: String) : OptiboothAction
@@ -377,17 +372,11 @@ fun OptiboothScreen(
                 selectedUrl = state.selectedGalleryUrl,
                 wifiQr = state.guestWifi.qr,
                 wifiSsid = state.guestWifi.credentials?.ssid,
-                aiPresets = state.aiPresets,
                 onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
                 onSelectPhoto = { onAction(OptiboothAction.SelectGalleryPhoto(it)) },
                 onDeletePhoto = { onAction(OptiboothAction.DeletePhoto(it)) },
                 onSharePhoto = { onAction(OptiboothAction.SharePhoto(it)) },
                 versions = state.galleryVersions,
-                onLaunchGeminiShare = { file, prompt, preferApp ->
-                    onAction(OptiboothAction.LaunchGeminiShare(file, prompt, preferApp))
-                },
-                onSaveAiPreset = { onAction(OptiboothAction.SaveAiPreset(it)) },
-                onDeleteAiPreset = { onAction(OptiboothAction.DeleteAiPreset(it)) },
                 onOpenCollageEditor = { file -> onAction(OptiboothAction.OpenCollageEditor(file)) },
                 onClose = { onAction(OptiboothAction.CloseGallery) }
             )
@@ -420,7 +409,6 @@ fun OptiboothScreen(
                 settings = state.settings,
                 cameraPicker = cameraPicker(state.availableProviders, state.connectedProviderIds, state.activeProviderInfo?.id),
                 availableFrames = state.availableFrames,
-                aiPresets = state.aiPresets,
                 serverIp = state.serverIp,
                 frameUploadQr = state.frameUploadQr,
                 frameUploadUrl = state.frameUploadUrl,
@@ -451,9 +439,6 @@ fun OptiboothScreen(
                 onAction = onAction,
                 onPickCustomOverlay = { onAction(OptiboothAction.PickCustomOverlay) },
                 onDeleteCustomOverlay = { onAction(OptiboothAction.DeleteCustomOverlay(it)) },
-                onSaveAiPreset = { onAction(OptiboothAction.SaveAiPreset(it)) },
-                onDeleteAiPreset = { onAction(OptiboothAction.DeleteAiPreset(it)) },
-                onResetAiPresets = { onAction(OptiboothAction.ResetAiPresets) },
                 onForceReconnect = { onAction(OptiboothAction.ForceReconnect) },
                 onOpenPtpDiagnostics = { onAction(OptiboothAction.OpenPtpDiagnostics) },
                 onClosePtpDiagnostics = { onAction(OptiboothAction.ClosePtpDiagnostics) },

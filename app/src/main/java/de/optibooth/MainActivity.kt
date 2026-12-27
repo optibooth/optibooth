@@ -14,8 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import android.content.ComponentName
 import android.app.admin.DevicePolicyManager
 import android.app.ActivityManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -277,11 +275,6 @@ class MainActivity : ComponentActivity() {
                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                             viewModel.events.collect { event ->
                                 when (event) {
-                                    is OptiboothEvent.ShareToGemini -> handleGeminiShare(
-                                        event.file,
-                                        event.prompt,
-                                        event.preferGeminiApp
-                                    )
                                     OptiboothEvent.WakeScreen -> {
                                         powerSaver.wake()
                                         attract.wake()
@@ -464,55 +457,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleGeminiShare(file: File, prompt: String, preferGeminiApp: Boolean) {
-        if (prompt.isNotEmpty()) {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            val clip = ClipData.newPlainText("Gemini Prompt", prompt).apply {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    description.extras = android.os.PersistableBundle().apply {
-                        putBoolean("android.content.extra.IS_SENSITIVE", true)
-                    }
-                }
-            }
-            cm?.setPrimaryClip(clip)
-        }
-        runCatching {
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-            val mimeType = if (file.extension.equals("webp", ignoreCase = true)) {
-                "image/webp"
-            } else {
-                "image/jpeg"
-            }
-            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = mimeType
-                putExtra(Intent.EXTRA_STREAM, uri)
-                if (prompt.isNotEmpty()) {
-                    putExtra(Intent.EXTRA_TEXT, prompt)
-                }
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            val chooserTitle = getString(R.string.main_share_photo_chooser)
-            val targetIntent = if (preferGeminiApp) {
-                val geminiDirect = Intent(sendIntent).setPackage("com.google.android.apps.bard")
-                if (geminiDirect.resolveActivity(packageManager) != null) {
-                    geminiDirect
-                } else {
-                    Intent.createChooser(sendIntent, chooserTitle)
-                }
-            } else {
-                Intent.createChooser(sendIntent, chooserTitle)
-            }
-            startActivity(targetIntent)
-            // Android 13+ confirms clipboard writes itself; only older versions need a hint.
-            if (prompt.isNotEmpty() && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(this, R.string.main_prompt_copied, Toast.LENGTH_SHORT).show()
-            }
-        }.onFailure {
-            de.optibooth.core.Log.w("MainActivity", "share_failed", it)
-            Toast.makeText(this, R.string.main_share_failed_long, Toast.LENGTH_LONG).show()
-        }
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         routeIntent(intent)
@@ -522,16 +466,6 @@ class MainActivity : ComponentActivity() {
     private fun routeIntent(intent: Intent) {
         when (intent.action) {
             android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> viewModel.onUsbDeviceAttached()
-            Intent.ACTION_SEND -> {
-                if (intent.type?.startsWith("image/") != true) return
-                val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
-                }
-                if (uri != null) viewModel.onSharedImage(uri)
-            }
         }
     }
 

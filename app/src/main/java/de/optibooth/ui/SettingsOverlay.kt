@@ -70,11 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.render.frame.FrameOption
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.components.modalScrim
 import de.optibooth.ui.components.modalSurface
-import de.optibooth.ui.settings.AiPresetsSection
 import de.optibooth.ui.settings.AttractModeSection
 import de.optibooth.ui.settings.CameraSettingsTab
 import de.optibooth.ui.settings.CaptureSettingsTab
@@ -101,7 +99,6 @@ internal fun SettingsOverlay(
     settings: OptiboothSettings,
     cameraPicker: CameraPickerState,
     availableFrames: List<FrameOption>,
-    aiPresets: List<AiPreset>,
     serverIp: String?,
     frameUploadQr: Bitmap?,
     frameUploadUrl: String?,
@@ -132,9 +129,6 @@ internal fun SettingsOverlay(
     onAction: (OptiboothAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
     onDeleteCustomOverlay: (String) -> Unit,
-    onSaveAiPreset: (AiPreset) -> Unit,
-    onDeleteAiPreset: (String) -> Unit,
-    onResetAiPresets: () -> Unit,
     onForceReconnect: () -> Unit,
     onOpenPtpDiagnostics: () -> Unit,
     onClosePtpDiagnostics: () -> Unit,
@@ -146,43 +140,10 @@ internal fun SettingsOverlay(
     onClose: () -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(SettingsTab.EVENT) }
-    var showPresetForm by remember { mutableStateOf(false) }
-    var editingPresetId by remember { mutableStateOf<String?>(null) }
-    var draftPresetName by remember { mutableStateOf("") }
-    var draftPresetPrompt by remember { mutableStateOf("") }
-    var showUnsavedGuard by remember { mutableStateOf(false) }
-
-    val origEditingPreset = editingPresetId?.let { id -> aiPresets.firstOrNull { it.id == id } }
-    val hasUnsavedPresetChanges = if (origEditingPreset != null) {
-        draftPresetName.trim() != origEditingPreset.name.trim() ||
-            draftPresetPrompt.trim() != origEditingPreset.prompt.trim()
-    } else {
-        draftPresetName.isNotBlank() || draftPresetPrompt.isNotBlank()
-    }
-
-    fun requestCloseSettings() {
-        if (hasUnsavedPresetChanges) {
-            showUnsavedGuard = true
-        } else {
-            onClose()
-        }
-    }
-
     BackHandler {
         when {
-            showUnsavedGuard -> showUnsavedGuard = false
-            showPresetForm || editingPresetId != null -> {
-                if (hasUnsavedPresetChanges) {
-                    showUnsavedGuard = true
-                } else {
-                    editingPresetId = null
-                    draftPresetName = ""
-                    draftPresetPrompt = ""
-                    showPresetForm = false
-                }
-            }
             ptpDiagnosticsText != null -> onClosePtpDiagnostics()
-            else -> requestCloseSettings()
+            else -> onClose()
         }
     }
 
@@ -210,7 +171,7 @@ internal fun SettingsOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.74f))
-                .modalScrim(onDismiss = { requestCloseSettings() })
+                .modalScrim(onDismiss = onClose)
         )
         BoxWithConstraints(
             modifier = Modifier
@@ -283,7 +244,7 @@ internal fun SettingsOverlay(
                                     )
                                 }
                             }
-                            IconButton(onClick = { requestCloseSettings() }) {
+                            IconButton(onClick = onClose) {
                                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White)
                             }
                         }
@@ -443,21 +404,6 @@ internal fun SettingsOverlay(
                                         textFieldColors = textFieldColors,
                                         onUpdate = onUpdate
                                     )
-                                    AiPresetsSection(
-                                        aiPresets = aiPresets,
-                                        showPresetForm = showPresetForm,
-                                        onShowPresetFormChange = { showPresetForm = it },
-                                        editingPresetId = editingPresetId,
-                                        onEditingPresetIdChange = { editingPresetId = it },
-                                        draftPresetName = draftPresetName,
-                                        onDraftPresetNameChange = { draftPresetName = it },
-                                        draftPresetPrompt = draftPresetPrompt,
-                                        onDraftPresetPromptChange = { draftPresetPrompt = it },
-                                        textFieldColors = textFieldColors,
-                                        onSaveAiPreset = onSaveAiPreset,
-                                        onDeleteAiPreset = onDeleteAiPreset,
-                                        onResetAiPresets = onResetAiPresets
-                                    )
                                 }
 
                                 SettingsTab.CAMERA -> CameraSettingsTab(
@@ -517,7 +463,7 @@ internal fun SettingsOverlay(
                                 modifier = Modifier.weight(1f).padding(end = 12.dp)
                             )
                             Button(
-                                onClick = { requestCloseSettings() },
+                                onClick = onClose,
                                 colors = ButtonDefaults.buttonColors(containerColor = AccentChampagne, contentColor = Color.Black),
                                 shape = RoundedCornerShape(24.dp)
                             ) {
@@ -526,36 +472,6 @@ internal fun SettingsOverlay(
                         }
                     }
                 }
-            }
-
-            if (showUnsavedGuard) {
-                UnsavedChangesDialog(
-                    onSaveAndProceed = {
-                        if (draftPresetName.isNotBlank() && draftPresetPrompt.isNotBlank()) {
-                            val preset = if (editingPresetId != null) {
-                                AiPreset(id = editingPresetId!!, name = draftPresetName.trim(), prompt = draftPresetPrompt.trim())
-                            } else {
-                                AiPreset(name = draftPresetName.trim(), prompt = draftPresetPrompt.trim())
-                            }
-                            onSaveAiPreset(preset)
-                        }
-                        editingPresetId = null
-                        draftPresetName = ""
-                        draftPresetPrompt = ""
-                        showPresetForm = false
-                        showUnsavedGuard = false
-                        onClose()
-                    },
-                    onDiscardAndProceed = {
-                        editingPresetId = null
-                        draftPresetName = ""
-                        draftPresetPrompt = ""
-                        showPresetForm = false
-                        showUnsavedGuard = false
-                        onClose()
-                    },
-                    onCancel = { showUnsavedGuard = false }
-                )
             }
         }
     }

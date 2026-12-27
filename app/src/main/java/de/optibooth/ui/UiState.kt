@@ -11,7 +11,6 @@ import de.optibooth.camera.FocusProblem
 import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.frame.FrameOption
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
 import kotlinx.collections.immutable.ImmutableList
@@ -135,7 +134,6 @@ data class OptiboothUiState(
     val exposureControls: de.optibooth.camera.ExposureState? = null,
     /** Camera diagnostics panel: null = closed; a placeholder while the camera is queried. */
     val ptpDiagnostics: UiText? = null,
-    val aiPresets: ImmutableList<AiPreset> = persistentListOf(),
     /** Event profiles (built-in + user) and the active one. */
     val profiles: de.optibooth.settings.EventProfilesState = de.optibooth.settings.EventProfilesState(),
     /** Guest network step in front of photo QRs. */
@@ -234,11 +232,6 @@ data class PinPromptState(
 )
 
 sealed interface OptiboothEvent {
-    data class ShareToGemini(
-        val file: File,
-        val prompt: String,
-        val preferGeminiApp: Boolean
-    ) : OptiboothEvent
     /**
      * Camera runtime permission. [userInitiated] = the operator tapped/picked something: a
      * permanently denied permission then leads to the app settings; automatic requests (cold

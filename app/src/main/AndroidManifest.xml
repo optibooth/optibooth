@@ -27,10 +27,6 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
-    <queries>
-        <package android:name="com.google.android.apps.bard" />
-    </queries>
-
     <!-- largeHeap: dedicated kiosk device; a 9-shot collage keeps up to 9 full camera JPEGs
          (~20 MB each on 33 MP) on the Java heap. Cleartext is not needed: the app only serves HTTP. -->
     <application
@@ -61,20 +57,6 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/device_filter" />
         </activity>
-
-        <!-- Share-sheet target ("Teilen" → add to the booth gallery, e.g. Gemini edits coming back).
-             Own label so the sheet says what happens; MainActivity ignores shares in kiosk mode. -->
-        <activity-alias
-            android:name=".ShareToGallery"
-            android:exported="true"
-            android:label="@string/share_target_label"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity-alias>
 
         <receiver
             android:name=".kiosk.KioskAdminReceiver"

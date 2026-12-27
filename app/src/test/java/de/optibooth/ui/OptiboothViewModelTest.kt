@@ -1,6 +1,5 @@
 package de.optibooth.ui
 
-import de.optibooth.settings.defaultFrameText
 import de.optibooth.core.LocalizedException
 import org.junit.Assert.assertNotNull
 
@@ -31,7 +30,6 @@ import de.optibooth.collage.CollageSlotState
 import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
-import de.optibooth.settings.AiPreset
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.LiveViewQuality
 import de.optibooth.settings.OutputFormat
@@ -121,7 +119,6 @@ class OptiboothViewModelTest {
             soundFeedback = fakeSound,
             lanNetwork = lanNetwork,
             frameCoordinator = FramePreviewCoordinator(fakeRepo.overlayRenderer, testDispatchers),
-            presetController = AiPresetController(fakeSettings),
             dispatchers = testDispatchers,
             clock = { nowMs }
         )
@@ -137,7 +134,6 @@ class OptiboothViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals(fakeSettings.currentSettings, state.settings)
-        assertEquals(2, state.aiPresets.size)
         assertEquals(1, state.availableProviders.size)
 
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
@@ -245,6 +241,73 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun withAPinGuestActionsThatLosePhotosOrLeaveTheAppAskForIt() = runTest {
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SetAdminPin("123456"))
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        advanceUntilIdle()
+        val photo = File(tempDir, "guest.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+        viewModel.events.test {
+            listOf(
+                OptiboothAction.DeletePhoto(photo),
+                OptiboothAction.SharePhoto(photo),
+                OptiboothAction.ImportGalleryPhoto,
+                OptiboothAction.PickCustomOverlay,
+                OptiboothAction.SelectCamera("fake"),
+                OptiboothAction.ForceReconnect,
+                OptiboothAction.CollageEditor(CollageEditorAction.SaveCollage(overwrite = true))
+            ).forEach { action ->
+                viewModel.onAction(action)
+                advanceUntilIdle()
+                assertTrue("$action must ask for the PIN (operatorOnly)", viewModel.uiState.value.pinPrompt != null)
+                viewModel.onAction(OptiboothAction.DismissAdminPin)
+            }
+            expectNoEvents()
+        }
+        assertTrue(photo.exists())
+        assertEquals("", viewModel.uiState.value.settings.cameraProviderId)
+    }
+
+    @Test
+    fun theRightPinRunsOnlyTheActionItWasAskedFor() = runTest {
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SetAdminPin("123456"))
+        advanceUntilIdle()
+        val kept = File(tempDir, "kept.jpg").apply { writeBytes(byteArrayOf(1)) }
+        val deleted = File(tempDir, "deleted.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+        viewModel.onAction(OptiboothAction.DeletePhoto(kept))
+        viewModel.onAction(OptiboothAction.DismissAdminPin)
+        viewModel.onAction(OptiboothAction.DeletePhoto(deleted))
+        viewModel.onAction(OptiboothAction.SubmitAdminPin("123456"))
+        advanceUntilIdle()
+
+        assertFalse(deleted.exists())
+        assertTrue("a dismissed prompt must drop its action", kept.exists())
+        assertNull(viewModel.uiState.value.pinPrompt)
+        assertFalse(viewModel.uiState.value.showSettings)
+
+        // Inside the settings the PIN was already entered.
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.onAction(OptiboothAction.SubmitAdminPin("123456"))
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SelectCamera("fake"))
+        assertNull(viewModel.uiState.value.pinPrompt)
+        assertEquals("fake", viewModel.uiState.value.settings.cameraProviderId)
+    }
+
+    @Test
+    fun guestsMayReconnectALostCameraDespiteThePin() = runTest {
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.SetAdminPin("123456"))
+        fakeRepo._cameraState.value = CameraState.Disconnected
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.ForceReconnect)
+        assertNull(viewModel.uiState.value.pinPrompt)
+    }
+
+    @Test
     fun newPinsShorterThanSixDigitsAreRejected() = runTest {
         advanceUntilIdle()
         viewModel.onAction(OptiboothAction.SetAdminPin("1234"))
@@ -256,7 +319,7 @@ class OptiboothViewModelTest {
     fun eventProfilesSaveApplyUpdateAndDelete() = runTest {
         advanceUntilIdle()
         val christmas = de.optibooth.settings.BuiltInProfiles.CHRISTMAS_ID
-        assertEquals(christmas, viewModel.uiState.value.profiles.activeId)
+        assertEquals(de.optibooth.settings.BuiltInProfiles.PARTY_ID, viewModel.uiState.value.profiles.activeId)
 
         viewModel.updateSettings { it.copy(frameText = "Silvester", captureMode = CaptureMode.FILMSTRIP_3) }
         viewModel.onAction(OptiboothAction.SaveProfileAs("Silvester"))
@@ -272,7 +335,7 @@ class OptiboothViewModelTest {
         viewModel.onAction(OptiboothAction.ApplyProfile(christmas))
         advanceUntilIdle()
         assertEquals(CaptureMode.SINGLE, viewModel.uiState.value.settings.captureMode)
-        assertTrue(viewModel.uiState.value.settings.frameText.startsWith(defaultFrameText().substringBeforeLast(' ')))
+        assertEquals(de.optibooth.settings.BuiltInProfiles.christmas().settings.frameText, viewModel.uiState.value.settings.frameText)
 
         viewModel.onAction(OptiboothAction.ApplyProfile(saved.id))
         advanceUntilIdle()
@@ -311,38 +374,6 @@ class OptiboothViewModelTest {
         testDispatcher.scheduler.runCurrent()
         assertFalse(viewModel.uiState.value.isCaptureActive)
         assertEquals(UiText.Res(R.string.banner_storage_full), viewModel.uiState.value.bannerMessage?.text)
-    }
-
-    @Test
-    fun aiPresetCrudAndResetWork() = runTest {
-        advanceUntilIdle()
-        val custom = AiPreset(id = "custom_1", name = "Custom", prompt = "Prompt")
-        viewModel.saveAiPreset(custom)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.aiPresets.any { it.id == "custom_1" })
-
-        viewModel.deleteAiPreset("custom_1")
-        advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.aiPresets.any { it.id == "custom_1" })
-
-        viewModel.resetAiPresets()
-        advanceUntilIdle()
-        assertEquals(fakeSettings.defaultPresets(), viewModel.uiState.value.aiPresets)
-    }
-
-    @Test
-    fun launchGeminiShareEmitsEventThroughChannel() = runTest {
-        advanceUntilIdle()
-        val file = File(tempDir, "test.jpg")
-        viewModel.events.test {
-            viewModel.launchGeminiShare(file, "  Festlich  ", true)
-            val event = awaitItem()
-            assertTrue(event is OptiboothEvent.ShareToGemini)
-            val share = event as OptiboothEvent.ShareToGemini
-            assertEquals(file, share.file)
-            assertEquals("Festlich", share.prompt)
-            assertTrue(share.preferGeminiApp)
-        }
     }
 
     @Test
@@ -929,15 +960,9 @@ class OptiboothViewModelTest {
 
     private class FakeSettingsRepository : SettingsRepository {
         var currentSettings = OptiboothSettings(selectedFrameId = "none", httpShareEnabled = false)
-        var currentPresets = listOf(
-            AiPreset(id = "p1", name = "Preset 1", prompt = "Prompt 1"),
-            AiPreset(id = "p2", name = "Preset 2", prompt = "Prompt 2")
-        )
         private val _settingsFlow = MutableStateFlow(currentSettings)
-        private val _presetsFlow = MutableStateFlow(currentPresets)
 
         override val settingsFlow: Flow<OptiboothSettings> = _settingsFlow
-        override val presetsFlow: Flow<List<AiPreset>> = _presetsFlow
         override suspend fun load(): OptiboothSettings = currentSettings
         var saveCount = 0
         var lastConnectedCamera: String? = null
@@ -950,14 +975,6 @@ class OptiboothViewModelTest {
             saveCount++
             currentSettings = settings
             _settingsFlow.value = settings
-        }
-        override fun defaultPresets(): List<AiPreset> = listOf(
-            AiPreset(id = "def1", name = "Default", prompt = "Default prompt")
-        )
-        override suspend fun loadPresets(): List<AiPreset> = currentPresets
-        override suspend fun savePresets(presets: List<AiPreset>) {
-            currentPresets = presets
-            _presetsFlow.value = presets
         }
     }
 

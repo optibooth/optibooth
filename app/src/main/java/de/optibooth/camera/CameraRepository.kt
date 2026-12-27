@@ -281,9 +281,9 @@ class CameraRepository(
             val rawInput = context.contentResolver.openInputStream(uri)?.use { input ->
                 readBounded(input, MAX_IMPORT_BYTES)
             } ?: return null
-            // Untrusted input (any app can share into us): never decode at full resolution.
+            // Untrusted input (the picker offers files of any app): never decode at full resolution.
             val bmp = BitmapCodec.decodeSampledBytes(rawInput, MAX_IMPORT_DIM) ?: return null
-            val outFile = storage.newOutputFile("AI_", "jpg")
+            val outFile = storage.newOutputFile("IMPORT_", "jpg")
             try {
                 val bytes = java.io.ByteArrayOutputStream().use { baos ->
                     check(bmp.compress(Bitmap.CompressFormat.JPEG, 94, baos)) { "import could not be encoded" }
