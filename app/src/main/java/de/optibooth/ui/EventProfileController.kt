@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.ChristmasFrames
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.delay
@@ -54,10 +55,23 @@ internal class EventProfileController(
                 onBanner(UiText.Res(R.string.banner_profiles_load_failed), true)
                 return@launch
             }
-            state.update { loaded.state }
+            // Not from this version yet: see [ChristmasFrames]. Repeated until it was saved.
+            val kept = if (loaded.state.hasFrameMixes) loaded.state else withFramesOfRandom(loaded.state)
+            state.update { kept }
             canSave = true
+            if (kept.custom != loaded.state.custom || kept.edited != loaded.state.edited) persist(kept)
             if (loaded.incomplete) onBanner(UiText.Res(R.string.banner_profiles_incomplete), true)
         }
+    }
+
+    private suspend fun withFramesOfRandom(stored: EventProfilesState): EventProfilesState {
+        val former = CaptureSessionController.formerRandomFrames(withContext(dispatchers.io) { frames.listFrames() })
+        fun EventSettings.filled() = copy(collageFramePool = ChristmasFrames.mixFor(selectedFrameId, collageFramePool, former))
+        return stored.copy(
+            custom = stored.custom.map { it.copy(settings = it.settings.filled()) },
+            edited = stored.edited.mapValues { (_, s) -> s.filled() },
+            hasFrameMixes = true
+        )
     }
 
     /** A read error may pass; null once the retries are used up. */

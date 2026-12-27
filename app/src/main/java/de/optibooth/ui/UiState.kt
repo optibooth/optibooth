@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.BoothStyle
 import de.optibooth.R
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
@@ -62,6 +63,8 @@ data class CaptureUiState(
     val boomerangRecording: Float? = null,
     /** Boomerang recorded, MP4 being encoded. */
     val boomerangProcessing: Boolean = false,
+    /** The boomerang is recorded; losing the camera no longer matters. */
+    val boomerangRecorded: Boolean = false,
     /** True from the shutter press until the capture flow ends (countdown, shots, processing). */
     val isCaptureActive: Boolean = false,
     /** The last photo is taken, the finished picture is being made. */
@@ -159,7 +162,9 @@ data class OptiboothUiState(
     /** App storage in use; loaded when settings open. */
     val storageUsageBytes: Long? = null,
     /** Non-null while the operator PIN is requested before opening settings. */
-    val pinPrompt: PinPromptState? = null
+    val pinPrompt: PinPromptState? = null,
+    /** Chosen on the booth screen when the settings opened, if it was not the start: they offer to keep it. */
+    val screenStyle: BoothStyle? = null
 ) {
     fun withCamera(state: CameraState): OptiboothUiState = copy(cameraState = state, cameraTraits = cameraTraits.after(state))
 
@@ -190,10 +195,6 @@ data class OptiboothUiState(
             else -> null
         }
 
-    /** Guests chose something else than the operator set up. */
-    private val hasGuestStyle: Boolean
-        get() = settings.resetGuestStyle && settings.operatorStyle?.let { it.applyTo(settings) != settings } == true
-
     /**
      * How long nobody has to touch the screen until the booth is made ready for the next guests:
      * whoever walks away leaves the gallery, a photo or the unlocked settings open. null: nothing to do.
@@ -205,7 +206,7 @@ data class OptiboothUiState(
             showSettings || frameEditor != null || showSupportedDevices || showLicenses || appLog != null -> IDLE_SETTINGS_MS
             gallery.isOpen || pinPrompt != null -> IDLE_GUEST_MS
             capture.countdown != null && capture.isCapturePaused -> IDLE_PAUSE_MS
-            hasGuestStyle && !keepsScreenAwake -> settings.attractIdleSec * 1000L
+            settings.hasGuestStyle && !keepsScreenAwake -> settings.attractIdleSec * 1000L
             else -> null
         }
 

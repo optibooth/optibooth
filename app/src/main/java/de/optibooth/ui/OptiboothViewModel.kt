@@ -1,5 +1,7 @@
 package de.optibooth.ui
 
+import de.optibooth.render.frame.FrameStore
+import de.optibooth.settings.ChristmasFrames
 import de.optibooth.core.Log
 import de.optibooth.settings.BoothStyle
 import android.graphics.Bitmap
@@ -87,6 +89,8 @@ class OptiboothViewModel @Inject constructor(
 
     private var overlayJob: Job? = null
     private var bannerJob: Job? = null
+    @Volatile
+    private var storageJob: Job? = null
     private var framesWarmedUp = false
 
     private val settings = SettingsController(
@@ -110,7 +114,13 @@ class OptiboothViewModel @Inject constructor(
         photoServerFactory = photoServerFactory,
         onFramesUpdated = { activateId ->
             viewModelScope.launch {
-                if (activateId != null) settings.mutate { it.copy(selectedFrameId = activateId) }
+                // The page is for the operator: the idle booth must not take its frame back.
+                // "none" follows the deletion of the frame in use, which may be the choice of a guest; if it was
+                // the start, refreshFramesAndLiveOverlay notices.
+                if (activateId != null) settings.mutate {
+                    val start = if (activateId == "none") it.operatorStyle else it.operatorStyle?.copy(selectedFrameId = activateId)
+                    it.copy(selectedFrameId = activateId, operatorStyle = start)
+                }
                 refreshFramesAndLiveOverlay(settings.value)
             }
         },
@@ -202,6 +212,7 @@ class OptiboothViewModel @Inject constructor(
         screen = { _uiState.value },
         dispatchers = dispatchers,
         capture = { onFinished -> capture.start(onFinished = onFinished) },
+        recheckStorage = ::recheckStorage,
         updateSettings = settings::mutate,
         wakeScreen = { _events.trySend(OptiboothEvent.WakeScreen) },
         templatePreview = { mode -> loadTemplatePreview(mode, _uiState.value.settings.mosaicGrid) },
@@ -251,8 +262,9 @@ class OptiboothViewModel @Inject constructor(
                     showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true)
                 }
             }
+            if (settingsStore.predatesFrameMix) keepFramesOfRandom()
             profiles.load()
-            refreshFramesAndLiveOverlay(loaded)
+            refreshFramesAndLiveOverlay(settings.value)
             guestWifi.apply(loaded)
             shareLinks.configure(loaded)
         }
@@ -360,7 +372,10 @@ class OptiboothViewModel @Inject constructor(
                 is CameraState.Ready, CameraState.Capturing -> operatorOnly { forceReconnect() }
                 else -> forceReconnect()
             }
-            OptiboothAction.OpenGallery -> gallery.open()
+            OptiboothAction.OpenGallery -> {
+                endWaitingSession()
+                gallery.open()
+            }
             OptiboothAction.CloseGallery -> gallery.close()
             OptiboothAction.DismissBanner -> dismissBanner()
             OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
@@ -463,7 +478,11 @@ class OptiboothViewModel @Inject constructor(
     }
 
     fun openSettings() {
-        _uiState.update { it.copy(showSettings = true) }
+        endWaitingSession()
+        // The settings show and change what the booth starts with, not what the last guest chose.
+        val chosen = settings.value.takeIf { it.hasGuestStyle }?.let(BoothStyle::of)
+        if (chosen != null) settings.mutate { it.operatorStyle?.applyTo(it) ?: it }
+        _uiState.update { it.copy(showSettings = true, screenStyle = chosen) }
         shareLinks.refreshAll(settings.value)
         viewModelScope.launch {
             val frames = frameCoordinator.listFrames()
@@ -472,17 +491,36 @@ class OptiboothViewModel @Inject constructor(
                 SystemStatus(library.freeStorageBytes(), runCatching { diagnostics.latestCrash() }.getOrNull())
             }
             _uiState.update {
-                it.copy(availableFrames = frames.toImmutableList(), storageUsageBytes = storage, systemStatus = status)
+                it.copy(availableFrames = frames.toImmutableList(), storageUsageBytes = storage, systemStatus = status, freeBytes = status.freeBytes)
             }
         }
     }
 
-    /** After every photo and deletion: the operator learns of a full tablet before the guests do. */
+    /**
+     * A collage waiting for its lost camera would go on behind the gallery or the settings and take
+     * pictures of whoever stands there. One that is only being rendered needs no camera any more.
+     */
+    private fun endWaitingSession() {
+        val s = _uiState.value
+        val cameraLost = s.cameraState !is CameraState.Ready && s.cameraState !is CameraState.Capturing
+        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangRecorded) capture.cancel()
+    }
+
+    /** After every photo and deletion, and when space may have been freed elsewhere: the operator learns of a full tablet before the guests do. */
     private suspend fun refreshStorage() {
         val free = withContext(dispatchers.io) { library.freeStorageBytes() }
         val used = if (_uiState.value.showSettings) withContext(dispatchers.io) { runCatching { library.storageUsageBytes() }.getOrNull() } else null
         _uiState.update {
             it.copy(freeBytes = free, systemStatus = it.systemStatus?.copy(freeBytes = free), storageUsageBytes = used ?: it.storageUsageBytes)
+        }
+    }
+
+    /** Phones ask for the status every moment; space freed outside the app has to unlock them. */
+    private fun recheckStorage() {
+        if (storageJob?.isActive == true) return
+        storageJob = viewModelScope.launch {
+            refreshStorage()
+            delay(STORAGE_RECHECK_MS)
         }
     }
 
@@ -505,8 +543,9 @@ class OptiboothViewModel @Inject constructor(
     }
 
     fun closeSettings() {
-        settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
-        _uiState.update { it.copy(showSettings = false, ptpDiagnostics = null, appLog = null) }
+        // Also called with the settings closed, e.g. when a guest reconnects the camera.
+        if (_uiState.value.showSettings) settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
+        _uiState.update { it.copy(showSettings = false, screenStyle = null, ptpDiagnostics = null, appLog = null) }
     }
 
     private fun requestCameraPermissionIfNeeded(providerId: String, userInitiated: Boolean) {
@@ -528,6 +567,10 @@ class OptiboothViewModel @Inject constructor(
     fun updateSettings(transform: SettingsTransform) = settings.mutate(transform)
 
     private fun onSettingsChanged(prev: OptiboothSettings, newSettings: OptiboothSettings) {
+        // At once, not only when they close: the app may end with the settings open.
+        if (_uiState.value.showSettings && BoothStyle.of(prev) != BoothStyle.of(newSettings)) {
+            settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
+        }
         if (newSettings.photoQuality != prev.photoQuality) {
             camera.setDownloadQuality(newSettings.photoQuality.cameraOriginal)
         }
@@ -573,13 +616,25 @@ class OptiboothViewModel @Inject constructor(
             _uiState.update { it.copy(availableFrames = resolved.frames.toImmutableList()) }
             // The selected frame was deleted (here or via the web upload page): fall back to none.
             this@OptiboothViewModel.settings.mutate {
-                if (it.selectedFrameId == settings.selectedFrameId) it.copy(selectedFrameId = resolved.validFrameId) else it
+                val start = it.operatorStyle
+                val startFrameGone = start != null && start.selectedFrameId != FrameStore.RANDOM_FRAME_ID &&
+                    resolved.frames.none { f -> f.id == start.selectedFrameId }
+                it.copy(
+                    selectedFrameId = if (it.selectedFrameId == settings.selectedFrameId) resolved.validFrameId else it.selectedFrameId,
+                    operatorStyle = if (startFrameGone) start.copy(selectedFrameId = "none") else start
+                )
             }
             if (!framesWarmedUp) {
                 framesWarmedUp = true
                 frameCoordinator.warmUpAdaptiveFrames(resolved.frames, settings.frameText)
             }
         }
+    }
+
+    /** See [ChristmasFrames]: an update must not take the frames off the photos. */
+    private suspend fun keepFramesOfRandom() {
+        val former = CaptureSessionController.formerRandomFrames(frameCoordinator.listFrames())
+        settings.mutate { it.copy(collageFramePool = ChristmasFrames.mixFor(it.selectedFrameId, it.collageFramePool, former)) }
     }
 
     fun importCustomOverlay(uri: Uri) {
@@ -663,6 +718,7 @@ class OptiboothViewModel @Inject constructor(
     /** [MainActivity.onStart]: restart or nudge the camera after an app switch / screen-off. */
     fun onAppForeground() {
         camera.setInForeground(true)
+        viewModelScope.launch { refreshStorage() }
     }
 
     /** [MainActivity.onStop]: releases the camera while the booth isn't visible. */
@@ -711,6 +767,7 @@ class OptiboothViewModel @Inject constructor(
         /** Errors tell what to do: long enough to walk up and read them, a tap closes them. */
         const val ERROR_BANNER_DURATION_MS = 9_000L
         const val ATTRACT_PHOTO_LIMIT = 30
+        private const val STORAGE_RECHECK_MS = 5_000L
         private const val TAG = "OptiboothViewModel"
         private const val APP_LOG_LINES = 3_000
         private const val APP_LOG_SHARE_CHARS = 200_000

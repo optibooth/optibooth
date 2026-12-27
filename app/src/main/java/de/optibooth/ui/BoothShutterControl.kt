@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.ui.components.reportsTouches
 import androidx.compose.ui.unit.Dp
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
@@ -122,6 +123,7 @@ internal fun AnimatedShutterControl(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .reportsTouches()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp)

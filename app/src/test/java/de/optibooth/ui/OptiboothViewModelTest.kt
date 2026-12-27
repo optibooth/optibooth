@@ -101,6 +101,9 @@ class OptiboothViewModelTest {
         override fun clearLog() = fakeLog.clear()
     }
 
+    /** What the frames page of the web server reports. */
+    private var framesPage: (String?) -> Unit = {}
+
     private fun newViewModel(lanNetwork: LanNetworkMonitor = NoLanNetworkMonitor) = OptiboothViewModel(
             diagnostics = fakeDiagnostics,
             camera = fakeRepo,
@@ -109,6 +112,7 @@ class OptiboothViewModelTest {
             frames = fakeRepo.overlayRenderer,
             settingsStore = fakeSettings,
             photoServerFactory = PhotoServerFactory { onFramesUpdated, getActiveFrameId ->
+                framesPage = onFramesUpdated
                 LocalPhotoServer(
                     photosDir = tempDir,
                     overlayRenderer = fakeRepo.overlayRenderer,
@@ -449,6 +453,166 @@ class OptiboothViewModelTest {
 
         viewModel.updateSettings { it.copy(resetGuestStyle = false, captureMode = CaptureMode.RECAP_GRID_9) }
         assertNull("the operator may switch it off", state().idleReturnMs)
+    }
+
+    @Test
+    fun theChoiceOfAGuestNeverBecomesTheOneOfTheOperatorByItself() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        advanceUntilIdle()
+        fun state() = viewModel.uiState.value
+        fun start() = state().settings.operatorStyle!!
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.STRIP_3, framesOnCollages = true) }
+        viewModel.onAction(OptiboothAction.CloseSettings)
+
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.RECAP_GRID_9, photoLook = PhotoLook.BW_HIGH_CONTRAST, framesOnCollages = false) }
+        viewModel.forceReconnect()
+        assertEquals("reconnecting is not closing the settings", CaptureMode.STRIP_3, start().captureMode)
+
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        assertEquals("profiles and settings work on the start", CaptureMode.STRIP_3, state().settings.captureMode)
+        viewModel.updateSettings { it.copy(mosaicGrid = 4) }
+        assertEquals("counts at once: the app may end with the settings open", 4, start().mosaicGrid)
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        assertEquals(CaptureMode.STRIP_3, start().captureMode)
+        assertEquals(PhotoLook.NONE, start().photoLook)
+        assertTrue("guests can switch the frames on collages off", state().settings.framesOnCollages)
+        assertFalse(state().settings.hasGuestStyle)
+
+        // Looks exist on the booth screen only: the settings offer to keep one chosen there.
+        viewModel.updateSettings { it.copy(photoLook = PhotoLook.BW_HIGH_CONTRAST) }
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        assertEquals(PhotoLook.NONE, state().settings.photoLook)
+        viewModel.updateSettings(state().screenStyle!!::applyTo)
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        assertEquals(PhotoLook.BW_HIGH_CONTRAST, start().photoLook)
+        assertNull(state().screenStyle)
+    }
+
+    @Test
+    fun deletingAFrameOfAGuestKeepsTheOneOfTheOperator() = runTest {
+        fun offer(vararg ids: String) { fakeRepo.listFramesOverride = (listOf("none") + ids).map { FrameOption(it, it, null) } }
+        offer("custom_a.png", "custom_b.png")
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_a.png") }
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_b.png") }
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        offer("custom_a.png")
+        viewModel.deleteCustomOverlay("custom_b.png")
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        fun start() = viewModel.uiState.value.settings.operatorStyle?.selectedFrameId
+        assertEquals("custom_a.png", start())
+
+        // The same on the frames page, which reports "none" for the frame in use.
+        offer("custom_a.png", "custom_b.png")
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_b.png") }
+        advanceUntilIdle()
+        offer("custom_a.png")
+        framesPage("none")
+        advanceUntilIdle()
+        assertEquals("custom_a.png", start())
+
+        offer("custom_a.png", "custom_c.png")
+        framesPage("custom_c.png")
+        advanceUntilIdle()
+        assertEquals("a frame activated there is the choice of the operator", "custom_c.png", start())
+    }
+
+    @Test
+    fun aBoomerangBeingSavedNeedsNoCamera() = runTest {
+        fakeRepo.useCaptureEventFlow = true
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.BOOMERANG, httpShareEnabled = false) }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_100)
+        fakeRepo.captureEventFlow.emit(CaptureEvent.Recording(null))
+        fakeRepo.captureEventFlow.emit(CaptureEvent.Recorded)
+        fakeRepo._cameraState.value = CameraState.Disconnected
+        testDispatcher.scheduler.runCurrent()
+        viewModel.onAction(OptiboothAction.OpenGallery)
+        testDispatcher.scheduler.runCurrent()
+        assertTrue("the clip must not be thrown away", viewModel.uiState.value.isCaptureActive)
+        viewModel.cancelCountdown()
+    }
+
+    @Test
+    fun theFrameOfTheOperatorSurvivesTheFramesPageAndADeletion() = runTest {
+        fakeRepo.listFramesOverride = listOf(FrameOption("none", "No frame", null), FrameOption("custom_1.png", "Own", null))
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_1.png") }
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        fakeRepo.listFramesOverride = listOf(FrameOption("none", "No frame", null))
+        viewModel.deleteCustomOverlay("custom_1.png")
+        advanceUntilIdle()
+        assertEquals("a deleted frame would come back at every idle reset", "none", viewModel.uiState.value.settings.operatorStyle?.selectedFrameId)
+    }
+
+    @Test
+    fun aCollageWaitingForItsCameraEndsWhenSomeoneLeavesTheCamera() = runTest {
+        fakeRepo.useCaptureEventFlow = true
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_3, httpShareEnabled = false) }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_100)
+        assertTrue(viewModel.uiState.value.isCaptureActive)
+        assertEquals("the camera must not restart by itself", true, fakeRepo.sessionRunning)
+        fakeRepo._cameraState.value = CameraState.Disconnected
+        testDispatcher.scheduler.runCurrent()
+        viewModel.onAction(OptiboothAction.OpenGallery)
+        testDispatcher.scheduler.runCurrent()
+        assertFalse("nobody poses behind the gallery", viewModel.uiState.value.isCaptureActive)
+        assertEquals(false, fakeRepo.sessionRunning)
+    }
+
+    @Test
+    fun anUpdateKeepsTheFramesOfRandom() = runTest {
+        val christmas = "custom_bundled_santa.png"
+        fakeRepo.listFramesOverride = listOf(
+            FrameOption("none", "No frame", null), FrameOption("random", "Random", null),
+            FrameOption(christmas, "Santa", null, inRandom = false), FrameOption("custom_bundled_leaves.png", "Leaves", null, inRandom = false),
+            FrameOption("custom_1.png", "Own", null)
+        )
+        fun mixAfterStart(older: Boolean, selected: String): Set<String> {
+            fakeSettings.predatesFrameMix = older
+            fakeSettings.currentSettings = fakeSettings.currentSettings.copy(selectedFrameId = selected, collageFramePool = emptySet())
+            val vm = newViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+            return vm.uiState.value.settings.collageFramePool
+        }
+        assertEquals(setOf(christmas, "custom_1.png"), mixAfterStart(older = true, selected = "random"))
+        assertEquals("not chosen", emptySet<String>(), mixAfterStart(older = true, selected = "none"))
+        fakeRepo.listFramesOverride = fakeRepo.listFramesOverride.filterNot { it.id == christmas }
+        assertEquals("nothing is lost, and new uploads stay included", emptySet<String>(), mixAfterStart(older = true, selected = "random"))
+        assertEquals("an empty mix of this version is meant that way", emptySet<String>(), mixAfterStart(older = false, selected = "random"))
+    }
+
+    @Test
+    fun freedSpaceIsNoticedWithoutANewPhoto() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(remoteTriggerAccess = RemoteTriggerAccess.EVERYONE, countdownSec = 1, httpShareEnabled = false) }
+        fakeRepo.freeBytes = 10L * 1024 * 1024
+        fakeRepo._savedPhotoCount.value = 1
+        advanceUntilIdle()
+        fun phone() = viewModel.remoteShutter.status().state
+        assertEquals(RemoteShutterState.STORAGE_FULL, phone())
+        advanceUntilIdle()
+        fakeRepo.freeBytes = Long.MAX_VALUE
+        phone() // the page asks all the time, its button is locked
+        advanceUntilIdle()
+        assertEquals("phones must not stay locked out", RemoteShutterState.READY, phone())
     }
 
     @Test
@@ -1156,6 +1320,7 @@ class OptiboothViewModelTest {
 
         override val settingsFlow: Flow<OptiboothSettings> = _settingsFlow
         override suspend fun load(): OptiboothSettings = currentSettings
+        override var predatesFrameMix = false
         var saveCount = 0
         var lastConnectedCamera: String? = null
         override suspend fun loadLastConnectedCamera(): String? = lastConnectedCamera
@@ -1186,6 +1351,8 @@ class OptiboothViewModelTest {
         private val _capturePaused = MutableStateFlow(false)
         override val capturePaused: StateFlow<Boolean> = _capturePaused
         override fun setCapturePaused(paused: Boolean) { _capturePaused.value = paused }
+        var sessionRunning: Boolean? = null
+        override fun setSessionRunning(running: Boolean) { sessionRunning = running }
         var photosAnnounced = 0
         override fun expectPhotoSoon() { photosAnnounced++ }
         var retakeRequests = 0

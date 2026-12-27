@@ -1,1 +1,6 @@
-First release on the Play Store.
+• Built-in cameras: full resolution, Ultra HDR on supported devices, fluent live view in dim rooms
+• A tap only focuses on the picture, no longer next to buttons
+• Frames are previewed on the live view
+• The booth looks after itself: it returns to your template, frame and look when guests leave
+• A collage continues after a lost camera connection
+• Warning before the storage is full

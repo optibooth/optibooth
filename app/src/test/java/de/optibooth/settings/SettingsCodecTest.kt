@@ -19,6 +19,12 @@ class SettingsCodecTest {
     }
 
     @Test
+    fun settingsOfOlderVersionsAreRecognizedOnce() {
+        assertTrue(SettingsCodec.predatesFrameMix("""{"selectedFrameId":"random","collageFramePool":[]}"""))
+        assertFalse("written by this version", SettingsCodec.predatesFrameMix(SettingsCodec.encode(OptiboothSettings())))
+    }
+
+    @Test
     fun oneBadFieldKeepsEveryOtherField() {
         val raw = """{"countdownSec":"seven","reviewSec":9,"frameText":"Wedding","captureMode":"STRIP_3","adminPinHash":"h1","kioskModeEnabled":true}"""
         val decoded = SettingsCodec.decode(raw)

@@ -414,6 +414,7 @@ fun OptiboothScreen(
             modifier = Modifier.inertUnderModal(aboveSettings)
         ) {
             SettingsOverlay(
+                screenStyle = state.screenStyle,
                 settings = state.settings,
                 cameraPicker = cameraPicker(state.availableProviders, state.connectedProviderIds, state.activeProviderInfo?.id),
                 availableFrames = state.availableFrames,

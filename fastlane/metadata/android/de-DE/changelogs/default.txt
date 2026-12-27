@@ -1,1 +1,6 @@
-Erste Version im Play Store.
+• Eingebaute Kameras: volle Auflösung, Ultra HDR auf unterstützten Geräten, flüssiges Live-Bild auch bei wenig Licht
+• Tippen fokussiert nur noch auf dem Bild, nicht mehr neben den Knöpfen
+• Rahmen-Vorschau direkt auf dem Live-Bild
+• Die Box kehrt zu deiner Vorlage, deinem Rahmen und Look zurück, wenn die Gäste gehen
+• Collagen gehen nach einem Verbindungsabbruch der Kamera weiter
+• Warnung, bevor der Speicher voll ist

@@ -304,6 +304,10 @@ data class OptiboothSettings(
     /** Photos the given template needs with these settings (see [CaptureMode.photoCount]). */
     fun photoCount(mode: CaptureMode = captureMode): Int = mode.photoCount(mosaicGrid)
 
+    /** Something else is chosen on the booth screen than the operator set up as the start. */
+    val hasGuestStyle: Boolean
+        get() = resetGuestStyle && operatorStyle?.let { it.applyTo(this) != this } == true
+
     val powerSavingMinBrightness: Float
         get() = (powerSavingMinBrightnessPercent.coerceIn(0, 100)) / 100f
 }
@@ -316,7 +320,9 @@ data class BoothStyle(
     val selectedFrameId: String = "none",
     val photoLook: PhotoLook = PhotoLook.NONE,
     val cameraLook: CameraLook? = null,
-    val skinSmoothing: SkinSmoothing? = null
+    val skinSmoothing: SkinSmoothing? = null,
+    /** null: stored before this belonged to the style. */
+    val framesOnCollages: Boolean? = null
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
@@ -325,18 +331,24 @@ data class BoothStyle(
         photoLook = photoLook,
         // null: not touched by the operator. Once a guest changed the camera, its standard brings it back.
         cameraLook = cameraLook ?: s.cameraLook?.let { CameraLook.STANDARD },
-        skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF }
+        skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF },
+        framesOnCollages = framesOnCollages ?: s.framesOnCollages
     )
 
     companion object {
-        fun of(s: OptiboothSettings) =
-            BoothStyle(s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing)
+        fun of(s: OptiboothSettings) = BoothStyle(
+            s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,
+            s.framesOnCollages
+        )
     }
 }
 
 interface SettingsRepository {
     val settingsFlow: Flow<OptiboothSettings>
     suspend fun load(): OptiboothSettings
+
+    /** The loaded settings come from a version in which "random" always included the Christmas frames. */
+    val predatesFrameMix: Boolean get() = false
     suspend fun save(settings: OptiboothSettings)
 
     /** Camera that last reached Ready; own key, so the debounced settings save never touches it. */
@@ -377,6 +389,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
         }
     }
 
+    @Volatile
+    override var predatesFrameMix: Boolean = false
+        private set
+
     override suspend fun load(): OptiboothSettings {
         val prefs = dataStore.data.first()
         if (KEY_REMOVED_AI_PRESETS in prefs) removeAiPresets()
@@ -384,6 +400,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
         if (raw != null) {
             val decoded = SettingsCodec.decode(raw)
             if (decoded.corrupt) keepCorruptBackup(raw, decoded.droppedFields)
+            predatesFrameMix = SettingsCodec.predatesFrameMix(raw)
             return decoded.settings
         }
         // Saved right away: the default event title keeps the language of the first start.

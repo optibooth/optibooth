@@ -160,6 +160,19 @@ data class EventProfile(
 )
 
 /** Id of a frame from `assets/frames/` once it was copied to the user's frames. */
+/**
+ * Up to version 1.8 "random" without a mix took these frames at every event. Now they are only in the mix
+ * of the Christmas profile; whoever relied on it gets them as a mix that can be seen and changed.
+ */
+internal object ChristmasFrames {
+    val IDS: Set<String> = listOf("gingerbread", "santa", "reindeer", "penguin", "presents", "christmas_trees")
+        .mapTo(linkedSetOf()) { bundledFrameId("$it.png") }
+
+    /** The mix that keeps the photos as they were; [mix] if it does not matter. */
+    fun mixFor(selectedFrameId: String, mix: Set<String>, usedToBeRandom: Collection<String>): Set<String> =
+        if (selectedFrameId == "random" && mix.isEmpty()) usedToBeRandom.toSet() else mix
+}
+
 internal fun bundledFrameId(file: String): String = "${EventSettings.CUSTOM_FRAME_PREFIX}bundled_$file"
 
 /**
@@ -182,8 +195,7 @@ object BuiltInProfiles {
                 CHRISTMAS_ID, texts.christmas,
                 EventSettings(
                     selectedFrameId = "random",
-                    collageFramePool = listOf("gingerbread", "santa", "reindeer", "penguin", "presents", "christmas_trees")
-                        .mapTo(linkedSetOf()) { bundledFrameId("$it.png") },
+                    collageFramePool = ChristmasFrames.IDS,
                     frameText = texts.christmas.title(today.year),
                     photoLook = PhotoLook.WARM_GOLD
                 )
@@ -218,7 +230,9 @@ data class EventProfilesState(
      * Unsaved changes of the profiles that are not active, by profile id: switching to another
      * event and back must not lose them. Those of the active profile are the current settings.
      */
-    val edited: Map<String, EventSettings> = emptyMap()
+    val edited: Map<String, EventSettings> = emptyMap(),
+    /** false: stored before "random" lost the Christmas frames, see [ChristmasFrames]. */
+    val hasFrameMixes: Boolean = false
 ) {
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }
@@ -284,7 +298,8 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
             val edited = (root["edited"] as? JsonObject).orEmpty()
                 .mapNotNull { (id, s) -> runCatching { id to json.decodeFromJsonElement<EventSettings>(s) }.getOrNull() }.toMap()
             val activeId = (root["activeId"] as? JsonPrimitive)?.contentOrNull
-            return LoadedProfiles(EventProfilesState(custom, activeId, edited), incomplete = true)
+            val hasFrameMixes = (root["hasFrameMixes"] as? JsonPrimitive)?.contentOrNull == "true"
+            return LoadedProfiles(EventProfilesState(custom, activeId, edited, hasFrameMixes), incomplete = true)
         }
     }
 }

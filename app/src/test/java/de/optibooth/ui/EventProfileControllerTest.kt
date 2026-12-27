@@ -38,6 +38,7 @@ class EventProfileControllerTest {
 
     private val banners = mutableListOf<Int>()
     private var settings = OptiboothSettings()
+    private var offeredFrames = emptyList<FrameOption>()
 
     private fun TestScope.controller(store: Store): EventProfileController {
         val d = StandardTestDispatcher(testScheduler)
@@ -47,8 +48,8 @@ class EventProfileControllerTest {
             override val io = d
             override val default = d
         }
-        // Frames are only touched by import and export.
-        val frames = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(FrameOverlayStore::class.java)) { _, _, _ -> emptyList<FrameOption>() }
+        // Only the list is needed; the rest is for import and export.
+        val frames = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(FrameOverlayStore::class.java)) { _, _, _ -> offeredFrames }
         return EventProfileController(
             store, frames as FrameOverlayStore, NoDocumentIo, backgroundScope, dispatchers, SubState.detached(EventProfilesState()),
             settings = { settings }, updateSettings = { settings = it(settings) }, onFramesChanged = {}, onEvent = {},
@@ -88,5 +89,24 @@ class EventProfileControllerTest {
         controller.saveCurrentAs("New")
         advanceTimeBy(5_000)
         assertEquals(listOf(R.string.banner_profiles_not_saved), banners)
+    }
+
+    @Test
+    fun profilesOfOlderVersionsKeepTheFramesOfRandom() = runTest {
+        val santa = "custom_bundled_santa.png"
+        offeredFrames = listOf(FrameOption(santa, "Santa", null, inRandom = false), FrameOption("custom_1.png", "Own", null))
+        val random = own.copy(settings = own.settings.copy(selectedFrameId = "random", collageFramePool = emptySet()))
+        val store = Store(failSaves = true).apply { stored = EventProfilesState(custom = listOf(random), activeId = "own") }
+        controller(store).load()
+        advanceTimeBy(5_000)
+        store.failSaves = false
+        controller(store).load()
+        advanceTimeBy(5_000)
+        assertEquals("tried again after a failed save", setOf(santa, "custom_1.png"), store.stored.custom.single().settings.collageFramePool)
+
+        store.stored = store.stored.copy(custom = listOf(random))
+        controller(store).load()
+        advanceTimeBy(5_000)
+        assertEquals("only once: later an empty mix is meant that way", listOf(random), store.stored.custom)
     }
 }

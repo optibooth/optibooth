@@ -147,6 +147,9 @@ class OnboardCameraProvider(
         }
     }
 
+    @Volatile
+    private var sessionRunning = false
+
     private data class BindPlan(val onGpu: Boolean, val ultraHdr: Boolean)
 
     /** Graphics driver without what [GpuLiveFrames] needs: the slower way until the app ends. */
@@ -600,8 +603,8 @@ class OnboardCameraProvider(
         speedLogged = true
         frameCount = 0
         frameWorkMs = 0L
-        // Not during a photo: the camera restarts.
-        if (tooSlow && _cameraState.value is CameraState.Ready && LiveViewSize.canStepDown(liveViewQuality, stepsDown)) {
+        // Not from the countdown to the last photo: the camera restarts.
+        if (tooSlow && !sessionRunning && _cameraState.value is CameraState.Ready && LiveViewSize.canStepDown(liveViewQuality, stepsDown)) {
             stepsDown++
             speedLogged = false
             forceReconnect()
@@ -658,6 +661,15 @@ class OnboardCameraProvider(
             val ok = runCatching { future.get().isFocusSuccessful }.getOrDefault(false)
             onResult(if (ok) FocusResult.SUCCESS else FocusResult.FAILED)
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    /** A tap counts for one session: the next guests stand somewhere else. */
+    override fun clearFocusPoint() {
+        ContextCompat.getMainExecutor(context).execute { boundCamera?.cameraControl?.cancelFocusAndMetering() }
+    }
+
+    override fun setSessionRunning(running: Boolean) {
+        sessionRunning = running
     }
 
     override suspend fun captureRawShot(

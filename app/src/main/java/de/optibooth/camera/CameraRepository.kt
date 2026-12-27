@@ -567,6 +567,9 @@ class CameraRepository(
         activeProvider.onUsbAttachedIntent()
     }
 
+    // All of them: the camera may be changed while a session runs.
+    override fun setSessionRunning(running: Boolean) = providers.forEach { it.setSessionRunning(running) }
+
     override fun expectPhotoSoon() = activeProvider.expectPhotoSoon()
 
     override fun capturePhoto(
@@ -601,6 +604,7 @@ class CameraRepository(
                 val result = runCatchingCancellable {
                     val burst = burstBoomerang && (_cameraState.value as? CameraState.Ready)?.traits?.canBurst == true
                     val clip = (if (burst) burstClip(provider, afBeforeShutter) { send(it) } else null) ?: liveViewClip { send(it) }
+                    send(CaptureEvent.Recorded)
                     saveBoomerang(clip, mirrorPhoto, frameId, frameText, collageConfig.photoLook)
                 }
                 send(CaptureEvent.Completed(result))
@@ -653,8 +657,11 @@ class CameraRepository(
                             send(CaptureEvent.ShotRetaken(idx))
                             send(CaptureEvent.ShotFailed(idx))
                             withTimeoutOrNull(RETRY_CAMERA_WAIT_MS) { _cameraState.first { it is CameraState.Ready } } ?: throw e
+                            // Ready may be another camera by now; the one of this session is stopped.
+                            if (activeProvider !== provider) throw e
                             val retakePrevious = interShotCountdown(provider, maxOf(interShotMax, MIN_RETRY_COUNTDOWN_SEC))
                             send(CaptureEvent.InterShotCountdown(null))
+                            if (activeProvider !== provider) throw e
                             if (retakePrevious) {
                                 baseJob?.cancel()
                                 shots.removeAt(shots.size - 1)

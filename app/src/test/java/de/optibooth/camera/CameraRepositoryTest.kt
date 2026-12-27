@@ -223,6 +223,38 @@ class CameraRepositoryTest {
     }
 
     @Test
+    fun aCollageEndsWhenAnotherCameraTakesOverWhileItWaits() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        secondaryProvider.cameraState.value = CameraState.Ready("Front")
+        val lost = IllegalStateException("cable")
+        primaryProvider.failAttempts[2] = lost
+        primaryProvider.delayPauseBetweenShots = true
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        val events = mutableListOf<CaptureEvent>()
+        repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
+            events += it
+            if (it is CaptureEvent.ShotFailed) repo.setProvider(secondaryProvider.info.id)
+        }
+        assertEquals("no further try on the stopped camera", listOf(1, 2), events.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
+        assertEquals(lost, (events.last() as CaptureEvent.Completed).result.exceptionOrNull())
+
+        // Changed during the countdown of the retry: it must not stay on the screen.
+        primaryProvider.failAttempts[4] = lost
+        repo.setProvider(primaryProvider.info.id)
+        events.clear()
+        repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
+            events += it
+            if (it is CaptureEvent.InterShotCountdown && it.seconds == 2) repo.setProvider(secondaryProvider.info.id)
+        }
+        assertEquals(CaptureEvent.InterShotCountdown(null), events.last { it is CaptureEvent.InterShotCountdown })
+        assertEquals(lost, (events.last() as CaptureEvent.Completed).result.exceptionOrNull())
+        repo.stop()
+    }
+
+    @Test
     fun mosaicWithGridOneCapturesOneShotThroughTheCollagePath() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repo = createRepo(dispatcher)
