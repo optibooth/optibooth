@@ -245,19 +245,17 @@ internal object CollageTemplates {
 
     /**
      * Frame the live viewfinder shows for [mode]: null when no frame will be on the captured photo,
-     * or when the frame is not predictable (random pick / random mix per collage photo).
+     * or when the frame is not predictable (random).
      */
     fun liveFrameId(
         mode: CaptureMode,
         selectedFrameId: String,
         framesOnCollages: Boolean,
-        collageFramePool: Set<String>,
         availableFrameIds: Set<String>
     ): String? {
         if (selectedFrameId == "none" || selectedFrameId == "random") return null
         if (selectedFrameId !in availableFrameIds) return null
         if (!framesApply(mode, framesOnCollages)) return null
-        if (!mode.isSingleFrame && collageFramePool.count { it in availableFrameIds } >= 2) return null
         return selectedFrameId
     }
 }

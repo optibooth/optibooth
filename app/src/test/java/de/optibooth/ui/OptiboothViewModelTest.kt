@@ -392,6 +392,8 @@ class OptiboothViewModelTest {
         assertTrue(viewModel.uiState.value.isMirrored)
         viewModel.toggleMirror()
         assertFalse(viewModel.uiState.value.isMirrored)
+        advanceUntilIdle()
+        assertFalse("the mirror switch must survive a restart", fakeSettings.currentSettings.mirrorPhotos)
 
         viewModel.setCaptureMode(CaptureMode.STRIP_3)
         advanceUntilIdle()
@@ -960,6 +962,29 @@ class OptiboothViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf("custom_1.png"), fakeRepo.lastCaptureFramePool)
+    }
+
+    @Test
+    fun theFrameMixNeverReplacesAFramePickedByName() = runTest {
+        fakeRepo.listFramesOverride = listOf(
+            FrameOption("none", "No frame", null),
+            FrameOption("random", "Random", null),
+            FrameOption("custom_1.png", "Custom #1", null),
+            FrameOption("custom_2.svg", "Custom #2", null)
+        )
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings {
+            it.copy(selectedFrameId = "none", countdownSec = 1, httpShareEnabled = false, collageFramePool = setOf("custom_1.png", "custom_2.svg"))
+        }
+        advanceUntilIdle()
+
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_500)
+        advanceUntilIdle()
+
+        assertEquals("none", fakeRepo.lastCaptureFrameId)
+        assertEquals("only \"random\" may use the mix", emptySet<String>(), fakeRepo.lastCaptureFramePool)
     }
 
     @Test

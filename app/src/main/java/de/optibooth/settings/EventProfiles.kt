@@ -1,5 +1,11 @@
 package de.optibooth.settings
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import java.time.LocalDate
 import java.util.Locale
 import android.content.Context
@@ -138,7 +144,7 @@ data class EventSettings(
             "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled", "remoteTriggerAccess",
             "remoteStyleEnabled",
             "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
-            "photoWallEnabled", "burstBoomerang"
+            "photoWallEnabled", "burstBoomerang", "mirrorPhotos"
         )
     }
 }
@@ -226,22 +232,29 @@ data class EventProfilesState(
     }
 }
 
+/** [incomplete]: some profiles could not be read; the original is kept as a backup. */
+data class LoadedProfiles(val state: EventProfilesState, val incomplete: Boolean = false)
+
 interface EventProfileRepository {
-    suspend fun load(): EventProfilesState
+    /** Throws if the stored profiles cannot be read right now: saving would then replace them. */
+    suspend fun load(): LoadedProfiles
     suspend fun save(state: EventProfilesState)
 }
 
 class InMemoryEventProfiles(private var state: EventProfilesState = EventProfilesState()) : EventProfileRepository {
-    override suspend fun load() = state
+    override suspend fun load() = LoadedProfiles(state)
     override suspend fun save(state: EventProfilesState) {
         this.state = state
     }
 }
 
 class EventProfileStore(private val context: Context) : EventProfileRepository {
-    override suspend fun load(): EventProfilesState {
-        val raw = context.optiboothDataStore.data.first()[KEY] ?: return EventProfilesState()
-        return runCatching { SettingsStore.json.decodeFromString<EventProfilesState>(raw) }.getOrDefault(EventProfilesState())
+    override suspend fun load(): LoadedProfiles {
+        val raw = context.optiboothDataStore.data.first()[KEY] ?: return LoadedProfiles(EventProfilesState())
+        val loaded = decode(raw)
+        // Before anything can overwrite the original; a failure counts as unreadable.
+        if (loaded.incomplete) context.optiboothDataStore.edit { it[KEY_BACKUP] = raw }
+        return loaded
     }
 
     override suspend fun save(state: EventProfilesState) {
@@ -249,8 +262,24 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
         context.optiboothDataStore.edit { it[KEY] = encoded }
     }
 
-    private companion object {
-        val KEY = stringPreferencesKey("event_profiles_json")
+    internal companion object {
+        private val KEY = stringPreferencesKey("event_profiles_json")
+        /** Original of profiles that could only be read in part. */
+        private val KEY_BACKUP = stringPreferencesKey("event_profiles_json_unreadable_backup")
+
+        /** One damaged profile must not take the others with it. */
+        fun decode(raw: String): LoadedProfiles {
+            val json = SettingsStore.json
+            runCatching { json.decodeFromString<EventProfilesState>(raw) }.onSuccess { return LoadedProfiles(it) }
+            val root = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                ?: return LoadedProfiles(EventProfilesState(), incomplete = true)
+            val custom = (root["custom"] as? JsonArray).orEmpty()
+                .mapNotNull { runCatching { json.decodeFromJsonElement<EventProfile>(it) }.getOrNull() }
+            val edited = (root["edited"] as? JsonObject).orEmpty()
+                .mapNotNull { (id, s) -> runCatching { id to json.decodeFromJsonElement<EventSettings>(s) }.getOrNull() }.toMap()
+            val activeId = (root["activeId"] as? JsonPrimitive)?.contentOrNull
+            return LoadedProfiles(EventProfilesState(custom, activeId, edited), incomplete = true)
+        }
     }
 }
 

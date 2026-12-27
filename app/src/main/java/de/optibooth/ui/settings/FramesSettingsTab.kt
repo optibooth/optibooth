@@ -1,5 +1,7 @@
 package de.optibooth.ui.settings
 
+import de.optibooth.ui.TextSecondary
+import de.optibooth.render.frame.FrameStore
 import android.graphics.Bitmap
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -92,6 +92,42 @@ internal fun FramesSettingsTab(
                 modifier = tileModifier
             )
         }
+        // What "random" picks from; nothing marked = every frame that fits any event.
+        val userFrames = availableFrames.filter { it.id != "none" && it.id != "random" }
+        if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID && userFrames.size >= 2) {
+            Spacer(modifier = Modifier.height(12.dp))
+            SettingsSubLabel(stringResource(R.string.settings_frames_mix_label))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                userFrames.forEach { frame ->
+                    val inPool = frame.id in settings.collageFramePool
+                    FilterChip(
+                        selected = inPool,
+                        onClick = {
+                            onUpdate { s ->
+                                val pool = s.collageFramePool
+                                s.copy(collageFramePool = if (frame.id in pool) pool - frame.id else pool + frame.id)
+                            }
+                        },
+                        label = { Text(frame.label) },
+                        colors = chipColors
+                    )
+                }
+            }
+            val activeInPool = userFrames.count { it.id in settings.collageFramePool }
+            Text(
+                text = if (activeInPool > 0) {
+                    pluralStringResource(R.plurals.settings_frames_mix_count, activeInPool, activeInPool)
+                } else {
+                    stringResource(R.string.settings_frames_mix_all)
+                },
+                color = TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(12.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,42 +168,6 @@ internal fun FramesSettingsTab(
             checked = settings.framesOnCollages,
             onCheckedChange = { onUpdate { s -> s.copy(framesOnCollages = it) } }
         )
-        // Mixing needs at least two user-uploaded frames.
-        val userFrames = availableFrames.filter { it.id != "none" && it.id != "random" }
-        if (userFrames.size >= 2) {
-            Spacer(modifier = Modifier.height(12.dp))
-            SettingsSubLabel(stringResource(R.string.settings_frames_mix_label))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                userFrames.forEach { frame ->
-                    val inPool = frame.id in settings.collageFramePool
-                    FilterChip(
-                        selected = inPool,
-                        onClick = {
-                            onUpdate { s ->
-                                val pool = s.collageFramePool
-                                s.copy(collageFramePool = if (frame.id in pool) pool - frame.id else pool + frame.id)
-                            }
-                        },
-                        label = { Text(frame.label) },
-                        colors = chipColors
-                    )
-                }
-            }
-            val activeInPool = userFrames.count { it.id in settings.collageFramePool }
-            Text(
-                text = if (activeInPool >= 2) {
-                    pluralStringResource(R.plurals.settings_frames_mix_count, activeInPool, activeInPool)
-                } else {
-                    ""
-                },
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
     }
 
     SettingsSectionCard(icon = Icons.Rounded.AutoAwesomeMosaic, title = stringResource(R.string.settings_frames_section_collage)) {

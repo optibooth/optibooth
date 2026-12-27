@@ -70,6 +70,10 @@
     <string name="banner_profile_exported">Profil „%1$s“ exportiert</string>
     <string name="banner_profile_export_failed">Export fehlgeschlagen</string>
     <string name="banner_profile_import_failed">Keine gültige Profil-Datei</string>
+    <string name="banner_profiles_load_failed">Profile nicht lesbar; Änderungen daran werden nicht gespeichert</string>
+    <string name="banner_profiles_incomplete">Einige Profile waren beschädigt und fehlen</string>
+    <string name="banner_profiles_not_saved">Profil konnte nicht gespeichert werden</string>
+    <string name="banner_settings_load_failed">Einstellungen nicht lesbar; Änderungen gelten nur bis zum nächsten Start</string>
     <!-- Attract mode -->
     <string name="attract_cta">Tippen für dein Foto</string>
     <string name="cd_attract_dismiss">Zur Live-Ansicht</string>
@@ -125,6 +129,7 @@
     <string name="settings_share_section_links">Fernauslöser &amp; weitere Links</string>
     <string name="common_cancel">Abbrechen</string>
     <string name="common_save">Speichern</string>
+    <string name="common_next">Weiter</string>
     <string name="common_close">Schließen</string>
     <string name="common_delete">Löschen</string>
     <string name="common_reset">Zurücksetzen</string>
@@ -271,6 +276,7 @@
     <string name="frame_adjust_anchor">Anker</string>
     <string name="cd_frame_adjust_anchor">Anker %1$s</string>
     <string name="pin_wrong">Falsche PIN</string>
+    <string name="pin_mismatch">PINs stimmen nicht überein, bitte neu beginnen</string>
     <string name="diagnostics_reading">Lese Kamera-Properties…</string>
     <string name="app_log_title">App-Protokoll</string>
     <string name="app_log_hint">Was Fotobox und Kamera getan haben, läuft immer mit</string>
@@ -399,6 +405,9 @@
     <string name="settings_capture_pin_change">Ändern</string>
     <string name="settings_capture_pin_set">Festlegen</string>
     <string name="settings_capture_pin_new">Neue Admin-PIN</string>
+    <string name="settings_capture_pin_repeat">PIN wiederholen</string>
+    <string name="settings_capture_pin_remove_title">Admin-PIN entfernen?</string>
+    <string name="settings_capture_pin_remove_hint">Gäste können dann Fotos löschen, teilen und importieren und die Einstellungen öffnen.</string>
     <string name="settings_frames_delete_title">Rahmen löschen?</string>
     <string name="settings_frames_section_overlay">Foto-Rahmen (Overlay)</string>
     <string name="settings_frames_import">PNG / SVG importieren</string>
@@ -408,7 +417,8 @@
     <string name="settings_frames_text_label">Titel / Event-Text (leer = ohne Text)</string>
     <string name="settings_frames_on_collages">Rahmen auf Collagen</string>
     <string name="settings_frames_on_collages_hint">Jedes Collage-Foto bekommt den Rahmen (Mosaike ausgenommen)</string>
-    <string name="settings_frames_mix_label">Rahmen-Mix (Zufall pro Bild, optional)</string>
+    <string name="settings_frames_mix_label">Zufall wählt aus</string>
+    <string name="settings_frames_mix_all">Alle Rahmen, die zu jedem Anlass passen</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d Rahmen im Zufalls-Mix</item>
         <item quantity="other">%d Rahmen im Zufalls-Mix</item>

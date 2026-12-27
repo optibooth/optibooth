@@ -187,7 +187,6 @@ fun OptiboothScreen(
                     mode = settings.captureMode,
                     selectedFrameId = settings.selectedFrameId,
                     framesOnCollages = settings.framesOnCollages,
-                    collageFramePool = settings.collageFramePool,
                     availableFrameIds = state.availableFrames.filter { it.file != null }.map { it.id }.toSet()
                 )
             }

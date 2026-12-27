@@ -72,6 +72,10 @@
     <string name="banner_profile_exported">Profile “%1$s” exported</string>
     <string name="banner_profile_export_failed">Export failed</string>
     <string name="banner_profile_import_failed">Not a valid profile file</string>
+    <string name="banner_profiles_load_failed">Profiles could not be read; changes to them are not saved</string>
+    <string name="banner_profiles_incomplete">Some profiles were damaged and could not be restored</string>
+    <string name="banner_profiles_not_saved">Profile could not be saved</string>
+    <string name="banner_settings_load_failed">Settings could not be read; changes last until the next start</string>
     <!-- Attract mode -->
     <string name="attract_cta">Tap for your photo</string>
     <string name="cd_attract_dismiss">Go to live view</string>
@@ -127,6 +131,7 @@
     <string name="settings_share_section_links">Remote &amp; more links</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_save">Save</string>
+    <string name="common_next">Next</string>
     <string name="common_close">Close</string>
     <string name="common_delete">Delete</string>
     <string name="common_reset">Reset</string>
@@ -274,6 +279,7 @@
     <string name="frame_adjust_anchor">Anchor</string>
     <string name="cd_frame_adjust_anchor">Anchor %1$s</string>
     <string name="pin_wrong">Wrong PIN</string>
+    <string name="pin_mismatch">The PINs do not match, start again</string>
     <string name="diagnostics_reading">Reading camera properties…</string>
     <string name="app_log_title">App log</string>
     <string name="app_log_hint">What the booth and the camera did, always recorded</string>
@@ -402,6 +408,9 @@
     <string name="settings_capture_pin_change">Change</string>
     <string name="settings_capture_pin_set">Set</string>
     <string name="settings_capture_pin_new">New admin PIN</string>
+    <string name="settings_capture_pin_repeat">Repeat the PIN</string>
+    <string name="settings_capture_pin_remove_title">Remove the admin PIN?</string>
+    <string name="settings_capture_pin_remove_hint">Guests can then delete, share and import photos and open the settings.</string>
     <string name="settings_frames_delete_title">Delete frame?</string>
     <string name="settings_frames_section_overlay">Photo frame (overlay)</string>
     <string name="settings_frames_import">Import PNG / SVG</string>
@@ -411,7 +420,8 @@
     <string name="settings_frames_text_label">Title / event text (empty = no text)</string>
     <string name="settings_frames_on_collages">Frames on collages</string>
     <string name="settings_frames_on_collages_hint">Every collage photo gets the frame (except mosaics)</string>
-    <string name="settings_frames_mix_label">Frame mix (random per picture, optional)</string>
+    <string name="settings_frames_mix_label">Random picks from</string>
+    <string name="settings_frames_mix_all">All frames that fit any event</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d frame in the random mix</item>
         <item quantity="other">%d frames in the random mix</item>

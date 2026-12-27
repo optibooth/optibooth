@@ -43,6 +43,9 @@ internal class SettingsController(
     /** The stored settings could not be read: saving would replace them (PIN included) with defaults. */
     @Volatile
     private var saveBlocked = false
+
+    /** Changes last until the app ends, see [saveBlocked]. */
+    val isReadOnly: Boolean get() = saveBlocked
     private val loadedSignal = CompletableDeferred<Unit>()
 
     /** Suspends until [load] finished (decisions that depend on persisted settings, e.g. kiosk). */

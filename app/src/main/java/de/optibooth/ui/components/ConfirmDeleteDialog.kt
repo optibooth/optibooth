@@ -1,5 +1,6 @@
 package de.optibooth.ui.components
 
+import de.optibooth.ui.TextSecondary
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -20,6 +21,7 @@ import de.optibooth.ui.SurfaceCard
 @Composable
 internal fun ConfirmDeleteDialog(
     title: String,
+    text: String? = null,
     confirmLabel: String = stringResource(R.string.common_delete),
     icon: ImageVector = Icons.Rounded.DeleteOutline,
     onConfirm: () -> Unit,
@@ -31,6 +33,7 @@ internal fun ConfirmDeleteDialog(
         titleContentColor = Color.White,
         icon = { Icon(icon, contentDescription = null, tint = StatusRed) },
         title = { Text(title) },
+        text = text?.let { { Text(it, color = TextSecondary) } },
         confirmButton = {
             Button(
                 onClick = onConfirm,

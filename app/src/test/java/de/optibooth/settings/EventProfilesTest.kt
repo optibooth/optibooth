@@ -31,6 +31,20 @@ class EventProfilesTest {
     }
 
     @Test
+    fun oneDamagedProfileDoesNotTakeTheOthersWithIt() {
+        val good = EventProfile(id = "good", name = "Anna", settings = EventSettings(frameText = "Anna turns 30"))
+        val state = EventProfilesState(custom = listOf(good, good.copy(id = "bad", name = "BROKEN")), activeId = "good")
+        val raw = SettingsStore.json.encodeToString(state)
+        assertEquals(LoadedProfiles(state), EventProfileStore.decode(raw))
+
+        val damaged = EventProfileStore.decode(raw.replace("\"BROKEN\"", "{}"))
+        assertTrue("the loss must be reported", damaged.incomplete)
+        assertEquals(listOf(good), damaged.state.custom)
+        assertEquals("good", damaged.state.activeId)
+        assertTrue(EventProfileStore.decode("not json").incomplete)
+    }
+
+    @Test
     fun changesOfInactiveProfilesSurviveARestart() {
         val changed = EventSettings(frameText = "Anna turns 30")
         val state = EventProfilesState().switchTo(BuiltInProfiles.WEDDING_ID, changed)

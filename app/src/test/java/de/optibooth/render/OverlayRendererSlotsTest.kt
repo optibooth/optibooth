@@ -112,14 +112,13 @@ class OverlayRendererSlotsTest {
     @Test
     fun liveFrameMatchesWhatTheResultWillContain() {
         val ids = setOf("custom_a.png", "custom_b.png")
-        fun live(mode: CaptureMode, sel: String = "custom_a.png", on: Boolean = true, pool: Set<String> = emptySet()) =
-            CollageTemplates.liveFrameId(mode, sel, on, pool, ids)
+        fun live(mode: CaptureMode, sel: String = "custom_a.png", on: Boolean = true) =
+            CollageTemplates.liveFrameId(mode, sel, on, ids)
         assertEquals("custom_a.png", live(CaptureMode.SINGLE, on = false))
         assertEquals("custom_a.png", live(CaptureMode.GRID_4_GOLD))
         assertEquals(null, live(CaptureMode.GRID_4_GOLD, on = false))
         assertEquals(null, live(CaptureMode.SHAPE_STAR))
-        assertEquals(null, live(CaptureMode.COLLAGE_4, pool = ids)) // random mix per photo
-        assertEquals("custom_a.png", live(CaptureMode.SINGLE, pool = ids))
+        assertEquals(null, live(CaptureMode.COLLAGE_4, sel = "random"))
         assertEquals(null, live(CaptureMode.SINGLE, sel = "random"))
         assertEquals(null, live(CaptureMode.SINGLE, sel = "custom_gone.png"))
     }

@@ -1,5 +1,7 @@
 package de.optibooth.ui.components
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -40,6 +42,32 @@ import de.optibooth.ui.StatusRed
 import de.optibooth.ui.SurfaceCard
 import kotlinx.coroutines.delay
 
+/** A new PIN is typed twice: it is never shown, and a slip would lock the operator out. */
+@Composable
+internal fun NewAdminPinDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var first by remember { mutableStateOf<String?>(null) }
+    var mismatches by remember { mutableIntStateOf(0) }
+    val repeating = first != null
+    AdminPinDialog(
+        title = stringResource(if (repeating) R.string.settings_capture_pin_repeat else R.string.settings_capture_pin_new),
+        confirmLabel = stringResource(if (repeating) R.string.common_save else R.string.common_next),
+        wrongAttempts = if (repeating) 0 else mismatches,
+        wrongText = stringResource(R.string.pin_mismatch),
+        step = if (repeating) 1 else 0,
+        onSubmit = { pin ->
+            when (first) {
+                null -> first = pin
+                pin -> onSave(pin)
+                else -> {
+                    first = null
+                    mismatches++
+                }
+            }
+        },
+        onDismiss = onDismiss
+    )
+}
+
 /**
  * Numeric PIN entry. Used both to unlock the settings ([wrongAttempts] drives the error state,
  * [lockedUntilMs] the backoff countdown) and to define a new PIN.
@@ -49,6 +77,9 @@ internal fun AdminPinDialog(
     title: String,
     confirmLabel: String,
     wrongAttempts: Int = 0,
+    wrongText: String = stringResource(R.string.pin_wrong),
+    /** Changes with every new thing asked for; the field starts empty again. */
+    step: Int = 0,
     /** Wall-clock end of the wrong-PIN lock; input is disabled until then. */
     lockedUntilMs: Long? = null,
     onSubmit: (String) -> Unit,
@@ -58,7 +89,7 @@ internal fun AdminPinDialog(
     val pin = pinState.text.toString()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(wrongAttempts) { if (wrongAttempts > 0) pinState.clearText() }
+    LaunchedEffect(wrongAttempts, step) { if (wrongAttempts > 0 || step > 0) pinState.clearText() }
     var remainingSec by remember { mutableLongStateOf(0L) }
     LaunchedEffect(lockedUntilMs) {
         while (true) {
@@ -95,7 +126,7 @@ internal fun AdminPinDialog(
                     Text(
                         when {
                             locked -> stringResource(R.string.pin_locked, formatRemaining(remainingSec))
-                            wrongAttempts > 0 -> stringResource(R.string.pin_wrong)
+                            wrongAttempts > 0 -> wrongText
                             else -> stringResource(R.string.pin_digits_hint, AdminPin.MIN_LENGTH, AdminPin.MAX_LENGTH)
                         },
                         color = if (wrongAttempts > 0 || locked) StatusRed else Color.White.copy(alpha = 0.6f),

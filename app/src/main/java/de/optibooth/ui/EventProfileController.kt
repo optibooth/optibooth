@@ -1,5 +1,10 @@
 package de.optibooth.ui
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import de.optibooth.settings.LoadedProfiles
 import android.net.Uri
 import de.optibooth.core.Log
 import de.optibooth.R
@@ -19,7 +24,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Event profiles: named snapshots of the event part of the settings ([EventSettings]). Applying a
- * profile rewrites only those fields and keeps unsaved changes of the one left; export/import carries the user frames it references.
+ * profile rewrites only those fields and keeps unsaved changes of the one left; export/import
+ * carries the user frames it references.
  */
 internal class EventProfileController(
     private val store: EventProfileRepository,
@@ -36,11 +42,37 @@ internal class EventProfileController(
 ) {
     private var pendingExportId: String? = null
 
+    /** False until the stored profiles were read: saving before would replace them. */
+    @Volatile
+    private var canSave = false
+    private val saveMutex = Mutex()
+
     fun load() {
         scope.launch {
-            val loaded = runCatching { store.load() }.getOrDefault(EventProfilesState())
-            state.update { loaded }
+            val loaded = loadRetrying()
+            if (loaded == null) {
+                onBanner(UiText.Res(R.string.banner_profiles_load_failed), true)
+                return@launch
+            }
+            state.update { loaded.state }
+            canSave = true
+            if (loaded.incomplete) onBanner(UiText.Res(R.string.banner_profiles_incomplete), true)
         }
+    }
+
+    /** A read error may pass; null once the retries are used up. */
+    private suspend fun loadRetrying(): LoadedProfiles? {
+        repeat(LOAD_ATTEMPTS) { attempt ->
+            if (attempt > 0) delay(LOAD_RETRY_MS)
+            try {
+                return store.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "PROFILE_LOAD_FAIL attempt=$attempt", e)
+            }
+        }
+        return null
     }
 
     fun apply(id: String) {
@@ -50,12 +82,11 @@ internal class EventProfileController(
         val current = EventSettings.of(settings())
         val left = before.active?.takeIf { before.isModified(it, current) }
         val next = before.settingsOf(profile, current)
-        persist(before.switchTo(id, current))
         updateSettings { next.applyTo(it) }
-        onBanner(
+        persist(
+            before.switchTo(id, current),
             if (left != null) UiText.Res(R.string.banner_profile_applied_kept, profile.name, left.name)
-            else UiText.Res(R.string.banner_profile_applied, profile.name),
-            false
+            else UiText.Res(R.string.banner_profile_applied, profile.name)
         )
     }
 
@@ -63,16 +94,17 @@ internal class EventProfileController(
     fun discardChanges(id: String) {
         val profile = state.value.all.firstOrNull { it.id == id } ?: return
         if (id == state.value.activeId) updateSettings { profile.settings.applyTo(it) }
-        else persist(state.value.copy(edited = state.value.edited - id))
-        onBanner(UiText.Res(R.string.banner_profile_discarded, profile.name), false)
+        persist(state.value.copy(edited = state.value.edited - id), UiText.Res(R.string.banner_profile_discarded, profile.name))
     }
 
     fun saveCurrentAs(name: String) {
         val clean = name.trim().take(EventProfileArchive.MAX_NAME)
         if (clean.isEmpty()) return
         val profile = EventProfile(name = uniqueName(clean), settings = EventSettings.of(settings()))
-        persist(state.value.copy(custom = state.value.custom + profile, activeId = profile.id))
-        onBanner(UiText.Res(R.string.banner_profile_saved, profile.name), false)
+        persist(
+            state.value.copy(custom = state.value.custom + profile, activeId = profile.id),
+            UiText.Res(R.string.banner_profile_saved, profile.name)
+        )
     }
 
     /** Writes the current settings into the active (user) profile. */
@@ -80,8 +112,10 @@ internal class EventProfileController(
         val active = state.value.active ?: return
         if (active.builtIn) return
         val updated = active.copy(settings = EventSettings.of(settings()))
-        persist(state.value.copy(custom = state.value.custom.map { if (it.id == active.id) updated else it }))
-        onBanner(UiText.Res(R.string.banner_profile_updated, active.name), false)
+        persist(
+            state.value.copy(custom = state.value.custom.map { if (it.id == active.id) updated else it }),
+            UiText.Res(R.string.banner_profile_updated, active.name)
+        )
     }
 
     fun rename(id: String, name: String) {
@@ -165,13 +199,29 @@ internal class EventProfileController(
         return "$base ($n)"
     }
 
-    private fun persist(next: EventProfilesState) {
+    /** [done] is only announced once it is true. */
+    private fun persist(next: EventProfilesState, done: UiText? = null) {
         state.update { next }
-        scope.launch { runCatching { store.save(next) }.onFailure { Log.w(TAG, "PROFILE_SAVE_FAIL", it) } }
+        scope.launch {
+            val saved = canSave && saveMutex.withLock {
+                try {
+                    store.save(state.value) // the latest: an older save must not finish last
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "PROFILE_SAVE_FAIL", e)
+                    false
+                }
+            }
+            if (!saved) onBanner(UiText.Res(R.string.banner_profiles_not_saved), true) else done?.let { onBanner(it, false) }
+        }
     }
 
     companion object {
         private const val TAG = "EventProfiles"
+        private const val LOAD_ATTEMPTS = 3
+        private const val LOAD_RETRY_MS = 300L
 
         internal fun fileNameFor(name: String): String {
             val slug = name.lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("")

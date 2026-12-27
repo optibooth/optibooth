@@ -229,6 +229,7 @@ class OptiboothViewModel @Inject constructor(
         shareCoordinator.registerRemoteShutter(remoteShutter)
         viewModelScope.launch {
             val loaded = settings.load()
+            if (settings.isReadOnly) showBanner(UiText.Res(R.string.banner_settings_load_failed), isError = true)
             // The camera first: it is what the guest sees; everything else follows in parallel.
             val initialProviderId = startupCamera(
                 explicitId = loaded.cameraProviderId,
@@ -395,7 +396,7 @@ class OptiboothViewModel @Inject constructor(
     }
 
     fun toggleMirror() {
-        _uiState.update { it.copy(isMirrored = !it.isMirrored) }
+        settings.mutate { it.copy(mirrorPhotos = !it.mirrorPhotos) }
     }
 
     fun setCaptureMode(mode: CaptureMode) {

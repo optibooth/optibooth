@@ -1,5 +1,6 @@
 package de.optibooth.ui.settings
 
+import de.optibooth.ui.components.ConfirmDeleteDialog
 import de.optibooth.ui.OptionDropdownRow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +57,7 @@ import de.optibooth.ui.SurfaceCard
 import de.optibooth.ui.SystemStatus
 import de.optibooth.ui.TextSecondary
 import de.optibooth.ui.TimeStepperSlider
-import de.optibooth.ui.components.AdminPinDialog
+import de.optibooth.ui.components.NewAdminPinDialog
 import de.optibooth.ui.components.icon
 import de.optibooth.ui.text
 import kotlin.math.min
@@ -88,6 +89,7 @@ private fun AccessSection(
     onSetAdminPin: (String?) -> Unit
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
+    var confirmPinRemoval by remember { mutableStateOf(false) }
     SettingsSectionCard(icon = Icons.Rounded.Lock, title = stringResource(R.string.settings_system_section_access)) {
         Row(
             modifier = Modifier
@@ -108,7 +110,7 @@ private fun AccessSection(
                 )
             }
             if (settings.adminPinHash != null) {
-                IconButton(onClick = { onSetAdminPin(null) }) {
+                IconButton(onClick = { confirmPinRemoval = true }) {
                     Icon(Icons.Rounded.LockOpen, contentDescription = stringResource(R.string.cd_settings_pin_remove), tint = Color.White)
                 }
             }
@@ -132,14 +134,25 @@ private fun AccessSection(
         )
     }
     if (showPinDialog) {
-        AdminPinDialog(
-            title = stringResource(R.string.settings_capture_pin_new),
-            confirmLabel = stringResource(R.string.common_save),
-            onSubmit = { pin ->
+        NewAdminPinDialog(
+            onSave = { pin ->
                 showPinDialog = false
                 onSetAdminPin(pin)
             },
             onDismiss = { showPinDialog = false }
+        )
+    }
+    if (confirmPinRemoval) {
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.settings_capture_pin_remove_title),
+            text = stringResource(R.string.settings_capture_pin_remove_hint),
+            confirmLabel = stringResource(R.string.settings_frames_remove),
+            icon = Icons.Rounded.LockOpen,
+            onConfirm = {
+                confirmPinRemoval = false
+                onSetAdminPin(null)
+            },
+            onDismiss = { confirmPinRemoval = false }
         )
     }
 }
