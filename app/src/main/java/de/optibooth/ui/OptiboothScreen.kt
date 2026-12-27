@@ -213,6 +213,7 @@ fun OptiboothScreen(
                 modeExpanded = modeExpanded,
                 statusMenuExpanded = statusMenuExpanded,
                 fxExpanded = fxExpanded,
+                reviewing = state.capture.miniPreviewBitmap != null,
                 onDismissPopups = {
                     statusMenuExpanded = false
                     modeExpanded = false

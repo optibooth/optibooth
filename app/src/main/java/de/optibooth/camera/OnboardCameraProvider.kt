@@ -8,6 +8,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -24,6 +25,7 @@ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.cameraCharacteristics
 import androidx.camera.camera2.interop.cameraId
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
@@ -100,6 +102,15 @@ class OnboardCameraProvider(
 
     private val running = AtomicBoolean(false)
     private val frameSkipCounter = AtomicInteger(0)
+
+    private data class BindPlan(val onGpu: Boolean, val ultraHdr: Boolean)
+
+    /** Graphics driver without what [GpuLiveFrames] needs: the slower way until the app ends. */
+    @Volatile
+    private var gpuFailed = false
+
+    @Volatile
+    private var gpuFrames: AutoCloseable? = null
 
     /** The device was too slow for the live view: smaller until the app ends, see [LiveViewSize]. */
     @Volatile
@@ -193,7 +204,11 @@ class OnboardCameraProvider(
             boundCamera = null
             imageCapture = null
             imageAnalysis = null
-            execToShutdown?.shutdownNow()
+            // On its own thread, after a frame that may still be in work.
+            val gpu = gpuFrames
+            gpuFrames = null
+            execToShutdown?.execute { runCatching { gpu?.close() } }
+            execToShutdown?.shutdown()
         }
         _liveViewBitmap.value = null
         _exposureSummary.value = null
@@ -274,23 +289,24 @@ class OnboardCameraProvider(
                     )
                     .build()
 
-                val analysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                    .setResolutionSelector(analysisResolution)
-                    .setOutputImageRotationEnabled(true) // in native code, without a second bitmap per frame
-                    .setTargetRotation(displayRotation)
-                    .build()
-
                 val executor = analysisExecutor ?: return@addListener
-                analysis.setAnalyzer(executor) { imageProxy ->
-                    processAnalysisFrame(imageProxy)
-                }
+                fun liveUseCase(onGpu: Boolean) = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setResolutionSelector(analysisResolution)
+                    .setTargetRotation(displayRotation)
+                    .apply {
+                        if (onGpu) setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE)
+                        // Turned in native code, without a second bitmap per frame.
+                        else setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setOutputImageRotationEnabled(true)
+                    }
+                    .build()
+                    .also { it.setAnalyzer(executor, ::processAnalysisFrame) }
 
                 // Always the best the camera has: unlike with a USB camera, there is no transfer to wait for.
-                val capture = ImageCapture.Builder()
+                fun photoUseCase(ultraHdr: Boolean) = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                     .setTargetRotation(displayRotation)
+                    .apply { if (ultraHdr) setOutputFormat(ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR) }
                     .build()
 
                 provider.unbindAll()
@@ -298,7 +314,29 @@ class OnboardCameraProvider(
                 val owner = ProviderLifecycleOwner().also { it.moveToStarted() }
                 lifecycleOwner = owner
 
-                val camera = provider.bindToLifecycle(owner, selector, analysis, capture)
+                val cameraInfo = provider.getCameraInfo(selector)
+                val onGpu = !gpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    ImageAnalysis.getImageAnalysisCapabilities(cameraInfo).isOutputFormatSupported(ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE)
+                // Best first; what a device offers does not always work together. The last one works everywhere.
+                val plans = listOfNotNull(
+                    BindPlan(onGpu = true, ultraHdr = true).takeIf { onGpu && offersUltraHdr(cameraInfo) },
+                    BindPlan(onGpu = true, ultraHdr = false).takeIf { onGpu },
+                    BindPlan(onGpu = false, ultraHdr = false)
+                )
+                lateinit var analysis: ImageAnalysis
+                lateinit var capture: ImageCapture
+                val camera = plans.firstNotNullOf { plan ->
+                    analysis = liveUseCase(plan.onGpu)
+                    capture = photoUseCase(plan.ultraHdr)
+                    try {
+                        provider.bindToLifecycle(owner, selector, analysis, capture)
+                    } catch (e: IllegalArgumentException) {
+                        if (plan == plans.last()) throw e
+                        Log.w(TAG, "CAMERAX_PLAN_REFUSED $plan: ${e.message?.take(120)}")
+                        provider.unbindAll()
+                        null
+                    }
+                }
                 boundCamera = camera
                 imageAnalysis = analysis
                 imageCapture = capture
@@ -309,12 +347,22 @@ class OnboardCameraProvider(
                 _exposureSummary.value = "${live.width}×${live.height} Live"
                 publishExposure(camera, applyDesired = true)
                 _cameraState.value = CameraState.Ready(label, CameraTraits(isBuiltIn = true))
-                Log.i(TAG, "CAMERAX_READY id=${info.id} live=$live photo=${capture.resolutionInfo?.resolution}")
+                Log.i(TAG, "CAMERAX_READY id=${info.id} live=$live photo=${capture.resolutionInfo?.resolution} gpu=${analysis.outputImageFormat == ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE} ultraHdr=${capture.outputFormat == ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR}")
             }.onFailure { err ->
                 Log.e(TAG, "CAMERAX_BIND_FAIL: ${err.message}", err)
                 _cameraState.value = CameraState.Error(err.message ?: context.getString(R.string.camera_error_start_failed))
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    /** Only if it costs no resolution: some devices offer a smaller picture in this format. */
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun offersUltraHdr(info: CameraInfo): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        if (ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR !in ImageCapture.getImageCaptureCapabilities(info).supportedOutputFormats) return false
+        val sizes = info.cameraCharacteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return false
+        fun pixels(format: Int) = sizes.getOutputSizes(format)?.maxOfOrNull { it.width.toLong() * it.height } ?: 0L
+        return pixels(ImageFormat.JPEG_R) >= pixels(ImageFormat.JPEG)
     }
 
     /** CameraX offers exposure compensation only; the rest stays automatic on device cameras. */
@@ -359,6 +407,11 @@ class OnboardCameraProvider(
                 return
             }
             val startedAt = SystemClock.elapsedRealtime()
+            if (imageProxy.format == ImageFormat.PRIVATE) {
+                _liveViewBitmap.value = convertOnGpu(imageProxy) ?: return
+                judgeSpeed(SystemClock.elapsedRealtime() - startedAt)
+                return
+            }
             val rawBmp = copyToReused(imageProxy) ?: imageProxy.toBitmap()
             val rot = imageProxy.imageInfo.rotationDegrees
             val finalBmp = if (rot != 0) {
@@ -379,6 +432,22 @@ class OnboardCameraProvider(
             Log.w(TAG, "CAMERAX_FRAME_ERR: ${t.message}")
         } finally {
             imageProxy.close()
+        }
+    }
+
+    /** null: the graphics driver cannot do it, the camera starts again without. */
+    private fun convertOnGpu(image: ImageProxy): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || gpuFailed) return null
+        return try {
+            val gpu = gpuFrames as? GpuLiveFrames ?: GpuLiveFrames().also { gpuFrames = it }
+            checkNotNull(image.hardwareBuffer) { "live frame without a buffer" }.use {
+                gpu.convert(it, image.cropRect, image.imageInfo.rotationDegrees)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "CAMERAX_GPU_FAIL: ${e.message}", e)
+            gpuFailed = true
+            forceReconnect()
+            null
         }
     }
 

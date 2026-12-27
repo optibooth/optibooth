@@ -59,7 +59,7 @@ object BitmapCodec {
      * Applies [affine] in ONE draw into a new mutable ARGB_8888 bitmap and recycles [src]
      * (which the caller must own). Returns [src] itself when the transform is the identity.
      */
-    private fun transformOwned(src: Bitmap, affine: ImageMath.Affine): Bitmap {
+    private fun transformOwned(src: Bitmap, affine: ImageMath.Affine, keepGainMap: Boolean = false): Bitmap {
         val v = affine.values
         val identity = v[0] == 1f && v[1] == 0f && v[2] == 0f && v[3] == 0f && v[4] == 1f && v[5] == 0f &&
             affine.outW == src.width && affine.outH == src.height
@@ -68,6 +68,7 @@ object BitmapCodec {
         try {
             val m = Matrix().apply { setValues(floatArrayOf(v[0], v[1], v[2], v[3], v[4], v[5], 0f, 0f, 1f)) }
             Canvas(out).drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
+            if (keepGainMap) GainMaps.carryOver(src, m, out)
         } catch (t: Throwable) {
             out.recycle()
             throw t
@@ -153,7 +154,7 @@ object BitmapCodec {
                 val bmp = decoded.first
                 val pending = if (decoded.second) ExifInterface.ORIENTATION_NORMAL else orientation
                 val scale = ImageMath.fitScale(bmp.width, bmp.height, limit)
-                return transformOwned(bmp, ImageMath.orientationAffine(bmp.width, bmp.height, pending, mirror, scale))
+                return transformOwned(bmp, ImageMath.orientationAffine(bmp.width, bmp.height, pending, mirror, scale), keepGainMap = true)
             } catch (oom: OutOfMemoryError) {
                 if (attempt == OOM_RETRIES || limit <= MIN_OOM_LONG_SIDE) throw oom
                 Log.w(TAG, "DECODE_OOM_RETRY limit=$limit -> ${limit / 2}")

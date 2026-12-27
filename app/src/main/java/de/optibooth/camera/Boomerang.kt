@@ -294,7 +294,10 @@ class BoomerangEncoder(
             val w = (src.width * scale).roundToInt().coerceAtLeast(1)
             val h = (src.height * scale).roundToInt().coerceAtLeast(1)
             val dst = createBitmap(w, h, Bitmap.Config.RGB_565)
-            Canvas(dst).drawBitmap(src, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+            // Frames in graphics memory have to be fetched first.
+            val readable = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
+            Canvas(dst).drawBitmap(readable, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+            if (readable !== src) readable.recycle()
             return dst
         }
     }

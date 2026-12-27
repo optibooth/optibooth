@@ -14,7 +14,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
-import de.optibooth.core.Log
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.MOSAIC_GRID_DEFAULT
 import de.optibooth.settings.OutputFormat
@@ -202,6 +201,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
                 photoBmp.recycle()
                 throw t
             }
+            // The brightness of the HDR part was made for the original colors, not for those of the look.
+            GainMaps.remove(graded)
             if (graded !== photoBmp) {
                 photoBmp.recycle()
                 photoBmp = graded
@@ -214,12 +215,7 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         }
 
         return try {
-            applyOverlayOnRect(
-                Canvas(photoBmp),
-                Rect(0, 0, photoBmp.width, photoBmp.height),
-                frameId,
-                frameText
-            )
+            GainMaps.drawOnto(photoBmp) { canvas, w, h -> applyOverlayOnRect(canvas, Rect(0, 0, w, h), frameId, frameText) }
             BitmapCodec.compressBitmapOptimized(photoBmp, outputFormat, quality.jpegQuality, maxFileSizeBytes)
         } finally {
             photoBmp.recycle()
