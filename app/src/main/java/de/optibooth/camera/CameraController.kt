@@ -31,6 +31,9 @@ sealed interface CaptureEvent {
     data class Completed(val result: Result<File>) : CaptureEvent
     /** Boomerang: recording progress 0..1, or null once recording ended and the clip is encoded. */
     data class Recording(val progress: Float?) : CaptureEvent
+
+    /** Boomerang: all pictures are there, the camera is not needed any more. */
+    data object Recorded : CaptureEvent
 }
 
 

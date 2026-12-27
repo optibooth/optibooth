@@ -297,6 +297,7 @@ internal class CaptureSessionController(
                     )
                 }
             }
+            CaptureEvent.Recorded -> state.update { it.copy(boomerangRecorded = true) }
             is CaptureEvent.Completed -> {
                 state.update {
                     it.copy(
@@ -306,7 +307,8 @@ internal class CaptureSessionController(
                         canRetakeLastShot = false,
                         isRendering = false,
                         boomerangRecording = null,
-                        boomerangProcessing = false
+                        boomerangProcessing = false,
+                        boomerangRecorded = false
                     )
                 }
                 event.result.fold(
@@ -419,6 +421,7 @@ internal class CaptureSessionController(
                 shotProgressText = null,
                 boomerangRecording = null,
                 boomerangProcessing = false,
+                boomerangRecorded = false,
                 collageShotIndex = 0,
                 collageShotTotal = 0,
                 miniPreviewBitmap = null,

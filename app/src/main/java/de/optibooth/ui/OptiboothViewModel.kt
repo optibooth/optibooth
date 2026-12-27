@@ -474,7 +474,10 @@ class OptiboothViewModel @Inject constructor(
 
     fun openSettings() {
         endWaitingSession()
-        _uiState.update { it.copy(showSettings = true) }
+        // The settings show and change what the booth starts with, not what the last guest chose.
+        val chosen = settings.value.takeIf { it.hasGuestStyle }?.let(BoothStyle::of)
+        if (chosen != null) settings.mutate { it.operatorStyle?.applyTo(it) ?: it }
+        _uiState.update { it.copy(showSettings = true, screenStyle = chosen) }
         shareLinks.refreshAll(settings.value)
         viewModelScope.launch {
             val frames = frameCoordinator.listFrames()
@@ -495,7 +498,7 @@ class OptiboothViewModel @Inject constructor(
     private fun endWaitingSession() {
         val s = _uiState.value
         val cameraLost = s.cameraState !is CameraState.Ready && s.cameraState !is CameraState.Capturing
-        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangProcessing) capture.cancel()
+        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangRecorded) capture.cancel()
     }
 
     /** After every photo and deletion, and when space may have been freed elsewhere: the operator learns of a full tablet before the guests do. */
@@ -526,10 +529,9 @@ class OptiboothViewModel @Inject constructor(
     }
 
     fun closeSettings() {
-        // The first time everything counts, later only changes made in the settings (see onSettingsChanged).
         // Also called with the settings closed, e.g. when a guest reconnects the camera.
-        if (_uiState.value.showSettings) settings.mutate { it.copy(operatorStyle = it.operatorStyle ?: BoothStyle.of(it)) }
-        _uiState.update { it.copy(showSettings = false, ptpDiagnostics = null, appLog = null) }
+        if (_uiState.value.showSettings) settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
+        _uiState.update { it.copy(showSettings = false, screenStyle = null, ptpDiagnostics = null, appLog = null) }
     }
 
     private fun requestCameraPermissionIfNeeded(providerId: String, userInitiated: Boolean) {
@@ -551,9 +553,9 @@ class OptiboothViewModel @Inject constructor(
     fun updateSettings(transform: SettingsTransform) = settings.mutate(transform)
 
     private fun onSettingsChanged(prev: OptiboothSettings, newSettings: OptiboothSettings) {
-        val (before, after) = BoothStyle.of(prev) to BoothStyle.of(newSettings)
-        if (_uiState.value.showSettings && before != after) {
-            settings.mutate { it.copy(operatorStyle = it.operatorStyle?.follow(before, after)) }
+        // At once, not only when they close: the app may end with the settings open.
+        if (_uiState.value.showSettings && BoothStyle.of(prev) != BoothStyle.of(newSettings)) {
+            settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
         }
         if (newSettings.photoQuality != prev.photoQuality) {
             camera.setDownloadQuality(newSettings.photoQuality.cameraOriginal)

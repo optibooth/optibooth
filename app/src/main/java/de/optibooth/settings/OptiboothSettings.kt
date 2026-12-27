@@ -335,17 +335,6 @@ data class BoothStyle(
         framesOnCollages = framesOnCollages ?: s.framesOnCollages
     )
 
-    /** Takes over what changed from [before] to [after], and nothing a guest had chosen earlier. */
-    fun follow(before: BoothStyle, after: BoothStyle): BoothStyle = BoothStyle(
-        captureMode = if (after.captureMode != before.captureMode) after.captureMode else captureMode,
-        mosaicGrid = if (after.mosaicGrid != before.mosaicGrid) after.mosaicGrid else mosaicGrid,
-        selectedFrameId = if (after.selectedFrameId != before.selectedFrameId) after.selectedFrameId else selectedFrameId,
-        photoLook = if (after.photoLook != before.photoLook) after.photoLook else photoLook,
-        cameraLook = if (after.cameraLook != before.cameraLook) after.cameraLook else cameraLook,
-        skinSmoothing = if (after.skinSmoothing != before.skinSmoothing) after.skinSmoothing else skinSmoothing,
-        framesOnCollages = if (after.framesOnCollages != before.framesOnCollages) after.framesOnCollages else framesOnCollages
-    )
-
     companion object {
         fun of(s: OptiboothSettings) = BoothStyle(
             s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,

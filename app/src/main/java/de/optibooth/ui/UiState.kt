@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.BoothStyle
 import de.optibooth.R
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
@@ -62,6 +63,8 @@ data class CaptureUiState(
     val boomerangRecording: Float? = null,
     /** Boomerang recorded, MP4 being encoded. */
     val boomerangProcessing: Boolean = false,
+    /** The boomerang is recorded; losing the camera no longer matters. */
+    val boomerangRecorded: Boolean = false,
     /** True from the shutter press until the capture flow ends (countdown, shots, processing). */
     val isCaptureActive: Boolean = false,
     /** The last photo is taken, the finished picture is being made. */
@@ -159,7 +162,9 @@ data class OptiboothUiState(
     /** App storage in use; loaded when settings open. */
     val storageUsageBytes: Long? = null,
     /** Non-null while the operator PIN is requested before opening settings. */
-    val pinPrompt: PinPromptState? = null
+    val pinPrompt: PinPromptState? = null,
+    /** Chosen on the booth screen when the settings opened, if it was not the start: they offer to keep it. */
+    val screenStyle: BoothStyle? = null
 ) {
     fun withCamera(state: CameraState): OptiboothUiState = copy(cameraState = state, cameraTraits = cameraTraits.after(state))
 

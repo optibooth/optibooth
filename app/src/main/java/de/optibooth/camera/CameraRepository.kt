@@ -604,6 +604,7 @@ class CameraRepository(
                 val result = runCatchingCancellable {
                     val burst = burstBoomerang && (_cameraState.value as? CameraState.Ready)?.traits?.canBurst == true
                     val clip = (if (burst) burstClip(provider, afBeforeShutter) { send(it) } else null) ?: liveViewClip { send(it) }
+                    send(CaptureEvent.Recorded)
                     saveBoomerang(clip, mirrorPhoto, frameId, frameText, collageConfig.photoLook)
                 }
                 send(CaptureEvent.Completed(result))

@@ -467,18 +467,42 @@ class OptiboothViewModelTest {
         assertEquals("reconnecting is not closing the settings", CaptureMode.STRIP_3, start().captureMode)
 
         viewModel.onAction(OptiboothAction.OpenSettings)
-        viewModel.updateSettings { it.copy(selectedFrameId = "none", mosaicGrid = 4) }
+        assertEquals("profiles and settings work on the start", CaptureMode.STRIP_3, state().settings.captureMode)
+        viewModel.updateSettings { it.copy(mosaicGrid = 4) }
         assertEquals("counts at once: the app may end with the settings open", 4, start().mosaicGrid)
         viewModel.onAction(OptiboothAction.CloseSettings)
-        assertEquals("only what was changed in the settings", CaptureMode.STRIP_3, start().captureMode)
+        assertEquals(CaptureMode.STRIP_3, start().captureMode)
         assertEquals(PhotoLook.NONE, start().photoLook)
-
-        assertTrue("the settings offer to keep it", state().settings.hasGuestStyle)
-        viewModel.onIdle()
-        assertEquals(CaptureMode.STRIP_3, state().settings.captureMode)
-        assertEquals(4, state().settings.mosaicGrid)
         assertTrue("guests can switch the frames on collages off", state().settings.framesOnCollages)
         assertFalse(state().settings.hasGuestStyle)
+
+        // Looks exist on the booth screen only: the settings offer to keep one chosen there.
+        viewModel.updateSettings { it.copy(photoLook = PhotoLook.BW_HIGH_CONTRAST) }
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        assertEquals(PhotoLook.NONE, state().settings.photoLook)
+        viewModel.updateSettings(state().screenStyle!!::applyTo)
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        assertEquals(PhotoLook.BW_HIGH_CONTRAST, start().photoLook)
+        assertNull(state().screenStyle)
+    }
+
+    @Test
+    fun deletingAFrameOfAGuestKeepsTheOneOfTheOperator() = runTest {
+        fun offer(vararg ids: String) { fakeRepo.listFramesOverride = (listOf("none") + ids).map { FrameOption(it, it, null) } }
+        offer("custom_a.png", "custom_b.png")
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_a.png") }
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_b.png") }
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        offer("custom_a.png")
+        viewModel.deleteCustomOverlay("custom_b.png")
+        advanceUntilIdle()
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        assertEquals("custom_a.png", viewModel.uiState.value.settings.operatorStyle?.selectedFrameId)
     }
 
     @Test
@@ -491,6 +515,7 @@ class OptiboothViewModelTest {
         viewModel.startCountdownAndCapture()
         testDispatcher.scheduler.advanceTimeBy(1_100)
         fakeRepo.captureEventFlow.emit(CaptureEvent.Recording(null))
+        fakeRepo.captureEventFlow.emit(CaptureEvent.Recorded)
         fakeRepo._cameraState.value = CameraState.Disconnected
         testDispatcher.scheduler.runCurrent()
         viewModel.onAction(OptiboothAction.OpenGallery)

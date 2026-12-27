@@ -355,7 +355,12 @@ private fun profileSummary(s: EventSettings): String =
 
 /** Where guests start: the template to begin with, and whether their own choices last. */
 @Composable
-internal fun GuestStartSection(settings: OptiboothSettings, onUpdate: (SettingsTransform) -> Unit) {
+internal fun GuestStartSection(
+    settings: OptiboothSettings,
+    /** What was chosen on the booth screen instead; see [OptiboothUiState.screenStyle]. */
+    screenStyle: BoothStyle?,
+    onUpdate: (SettingsTransform) -> Unit
+) {
     SettingsSectionCard(icon = Icons.Rounded.Groups, title = stringResource(R.string.settings_guest_start_section)) {
         OptionDropdownRow(
             title = stringResource(R.string.common_template),
@@ -376,13 +381,13 @@ internal fun GuestStartSection(settings: OptiboothSettings, onUpdate: (SettingsT
             onCheckedChange = { onUpdate { s -> s.copy(resetGuestStyle = it) } }
         )
         // Looks are chosen on the booth screen only: from here they become the start.
-        if (settings.hasGuestStyle) {
+        if (screenStyle != null && screenStyle.applyTo(settings) != settings) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.settings_guest_style_differs),
                     color = AccentChampagne, fontSize = 13.sp, modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { onUpdate { s -> s.copy(operatorStyle = BoothStyle.of(s)) } }) {
+                TextButton(onClick = { onUpdate(screenStyle::applyTo) }) {
                     Text(stringResource(R.string.settings_guest_style_adopt))
                 }
             }

@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.BoothStyle
 import de.optibooth.settings.PhotoQuality
 import de.optibooth.ui.settings.GuestStartSection
 import de.optibooth.camera.CameraHealth
@@ -113,6 +114,7 @@ internal fun SettingsOverlay(
     storageUsageBytes: Long?,
     ptpDiagnosticsText: String?,
     canShareDiagnostics: Boolean,
+    screenStyle: BoothStyle? = null,
     onUpdate: (SettingsTransform) -> Unit,
     onRenewRemoteTriggerLink: () -> Unit,
     guestWifi: GuestWifiUiState,
@@ -364,7 +366,7 @@ internal fun SettingsOverlay(
                                         textFieldColors = textFieldColors,
                                         onAction = onAction
                                     )
-                                    GuestStartSection(settings = settings, onUpdate = onUpdate)
+                                    GuestStartSection(settings = settings, screenStyle = screenStyle, onUpdate = onUpdate)
                                     AttractModeSection(settings = settings, onUpdate = onUpdate)
                                 }
 
