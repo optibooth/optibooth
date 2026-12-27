@@ -95,7 +95,7 @@ CameraController · PhotoLibrary · CollageService   (one CameraRepository behin
 share/   LocalPhotoServer (Ktor CIO): /share /photo /thumb /gallery /wall /remote /frames
 ```
 
-**Camera drivers** (`camera/driver/`): `CameraDrivers` looks a USB camera up by model → vendor → standard PTP. A vendor plugin is a `CameraVendor` (USB ids, model profiles as plain data) plus a `CameraDriver` (its protocol). A new model of a known vendor is one `Model(...)` entry, and only if it deviates from the vendor defaults. *Settings → Camera → Live view & diagnostics* lists everything needed to write a profile for an unknown body. Known Sony codes with values and sources: `driver/sony/SonyCodes.tsv`.
+**Camera drivers** (`camera/driver/`): `CameraDrivers` looks a USB camera up by model → vendor → standard PTP. A vendor plugin is a `CameraVendor` (USB ids, model profiles as plain data) plus a `CameraDriver` (its protocol). A new model of a known vendor is one `Model(...)` entry, and only if it deviates from the vendor defaults. What differs between Sony generations is data in `SonyProfile`; the protocol version a body reports selects it, and the driver is made of building blocks the profile picks and parametrizes. *Settings → Camera → Live view & diagnostics* lists everything needed to write a profile for an unknown body. Known Sony codes with values and sources: `driver/sony/SonyCodes.tsv`.
 
 ### Adding a camera
 

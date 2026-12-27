@@ -76,7 +76,7 @@ class SonyBurstTest {
     }
 
     private fun driver(body: Body, memory: BodyMemory) =
-        SonyDriver(PtpSession(body.camera), SonyProfile(afTimeoutMs = 60, shutterHoldMs = 0), memory, "ILCE-7M4").apply { open() }
+        SonyDriver(PtpSession(body.camera), fastProfiles(), memory, "ILCE-7M4").apply { open() }
 
     private fun burst(driver: SonyDriver): List<ByteArray> = ArrayList<ByteArray>().also { photos ->
         driver.burst(ShotRequest(useAf = false, focusPoint = null, {}, {}, photoWaitMs = 500), durationMs = 200) { photos += it }

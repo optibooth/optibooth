@@ -18,12 +18,6 @@ internal class SonyBurst(private val ptp: PtpSession, private val sony: SonyPtp,
         private const val TAG = LogTags.APP
         const val PROP_FILE_FORMAT = 0xD253
         const val PROP_IMAGE_SIZE = 0xD203
-        private const val JPEG_ONLY = 3L
-        private const val SIZE_S = 3L
-        private const val HOST_ONLY = 1L
-
-        /** "Hi+" and "Hi", fastest first. */
-        private val BURST_MODES = listOf(0x18010L, 0x10002L)
 
         private const val SETTLE_MS = 1_500L
         private const val RESTORE_MS = 4_000L
@@ -38,18 +32,14 @@ internal class SonyBurst(private val ptp: PtpSession, private val sony: SonyPtp,
     val available: Boolean by lazy { settings() != null }
 
     private fun settings(): Map<Int, Long>? {
-        if (sony.isLegacy) return null
+        val burst = sony.profile.burst ?: return null
         fun offers(code: Int, value: Long) = value in sony.props[code]?.values.orEmpty()
-        val drive = BURST_MODES.firstOrNull { offers(SonyPtp.PROP_DRIVE_MODE, it) } ?: return null
-        return linkedMapOf(
-            PROP_FILE_FORMAT to JPEG_ONLY,
-            PROP_IMAGE_SIZE to SIZE_S,
-            SonyHealth.PROP_SAVE_DESTINATION to HOST_ONLY,
-            SonyPtp.PROP_DRIVE_MODE to drive
-        ).takeIf { all -> all.all { (code, value) -> offers(code, value) } }
+        val drive = burst.driveModes.firstOrNull { offers(burst.driveProperty, it) } ?: return null
+        return (burst.settings.associate { it.code to it.value } + (burst.driveProperty to drive))
+            .takeIf { all -> all.all { (code, value) -> offers(code, value) } }
     }
 
-    fun shoot(request: ShotRequest, durationMs: Long, afTimeoutMs: Long, onPhoto: (ByteArray) -> Unit) {
+    fun shoot(request: ShotRequest, durationMs: Long, onPhoto: (ByteArray) -> Unit) {
         sony.holdFocus(false)
         sony.readAllExtProps()
         val wanted = settings() ?: throw LocalizedException(R.string.capture_error_not_ready, "the body offers no burst right now")
@@ -63,7 +53,7 @@ internal class SonyBurst(private val ptp: PtpSession, private val sony: SonyPtp,
                 onPhoto(jpeg)
                 return true
             }
-            sony.holdShutter(if (request.useAf) afTimeoutMs else 0) {
+            sony.holdShutter(request.useAf) {
                 request.onShutterFired()
                 val end = System.nanoTime() + durationMs * 1_000_000
                 while (System.nanoTime() < end && photos < MAX_PHOTOS) if (!fetch()) Thread.sleep(5)

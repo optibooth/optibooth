@@ -15,7 +15,7 @@ import java.nio.ByteOrder
 
 class SonyPtpTest {
 
-    private fun sony(camera: FakePtpCamera) = SonyPtp(PtpSession(camera, readBufferSize = 64))
+    private fun sony(camera: FakePtpCamera) = SonyPtp(PtpSession(camera, readBufferSize = 64), fastProfiles(afTimeoutMs = 10))
 
     private fun transportError(block: () -> Unit): PtpTransportException =
         runCatching(block).exceptionOrNull() as? PtpTransportException ?: throw AssertionError("expected PtpTransportException")
@@ -84,7 +84,7 @@ class SonyPtpTest {
         }
         val body = sony(camera)
 
-        transportError { body.triggerAfAndShutter(afTimeoutMs = 10, shutterHoldMs = 0) }
+        transportError { body.triggerAfAndShutter() }
 
         assertEquals(listOf<Int?>(SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2))
         assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_LOCK))
@@ -100,7 +100,7 @@ class SonyPtpTest {
         }
         val body = sony(camera)
 
-        transportError { body.triggerAfOnly(timeoutMs = 10) }
+        transportError { body.triggerAfOnly() }
 
         assertEquals(listOf<Int?>(SonyPtp.CTRL_DOWN, SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_S1))
         assertEquals(listOf<Int?>(SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_AF_LOCK))
@@ -113,7 +113,7 @@ class SonyPtpTest {
         camera.failCommand = { cmd -> cmd.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE && calls++ == 0 }
         val body = sony(camera)
 
-        transportError { body.triggerShutterOnly(shutterHoldMs = 0) }
+        transportError { body.triggerShutterOnly() }
 
         assertEquals(listOf<Int?>(SonyPtp.CTRL_UP), camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2))
     }
@@ -123,7 +123,7 @@ class SonyPtpTest {
         val camera = FakePtpCamera().apply { failCommand = { it.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE } }
         val body = sony(camera)
 
-        val err = transportError { body.triggerAfAndShutter(afTimeoutMs = 10, shutterHoldMs = 0) }
+        val err = transportError { body.triggerAfAndShutter() }
 
         assertTrue(err.message!!.contains("OUT"))
         assertNull(camera.commands.firstOrNull { it.opcode == SonyPtp.OP_SDIO_CONTROL_DEVICE })

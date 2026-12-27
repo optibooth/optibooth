@@ -33,7 +33,7 @@ class SonyStaleObjectsTest {
 
     @Test
     fun photosTakenOnTheBodyNeverReachTheNextGuest() {
-        val driver = SonyDriver(PtpSession(camera), SonyProfile(afTimeoutMs = 60, shutterHoldMs = 0)).apply { open() }
+        val driver = SonyDriver(PtpSession(camera), fastProfiles()).apply { open() }
         val photo = driver.capture(ShotRequest(useAf = false, focusPoint = null, {}, {}, photoWaitMs = 2_000))
         assertArrayEquals("the guest got a photo that was in the buffer before", jpeg(99), photo)
     }
