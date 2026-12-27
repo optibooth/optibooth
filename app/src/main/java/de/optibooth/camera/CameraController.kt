@@ -102,6 +102,9 @@ interface CameraController {
 
     fun onUsbAttachedIntent()
 
+    /** A photo follows in about half a second: a chance to get the exposure ready. Never a promise. */
+    fun expectPhotoSoon() {}
+
     fun capturePhoto(
         frameId: String,
         frameText: String = OverlayRenderer.DEFAULT_FRAME_TEXT,

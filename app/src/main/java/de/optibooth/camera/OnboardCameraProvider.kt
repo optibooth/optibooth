@@ -10,17 +10,25 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageFormat
 import android.graphics.Matrix
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import de.optibooth.core.Log
+import android.util.Range
 import android.util.Size
 import android.view.Surface
 import android.view.WindowManager
 import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.cameraCharacteristics
 import androidx.camera.camera2.interop.cameraId
@@ -32,15 +40,18 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.SessionConfig
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
+import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import de.optibooth.settings.LiveViewQuality
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +79,10 @@ class OnboardCameraProvider(
         private const val TAP_HOLD_SEC = 15L
         /** Several exposures in the dark take their time. */
         private const val CAPTURE_TIMEOUT_MS = 15_000L
+        /** Longest wait for the exposure before a photo in a dim room. */
+        private const val LIGHT_TIMEOUT_MS = 900L
+        private const val LIGHT_UNCHANGED_MS = 300L
+        private const val NO_PHOTO_MS = 3_000L
         /** One on screen, one about to be drawn, one being filled, one spare. */
         private const val REUSED_FRAMES = 4
     }
@@ -102,6 +117,35 @@ class OnboardCameraProvider(
 
     private val running = AtomicBoolean(false)
     private val frameSkipCounter = AtomicInteger(0)
+
+    @Volatile
+    private var meter = LiveViewMeter()
+
+    /** null: left to the camera. */
+    @Volatile
+    private var requestedRate: IntRange? = null
+
+    @Volatile
+    private var photoMayTakeLonger = false
+
+    /** Since when the camera may expose longer than [requestedRate] allows; 0: it may not. */
+    @Volatile
+    private var openedAt = 0L
+    private val backToFluent = Runnable { boundCamera?.let(::keepFluent) }
+
+    /** Of the last photo, for the diagnostics. */
+    @Volatile
+    private var photoTiming: String? = null
+
+    @Volatile
+    private var exposure: LiveExposure? = null
+
+    private val exposureListener = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+            val time = result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return
+            exposure = LiveExposure.next(exposure, time)
+        }
+    }
 
     private data class BindPlan(val onGpu: Boolean, val ultraHdr: Boolean)
 
@@ -251,6 +295,7 @@ class OnboardCameraProvider(
         }
     }
 
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun bindCameraX() {
         if (!running.get()) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -298,6 +343,7 @@ class OnboardCameraProvider(
                         if (onGpu) setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE)
                         // Turned in native code, without a second bitmap per frame.
                         else setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setOutputImageRotationEnabled(true)
+                        Camera2Interop.Extender(this).setSessionCaptureCallback(exposureListener)
                     }
                     .build()
                     .also { it.setAnalyzer(executor, ::processAnalysisFrame) }
@@ -329,6 +375,9 @@ class OnboardCameraProvider(
                     analysis = liveUseCase(plan.onGpu)
                     capture = photoUseCase(plan.ultraHdr)
                     try {
+                        val rates = ratesFor(cameraInfo, SessionConfig(analysis, capture))
+                        requestedRate = LiveViewRate.choose(rates)
+                        photoMayTakeLonger = LiveViewRate.allowsLongerExposure(rates)
                         provider.bindToLifecycle(owner, selector, analysis, capture)
                     } catch (e: IllegalArgumentException) {
                         if (plan == plans.last()) throw e
@@ -337,6 +386,9 @@ class OnboardCameraProvider(
                         null
                     }
                 }
+                meter = LiveViewMeter()
+                exposure = null
+                keepFluent(camera)
                 boundCamera = camera
                 imageAnalysis = analysis
                 imageCapture = capture
@@ -353,6 +405,60 @@ class OnboardCameraProvider(
                 _cameraState.value = CameraState.Error(err.message ?: context.getString(R.string.camera_error_start_failed))
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    /** What the camera can do together with these use cases, so that a rate never costs the better plan. */
+    private fun ratesFor(info: CameraInfo, session: SessionConfig): List<IntRange> =
+        runCatching { info.getSupportedFrameRateRanges(session).map { it.lower..it.upper } }.getOrDefault(emptyList())
+
+    /** Not part of the session: it has to change for a photo, and a new session would interrupt the live view. */
+    @OptIn(ExperimentalCamera2Interop::class)
+    @Synchronized
+    private fun keepFluent(camera: Camera) {
+        openedAt = 0L
+        val rate = requestedRate ?: return
+        Camera2CameraControl.from(camera.cameraControl).setCaptureRequestOptions(
+            CaptureRequestOptions.Builder()
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(rate.first, rate.last))
+                .build()
+        )
+    }
+
+    /**
+     * In a dim room the frame rate of the live view cuts the exposure short, and the photo would be darker:
+     * the camera gets its full time back until [keepFluent]. False: there is light enough.
+     */
+    @OptIn(ExperimentalCamera2Interop::class)
+    @Synchronized
+    private fun openForLight(camera: Camera): Boolean {
+        if (openedAt != 0L) return true
+        val rate = requestedRate?.takeIf { photoMayTakeLonger } ?: return false
+        if (!LiveViewRate.isLimiting(exposure?.timeNs ?: return false, rate)) return false
+        exposure = null
+        openedAt = SystemClock.elapsedRealtime()
+        Camera2CameraControl.from(camera.cameraControl).clearCaptureRequestOptions()
+        return true
+    }
+
+    /** Usually done by the end of the countdown, see [expectPhotoSoon]. */
+    private suspend fun awaitLight() {
+        val rate = requestedRate ?: return
+        withTimeoutOrNull(LIGHT_TIMEOUT_MS) {
+            // The first frames may still come from before the change. After a while a short exposure is what the camera wants.
+            while (exposure?.let {
+                    it.steadyFrames >= LiveExposure.STEADY &&
+                        (!LiveViewRate.fits(it.timeNs, rate) || SystemClock.elapsedRealtime() - openedAt > LIGHT_UNCHANGED_MS)
+                } != true
+            ) delay(15)
+        }
+    }
+
+    /** The countdown may be paused or given up right after this: without a photo everything goes back by itself. */
+    override fun expectPhotoSoon() {
+        val camera = boundCamera ?: return
+        if (_cameraState.value !is CameraState.Ready || !openForLight(camera)) return
+        mainHandler.removeCallbacks(backToFluent)
+        mainHandler.postDelayed(backToFluent, NO_PHOTO_MS)
     }
 
     /** Only if it costs no resolution: some devices offer a smaller picture in this format. */
@@ -409,6 +515,7 @@ class OnboardCameraProvider(
             val startedAt = SystemClock.elapsedRealtime()
             if (imageProxy.format == ImageFormat.PRIVATE) {
                 _liveViewBitmap.value = convertOnGpu(imageProxy) ?: return
+                measure(imageProxy)
                 judgeSpeed(SystemClock.elapsedRealtime() - startedAt)
                 return
             }
@@ -427,12 +534,25 @@ class OnboardCameraProvider(
                 return
             }
             _liveViewBitmap.value = finalBmp
+            measure(imageProxy)
             judgeSpeed(SystemClock.elapsedRealtime() - startedAt)
         } catch (t: Throwable) {
             Log.w(TAG, "CAMERAX_FRAME_ERR: ${t.message}")
         } finally {
             imageProxy.close()
         }
+    }
+
+    private fun measure(image: ImageProxy) {
+        val before = meter.latest
+        if (meter.add(image.imageInfo.timestamp, SystemClock.elapsedRealtimeNanos()) && before == null) {
+            Log.i(TAG, "CAMERAX_LIVE_RATE ${rateSummary()}")
+        }
+    }
+
+    private fun rateSummary(): String {
+        val r = meter.latest
+        return "%.1f fps (asked for %s), %s ms behind".format(java.util.Locale.US, r?.framesPerSecond ?: 0.0, requestedRate ?: "-", r?.delayMs ?: "?")
     }
 
     /** null: the graphics driver cannot do it, the camera starts again without. */
@@ -549,19 +669,32 @@ class OnboardCameraProvider(
         // Nothing is forced onto the middle of the picture: in the best mode CameraX itself focuses and
         // measures right before the photo, on the point of a tap or where the camera sees fit (faces).
         _cameraState.value = CameraState.Capturing
+        val askedAt = SystemClock.elapsedRealtime()
+        val camera = boundCamera
+        var slowed = false
         try {
+            mainHandler.removeCallbacks(backToFluent)
+            slowed = camera != null && openForLight(camera)
+            if (slowed) awaitLight()
             return withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
                 suspendCancellableCoroutine<ByteArray> { cont ->
+                    var startedAt = SystemClock.elapsedRealtime()
                     val exec = analysisExecutor ?: ContextCompat.getMainExecutor(context)
                     capture.takePicture(
                         exec,
                         object : ImageCapture.OnImageCapturedCallback() {
                             // Focusing comes first: a sound before it would let the guests go too early.
-                            override fun onCaptureStarted() = onShutterFired()
+                            override fun onCaptureStarted() {
+                                startedAt = SystemClock.elapsedRealtime()
+                                onShutterFired()
+                            }
 
                             override fun onCaptureSuccess(image: ImageProxy) {
                                 try {
+                                    val doneAt = SystemClock.elapsedRealtime()
                                     val bytes = imageProxyToJpegBytes(image)
+                                    photoTiming = "${startedAt - askedAt} ms to the shutter, ${doneAt - startedAt} ms to the picture, ${exposureOf(bytes)}"
+                                    Log.i(TAG, "CAMERAX_PHOTO_TIME $photoTiming")
                                     if (cont.isActive) cont.resume(bytes)
                                 } catch (t: Throwable) {
                                     if (cont.isActive) cont.resumeWithException(t)
@@ -578,11 +711,16 @@ class OnboardCameraProvider(
                 }
             } ?: throw LocalizedException(R.string.capture_error_timeout, "timed out while taking the photo")
         } finally {
+            if (slowed && camera != null && camera === boundCamera) keepFluent(camera)
             if (running.get() && boundCamera != null) {
                 _cameraState.value = CameraState.Ready(readyModelLabel, CameraTraits(isBuiltIn = true))
             }
         }
     }
+
+    private fun exposureOf(jpeg: ByteArray): String = runCatching {
+        "exposed %.0f ms".format(java.util.Locale.US, ExifInterface(jpeg.inputStream()).getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0) * 1000)
+    }.getOrDefault("exposure unknown")
 
     private fun imageProxyToJpegBytes(image: ImageProxy): ByteArray {
         val buffer = image.planes[0].buffer
@@ -623,6 +761,8 @@ class OnboardCameraProvider(
             appendLine("Camera ID: ${info2.cameraId} | Level: $level")
             appendLine("Sensor rotation: ${sensorRot}°")
             appendLine("Live view: ${imageAnalysis?.resolutionInfo?.resolution} | Photo: ${imageCapture?.resolutionInfo?.resolution} | Steps down: $stepsDown")
+            appendLine("Live view speed: ${rateSummary()} | GPU: ${imageAnalysis?.outputImageFormat == ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE}")
+            appendLine("Last photo: ${photoTiming ?: "-"} | Ultra HDR: ${imageCapture?.outputFormat == ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR}")
             runCatching { append(DeviceCameraReport.of(context, info2.cameraId, chars)) }.onFailure { appendLine("Report failed: $it") }
         }
         onResult(text)

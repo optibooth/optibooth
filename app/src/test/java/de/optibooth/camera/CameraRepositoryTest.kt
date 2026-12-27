@@ -251,6 +251,18 @@ class CameraRepositoryTest {
     }
 
     @Test
+    fun theCameraHearsBeforeEveryFurtherCollagePhoto() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 2).toList()
+        assertEquals("once per photo, in the last second only", listOf(1, 2), primaryProvider.announcedAfterShots)
+        repo.stop()
+    }
+
+    @Test
     fun interShotCountdownResetsToFullDurationOnPauseAndResume() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repo = createRepo(dispatcher)
@@ -611,6 +623,10 @@ class CameraRepositoryTest {
         override fun requestDiagnostics(onResult: (String) -> Unit) {
             if (!silentCallbacks) onResult("diag-ok")
         }
+        /** Photos taken so far at every announcement of the next one. */
+        val announcedAfterShots = mutableListOf<Int>()
+        override fun expectPhotoSoon() { announcedAfterShots += afRequested.size }
+
         var delayPauseBetweenShots: Boolean = false
         override suspend fun pauseBetweenShots(durationMs: Long) {
             if (delayPauseBetweenShots) kotlinx.coroutines.delay(durationMs)

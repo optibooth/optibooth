@@ -162,6 +162,9 @@ interface CameraProvider {
      */
     fun isPhysicallyConnected(): Boolean = true
 
+    /** A photo follows in about half a second: a chance to get the exposure ready. Never a promise. */
+    fun expectPhotoSoon() {}
+
     /**
      * Captures one raw JPEG frame. Suspends until the shot is finished or cancellation
      * aborts the underlying request. Throws on failure.
