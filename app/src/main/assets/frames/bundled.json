@@ -4,5 +4,9 @@
   {"file": "reindeer.png", "labels": {"en": "Reindeer", "de": "Rentiere"}},
   {"file": "penguin.png", "labels": {"en": "Penguin", "de": "Pinguin"}},
   {"file": "presents.png", "labels": {"en": "Presents", "de": "Geschenke"}},
-  {"file": "christmas_trees.png", "labels": {"en": "Christmas trees", "de": "Tannenbäume"}}
+  {"file": "christmas_trees.png", "labels": {"en": "Christmas trees", "de": "Tannenbäume"}},
+  {"file": "fireworks.png", "set": 2, "inRandom": false, "labels": {"en": "Fireworks", "de": "Feuerwerk"}},
+  {"file": "midnight.png", "set": 2, "inRandom": false, "labels": {"en": "Midnight toast", "de": "Mitternacht"}},
+  {"file": "leaves.png", "set": 2, "inRandom": false, "labels": {"en": "Leaves and blossoms", "de": "Blätter und Blüten"}},
+  {"file": "balloons.png", "set": 2, "inRandom": false, "labels": {"en": "Balloons", "de": "Luftballons"}}
 ]

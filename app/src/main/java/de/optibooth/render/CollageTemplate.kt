@@ -110,7 +110,7 @@ internal sealed interface Layer {
     data class Spot(val x: Float, val y: Float, val size: Float, val rotation: Float = 0f)
     enum class SizeOf { WIDTH, SHORT_SIDE }
     enum class Shadow { NONE, SOFT, DEEP }
-    enum class Sticker { HOLLY, BOW, WHITE_SNOWFLAKE, GOLD_SNOWFLAKE, RUST_SNOWFLAKE, ICE_SNOWFLAKE }
+    enum class Sticker { HOLLY, BOW, WHITE_SNOWFLAKE, GOLD_SNOWFLAKE, RUST_SNOWFLAKE, ICE_SNOWFLAKE, GOLD_FIREWORK, ROSE_FIREWORK, ICE_FIREWORK }
 }
 
 /** Decoration set that fills the bands. */

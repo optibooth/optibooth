@@ -54,6 +54,7 @@ enum class CaptureMode(
     COLLAGE_3(R.string.mode_collage_3, 3),
     STRIP_DOUBLE(R.string.mode_strip_double, 3),
     COLLAGE_5(R.string.mode_collage_5, 5),
+    NEW_YEAR_4(R.string.mode_new_year_4, 4),
     RECAP_HERO_4(R.string.mode_recap_hero_4, 4),
     RECAP_YEAR_6(R.string.mode_recap_year_6, 6),
     RECAP_GRID_9(R.string.mode_recap_grid_9, 9),
@@ -219,7 +220,7 @@ enum class WifiSecurity(val qrType: String) {
 
 /** Default title for frames and collage footers, fits any event; follows the calendar and the device language. */
 fun defaultFrameText(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()): String =
-    EventTexts.of(locale).partyTitle(year)
+    EventTexts.of(locale).party.title(year)
 
 @Serializable
 data class OptiboothSettings(

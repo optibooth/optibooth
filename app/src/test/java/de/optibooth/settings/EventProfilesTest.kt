@@ -1,5 +1,8 @@
 package de.optibooth.settings
 
+import de.optibooth.render.frame.BundledFrames
+import java.io.File
+import java.time.LocalDate
 import java.util.Locale
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -103,15 +106,52 @@ class EventProfilesTest {
     @Test
     fun theNeutralBuiltInIsActiveByDefaultAndMatchesTheDefaultSettings() {
         val state = EventProfilesState()
-        assertEquals(listOf(BuiltInProfiles.PARTY_ID, BuiltInProfiles.CHRISTMAS_ID), state.all.map { it.id })
+        assertEquals(BuiltInProfiles.PARTY_ID, state.all.first().id)
         assertEquals(BuiltInProfiles.PARTY_ID, state.active?.id)
         assertTrue(state.active!!.builtIn)
         assertEquals("a fresh install must not show its profile as modified", EventSettings.of(OptiboothSettings()), state.active!!.settings)
-        val germanParty = BuiltInProfiles.party(2031, Locale.GERMANY)
-        assertEquals("Feier" to "Unsere Feier 2031", germanParty.name to germanParty.settings.frameText)
-        assertEquals("Merry Christmas 2031", BuiltInProfiles.christmas(2031, Locale.US).settings.frameText)
-        val german = BuiltInProfiles.christmas(2031, Locale.GERMANY)
-        assertEquals("Weihnachten" to "Frohe Weihnachten 2031", german.name to german.settings.frameText)
+    }
+
+    @Test
+    fun builtInIdsArePersisted() {
+        assertEquals(
+            "Ids of built-in profiles are stored on the tablets: add new ones, never rename or remove one",
+            listOf("builtin_party", "builtin_christmas", "builtin_new_year", "builtin_wedding", "builtin_birthday"),
+            BuiltInProfiles.all().map { it.id }
+        )
+    }
+
+    @Test
+    fun builtInTextsFollowTheLanguage() {
+        fun texts(locale: Locale) = BuiltInProfiles.all(LocalDate.of(2031, 5, 1), locale).map { it.name to it.settings.frameText }
+        assertEquals(
+            listOf(
+                "Party" to "Our party 2031", "Christmas" to "Merry Christmas 2031", "New Year's Eve" to "Happy New Year 2031",
+                "Wedding" to "Our wedding 2031", "Birthday" to "Happy Birthday"
+            ), texts(Locale.US)
+        )
+        assertEquals(
+            listOf(
+                "Feier" to "Unsere Feier 2031", "Weihnachten" to "Frohe Weihnachten 2031", "Silvester" to "Frohes neues Jahr 2031",
+                "Hochzeit" to "Unsere Hochzeit 2031", "Geburtstag" to "Alles Gute zum Geburtstag"
+            ), texts(Locale.GERMANY)
+        )
+    }
+
+    @Test
+    fun newYearsEveNamesTheComingYear() {
+        fun title(date: LocalDate) = BuiltInProfiles.all(date, Locale.US).single { it.id == BuiltInProfiles.NEW_YEAR_ID }.settings.frameText
+        assertEquals("Happy New Year 2027", title(LocalDate.of(2026, 12, 31)))
+        assertEquals("set up after midnight", "Happy New Year 2027", title(LocalDate.of(2027, 1, 1)))
+    }
+
+    @Test
+    fun framesOfBuiltInsAreShippedAndReservedForTheirEvent() {
+        val shipped = BundledFrames.parse(File("src/main/assets", BundledFrames.MANIFEST).readText()).associateBy { bundledFrameId(it.file) }
+        val named = BuiltInProfiles.all().flatMapTo(HashSet()) { it.settings.referencedFrameIds() }
+        assertTrue("built-in profiles name frames that are not in ${BundledFrames.MANIFEST}: ${named - shipped.keys}", shipped.keys.containsAll(named))
+        val reserved = shipped.filterValues { !it.inRandom }.keys
+        assertEquals("a frame a profile names is `inRandom: false` in the manifest, and such a frame needs a profile, or nobody sees it", reserved, named)
     }
 
     @Test

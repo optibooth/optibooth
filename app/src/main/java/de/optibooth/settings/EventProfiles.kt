@@ -1,5 +1,6 @@
 package de.optibooth.settings
 
+import java.time.LocalDate
 import java.util.Locale
 import android.content.Context
 import android.net.Uri
@@ -143,33 +144,50 @@ data class EventProfile(
     val builtIn: Boolean = false
 )
 
-/** Profiles that ship with the app. The first one fits any event and equals the default settings. */
+/** Id of a frame from `assets/frames/` once it was copied to the user's frames. */
+internal fun bundledFrameId(file: String): String = "${EventSettings.CUSTOM_FRAME_PREFIX}bundled_$file"
+
+/**
+ * Profiles that ship with the app, as plain data. The first one fits any event and equals the
+ * default settings. Ids are persisted. Frames made for one kind of event are named here and marked
+ * `inRandom: false` in `assets/frames/bundled.json`, so that they do not turn up at other events.
+ */
 object BuiltInProfiles {
     const val PARTY_ID = "builtin_party"
     const val CHRISTMAS_ID = "builtin_christmas"
+    const val NEW_YEAR_ID = "builtin_new_year"
+    const val WEDDING_ID = "builtin_wedding"
+    const val BIRTHDAY_ID = "builtin_birthday"
 
-    fun party(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()) = EventProfile(
-        id = PARTY_ID,
-        name = EventTexts.of(locale).partyName,
-        builtIn = true,
-        settings = EventSettings(frameText = defaultFrameText(year, locale))
-    )
-
-    /** Warm look, random frame per photo, the calendar year in the title. */
-    fun christmas(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()) = EventProfile(
-        id = CHRISTMAS_ID,
-        name = EventTexts.of(locale).christmasName,
-        builtIn = true,
-        settings = EventSettings(
-            captureMode = CaptureMode.SINGLE,
-            selectedFrameId = "random",
-            frameText = EventTexts.of(locale).christmasTitle(year),
-            photoLook = PhotoLook.WARM_GOLD,
-            attractModeEnabled = true
+    fun all(today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): List<EventProfile> {
+        val texts = EventTexts.of(locale)
+        return listOf(
+            profile(PARTY_ID, texts.party, EventSettings(frameText = defaultFrameText(today.year, locale))),
+            // random without a mix: also takes the operator's own frames
+            profile(
+                CHRISTMAS_ID, texts.christmas,
+                EventSettings(selectedFrameId = "random", frameText = texts.christmas.title(today.year), photoLook = PhotoLook.WARM_GOLD)
+            ),
+            profile(
+                NEW_YEAR_ID, texts.newYear,
+                EventSettings(
+                    selectedFrameId = "random",
+                    collageFramePool = setOf(bundledFrameId("fireworks.png"), bundledFrameId("midnight.png")),
+                    frameText = texts.newYear.title(comingYear(today))
+                )
+            ),
+            profile(
+                WEDDING_ID, texts.wedding,
+                EventSettings(selectedFrameId = bundledFrameId("leaves.png"), frameText = texts.wedding.title(today.year), photoLook = PhotoLook.SOFT_GLOW)
+            ),
+            profile(BIRTHDAY_ID, texts.birthday, EventSettings(selectedFrameId = bundledFrameId("balloons.png"), frameText = texts.birthday.greeting))
         )
-    )
+    }
 
-    fun all(): List<EventProfile> = listOf(party(), christmas())
+    private fun profile(id: String, texts: EventTexts.Event, settings: EventSettings) = EventProfile(id, texts.name, settings, builtIn = true)
+
+    /** The year a New Year's party welcomes: set up in December for the next one, after midnight it is the current one. */
+    private fun comingYear(today: LocalDate): Int = if (today.monthValue >= 7) today.year + 1 else today.year
 }
 
 @Serializable

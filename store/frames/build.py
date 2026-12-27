@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the frames shipped in app/src/main/assets/frames (4800x3200, transparent PNG).
 
-    python3 store/frames/build.py        # needs rsvg-convert, Pillow, numpy
+    python3 store/frames/build.py [NAME ...]   # needs rsvg-convert, Pillow, numpy
 
 Santa and the reindeer are AI-generated originals on magenta (*_raw.png); everything else is
 drawn in decor.py. Separate motifs keep a clear gap: the app splits a frame into anchored parts.
@@ -118,8 +118,51 @@ def christmas_trees():
     bottom_row(Frame(), [vector(decor.tree(i), h) for i, h in sizes]).save("christmas_trees.png")
 
 
+def assert_periodic(im, period):
+    """The app skips the middle of a band in portrait and square photos; only a repeating one has no seam there."""
+    px = np.asarray(im).astype(int)
+    assert np.abs(px[:, 200:-period - 200] - px[:, 200 + period:-200]).max() <= 8, "band is not periodic: seam in portrait photos"
+    return im
+
+
+def fireworks():
+    """New Year's Eve over the city."""
+    def burst(r, *colors, **more):
+        return vector(decor.burst(r, *colors, **more), 2 * r + 60)
+    city = assert_periodic(vector(decor.skyline(), 470), decor.SKYLINE_PERIOD)
+    big, rose = burst(560, decor.GOLD, decor.GOLD_L), burst(330, decor.ROSE, decor.GOLD_L, seed=.2)
+    gold = burst(400, decor.GOLD_L, decor.GOLD, seed=.15)
+    Frame().put(city, 0, H - 470).put(big, 60, 40).put(rose, 90, 1290) \
+        .put(gold, W - 60 - gold.width, 60).put(burst(300, decor.ROSE, decor.GOLD_L), W - 1020 - 660, 70) \
+        .put(burst(250, decor.ICE, "#FFFFFF"), W - 90 - 560, 1020).save("fireworks.png")
+
+
+def midnight():
+    glasses, dial = vector(decor.champagne(), 1500), vector(decor.clock(), 900)
+    Frame().put(assert_periodic(vector(decor.star_garland(), 430), decor.GARLAND_PERIOD), 0, 0) \
+        .put(dial, 110, H - 1010).put(glasses, W - 90 - glasses.width, H - glasses.height - 30).save("midnight.png")
+
+
+def firework_sticker():
+    """Collage sticker; the app recolors the rays (#111111) and tips (#222222)."""
+    (OUT.parent / "stickers/firework.svg").write_text(decor.burst(170, "#111111", "#222222"))
+
+
+def leaves():
+    spray = vector(decor.leaves(), 1400)
+    Frame().put(spray, 0, 0).put(spray.transpose(Image.Transpose.ROTATE_180), W - spray.width, H - spray.height).save("leaves.png")
+
+
+def balloons():
+    left, right = vector(decor.balloons((0, 1, 2)), 1750), mirror(vector(decor.balloons((3, 4, 1)), 1750))
+    Frame().put(assert_periodic(vector(decor.bunting(), 400), decor.GARLAND_PERIOD), 0, 0) \
+        .put(left, 60, H - 1750).put(right, W - 60 - right.width, H - 1750).save("balloons.png")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    frames = (gingerbread, santa, reindeer, penguin, presents, christmas_trees, fireworks, midnight, firework_sticker, leaves, balloons)
+    wanted = sys.argv[1:]  # e.g. "fireworks": builds only these
     with ProcessPoolExecutor(3) as pool:
-        for job in [pool.submit(f) for f in (gingerbread, santa, reindeer, penguin, presents, christmas_trees)]:
+        for job in [pool.submit(f) for f in frames if not wanted or f.__name__ in wanted]:
             job.result()

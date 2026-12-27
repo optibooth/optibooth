@@ -7,17 +7,31 @@ import java.util.Locale
  * photos, so they are created once in the device language (no Context at hand there).
  */
 internal enum class EventTexts(
-    val partyName: String,
-    private val party: String,
-    val christmasName: String,
-    private val greeting: String
+    val party: Event,
+    val christmas: Event,
+    val newYear: Event,
+    val wedding: Event,
+    val birthday: Event
 ) {
-    ENGLISH("Party", "Our party", "Christmas", "Merry Christmas"),
-    GERMAN("Feier", "Unsere Feier", "Weihnachten", "Frohe Weihnachten");
+    ENGLISH(
+        party = Event("Party", "Our party"),
+        christmas = Event("Christmas", "Merry Christmas"),
+        newYear = Event("New Year's Eve", "Happy New Year"),
+        wedding = Event("Wedding", "Our wedding"),
+        birthday = Event("Birthday", "Happy Birthday")
+    ),
+    GERMAN(
+        party = Event("Feier", "Unsere Feier"),
+        christmas = Event("Weihnachten", "Frohe Weihnachten"),
+        newYear = Event("Silvester", "Frohes neues Jahr"),
+        wedding = Event("Hochzeit", "Unsere Hochzeit"),
+        birthday = Event("Geburtstag", "Alles Gute zum Geburtstag")
+    );
 
-    fun partyTitle(year: Int): String = "$party $year"
-
-    fun christmasTitle(year: Int): String = "$greeting $year"
+    /** [name] of the profile, [greeting] on the photos. */
+    class Event(val name: String, val greeting: String) {
+        fun title(year: Int): String = "$greeting $year"
+    }
 
     companion object {
         fun of(locale: Locale): EventTexts = if (locale.language == Locale.GERMAN.language) GERMAN else ENGLISH

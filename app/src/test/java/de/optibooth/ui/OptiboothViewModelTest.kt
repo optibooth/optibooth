@@ -335,7 +335,7 @@ class OptiboothViewModelTest {
         viewModel.onAction(OptiboothAction.ApplyProfile(christmas))
         advanceUntilIdle()
         assertEquals(CaptureMode.SINGLE, viewModel.uiState.value.settings.captureMode)
-        assertEquals(de.optibooth.settings.BuiltInProfiles.christmas().settings.frameText, viewModel.uiState.value.settings.frameText)
+        assertEquals(de.optibooth.settings.BuiltInProfiles.all().single { it.id == christmas }.settings.frameText, viewModel.uiState.value.settings.frameText)
 
         viewModel.onAction(OptiboothAction.ApplyProfile(saved.id))
         advanceUntilIdle()

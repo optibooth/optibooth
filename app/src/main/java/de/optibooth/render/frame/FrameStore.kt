@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 import de.optibooth.io.AtomicFiles
+import de.optibooth.settings.bundledFrameId
 
 internal class FrameStore(private val context: Context) {
 
@@ -36,14 +37,21 @@ internal class FrameStore(private val context: Context) {
     /** Guards the one-time copy of the bundled frames (listFrames may run on several threads). */
     private val bundledLock = Any()
     @Volatile private var bundledChecked = false
+    private val bundledFrames by lazy {
+        context.assets.open(BundledFrames.MANIFEST).use { BundledFrames.parse(it.reader().readText()) }
+    }
+    private val notInRandom by lazy {
+        runCatching { bundledFrames.filterNot { it.inRandom }.mapTo(HashSet()) { bundledFrameId(it.file) } }.getOrDefault(emptySet())
+    }
 
     init {
         purgeNonUserOverlays()
     }
 
     /**
-     * Copies the frames shipped in `assets/frames/` ([BundledFrames]) into the user's frames, once
-     * per install: afterwards they are ordinary frames, and deleted ones stay deleted (marker file).
+     * Copies the frames shipped in `assets/frames/` ([BundledFrames]) into the user's frames, each
+     * set once per install: afterwards they are ordinary frames, and deleted ones stay deleted
+     * (marker file per set).
      * Fixed file names make a copy that was interrupted (crash, full disk) safe to repeat.
      */
     private fun ensureBundledFrames() {
@@ -51,19 +59,20 @@ internal class FrameStore(private val context: Context) {
         synchronized(bundledLock) {
             if (bundledChecked) return
             bundledChecked = true
-            val marker = File(context.filesDir, BundledFrames.MARKER)
-            if (marker.exists()) return
             runCatching {
-                val entries = context.assets.open(BundledFrames.MANIFEST).use { BundledFrames.parse(it.reader().readText()) }
-                val start = System.currentTimeMillis()
-                entries.forEachIndexed { i, entry ->
-                    val file = File(overlaysDir, "${CUSTOM_PREFIX}bundled_${entry.file}")
-                    AtomicFiles.write(file, context.assets.open("${BundledFrames.DIR}/${entry.file}").use { it.readBytes() })
-                    file.setLastModified(start + i * 1000L) // listFrames sorts by mtime: keep the manifest order
-                    saveCustomLabel(file.name, entry.label(Locale.getDefault()))
+                for ((set, entries) in bundledFrames.groupBy { it.set }) {
+                    val marker = File(context.filesDir, BundledFrames.marker(set))
+                    if (marker.exists()) continue
+                    val start = System.currentTimeMillis()
+                    entries.forEachIndexed { i, entry ->
+                        val file = File(overlaysDir, bundledFrameId(entry.file))
+                        AtomicFiles.write(file, context.assets.open("${BundledFrames.DIR}/${entry.file}").use { it.readBytes() })
+                        file.setLastModified(start + i * 1000L) // listFrames sorts by mtime: keep the manifest order
+                        saveCustomLabel(file.name, entry.label(Locale.getDefault()))
+                    }
+                    AtomicFiles.writeText(marker, "")
+                    Log.i(LogTags.APP, "BUNDLED_FRAMES set=$set copied=${entries.size}")
                 }
-                AtomicFiles.writeText(marker, "")
-                Log.i(LogTags.APP, "BUNDLED_FRAMES copied=${entries.size}")
             }.onFailure { Log.w(LogTags.APP, "BUNDLED_FRAMES_FAIL (retried on next start): ${it.message}") }
         }
     }
@@ -99,7 +108,7 @@ internal class FrameStore(private val context: Context) {
 
         customs.forEachIndexed { idx, file ->
             val label = labels[file.name]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.frame_custom_unnamed, idx + 1)
-            list.add(FrameOption(file.name, label, file))
+            list.add(FrameOption(file.name, label, file, inRandom = file.name !in notInRandom))
         }
         return list
     }
@@ -637,11 +646,16 @@ internal object ImportLimits {
 internal object BundledFrames {
     const val DIR = "frames"
     const val MANIFEST = "$DIR/bundled.json"
-    /** Bump the suffix only to hand a new set to existing installs (also restores deleted ones). */
-    const val MARKER = "frames_bundled_v1"
 
-    /** [labels]: display name per language code; English is mandatory. */
-    data class Entry(val file: String, val labels: Map<String, String>) {
+    /** Present once a set was copied. Its name is on every install: never change it. */
+    fun marker(set: Int) = "frames_bundled_v$set"
+
+    /**
+     * @param labels display name per language code; English is mandatory.
+     * @param set give new frames the next number: existing installs get them without the return of deleted ones.
+     * @param inRandom false: for one kind of event. "Random" takes it only if it is in the frame mix.
+     */
+    data class Entry(val file: String, val labels: Map<String, String>, val set: Int = 1, val inRandom: Boolean = true) {
         fun label(locale: Locale): String = labels[locale.language] ?: labels.getValue(DEFAULT_LANGUAGE)
     }
 
@@ -652,7 +666,12 @@ internal object BundledFrames {
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             val labels = o.getJSONObject("labels")
-            Entry(file = o.getString("file"), labels = labels.keys().asSequence().associateWith(labels::getString))
+            Entry(
+                file = o.getString("file"),
+                labels = labels.keys().asSequence().associateWith(labels::getString),
+                set = o.optInt("set", 1),
+                inRandom = o.optBoolean("inRandom", true)
+            )
         }
     }
 }

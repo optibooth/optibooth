@@ -19,7 +19,7 @@ Built for an Android tablet + Sony α7 IV at a Christmas party, written to survi
 - **Camera health** (Sony): battery, temperature, memory card and save destination, with warnings in the app and on the operator's web remote. The camera clock follows the tablet, and a refused photo names its reason (movie mode, card, focus …).
 - **Looks of the camera** (Sony Creative Looks) next to those of the app, plus its soft skin effect.
 - **Exposure control**: aperture, shutter, ISO, exposure bias, white balance and flash for the Sony (values the mode dial dictates are shown locked); exposure compensation for device cameras.
-- 19 fixed collage templates (film strips, polaroids, photo mosaics, recap layouts), adaptive frames that re-layout for every format (six Christmas frames ship with the app, own PNG/SVG frames can be added), AGSL photo looks, face-aware smart crop.
+- 20 fixed collage templates (film strips, polaroids, photo mosaics, recap layouts), adaptive frames that re-layout for every format (ten frames ship with the app: Christmas, New Year's Eve, wedding, birthday, own PNG/SVG frames can be added), AGSL photo looks, face-aware smart crop.
 - **Boomerang**: ~2 s of burst photos (Sony, 10 per second, nothing stays on the card) or of live view become a forward/backward looping MP4 with the same mirror, look and frame as a photo.
 - Countdown with pause and retake, hardware shutter keys (Bluetooth remotes, volume keys) and a phone **web remote**: it also ends blackout and slideshow and, if the operator allows it, chooses template, frame and look. In its Wi-Fi the booth also answers to `http://optibooth.local:8080`.
 
@@ -30,7 +30,7 @@ Built for an Android tablet + Sony α7 IV at a Christmas party, written to survi
 - **Attract mode**: an idle booth turns into a slideshow of recent photos with a big “tap for your photo” button.
 
 **Operator**
-- **Event profiles**: the event part of the settings (template, frames, title, look, timing, attract mode) as named profiles. *Party* (the neutral default) and *Christmas* ship built in; own profiles can be exported/imported as `.optibooth.zip` including their frames. Device, PIN, Wi-Fi and sharing settings (guest gallery, photo wall) never leave the tablet.
+- **Event profiles**: the event part of the settings (template, frames, title, look, timing, attract mode) as named profiles. *Party* (the neutral default), *Christmas*, *New Year's Eve*, *Wedding* and *Birthday* ship built in; own profiles can be exported/imported as `.optibooth.zip` including their frames. Device, PIN, Wi-Fi and sharing settings (guest gallery, photo wall) never leave the tablet.
 - Collage editor, frame editor, gallery, admin PIN (settings, deleting, sharing, importing, choice of the camera), kiosk mode (lock task / device owner), power saver.
 - **Self-healing**: live-view watchdog reconnects a stalled camera, sessions refuse to start on a full disk, a local crash journal can be shared from *Settings → System*.
 

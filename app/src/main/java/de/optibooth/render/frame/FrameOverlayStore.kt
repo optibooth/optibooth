@@ -10,7 +10,9 @@ import java.io.File
 data class FrameOption(
     val id: String,
     val label: String,
-    val file: File?
+    val file: File?,
+    /** False: made for one kind of event, see [BundledFrames.Entry]. */
+    val inRandom: Boolean = true
 )
 
 /**

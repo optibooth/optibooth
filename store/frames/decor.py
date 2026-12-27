@@ -199,3 +199,181 @@ def gingerbread():
     for y, c, d in ((506, GREEN, GREEN_D), (570, RED, RED_D), (634, GREEN, GREEN_D)):
         o += [f'<circle cx="350" cy="{y}" r="22" fill="{d}"/><circle cx="347" cy="{y - 3}" r="18" fill="{c}"/><circle cx="341" cy="{y - 9}" r="5" fill="{SNOW}" fill-opacity=".8"/>']
     return svg(700, 860, "".join(o))
+
+
+# ---- New Year's Eve, wedding, birthday
+
+NIGHT, NIGHT_D = "#1B2A4A", "#121D36"
+GOLD_L, ROSE, ROSE_D, ICE = "#F6DC9A", "#E58C9A", "#C4667A", "#A9C8E8"
+SAGE, SAGE_D, SAGE_L = "#8FA98A", "#6B8A6E", "#B7C8AE"
+
+
+LINE = 14  # thinnest line that connects two shapes: the app looks for parts on a grid of 8 px
+
+
+def burst(r, color, tip, rays=16, seed=0):
+    """Firework of radius r. The rays meet in the middle and are never thinner than LINE, so that the app keeps it in one part."""
+    size, o = 2 * r + 60, []
+    c = size / 2
+    for i in range(rays):
+        a = 2 * math.pi * i / rays + seed
+        long = i % 2 == 0
+        length = r * (1 if long else .66)
+        dx, dy = math.cos(a), math.sin(a)
+        x, y, w = c + dx * length, c + dy * length, max(LINE, r * (.036 if long else .026))
+        o.append(f'<path stroke="{color if long else tip}" stroke-width="{w:.1f}" d="M{c},{c} L{x:.1f},{y:.1f}"/>'
+                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * (.058 if long else .040):.1f}" fill="{tip if long else color}"/>')
+    o.append(f'<circle cx="{c}" cy="{c}" r="{r * .09:.1f}" fill="{tip}"/>')
+    return svg(size, size, "".join(o))
+
+
+SKYLINE_PERIOD = 1600
+
+
+def skyline(w=4800, h=470):
+    """City at night along the bottom edge. Periodic like the garland, for the same reason."""
+    houses = [(0, 190, 210, "flat"), (190, 150, 320, "spire"), (340, 210, 170, "gable"), (550, 170, 270, "flat"), (720, 130, 380, "dome"),
+              (850, 200, 200, "flat"), (1050, 160, 300, "gable"), (1210, 210, 150, "flat"), (1420, 180, 250, "spire")]
+    o = [f'<rect x="0" y="{h - 70}" width="{w}" height="70" fill="{NIGHT_D}"/>']
+    for k in range(w // SKYLINE_PERIOD):
+        for i, (x0, hw, hh, roof) in enumerate(houses):
+            x, y, fill = x0 + k * SKYLINE_PERIOD, h - hh, NIGHT if i % 2 else NIGHT_D
+            o.append(f'<rect x="{x}" y="{y}" width="{hw + 2}" height="{hh}" fill="{fill}"/>')
+            mid = x + hw / 2
+            if roof == "gable":
+                o.append(f'<path fill="{fill}" d="M{x},{y + 1} L{mid},{y - 70} L{x + hw},{y + 1} Z"/>')
+            if roof == "spire":
+                o.append(f'<path fill="{fill}" d="M{x + 25},{y + 1} L{mid},{y - 110} L{x + hw - 25},{y + 1} Z"/>')
+            if roof == "dome":
+                o.append(f'<path fill="{fill}" d="M{x + 10},{y + 1} a{hw / 2 - 10},{hw / 2 - 10} 0 0 1 {hw - 20},0 Z"/><rect x="{mid - 5}" y="{y - 82}" width="10" height="40" fill="{fill}"/>')
+            for row, wy in enumerate(range(int(y) + 34, h - 84, 52)):
+                for col, wx in enumerate(range(x + 28, x + hw - 38, 44)):
+                    if (row * 3 + col * 5 + i * 7) % 4 != 1:
+                        o.append(f'<rect x="{wx}" y="{wy}" width="18" height="26" rx="3" fill="{GOLD if (row + col + i) % 3 else GOLD_L}"/>')
+    return svg(w, h, "".join(o))
+
+
+def star_path(cx, cy, r, inner=.46):
+    pts = [(cx + q * math.sin(a), cy - q * math.cos(a)) for i in range(10) for a in [i * math.pi / 5] for q in [r if i % 2 == 0 else r * inner]]
+    return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + " Z"
+
+
+def star_garland(w=4800, h=430):
+    """Gold stars and discs on threads from a cord along the top edge; period GARLAND_PERIOD."""
+    o = [f'<rect x="0" y="0" width="{w}" height="16" fill="{GOLD_D}"/>']
+    items = ((50, 150, "star", 62, GOLD), (175, 290, "disc", 30, GOLD_L), (290, 210, "star", 44, GOLD_D), (400, 330, "star", 74, GOLD),
+             (520, 160, "disc", 36, ROSE), (640, 260, "star", 50, GOLD_L), (745, 120, "disc", 28, GOLD_D))
+    for k in range(w // GARLAND_PERIOD):
+        for x0, y, kind, r, color in items:
+            x = x0 + k * GARLAND_PERIOD
+            o.append(f'<path d="M{x},8 V{y}" stroke="{GOLD_D}" stroke-width="{LINE}"/>')
+            o.append(f'<path fill="{color}" d="{star_path(x, y, r)}" stroke="{color}" stroke-width="10" stroke-linejoin="round"/>' if kind == "star"
+                     else f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>')
+    return svg(w, h, "".join(o))
+
+
+def champagne():
+    """Two flutes that touch, 760x1000."""
+    def flute(flip):
+        o = [f'<path fill="{ICE}" fill-opacity=".55" d="M-88,-430 C-96,-250 -74,-120 0,-96 C74,-120 96,-250 88,-430 Z"/>',
+             f'<path fill="{GOLD}" d="M-90,-345 C-90,-226 -66,-122 0,-100 C66,-122 90,-226 90,-345 Q45,-322 0,-345 T-90,-345 Z"/>',
+             f'<path fill="{GOLD_D}" d="M90,-345 C90,-226 66,-122 0,-100 C40,-140 56,-230 52,-334 Q72,-332 90,-345 Z"/>',
+             f'<path fill="{SNOW}" fill-opacity=".7" d="M-66,-405 C-70,-300 -62,-220 -40,-170 C-50,-240 -50,-320 -44,-405 Z"/>',
+             f'<rect x="-9" y="-100" width="18" height="230" fill="{ICE}"/><rect x="2" y="-100" width="7" height="230" fill="#86A9CC"/>',
+             f'<ellipse cx="0" cy="136" rx="92" ry="20" fill="{ICE}"/><ellipse cx="0" cy="130" rx="64" ry="9" fill="{SNOW}" fill-opacity=".7"/>']
+        o += [f'<circle cx="{x}" cy="{y}" r="{r}" fill="{SNOW}" fill-opacity=".85"/>' for x, y, r in ((-20, -180, 9), (14, -230, 7), (-34, -262, 6), (24, -296, 9), (-6, -310, 6))]
+        return "".join(o) if not flip else f'<g transform="scale(-1,1)">{"".join(o)}</g>'
+
+    o = [f'<g transform="translate(222,800) rotate(15)">{flute(False)}</g>', f'<g transform="translate(538,800) rotate(-15)">{flute(True)}</g>']
+    # splash where the rims meet
+    for a, r, color in ((-90, 280, GOLD), (-66, 250, GOLD_L), (-114, 250, GOLD_L), (-44, 215, ROSE), (-136, 215, ROSE)):
+        x, y = 380 + r * math.cos(math.radians(a)), 440 + r * math.sin(math.radians(a))
+        o.append(f'<path d="M380,440 L{x:.0f},{y:.0f}" stroke="{color}" stroke-width="13" stroke-linecap="round"/><path fill="{color}" d="{star_path(x, y, 32)}"/>')
+    return svg(760, 1000, "".join(o))
+
+
+def clock():
+    """Round clock, two minutes to midnight, 760x760."""
+    o = [f'<circle cx="380" cy="380" r="370" fill="{GOLD_D}"/><circle cx="380" cy="380" r="346" fill="{GOLD}"/><circle cx="380" cy="380" r="300" fill="{NIGHT_D}"/>',
+         f'<circle cx="380" cy="380" r="286" fill="{CREAM}"/>', f'<path fill="#EFE0BE" d="M380,94 a286,286 0 0 1 0,572 a330,330 0 0 0 0,-572 Z"/>']
+    for i in range(60):
+        a, big = i * math.pi / 30, i % 5 == 0
+        r0, r1 = (222 if big else 250), 266
+        o.append(f'<path d="M{380 + r0 * math.sin(a):.1f},{380 - r0 * math.cos(a):.1f} L{380 + r1 * math.sin(a):.1f},{380 - r1 * math.cos(a):.1f}" '
+                 f'stroke="{NIGHT_D}" stroke-width="{16 if big else 5}" stroke-linecap="round"/>')
+    for deg, length, width in ((-1, 140, 24), (-12, 212, 15)):
+        a = math.radians(deg)
+        o.append(f'<path d="M{380 - 40 * math.sin(a):.1f},{380 + 40 * math.cos(a):.1f} L{380 + length * math.sin(a):.1f},{380 - length * math.cos(a):.1f}" '
+                 f'stroke="{NIGHT}" stroke-width="{width}" stroke-linecap="round"/>')
+    o.append(f'<circle cx="380" cy="380" r="26" fill="{GOLD_D}"/><path fill="{GOLD}" d="{star_path(380, 380, 20)}"/>')
+    return svg(760, 760, "".join(o))
+
+
+def leaves(w=1500, h=1150):
+    """Corner spray for the top left: eucalyptus branches with cream blossoms."""
+    def leaf(x, y, a, size, color, rib):
+        return (f'<g transform="translate({x:.0f},{y:.0f}) rotate({a:.0f}) scale({size:.2f})"><path fill="{color}" d="M0,0 C34,-46 104,-50 150,0 C104,50 34,46 0,0 Z"/>'
+                f'<path d="M0,0 H128" stroke="{rib}" stroke-width="6" stroke-linecap="round"/></g>')
+
+    def branch(points, sizes, tones):
+        (x0, y0), (x1, y1), (x2, y2) = points
+        o = [f'<path d="M{x0},{y0} Q{x1},{y1} {x2},{y2}" stroke="{SAGE_D}" stroke-width="13" stroke-linecap="round" fill="none"/>']
+        n = 9
+        for i in range(1, n + 1):
+            t = i / n
+            x = (1 - t) ** 2 * x0 + 2 * t * (1 - t) * x1 + t * t * x2
+            y = (1 - t) ** 2 * y0 + 2 * t * (1 - t) * y1 + t * t * y2
+            a = math.degrees(math.atan2(2 * (1 - t) * (y1 - y0) + 2 * t * (y2 - y1), 2 * (1 - t) * (x1 - x0) + 2 * t * (x2 - x1)))
+            size = sizes * (1.12 - .5 * t)
+            color, rib = tones[i % len(tones)]
+            o += [leaf(x, y, a - 52, size, color, rib), leaf(x, y, a + 52, size, *tones[(i + 1) % len(tones)])] if i < n else [leaf(x, y, a, size, color, rib)]
+        return "".join(o)
+
+    def blossom(x, y, r, petal, inner):
+        o = "".join(f'<ellipse cx="{x + r * .56 * math.cos(a):.0f}" cy="{y + r * .56 * math.sin(a):.0f}" rx="{r * .52:.0f}" ry="{r * .40:.0f}" fill="{petal if i % 2 else inner}" '
+                    f'transform="rotate({math.degrees(a):.0f} {x + r * .56 * math.cos(a):.0f} {y + r * .56 * math.sin(a):.0f})"/>'
+                    for i in range(6) for a in [i * math.pi / 3 + .3])
+        return o + f'<circle cx="{x}" cy="{y}" r="{r * .26:.0f}" fill="{GOLD}"/><circle cx="{x}" cy="{y}" r="{r * .13:.0f}" fill="{GOLD_D}"/>'
+
+    green, light, deep = (SAGE, SAGE_D), (SAGE_L, SAGE), (SAGE_D, "#54715A")
+    return svg(w, h, branch([(60, 90), (760, 40), (1360, 210)], 1.15, (green, light)) + branch([(60, 90), (70, 620), (240, 1050)], 1.1, (deep, green))
+               + branch([(90, 100), (480, 300), (800, 560)], 1.0, (light, green, deep))
+               + blossom(250, 230, 190, CREAM, "#FBE7D3") + blossom(500, 150, 125, "#F7D9D3", "#F2C6BF") + blossom(170, 480, 130, "#F7D9D3", "#F2C6BF"))
+
+
+BALLOON_COLORS = (("#E4574F", "#BE3F3A"), (GOLD, GOLD_D), (BLUE, BLUE_D), ("#6FB08A", "#4E8C69"), (ROSE, ROSE_D))
+
+
+def balloons(order=(0, 1, 2)):
+    """Three balloons on strings that meet at the bottom edge, 860x1500."""
+    knot = (430, 1500)
+    o = []
+    for (x, y, r), k in zip(((250, 330, 190), (620, 270, 205), (440, 620, 195)), order):
+        color, dark = BALLOON_COLORS[k]
+        bottom = y + r * 1.22
+        o += [f'<path d="M{x},{bottom + 20:.0f} Q{(x + knot[0]) / 2 + 40:.0f},{(bottom + knot[1]) / 2:.0f} {knot[0]},{knot[1]}" stroke="#8A8F98" stroke-width="8" fill="none"/>',
+              f'<path fill="{dark}" d="M{x - 22},{bottom + 30:.0f} L{x},{bottom - 8:.0f} L{x + 22},{bottom + 30:.0f} Z"/>',
+              f'<path fill="{dark}" d="M{x},{y - r} C{x + r * 1.28:.0f},{y - r} {x + r * 1.12:.0f},{y + r * .72:.0f} {x},{bottom:.0f} C{x - r * 1.12:.0f},{y + r * .72:.0f} {x - r * 1.28:.0f},{y - r} {x},{y - r} Z"/>',
+              f'<path fill="{color}" d="M{x},{y - r} C{x + r * .92:.0f},{y - r} {x + r * .74:.0f},{y + r * .62:.0f} {x - r * .10:.0f},{bottom - 12:.0f} C{x - r * 1.10:.0f},{y + r * .66:.0f} {x - r * 1.28:.0f},{y - r} {x},{y - r} Z"/>',
+              f'<ellipse cx="{x - r * .46:.0f}" cy="{y - r * .42:.0f}" rx="{r * .13:.0f}" ry="{r * .24:.0f}" fill="{SNOW}" fill-opacity=".7" transform="rotate(32 {x - r * .46:.0f} {y - r * .42:.0f})"/>']
+    return svg(860, 1500, "".join(o))
+
+
+def bunting(w=4800, h=400):
+    """Flags on a swag along the top edge; period GARLAND_PERIOD."""
+    def curve(x):
+        t = (x % GARLAND_PERIOD) / GARLAND_PERIOD
+        return 40 + 110 * 4 * t * (1 - t)
+
+    o, n = [], 5
+    colors = [BALLOON_COLORS[i][0] for i in (0, 1, 2, 3, 4)]
+    step = GARLAND_PERIOD / n
+    for i in range(w // GARLAND_PERIOD * n):
+        a, b = i * step + 8, (i + 1) * step - 8
+        ya, yb = curve(a), curve(b)
+        o.append(f'<path fill="{colors[i % n]}" d="M{a:.1f},{ya:.1f} L{b:.1f},{yb:.1f} L{(a + b) / 2:.1f},{(ya + yb) / 2 + 190:.1f} Z"/>')
+        cx, cy = (a + b) / 2, (ya + yb) / 2 + 58
+        o.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="18" fill="{CREAM}"/>' if i % n % 2 == 0 else f'<path fill="{CREAM}" d="{star_path(cx, cy, 26)}"/>')
+    cord = "M" + " L".join(f"{x},{curve(x) if x < w else 40:.1f}" for x in range(0, w + 1, 20))
+    o.append(f'<path d="{cord}" stroke="#8A6A3A" stroke-width="13" fill="none" stroke-linejoin="round"/>')
+    return svg(w, h, "".join(o))
