@@ -341,7 +341,9 @@ internal fun FramePreviewTile(
     onLoadPreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onClick: () -> Unit,
     /** Width of the tile; grids pass their computed column width (see [AdaptiveTileGrid]). */
-    modifier: Modifier = Modifier.width(FRAME_TILE_MIN_WIDTH)
+    modifier: Modifier = Modifier.width(FRAME_TILE_MIN_WIDTH),
+    /** What the frame goes around, e.g. the live view. */
+    backdrop: (@Composable () -> Unit)? = null
 ) {
     var debouncedText by remember { mutableStateOf(frameText) }
     LaunchedEffect(frameText) {
@@ -357,9 +359,11 @@ internal fun FramePreviewTile(
     }
     PreviewTile(label = frame.label, selected = selected, onClick = onClick, modifier = modifier) {
         val bmp = previewBmp
+        backdrop?.invoke()
         if (frame.id == "none") {
-            Icon(Icons.Rounded.HideImage, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
+            if (backdrop == null) Icon(Icons.Rounded.HideImage, contentDescription = null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
         } else if (frame.id == "random") {
+            if (backdrop != null) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
             Icon(
                 Icons.Rounded.Shuffle,
                 contentDescription = null,

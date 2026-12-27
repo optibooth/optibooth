@@ -1,5 +1,6 @@
 package de.optibooth.screenshots
 
+import de.optibooth.settings.PhotoQuality
 import kotlinx.collections.immutable.persistentSetOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -132,6 +133,7 @@ class SettingsScreenshotTest {
                     focusProblems = persistentSetOf(),
                     cameraHealth = de.optibooth.camera.CameraHealth.UNKNOWN,
                     canBurst = false,
+                    photoQualities = PhotoQuality.entries,
                     savedCount = 128,
                     storageUsageBytes = 640L * 1024 * 1024,
                     ptpDiagnosticsText = null,

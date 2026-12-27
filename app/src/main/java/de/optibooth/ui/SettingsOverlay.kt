@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.PhotoQuality
 import de.optibooth.ui.settings.GuestStartSection
 import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.FocusProblem
@@ -126,6 +127,7 @@ internal fun SettingsOverlay(
     focusProblems: ImmutableSet<FocusProblem>,
     cameraHealth: CameraHealth,
     canBurst: Boolean,
+    photoQualities: List<PhotoQuality>,
     systemStatus: SystemStatus?,
     onAction: (OptiboothAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
@@ -369,6 +371,7 @@ internal fun SettingsOverlay(
                                 SettingsTab.CAPTURE -> CaptureSettingsTab(
                                     settings = settings,
                                     canBurst = canBurst,
+                                    photoQualities = photoQualities,
                                     onUpdate = onUpdate
                                 )
 

@@ -37,6 +37,8 @@ internal fun CaptureSettingsTab(
     settings: OptiboothSettings,
     /** The camera takes many photos a second. */
     canBurst: Boolean,
+    /** What the connected camera offers, see [de.optibooth.ui.photoQualities]. */
+    photoQualities: List<PhotoQuality>,
     onUpdate: (SettingsTransform) -> Unit
 ) {
     SettingsSectionCard(icon = Icons.Rounded.Timer, title = stringResource(R.string.settings_capture_section_timing)) {
@@ -63,15 +65,16 @@ internal fun CaptureSettingsTab(
     }
 
     SettingsSectionCard(icon = Icons.Rounded.HighQuality, title = stringResource(R.string.settings_camera_photo_quality)) {
+        val quality = settings.photoQuality.takeIf { it in photoQualities } ?: PhotoQuality.MEDIUM
         OptionSegments(
-            options = PhotoQuality.entries,
-            selected = settings.photoQuality,
+            options = photoQualities,
+            selected = quality,
             optionLabel = { stringResource(it.labelRes) },
             onSelect = { onUpdate { s -> s.copy(photoQuality = it) } }
         )
         Text(
             text = stringResource(
-                when (settings.photoQuality) {
+                when (quality) {
                     PhotoQuality.LOW -> R.string.quality_hint_low
                     PhotoQuality.MEDIUM -> R.string.quality_hint_medium
                     PhotoQuality.FULL -> R.string.quality_hint_full
