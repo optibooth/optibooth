@@ -444,11 +444,17 @@ class OnboardCameraProvider(
                 gpu.convert(it, image.cropRect, image.imageInfo.rotationDegrees)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "CAMERAX_GPU_FAIL: ${e.message}", e)
-            gpuFailed = true
-            forceReconnect()
-            null
+            withoutGpu(e)
+        } catch (e: LinkageError) { // native library missing or not loadable
+            withoutGpu(e)
         }
+    }
+
+    private fun withoutGpu(cause: Throwable): Bitmap? {
+        Log.w(TAG, "CAMERAX_GPU_FAIL: ${cause.message}", cause)
+        gpuFailed = true
+        forceReconnect()
+        return null
     }
 
     /**
