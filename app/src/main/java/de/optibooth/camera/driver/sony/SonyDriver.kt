@@ -23,7 +23,7 @@ import java.time.ZonedDateTime
 /** Sony Alpha: live view, AF and shutter buttons, photo straight from the body's buffer. */
 class SonyDriver(
     private val ptp: PtpSession,
-    private val profile: SonyProfile,
+    profiles: List<SonyProfile> = SonyProfiles.ALL,
     memory: BodyMemory = BodyMemory.InMemory(),
     model: String = "",
     private val now: () -> ZonedDateTime = ZonedDateTime::now
@@ -39,7 +39,7 @@ class SonyDriver(
             bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
     }
 
-    private val sony = SonyPtp(ptp)
+    private val sony = SonyPtp(ptp, profiles)
     private val focusSetup = SonyFocusSetup(sony)
     private val look = SonyLook(sony)
     private val burst = SonyBurst(ptp, sony, memory, model)
@@ -69,7 +69,8 @@ class SonyDriver(
         sony.setPcSaveImageSize(original)
     }
 
-    override fun liveViewFrame(): ByteArray? = sony.getLiveViewJpeg()
+    /** A body without live view stalls both USB pipes when asked for a frame, also while it focuses. */
+    override fun liveViewFrame(): ByteArray? = if (hasLiveView) sony.getLiveViewJpeg() else null
 
     override val faces: List<FocusArea> get() = sony.faces
 
@@ -86,7 +87,7 @@ class SonyDriver(
     override fun focus(point: FocusPoint?): Boolean {
         sony.holdFocus(false)
         point?.let { sony.setRemoteTouchFocus(it.x, it.y) }
-        return sony.triggerAfOnly(profile.afTimeoutMs)
+        return sony.triggerAfOnly()
     }
 
     override fun clearFocusPoint() {
@@ -160,7 +161,7 @@ class SonyDriver(
         sony.readAllExtProps()
         SonyTrouble.blocking(sony.props)?.let { throw it }
         try {
-            burst.shoot(request, durationMs, profile.afTimeoutMs, onPhoto)
+            burst.shoot(request, durationMs, onPhoto)
         } finally {
             sony.setPcSaveImageSize(originalSize) // the body forgets it while it saves to the host only
         }
@@ -168,16 +169,16 @@ class SonyDriver(
 
     /** A self-timer or burst set on the body would delay or multiply every photo. */
     private fun ensureSingleShot() {
-        if (sony.isLegacy) return
-        val drive = sony.props[SonyPtp.PROP_DRIVE_MODE] ?: return
-        if (drive.current == SonyPtp.DRIVE_SINGLE) return
+        val single = sony.profile.singleShot ?: return
+        val drive = sony.props[single.code] ?: return
+        if (drive.current == single.value) return
         sony.holdFocus(false)
-        sony.setExtProperty(SonyPtp.PROP_DRIVE_MODE, drive.dataType, SonyPtp.DRIVE_SINGLE)
+        sony.setExtProperty(single.code, drive.dataType, single.value)
     }
 
     /** The RAW of a RAW+JPEG shot: dropped now, or it would delay the next release by seconds. */
     override fun afterCapture() {
-        if (sony.isLegacy) drainStaleObjects()
+        if (sony.profile.dropsRawAfterShot) drainStaleObjects()
     }
 
     override fun capture(request: ShotRequest): ByteArray {
@@ -196,8 +197,6 @@ class SonyDriver(
                 sony.setRemoteTouchFocus(it.x, it.y)
             }
             sony.triggerAfAndShutter(
-                profile.afTimeoutMs,
-                profile.shutterHoldMs,
                 fireWithoutLock = true,
                 onAfResult = { locked ->
                     focused = locked
@@ -209,7 +208,7 @@ class SonyDriver(
         } else {
             sony.holdFocus(false)
             request.onShutterFired()
-            sony.triggerShutterOnly(profile.shutterHoldMs)
+            sony.triggerShutterOnly()
         }
         if (!fired) throw LocalizedException(R.string.capture_error_not_fired, "camera did not fire")
 

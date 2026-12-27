@@ -13,6 +13,8 @@ class CollageGeometryTest {
 
     private val recaps = listOf(CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9)
 
+    private fun headline(mode: CaptureMode) = CollageTemplates.of(mode).front.filterIsInstance<Layer.Headline>().single().kind
+
     @Test
     fun recapHeadlineNeverOverlapsPhotosWithOrWithoutFooter() {
         for (mode in recaps) for (q in PhotoQuality.entries) for (footer in listOf(false, true)) for (final in listOf(false, true)) {
@@ -20,7 +22,7 @@ class CollageGeometryTest {
             val footerH = CollageLayout.footerHeight(mode, outH, footer, final)
             val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH - footerH)
             val slots = CollageLayout.computeCollageSlots(mode, outW, outH - footerH, reserves)
-            val g = RecapHeadline.layout(mode, outW, outH, reserves.top.toFloat())!!
+            val g = RecapHeadline.layout(headline(mode), outW, outH, reserves.top.toFloat())!!
             val topMost = slots.minOf { it.top }
             assertTrue("$mode q=$q footer=$footer final=$final headline ${g.bottom} vs slot $topMost", g.bottom <= topMost)
             assertTrue(g.bottom > 0f)

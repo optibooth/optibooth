@@ -12,7 +12,7 @@ import java.nio.ByteOrder
  * Sony's PTP extension ("SDIO") for remote control over [ptp]. Session thread only.
  * All known codes with values and sources: SonyCodes.tsv next to this file.
  */
-class SonyPtp(private val ptp: PtpSession) {
+class SonyPtp(private val ptp: PtpSession, private val profiles: List<SonyProfile> = SonyProfiles.ALL) {
     companion object {
         private const val TAG = LogTags.APP
 
@@ -50,11 +50,7 @@ class SonyPtp(private val ptp: PtpSession) {
         const val PC_SAVE_ORIGINAL = 1
         const val PC_SAVE_2M = 2
 
-        /** ILCE-7M4 generation. Older bodies answer the same request with version 200. */
-        const val PROTOCOL_300 = 300
-        private const val PHOTO_READY = 0x8000L
         private const val INIT_TIMEOUT_MS = 25_000
-        private const val LEGACY_HOLD_MS = 3_000L
         private const val FOCUS_RELEASE_MS = 800L
         private const val WAIT_STEP_MS = 10L
 
@@ -90,12 +86,17 @@ class SonyPtp(private val ptp: PtpSession) {
         }
     }
 
-    /** Set by [handshake]. */
-    var protocolVersion = PROTOCOL_300
+    /** The latest version we speak. Older bodies answer the request for it with their own. */
+    private val latestProtocol = profiles.last().fromProtocol
+
+    /** As reported by the body, for the diagnostics; behaviour depends on [profile] only. */
+    var protocolVersion = latestProtocol
+        private set
+
+    /** Selected by [handshake]. */
+    var profile: SonyProfile = profiles.last()
         private set
     private var propertyCodes: Set<Int> = emptySet()
-
-    val isLegacy: Boolean get() = protocolVersion < PROTOCOL_300
 
     /** Properties and buttons of the last [readAllExtProps]. */
     private val known: Set<Int> get() = props.keys
@@ -107,11 +108,9 @@ class SonyPtp(private val ptp: PtpSession) {
     /** Buttons held down by us: always let go again, whatever the body lists by then. */
     private val pressed = HashSet<Int>()
 
-    /** Bodies without live view over USB (ILCE-6000) stall both pipes when asked for a frame. */
-    val offersLiveView: Boolean get() = !isLegacy || PROP_LIVE_VIEW_STATUS in propertyCodes
+    val offersLiveView: Boolean get() = profile.liveViewIfAnnounced?.let { it in propertyCodes } ?: true
 
-    /** Older bodies must not be sent what they do not list; protocol 300 is used as tested. */
-    private fun accepts(code: Int) = !isLegacy || code in known
+    private fun accepts(code: Int) = !profile.onlyListed || code in known
 
     fun handshake() {
         val r1 = ptp.transceive(OP_SDIO_CONNECT, intArrayOf(1, 0, 0))
@@ -121,17 +120,13 @@ class SonyPtp(private val ptp: PtpSession) {
         if (!r2.isOk) throw PtpResponseException("SDIOConnect(2)", r2.code)
 
         val extInfo = awaitExtInfo()
-        protocolVersion = parseProtocolVersion(extInfo) ?: PROTOCOL_300
+        protocolVersion = parseProtocolVersion(extInfo) ?: latestProtocol
+        profile = profiles.forProtocol(protocolVersion)
         propertyCodes = parseSonyExtInfo(extInfo).toHashSet()
 
         val r3 = ptp.transceive(OP_SDIO_CONNECT, intArrayOf(3, 0, 0))
         if (!r3.isOk) throw PtpResponseException("SDIOConnect(3)", r3.code)
-        if (isLegacy) {
-            readAllExtProps()
-            // If the app died during a shot, the body still holds both buttons and ignores the next press.
-            controlDevice(CTRL_SHUTTER_S2, CTRL_UP)
-            controlDevice(CTRL_AF_S1, CTRL_UP)
-        }
+        if (profile.onlyListed) readAllExtProps() // what it lists has to be known before the first button
     }
 
     /**
@@ -141,7 +136,7 @@ class SonyPtp(private val ptp: PtpSession) {
     private fun awaitExtInfo(): ByteArray? {
         val deadline = System.currentTimeMillis() + INIT_TIMEOUT_MS
         while (true) {
-            val r = ptp.transceive(OP_SDIO_GET_EXT_DEVICE_INFO, intArrayOf(PROTOCOL_300), timeoutMs = INIT_TIMEOUT_MS)
+            val r = ptp.transceive(OP_SDIO_GET_EXT_DEVICE_INFO, intArrayOf(latestProtocol), timeoutMs = INIT_TIMEOUT_MS)
             if (!r.isOk) throw PtpResponseException("SDIOGetExtDeviceInfo", r.code)
             if (parseProtocolVersion(r.data) != null || System.currentTimeMillis() > deadline) return r.data
             Thread.sleep(50)
@@ -175,18 +170,14 @@ class SonyPtp(private val ptp: PtpSession) {
         val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 3000)
         val data = resp.data
         if (!resp.isOk || data == null) return null
-        return runCatching { SonyDeviceProps.parse(data, twoEnumLists = !isLegacy) }.getOrNull()
+        return runCatching { SonyDeviceProps.parse(data, profile.twoEnumLists) }.getOrNull()
             ?.also { if (it.isNotEmpty()) props = it } // an empty answer says nothing about the body
     }
 
-    /**
-     * Whether the body holds a photo for download. Older bodies stall when asked for a photo that
-     * is not there yet, so they are asked for the counter first.
-     */
-    fun mayHavePhoto(): Boolean {
-        if (!isLegacy) return true
-        val counter = readAllExtProps()?.get(PROP_PHOTOS_IN_RAM)?.current ?: return false
-        return counter and PHOTO_READY != 0L
+    /** Whether the body can be asked for a photo now; true does not promise that there is one. */
+    fun mayHavePhoto(): Boolean = when (val signal = profile.photoSignal) {
+        SonyProfile.PhotoSignal.JustAsk -> true
+        is SonyProfile.PhotoSignal.Counter -> readAllExtProps()?.get(signal.property)?.let { it.current and signal.readyMask != 0L } ?: false
     }
 
     /** SDIOSetExtDevicePropValue with the property's own data width. Returns the PTP response code. */
@@ -240,7 +231,7 @@ class SonyPtp(private val ptp: PtpSession) {
     fun buildPtpDiagnostics(): String {
         val resp = ptp.transceive(OP_SDIO_GET_ALL_EXT_PROPS, intArrayOf(0), timeoutMs = 3000)
         val data = resp.data ?: ByteArray(0)
-        val props = SonyDeviceProps.parse(data, twoEnumLists = !isLegacy)
+        val props = SonyDeviceProps.parse(data, profile.twoEnumLists)
         val listed = if (data.size >= 4) ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).int else 0
         val missing = propertyCodes - props.keys
         return buildString {
@@ -260,8 +251,8 @@ class SonyPtp(private val ptp: PtpSession) {
     /** Keeps the viewfinder running while the body focuses, see [de.optibooth.camera.driver.CameraDriver.onWaiting]. */
     var whileWaiting: () -> Unit = {}
 
-    private fun waitForFocusLock(timeoutMs: Long = 1500L): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
+    private fun waitForFocusLock(): Boolean {
+        val deadline = System.currentTimeMillis() + profile.afTimeoutMs
         while (System.currentTimeMillis() < deadline) {
             val state = readFocusFound()
             if (state in FOCUS_LOCKED) {
@@ -298,7 +289,7 @@ class SonyPtp(private val ptp: PtpSession) {
         }
     }
 
-    fun triggerAfOnly(timeoutMs: Long = 1500L): Boolean {
+    fun triggerAfOnly(): Boolean {
         var rcAfDown = -1
         var rcAflDown = -1
         var rcAflUp = -1
@@ -307,7 +298,7 @@ class SonyPtp(private val ptp: PtpSession) {
         try {
             rcAfDown = controlDevice(CTRL_AF_S1, CTRL_DOWN)
             rcAflDown = controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
-            locked = waitForFocusLock(timeoutMs)
+            locked = waitForFocusLock()
         } finally {
             rcAflUp = runCatching { controlDevice(CTRL_AF_LOCK, CTRL_UP) }.getOrDefault(-1)
             rcAfUp = runCatching { controlDevice(CTRL_AF_S1, CTRL_UP) }.getOrDefault(-1)
@@ -320,12 +311,12 @@ class SonyPtp(private val ptp: PtpSession) {
         return locked
     }
 
-    fun triggerShutterOnly(shutterHoldMs: Long = 120): Boolean {
+    fun triggerShutterOnly(): Boolean {
         var rcShDown = -1
         var rcShUp = -1
         try {
             rcShDown = controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
-            waitWhilePressed(shutterHoldMs)
+            waitWhilePressed()
         } finally {
             rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)
         }
@@ -333,26 +324,23 @@ class SonyPtp(private val ptp: PtpSession) {
         return rcShDown == PtpSession.RC_OK && rcShUp == PtpSession.RC_OK
     }
 
-    /**
-     * Older bodies release only once the focus is found, and not at all if the button is let go
-     * before that: hold it until the photo is there.
-     */
-    private fun waitWhilePressed(holdMs: Long) {
-        if (!isLegacy) {
-            Thread.sleep(holdMs)
-            return
+    private fun waitWhilePressed() {
+        when (val hold = profile.shutterHold) {
+            is SonyProfile.ShutterHold.Fixed -> Thread.sleep(hold.ms)
+            is SonyProfile.ShutterHold.UntilPhoto -> {
+                val deadline = System.currentTimeMillis() + hold.maxMs
+                while (!mayHavePhoto() && System.currentTimeMillis() < deadline) Thread.sleep(40)
+            }
         }
-        val deadline = System.currentTimeMillis() + LEGACY_HOLD_MS
-        while (!mayHavePhoto() && System.currentTimeMillis() < deadline) Thread.sleep(40)
     }
 
-    /** Keeps the shutter pressed while [whileDown] runs. [afTimeoutMs] 0: without waiting for the focus. */
-    fun holdShutter(afTimeoutMs: Long, whileDown: () -> Unit) {
+    /** Keeps the shutter pressed while [whileDown] runs. */
+    fun holdShutter(waitForFocus: Boolean, whileDown: () -> Unit) {
         try {
             controlDevice(CTRL_AF_S1, CTRL_DOWN)
-            if (afTimeoutMs > 0) {
+            if (waitForFocus) {
                 controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
-                waitForFocusLock(afTimeoutMs)
+                waitForFocusLock()
             }
             controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
             whileDown()
@@ -369,8 +357,6 @@ class SonyPtp(private val ptp: PtpSession) {
      * Whether the body actually fires without lock depends on its "AF-S priority" setting.
      */
     fun triggerAfAndShutter(
-        afTimeoutMs: Long = 1500L,
-        shutterHoldMs: Long = 120,
         fireWithoutLock: Boolean = true,
         /** Called with the button still half-pressed: the body shows its focus only until then. */
         onAfResult: ((locked: Boolean) -> Unit)? = null,
@@ -385,7 +371,7 @@ class SonyPtp(private val ptp: PtpSession) {
         try {
             rcAfDown = if (holdsFocus) PtpSession.RC_OK else controlDevice(CTRL_AF_S1, CTRL_DOWN)
             controlDevice(CTRL_AF_LOCK, CTRL_DOWN)
-            locked = waitForFocusLock(afTimeoutMs)
+            locked = waitForFocusLock()
             onAfResult?.invoke(locked)
             if (!locked && !fireWithoutLock) {
                 return ShutterResult(fired = false, afLocked = false)
@@ -393,7 +379,7 @@ class SonyPtp(private val ptp: PtpSession) {
             onShutterDown?.invoke()
             shutterPressed = true
             rcShDown = controlDevice(CTRL_SHUTTER_S2, CTRL_DOWN)
-            waitWhilePressed(shutterHoldMs)
+            waitWhilePressed()
         } finally {
             if (shutterPressed) {
                 rcShUp = runCatching { controlDevice(CTRL_SHUTTER_S2, CTRL_UP) }.getOrDefault(-1)
@@ -423,14 +409,17 @@ class SonyPtp(private val ptp: PtpSession) {
     var faces: List<FocusArea> = emptyList()
         private set
 
-    /** Buttons are still held if the app died while following a face, or in a burst: then the body goes on shooting. */
+    /**
+     * Buttons are still held if the app died during a shot, a burst or while following a face: then
+     * the body goes on shooting or ignores the next press.
+     */
     fun releaseLeftoverButtons() {
-        if (!isLegacy) for (button in listOf(CTRL_SHUTTER_S2, CTRL_AF_LOCK, CTRL_AF_S1)) controlDevice(button, CTRL_UP)
+        for (button in listOf(CTRL_SHUTTER_S2, CTRL_AF_LOCK, CTRL_AF_S1)) controlDevice(button, CTRL_UP)
     }
 
     /** Areas the body has in focus right now; costs one live-view frame. Empty if it does not tell. */
     fun readFocusAreas(): List<FocusArea> {
-        if (isLegacy) return emptyList()
+        if (!profile.reportsFaces) return emptyList()
         val frames = SonyFocusFrames.parse(readLiveViewObject() ?: return emptyList())
         val areas = faceTracker.update(frames.faces).filter { it.sharp }.ifEmpty { listOfNotNull(FocusArea.around(frames.fields)) }
         Log.i(TAG, "AF_AREAS n=${areas.size} first=${areas.firstOrNull()}")
@@ -450,7 +439,7 @@ class SonyPtp(private val ptp: PtpSession) {
 
     fun getLiveViewJpeg(): ByteArray? {
         val raw = readLiveViewObject() ?: return null
-        if (!isLegacy) {
+        if (profile.reportsFaces) {
             val now = faceTracker.update(SonyFocusFrames.parse(raw).faces)
             if (now.map { it.sharp } != faces.map { it.sharp }) Log.i(TAG, "FACES n=${now.size} sharp=${now.count { it.sharp }} held=$holdsFocus")
             faces = now

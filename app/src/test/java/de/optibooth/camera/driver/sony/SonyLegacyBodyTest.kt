@@ -58,7 +58,7 @@ class SonyLegacyBodyTest {
     private var listsNothing = false
     private var readsWhileHeld = 0
 
-    private fun driver() = SonyDriver(PtpSession(camera), SonyProfile(afTimeoutMs = 60, shutterHoldMs = 0)).apply { open() }
+    private fun driver() = SonyDriver(PtpSession(camera), fastProfiles()).apply { open() }
 
     @Test
     fun theRecordedPropertySetIsReadCompletely() {
@@ -81,6 +81,14 @@ class SonyLegacyBodyTest {
         val photo = driver().capture(ShotRequest(useAf = true, FocusPoint(0.5f, 0.5f), {}, {}, photoWaitMs = 2_000))
         assertArrayEquals(jpeg, photo)
         assertTrue(taken)
+    }
+
+    @Test
+    fun waitingForTheFocusAsksForNoLiveView() {
+        val driver = driver()
+        driver.onWaiting { driver.liveViewFrame() } // as the session loop does
+        val photo = driver.capture(ShotRequest(useAf = true, FocusPoint(0.5f, 0.5f), {}, {}, photoWaitMs = 2_000))
+        assertArrayEquals("a request for a frame stalls this body in the middle of the shot", jpeg, photo)
     }
 
     @Test

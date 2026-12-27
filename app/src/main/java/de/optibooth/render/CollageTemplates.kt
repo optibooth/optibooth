@@ -11,9 +11,6 @@ import kotlin.math.pow
 import kotlin.math.sin
 import de.optibooth.render.frame.FrameStore
 
-/** Decoration set baked into a template (top/bottom bands around the photo grid). */
-internal enum class Deco { NONE, PINE_GARLAND, STRING_LIGHTS, SNOWFLAKES, PAPER_BANDS }
-
 /** Title/footer typography of a template. */
 internal enum class TitleFont { SCRIPT, BRUSH, SERIF_ITALIC }
 
@@ -21,14 +18,13 @@ internal enum class TitleFont { SCRIPT, BRUSH, SERIF_ITALIC }
 internal enum class Foil { GOLD, SILVER, PINE }
 
 /**
- * Fixed visual spec of one template. Not user-selectable — every [CaptureMode] owns exactly one.
+ * Colors and typography of a template. Not user-selectable.
  * Colors are packed ARGB ints (pure Kotlin, JVM-testable).
  */
 internal data class TemplateLook(
     val bgTop: Int,
     val bgBottom: Int,
     val light: Boolean,
-    val deco: Deco,
     val titleFont: TitleFont,
     /** solid title color; ignored when [foilTitle] */
     val titleColor: Int,
@@ -50,40 +46,176 @@ internal fun argb(r: Int, g: Int, b: Int, a: Int = 255): Int = (a shl 24) or (r 
 
 internal object CollageTemplates {
 
-    val PINE = TemplateLook(argb(14, 46, 34), argb(10, 34, 25), false, Deco.PINE_GARLAND, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, true, true)
-    val CRIMSON = TemplateLook(argb(146, 22, 34), argb(116, 14, 26), false, Deco.STRING_LIGHTS, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, true, true)
-    val ICE = TemplateLook(argb(24, 52, 86), argb(14, 33, 58), false, Deco.SNOWFLAKES, TitleFont.SCRIPT, 0, true, Foil.SILVER, true, true, true)
-    val PAPER = TemplateLook(argb(241, 235, 224), argb(232, 224, 210), true, Deco.PAPER_BANDS, TitleFont.BRUSH, argb(30, 77, 43), false, Foil.PINE, true, true, true, mottleAlpha = 70)
-    val CLASSIC = TemplateLook(argb(250, 248, 245), argb(242, 240, 236), true, Deco.NONE, TitleFont.SERIF_ITALIC, argb(42, 42, 46), false, Foil.GOLD, false, false, true)
-    val CHAMPAGNE = TemplateLook(argb(250, 238, 212), argb(214, 186, 138), true, Deco.NONE, TitleFont.SERIF_ITALIC, argb(96, 64, 32), false, Foil.GOLD, false, false, true, sheen = true)
-    val DARK = TemplateLook(argb(20, 22, 27), argb(12, 13, 17), false, Deco.NONE, TitleFont.SERIF_ITALIC, argb(235, 235, 240), false, Foil.GOLD, false, false, true)
-    val GRID_GOLD = TemplateLook(argb(18, 12, 10), argb(18, 12, 10), false, Deco.NONE, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, false, false)
-    val HERO_RED = CRIMSON.copy(deco = Deco.NONE, foilBorder = false, foilTitle = false, titleColor = argb(255, 252, 246))
-    val FOREST = TemplateLook(argb(20, 54, 40), argb(20, 54, 40), false, Deco.NONE, TitleFont.SCRIPT, argb(252, 246, 232), false, Foil.GOLD, true, false, false, mottleAlpha = 0)
-    val SHAPE_HEART = CRIMSON.copy(deco = Deco.NONE, foilTitle = false, titleColor = argb(250, 238, 220))
-    val SHAPE_TREE = FOREST
-    val SHAPE_BAUBLE = PAPER.copy(deco = Deco.NONE, titleFont = TitleFont.SCRIPT, titleColor = argb(164, 24, 36), mosaicBase = argb(196, 158, 88))
-    val SHAPE_STAR = CRIMSON.copy(deco = Deco.NONE)
+    // ---- looks
 
-    fun look(mode: CaptureMode): TemplateLook = when (mode) {
-        CaptureMode.SINGLE, CaptureMode.BOOMERANG, CaptureMode.COLLAGE_3, CaptureMode.STRIP_DOUBLE -> CLASSIC
-        CaptureMode.FILMSTRIP_3 -> PAPER
-        CaptureMode.COLLAGE_2, CaptureMode.COLLAGE_4 -> PINE
-        CaptureMode.POLAROID_4 -> CRIMSON
-        CaptureMode.STRIP_3, CaptureMode.STORY_3 -> ICE
-        CaptureMode.COLLAGE_5 -> CHAMPAGNE
-        CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9 -> DARK
-        CaptureMode.GRID_4_GOLD -> GRID_GOLD
-        CaptureMode.HERO_POLAROIDS_4 -> HERO_RED
-        CaptureMode.POLAROID_FAN_3 -> FOREST
-        CaptureMode.SHAPE_HEART -> SHAPE_HEART
-        CaptureMode.SHAPE_TREE -> SHAPE_TREE
-        CaptureMode.SHAPE_BAUBLE -> SHAPE_BAUBLE
-        CaptureMode.SHAPE_STAR -> SHAPE_STAR
+    private val PINE = TemplateLook(argb(14, 46, 34), argb(10, 34, 25), false, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, true, true)
+    private val CRIMSON = TemplateLook(argb(146, 22, 34), argb(116, 14, 26), false, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, true, true)
+    private val ICE = TemplateLook(argb(24, 52, 86), argb(14, 33, 58), false, TitleFont.SCRIPT, 0, true, Foil.SILVER, true, true, true)
+    private val PAPER = TemplateLook(argb(241, 235, 224), argb(232, 224, 210), true, TitleFont.BRUSH, argb(30, 77, 43), false, Foil.PINE, true, true, true, mottleAlpha = 70)
+    private val CLASSIC = TemplateLook(argb(250, 248, 245), argb(242, 240, 236), true, TitleFont.SERIF_ITALIC, argb(42, 42, 46), false, Foil.GOLD, false, false, true)
+    private val CHAMPAGNE = TemplateLook(argb(250, 238, 212), argb(214, 186, 138), true, TitleFont.SERIF_ITALIC, argb(96, 64, 32), false, Foil.GOLD, false, false, true, sheen = true)
+    private val DARK = TemplateLook(argb(20, 22, 27), argb(12, 13, 17), false, TitleFont.SERIF_ITALIC, argb(235, 235, 240), false, Foil.GOLD, false, false, true)
+    private val NIGHT_GOLD = TemplateLook(argb(18, 12, 10), argb(18, 12, 10), false, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, false, false)
+    private val FOREST = TemplateLook(argb(20, 54, 40), argb(20, 54, 40), false, TitleFont.SCRIPT, argb(252, 246, 232), false, Foil.GOLD, true, false, false, mottleAlpha = 0)
+
+    // ---- templates
+
+    private val SHORT_SQUARE = CanvasShape(CanvasShape.Side.SHORT, ratio = CanvasShape.Ratio(1, 1))
+    private val PORTRAIT_9_16 = CanvasShape(CanvasShape.Side.SHORT, ratio = CanvasShape.Ratio(9, 16))
+    private val CARD_4_3 = CanvasShape(ratio = CanvasShape.Ratio(4, 3))
+    private val SPREAD_16_11 = CanvasShape(ratio = CanvasShape.Ratio(16, 11))
+
+    private val SIDE_BY_SIDE = decorated(PINE, Deco.PINE_GARLAND, SlotLayout.Grid(columns = 2, rows = 1))
+    private val GRID = decorated(PINE, Deco.PINE_GARLAND, SlotLayout.Grid(columns = 2, rows = 2))
+    private val POLAROIDS = decorated(CRIMSON, Deco.STRING_LIGHTS, SlotLayout.CardGrid(rotations = listOf(-5.5f, 4.8f, 3.5f, -4.5f)))
+    private val STRIP = decorated(
+        ICE, Deco.SNOWFLAKES, SlotLayout.Grid(columns = 1, rows = 3),
+        CanvasShape(CanvasShape.Side.SHORT, scale = 0.65f, minWidth = 720, ratio = CanvasShape.Ratio(4, 9)), dividers = true
+    )
+    private val STORY = decorated(ICE, Deco.SNOWFLAKES, SlotLayout.Grid(columns = 1, rows = 3), PORTRAIT_9_16, dividers = true)
+    private val HERO_LEFT = CollageTemplate(CLASSIC, SlotLayout.HeroAndGrid(heroWidth = 0.56f, columns = 1, rows = 2))
+    private val HERO_LEFT_LARGE = CollageTemplate(CHAMPAGNE, SlotLayout.HeroAndGrid(heroWidth = 0.45f, columns = 2, rows = 2))
+
+    /** The same strip twice, to cut apart. */
+    private val DOUBLE_STRIP = CollageTemplate(
+        CLASSIC,
+        SlotLayout.Grid(columns = 2, rows = 3, cells = List(6) { SlotLayout.Grid.Cell(column = it / 3, row = it % 3, shot = it % 3) }, columnGaps = 2),
+        CanvasShape(ratio = CanvasShape.Ratio(25, 27))
+    )
+
+    private val FILMSTRIP = CollageTemplate(
+        PAPER, SlotLayout.Filmstrip, PORTRAIT_9_16,
+        behind = listOf(Layer.SparkleBands),
+        front = listOf(
+            stickers(
+                Layer.Sticker.RUST_SNOWFLAKE, Layer.Spot(0.92f, 0.17f, 0.20f, 8f), Layer.Spot(0.07f, 0.62f, 0.15f, -6f)
+            ).copy(alpha = 0.95f, yieldsToFrames = true),
+            Layer.Sparkles(yieldsToFrames = true),
+            stickers(
+                Layer.Sticker.HOLLY, Layer.Spot(0.19f, 0.09f, 0.30f, -28f), Layer.Spot(0.81f, 0.90f, 0.30f, 152f)
+            ).copy(shadow = Layer.Shadow.SOFT, yieldsToFrames = true)
+        )
+    )
+
+    private val GOLD_GRID = CollageTemplate(
+        NIGHT_GOLD, SlotLayout.FullBleed, CanvasShape(CanvasShape.Side.SHORT, ratio = CanvasShape.Ratio(3, 4)),
+        front = listOf(
+            Layer.Scrim,
+            stickers(
+                Layer.Sticker.BOW, Layer.Spot(0.13f, 0.075f, 0.36f, -32f), Layer.Spot(0.87f, 0.925f, 0.36f, 148f)
+            ).copy(sizeOf = Layer.SizeOf.SHORT_SIDE, shadow = Layer.Shadow.DEEP),
+            Layer.Title(0.06f, 0.38f, 0.94f, 0.62f, size = 0.46f, overPhoto = true)
+        ),
+        edge = PhotoEdge.NONE
+    )
+
+    private val HERO_POLAROIDS = CollageTemplate(
+        CRIMSON.copy(foilBorder = false, foilTitle = false, titleColor = argb(255, 252, 246), roundedCorners = false),
+        SlotLayout.Placed(
+            listOf(SlotLayout.Placed.Matted(0.13f, 0.19f, 0.87f, 0.80f)) +
+                listOf(0.245f, 0.49f, 0.735f).map { SlotLayout.Placed.Card(it, 0.635f, width = 0.16f, hangs = true) }
+        ),
+        CARD_4_3,
+        behind = listOf(
+            Layer.StringLights(height = 0.15f),
+            stickers(
+                Layer.Sticker.WHITE_SNOWFLAKE,
+                Layer.Spot(0.068f, 0.33f, 0.065f, 0f), Layer.Spot(0.105f, 0.64f, 0.042f, 12f), Layer.Spot(0.022f, 0.50f, 0.05f, 24f),
+                Layer.Spot(0.062f, 0.88f, 0.05f, 36f), Layer.Spot(0.94f, 0.25f, 0.062f, 48f), Layer.Spot(0.915f, 0.44f, 0.04f, 60f),
+                Layer.Spot(0.972f, 0.62f, 0.06f, 72f), Layer.Spot(0.905f, 0.90f, 0.042f, 84f)
+            ),
+            Layer.Title(0.2f, 0.035f, 0.8f, 0.175f, size = 0.78f)
+        ),
+        front = emptyList(),
+        edge = PhotoEdge.MAT
+    )
+
+    /** Fanned like a hand of cards, in a winter forest. */
+    private val POLAROID_FAN = CollageTemplate(
+        FOREST,
+        SlotLayout.Placed(
+            listOf(
+                SlotLayout.Placed.Card(0.271f, 0.479f, width = 0.224f, rotation = -8f),
+                SlotLayout.Placed.Card(0.50f, 0.455f, width = 0.224f, rotation = 1.5f),
+                SlotLayout.Placed.Card(0.729f, 0.479f, width = 0.224f, rotation = 8f)
+            )
+        ),
+        CARD_4_3,
+        behind = listOf(Layer.Forest(ForestScene.POLAROIDS)),
+        front = listOf(Layer.Forest(ForestScene.POLAROIDS, front = true), Layer.Title(0.12f, 0.04f, 0.88f, 0.20f, size = 0.70f)),
+        cardSticker = false,
+        topSlot = 1,
+        tiltsEmptySlots = true
+    )
+
+    private val HEART = mosaic(
+        CRIMSON.copy(foilTitle = false, titleColor = argb(250, 238, 220)), ShapeGeometry.Shape.HEART,
+        Layer.Sparkles(gold = true, alpha = 0.8f, below = 0.17f)
+    )
+    private val TREE = mosaic(FOREST, ShapeGeometry.Shape.TREE, Layer.ShapeStar, background = Layer.Forest(ForestScene.PHOTO_TREE))
+    private val BAUBLE = mosaic(
+        PAPER.copy(titleFont = TitleFont.SCRIPT, titleColor = argb(164, 24, 36), mosaicBase = argb(196, 158, 88)), ShapeGeometry.Shape.BAUBLE,
+        Layer.ShapeCap
+    )
+    private val STAR = mosaic(
+        CRIMSON, ShapeGeometry.Shape.STAR,
+        stickers(
+            Layer.Sticker.GOLD_SNOWFLAKE,
+            Layer.Spot(0.16f, 0.30f, 0.05f, 0f), Layer.Spot(0.85f, 0.32f, 0.045f, 21f), Layer.Spot(0.12f, 0.70f, 0.04f, 42f),
+            Layer.Spot(0.88f, 0.74f, 0.05f, 63f), Layer.Spot(0.30f, 0.90f, 0.035f, 84f), Layer.Spot(0.72f, 0.92f, 0.035f, 105f)
+        ).copy(alpha = 0.9f),
+        Layer.Sparkles(gold = true, below = 0.17f)
+    )
+
+    private val RECAP_HERO = recap(SlotLayout.HeroAndCards(heroWidth = 0.56f, rotations = listOf(-4.5f, 3.2f, -2.4f)), SPREAD_16_11, top = 0.10f, HeadlineKind.BADGE)
+    private val RECAP_YEAR = recap(SlotLayout.HeroAndRow(heroWidth = 0.64f, heroHeight = 0.60f, tiles = 4), SPREAD_16_11, top = 0.18f, HeadlineKind.ISSUE)
+
+    /** 2x2 hero, two photos next to it, two rows of three below. */
+    private val RECAP_GRID = recap(
+        SlotLayout.Grid(
+            columns = 3, rows = 4,
+            cells = listOf(SlotLayout.Grid.Cell(0, 0, 0, columnSpan = 2, rowSpan = 2), SlotLayout.Grid.Cell(2, 0, 1), SlotLayout.Grid.Cell(2, 1, 2)) +
+                List(6) { SlotLayout.Grid.Cell(column = it % 3, row = 2 + it / 3, shot = 3 + it) }
+        ),
+        CanvasShape(CanvasShape.Side.SHORT, scale = 0.95f, minWidth = 900, ratio = CanvasShape.Ratio(13, 16)), top = 0.095f, HeadlineKind.YEAR
+    )
+
+    fun of(mode: CaptureMode): CollageTemplate = when (mode) {
+        // single photos only use the look, as background of an empty preview
+        CaptureMode.SINGLE, CaptureMode.BOOMERANG, CaptureMode.COLLAGE_3 -> HERO_LEFT
+        CaptureMode.FILMSTRIP_3 -> FILMSTRIP
+        CaptureMode.GRID_4_GOLD -> GOLD_GRID
+        CaptureMode.HERO_POLAROIDS_4 -> HERO_POLAROIDS
+        CaptureMode.POLAROID_FAN_3 -> POLAROID_FAN
+        CaptureMode.SHAPE_HEART -> HEART
+        CaptureMode.SHAPE_TREE -> TREE
+        CaptureMode.SHAPE_BAUBLE -> BAUBLE
+        CaptureMode.SHAPE_STAR -> STAR
+        CaptureMode.COLLAGE_2 -> SIDE_BY_SIDE
+        CaptureMode.COLLAGE_4 -> GRID
+        CaptureMode.COLLAGE_5 -> HERO_LEFT_LARGE
+        CaptureMode.POLAROID_4 -> POLAROIDS
+        CaptureMode.STRIP_3 -> STRIP
+        CaptureMode.STORY_3 -> STORY
+        CaptureMode.STRIP_DOUBLE -> DOUBLE_STRIP
+        CaptureMode.RECAP_HERO_4 -> RECAP_HERO
+        CaptureMode.RECAP_YEAR_6 -> RECAP_YEAR
+        CaptureMode.RECAP_GRID_9 -> RECAP_GRID
     }
 
-    fun isRecap(mode: CaptureMode): Boolean =
-        mode == CaptureMode.RECAP_HERO_4 || mode == CaptureMode.RECAP_YEAR_6 || mode == CaptureMode.RECAP_GRID_9
+    private fun decorated(look: TemplateLook, deco: Deco, slots: SlotLayout, canvas: CanvasShape = CanvasShape(), dividers: Boolean = false) =
+        CollageTemplate(look, slots, canvas, deco.bands, front = listOfNotNull(Layer.Decoration(deco), Layer.Dividers.takeIf { dividers }, Layer.Footer))
+
+    private fun mosaic(look: TemplateLook, shape: ShapeGeometry.Shape, vararg front: Layer, background: Layer? = null) = CollageTemplate(
+        look, SlotLayout.Mosaic(shape), SHORT_SQUARE,
+        behind = listOfNotNull(background, Layer.Title(0.10f, 0.035f, 0.90f, 0.15f, size = 0.8f)),
+        front = front.toList()
+    )
+
+    private fun recap(slots: SlotLayout, canvas: CanvasShape, top: Float, headline: HeadlineKind) =
+        CollageTemplate(DARK, slots, canvas, Bands(top, 0.02f), front = listOf(Layer.Headline(headline), Layer.Footer))
+
+    private fun stickers(sticker: Layer.Sticker, vararg spots: Layer.Spot) = Layer.Stickers(sticker, spots.toList())
 
     /**
      * Whether the selected frame is drawn on the photos of [mode]. Single photos always; collages
@@ -113,12 +245,6 @@ internal object CollageTemplates {
         if (!mode.isSingleFrame && collageFramePool.count { it in availableFrameIds } >= 2) return null
         return selectedFrameId
     }
-
-    /** Templates that draw their own title/decoration instead of the generic footer + deco bands. */
-    fun isComposed(mode: CaptureMode): Boolean = when (mode) {
-        CaptureMode.GRID_4_GOLD, CaptureMode.HERO_POLAROIDS_4, CaptureMode.POLAROID_FAN_3 -> true
-        else -> ShapeGeometry.shapeFor(mode) != null
-    }
 }
 
 /**
@@ -130,14 +256,7 @@ internal object ShapeGeometry {
 
     enum class Shape { HEART, TREE, BAUBLE, STAR }
 
-
-    fun shapeFor(mode: CaptureMode): Shape? = when (mode) {
-        CaptureMode.SHAPE_HEART -> Shape.HEART
-        CaptureMode.SHAPE_TREE -> Shape.TREE
-        CaptureMode.SHAPE_BAUBLE -> Shape.BAUBLE
-        CaptureMode.SHAPE_STAR -> Shape.STAR
-        else -> null
-    }
+    fun shapeFor(mode: CaptureMode): Shape? = (CollageTemplates.of(mode).slots as? SlotLayout.Mosaic)?.shape
 
     /** Polygon as interleaved x,y pairs in the unit box. */
     fun polygon(shape: Shape): FloatArray = when (shape) {
