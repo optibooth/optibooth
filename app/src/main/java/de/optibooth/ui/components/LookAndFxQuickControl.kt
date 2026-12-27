@@ -154,6 +154,7 @@ fun BoxScope.LookAndFxQuickControl(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .reportsTouches()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 20.dp)

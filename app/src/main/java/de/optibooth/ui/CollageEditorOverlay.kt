@@ -1,5 +1,7 @@
 package de.optibooth.ui
 
+import androidx.compose.foundation.layout.Box
+import de.optibooth.ui.components.reportsTouches
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -191,15 +193,17 @@ internal fun CollageEditorOverlay(
                 containerColor = SurfaceCard,
                 contentColor = Color.White
             ) {
-                SlotPhotoPickerSheet(
-                    slotIndex = pickerSlot,
-                    sourceFiles = state.sourceFiles,
-                    galleryFiles = state.galleryFiles,
-                    onSelectFile = { file ->
-                        onAction(CollageEditorAction.AssignPhotoToSlot(pickerSlot, file))
-                    },
-                    onImportPhoto = onImportPhoto
-                )
+                Box(Modifier.reportsTouches()) {
+                    SlotPhotoPickerSheet(
+                        slotIndex = pickerSlot,
+                        sourceFiles = state.sourceFiles,
+                        galleryFiles = state.galleryFiles,
+                        onSelectFile = { file ->
+                            onAction(CollageEditorAction.AssignPhotoToSlot(pickerSlot, file))
+                        },
+                        onImportPhoto = onImportPhoto
+                    )
+                }
             }
         }
 

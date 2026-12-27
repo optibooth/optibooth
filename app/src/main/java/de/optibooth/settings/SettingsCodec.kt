@@ -27,6 +27,9 @@ internal object SettingsCodec {
 
     fun encode(settings: OptiboothSettings): String = SettingsStore.json.encodeToString(settings)
 
+    /** `resetGuestStyle` came with the same version (1.9) and is always written. */
+    fun predatesFrameMix(raw: String): Boolean = "\"resetGuestStyle\"" !in raw
+
     fun decode(raw: String): Decoded {
         val json = SettingsStore.json
         runCatching { json.decodeFromString<OptiboothSettings>(raw) }

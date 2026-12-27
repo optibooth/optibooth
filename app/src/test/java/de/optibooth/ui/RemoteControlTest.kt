@@ -39,6 +39,7 @@ class RemoteControlTest {
             override val default: CoroutineDispatcher = Dispatchers.Unconfined
         },
         capture = { captures++; true },
+        refreshStorage = {},
         updateSettings = { change -> screen = screen.copy(settings = change(screen.settings)) },
         wakeScreen = { wakes++ },
         templatePreview = { null },

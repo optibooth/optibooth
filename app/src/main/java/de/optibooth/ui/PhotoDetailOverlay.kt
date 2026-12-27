@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.ui.components.reportsTouches
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.DisposableEffect
 import androidx.activity.compose.LocalActivity
@@ -458,6 +459,7 @@ internal fun PhotoDetailOverlay(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .reportsTouches()
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally

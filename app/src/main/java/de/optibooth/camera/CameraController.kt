@@ -102,6 +102,9 @@ interface CameraController {
 
     fun onUsbAttachedIntent()
 
+    /** From the start of the countdown to the last photo: no restart of the camera that can wait. */
+    fun setSessionRunning(running: Boolean) {}
+
     /** A photo follows in about half a second: a chance to get the exposure ready. Never a promise. */
     fun expectPhotoSoon() {}
 

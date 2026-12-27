@@ -43,7 +43,7 @@ class PersistedSchemaTest {
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
             "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing"
         ),
-        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing"),
+        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "mirrorPhotos"),
         ShareKeys.serializer() to listOf(
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),

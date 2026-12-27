@@ -567,6 +567,9 @@ class CameraRepository(
         activeProvider.onUsbAttachedIntent()
     }
 
+    // All of them: the camera may be changed while a session runs.
+    override fun setSessionRunning(running: Boolean) = providers.forEach { it.setSessionRunning(running) }
+
     override fun expectPhotoSoon() = activeProvider.expectPhotoSoon()
 
     override fun capturePhoto(
@@ -653,7 +656,10 @@ class CameraRepository(
                             send(CaptureEvent.ShotRetaken(idx))
                             send(CaptureEvent.ShotFailed(idx))
                             withTimeoutOrNull(RETRY_CAMERA_WAIT_MS) { _cameraState.first { it is CameraState.Ready } } ?: throw e
+                            // Ready may be another camera by now; the one of this session is stopped.
+                            if (activeProvider !== provider) throw e
                             val retakePrevious = interShotCountdown(provider, maxOf(interShotMax, MIN_RETRY_COUNTDOWN_SEC))
+                            if (activeProvider !== provider) throw e
                             send(CaptureEvent.InterShotCountdown(null))
                             if (retakePrevious) {
                                 baseJob?.cancel()

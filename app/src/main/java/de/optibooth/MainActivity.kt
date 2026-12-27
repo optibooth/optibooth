@@ -1,5 +1,6 @@
 package de.optibooth
 
+import de.optibooth.ui.components.LocalTouchReport
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
@@ -330,42 +331,44 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Box {
-                        PowerSaverHost(
-                            controller = powerSaver,
-                            enabled = uiState.settings.powerSavingEnabled,
-                            // The attract slideshow comes first; the blackout window starts once it runs.
-                            idleSec = uiState.settings.powerSavingIdleSec +
-                                if (uiState.settings.attractModeEnabled) uiState.settings.attractIdleSec else 0,
-                            keepAwake = uiState.keepsScreenAwake || automationLabel != null,
-                            minBrightness = uiState.settings.powerSavingMinBrightness,
-                            dimBrightnessEnabled = uiState.settings.powerSavingDimBrightnessEnabled,
-                            interactionSignals = interactionSignals,
-                            setWindowBrightness = ::setWindowBrightness
-                        ) {
-                            AttractModeHost(
-                                controller = attract,
-                                enabled = uiState.settings.attractModeEnabled,
-                                allowed = uiState.isAttractAllowed && blockedPermission == null && automationLabel == null,
-                                idleSec = uiState.settings.attractIdleSec,
-                                showPhotos = uiState.settings.attractShowPhotos,
-                                title = uiState.settings.frameText,
+                    CompositionLocalProvider(LocalTouchReport provides { interactionBus.tryEmit(Unit) }) {
+                        Box {
+                            PowerSaverHost(
+                                controller = powerSaver,
+                                enabled = uiState.settings.powerSavingEnabled,
+                                // The attract slideshow comes first; the blackout window starts once it runs.
+                                idleSec = uiState.settings.powerSavingIdleSec +
+                                    if (uiState.settings.attractModeEnabled) uiState.settings.attractIdleSec else 0,
+                                keepAwake = uiState.keepsScreenAwake || automationLabel != null,
+                                minBrightness = uiState.settings.powerSavingMinBrightness,
+                                dimBrightnessEnabled = uiState.settings.powerSavingDimBrightnessEnabled,
                                 interactionSignals = interactionSignals,
-                                loadPhotos = { viewModel.recentPhotos() },
-                                onStart = { viewModel.onAction(de.optibooth.ui.OptiboothAction.ShutterClick) }
+                                setWindowBrightness = ::setWindowBrightness
                             ) {
-                                OptiboothScreen(
-                                    state = uiState,
-                                    liveViewBitmapFlow = viewModel.liveViewBitmap,
-                                    facesFlow = viewModel.faces,
-                                    onAction = viewModel::onAction,
-                                    onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
-                                    onLoadTemplatePreview = { mode, mosaicCount, text -> viewModel.loadTemplatePreview(mode, mosaicCount, text) },
-                                    onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) }
-                                )
+                                AttractModeHost(
+                                    controller = attract,
+                                    enabled = uiState.settings.attractModeEnabled,
+                                    allowed = uiState.isAttractAllowed && blockedPermission == null && automationLabel == null,
+                                    idleSec = uiState.settings.attractIdleSec,
+                                    showPhotos = uiState.settings.attractShowPhotos,
+                                    title = uiState.settings.frameText,
+                                    interactionSignals = interactionSignals,
+                                    loadPhotos = { viewModel.recentPhotos() },
+                                    onStart = { viewModel.onAction(de.optibooth.ui.OptiboothAction.ShutterClick) }
+                                ) {
+                                    OptiboothScreen(
+                                        state = uiState,
+                                        liveViewBitmapFlow = viewModel.liveViewBitmap,
+                                        facesFlow = viewModel.faces,
+                                        onAction = viewModel::onAction,
+                                        onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
+                                        onLoadTemplatePreview = { mode, mosaicCount, text -> viewModel.loadTemplatePreview(mode, mosaicCount, text) },
+                                        onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) }
+                                    )
+                                }
                             }
+                            AutomationBanner(label = automationLabel)
                         }
-                        AutomationBanner(label = automationLabel)
                     }
                 }
             }

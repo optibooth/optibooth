@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.ChristmasFrames
 import de.optibooth.core.LocalizedException
 import android.graphics.Bitmap
 import de.optibooth.core.Log
@@ -150,6 +151,7 @@ internal class CaptureSessionController(
             }
         }
 
+        camera.setSessionRunning(true)
         val job = scope.launch {
             runCountdown(countdownSec, isPhoto = mode != CaptureMode.BOOMERANG)
             state.update { it.copy(countdown = null) }
@@ -184,6 +186,7 @@ internal class CaptureSessionController(
         // already replaced this job owns the flag, so a late completion must not clear it.
         job.invokeOnCompletion {
             if (sessionJob === job || sessionJob == null) {
+                camera.setSessionRunning(false)
                 camera.setCapturePaused(false) // a late tap must not outlive its session
                 // an immersive session only outlives its flow as the review of a saved collage
                 state.update { it.copy(isCaptureActive = false, isRendering = false, immersive = it.immersive?.takeIf { im -> im.result != null }) }
@@ -543,6 +546,10 @@ internal class CaptureSessionController(
         /** What "random" picks from: the operator's [mix], or else every frame that fits any event. */
         internal fun randomFramePool(mix: Set<String>, frames: List<FrameOption>): Set<String> =
             mix.ifEmpty { realFramePool(frames.filter { it.inRandom }).toSet() }
+
+        /** The same in versions up to 1.8, see [ChristmasFrames]. */
+        internal fun formerRandomFrames(frames: List<FrameOption>): List<String> =
+            realFramePool(frames.filter { it.inRandom || it.id in ChristmasFrames.IDS })
 
         internal fun resolveActiveFrameId(selectedId: String, pool: Collection<String>): String {
             if (selectedId != FrameStore.RANDOM_FRAME_ID) return selectedId
