@@ -69,7 +69,8 @@ class SonyDriver(
         sony.setPcSaveImageSize(original)
     }
 
-    override fun liveViewFrame(): ByteArray? = sony.getLiveViewJpeg()
+    /** A body without live view stalls both USB pipes when asked for a frame, also while it focuses. */
+    override fun liveViewFrame(): ByteArray? = if (hasLiveView) sony.getLiveViewJpeg() else null
 
     override val faces: List<FocusArea> get() = sony.faces
 

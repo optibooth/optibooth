@@ -84,6 +84,14 @@ class SonyLegacyBodyTest {
     }
 
     @Test
+    fun waitingForTheFocusAsksForNoLiveView() {
+        val driver = driver()
+        driver.onWaiting { driver.liveViewFrame() } // as the session loop does
+        val photo = driver.capture(ShotRequest(useAf = true, FocusPoint(0.5f, 0.5f), {}, {}, photoWaitMs = 2_000))
+        assertArrayEquals("a request for a frame stalls this body in the middle of the shot", jpeg, photo)
+    }
+
+    @Test
     fun aPressedButtonIsLetGoEvenIfTheBodyStopsListingIt() {
         val sony = SonyPtp(PtpSession(camera)).apply { handshake() }
         sony.controlDevice(SonyPtp.CTRL_SHUTTER_S2, SonyPtp.CTRL_DOWN)
