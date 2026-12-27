@@ -22,7 +22,6 @@ import com.caverock.androidsvg.SVG
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.PhotoQuality
-import de.optibooth.settings.mosaicColumns
 import java.time.Year
 import java.util.Random
 import kotlin.math.cos
@@ -47,7 +46,7 @@ data class CollageSlotData(
 /**
  * Renders collage templates, live/editor previews and template mini thumbnails.
  *
- * Every [CaptureMode] is a self-contained template ([CollageTemplates.look]); there is no theme.
+ * Every [CaptureMode] is a self-contained [CollageTemplate], plain data; there is no theme.
  * Print pipeline (final renders):
  * - canvas at least [PhotoQuality.MEDIUM], every photo resampled once to its slot pixels + unsharp mask
  * - all decoration vector (svgrepo stickers, procedural paths, OFL fonts)
@@ -137,7 +136,7 @@ internal class CollageRenderer(
         try {
             val canvas = Canvas(bmp)
             val slotRects = if (mode.isSingleFrame) {
-                drawBackground(canvas, previewW, previewH, CollageTemplates.look(mode))
+                drawBackground(canvas, previewW, previewH, CollageTemplates.of(mode).look)
                 val rect = Rect(0, 0, previewW, previewH)
                 val shot = slotsData.firstOrNull()?.let { prepareShot(it, previewW, previewH, config, analyze = true, collage = false) }
                 if (shot != null) {
@@ -309,7 +308,8 @@ internal class CollageRenderer(
         source: ShotSource,
         frameSeed: Long
     ): List<OverlayRenderer.SlotRect> {
-        val look = CollageTemplates.look(mode)
+        val template = CollageTemplates.of(mode)
+        val look = template.look
         drawBackground(canvas, outW, outH, look)
 
         val title = if (config.showFooter) config.footerText.trim() else ""
@@ -322,64 +322,126 @@ internal class CollageRenderer(
             List(photos) { "none" }
         }
         val frameFor = { index: Int -> shotFrames.getOrElse(index) { "none" } }
-        // identical rule for preview and print (decoration yields to user frames)
-        val fade = FrameAssignment.decorationFade(shotFrames)
         val footerH = CollageLayout.footerHeight(mode, outH, title.isNotEmpty(), opts.final)
-        val hasFooter = footerH > 0
         val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH - footerH)
-        val shape = ShapeGeometry.shapeFor(mode)
-        val planned = when {
-            mode == CaptureMode.FILMSTRIP_3 -> computeFilmstripSlots(outW, outH)
-            shape != null -> ShapeGeometry.tiles(shape, outW, outH, mosaicColumns(config.mosaicGrid), photos)
-            CollageTemplates.isComposed(mode) -> CollageLayout.computeCollageSlots(mode, outW, outH)
-            else -> CollageLayout.computeCollageSlots(mode, outW, outH - footerH, reserves)
-        }
-        val shots = ShotPool(source, planned)
+        val slots = CollageLayout.computeCollageSlots(mode, outW, outH - footerH, reserves, config.mosaicGrid)
+        val scene = Scene(
+            canvas, outW, outH, template, slots, title, footerH, reserves,
+            // identical rule for preview and print (decoration yields to user frames)
+            fade = FrameAssignment.decorationFade(shotFrames),
+            year = config.captureYear ?: Year.now().value
+        )
+        val shots = ShotPool(source, slots)
         try {
-            if (mode == CaptureMode.FILMSTRIP_3) {
-                drawFilmstrip3(canvas, outW, outH, look, title, opts, shots, frameFor, frameText)
-                if (look.festive) drawFilmstripDeco(canvas, outW, outH, look, fade)
-                return planned
+            template.behind.forEach { drawLayer(scene, it) }
+            when (val layout = template.slots) {
+                SlotLayout.Filmstrip -> drawFilmstrip(scene, opts, shots, frameFor, frameText)
+                is SlotLayout.Mosaic -> drawMosaic(scene, layout.shape, opts, shots)
+                else -> for (s in CollageLayout.paintOrder(mode, slots)) drawSlot(scene, s, opts, shots, frameFor(s.shotIndex), frameText)
             }
-            if (shape != null) {
-                return drawShapeMosaic(canvas, outW, outH, mosaicColumns(config.mosaicGrid), photos, shape, look, title, opts, shots)
-            }
-            when (mode) {
-                CaptureMode.GRID_4_GOLD -> return drawGridGold(canvas, outW, outH, look, title, opts, shots, frameFor, frameText)
-                CaptureMode.HERO_POLAROIDS_4 -> return drawHeroPolaroids(canvas, outW, outH, look, title, opts, shots, frameFor, frameText)
-                CaptureMode.POLAROID_FAN_3 -> return drawPolaroidFan(canvas, outW, outH, look, title, opts, shots, frameFor, frameText)
-                else -> Unit
-            }
-
-            val slots = planned
-            for (s in slots) {
-                val rect = Rect(s.left, s.top, s.right, s.bottom)
-                shots.use(s.shotIndex, s.width, s.height) { prepared ->
-                    if (prepared == null) {
-                        drawEmptySlotPlaceholder(canvas, rect, look.roundedCorners, isNext = s.shotIndex == opts.nextShotIndex)
-                    } else {
-                        drawCollageSlot(
-                            canvas, prepared, rect, look, frameFor(s.shotIndex), frameText,
-                            s.rotationDeg, s.polaroidStyle, sharpen = opts.final, cardSticker = look.festive
-                        )
-                    }
-                }
-            }
-            if (look.deco != Deco.NONE && !CollageTemplates.isRecap(mode)) {
-                drawDecoBands(canvas, outW, outH, mode, look, slots, fade, footerH)
-            }
-            if (CollageTemplates.isRecap(mode)) {
-                drawRecapHeadline(canvas, outW, outH, mode, look, reserves.top.toFloat(), config.captureYear ?: Year.now().value)
-            }
-            if (hasFooter) {
-                drawTitleBlock(
-                    canvas, title, RectF(outW * 0.06f, (outH - footerH).toFloat(), outW * 0.94f, outH.toFloat()),
-                    look, sizeFactor = if (look.titleFont == TitleFont.SCRIPT) 0.62f else 0.48f, ornaments = true
-                )
-            }
+            template.front.forEach { drawLayer(scene, it) }
             return slots
         } finally {
             shots.close()
+        }
+    }
+
+    /** What the layers of one render have in common. */
+    private class Scene(
+        val canvas: Canvas,
+        val outW: Int,
+        val outH: Int,
+        val template: CollageTemplate,
+        val slots: List<OverlayRenderer.SlotRect>,
+        val title: String,
+        val footerH: Int,
+        val reserves: CollageLayout.DecorationReserves,
+        val fade: Float,
+        val year: Int
+    ) {
+        val w = outW.toFloat()
+        val h = outH.toFloat()
+
+        /** Short side: the unit for line widths, shadows and glows. */
+        val u = min(w, h)
+        val look = template.look
+        private val shape = (template.slots as? SlotLayout.Mosaic)?.shape
+        val shapeBox: FloatArray = ShapeGeometry.shapeBox(outW, outH)
+
+        /** Decoration keeps off the photos of a mosaic. */
+        fun occupied(x: Float, y: Float, radius: Float) = shape != null && ShapeGeometry.near(shape, shapeBox, x, y, radius)
+    }
+
+    private fun drawLayer(scene: Scene, layer: Layer) = with(scene) {
+        when (layer) {
+            is Layer.Decoration -> drawDecoration(scene, layer.deco)
+            Layer.Dividers -> drawDividers(scene)
+            is Layer.Headline -> drawRecapHeadline(canvas, outW, outH, layer.kind, look, reserves.top.toFloat(), year)
+            Layer.Footer -> if (footerH > 0) {
+                drawTitleBlock(
+                    canvas, title, RectF(outW * 0.06f, (outH - footerH).toFloat(), outW * 0.94f, h),
+                    look, sizeFactor = if (look.titleFont == TitleFont.SCRIPT) 0.62f else 0.48f, ornaments = true
+                )
+            }
+            is Layer.Title -> if (title.isNotEmpty()) {
+                drawTitleBlock(
+                    canvas, title, RectF(w * layer.left, h * layer.top, w * layer.right, h * layer.bottom),
+                    look, sizeFactor = layer.size, overPhoto = layer.overPhoto
+                )
+            }
+            is Layer.StringLights -> for (mirrored in listOf(false, true)) drawStringLights(canvas, w, h * layer.height, u, mirrored)
+            Layer.SparkleBands -> drawSparkleBands(canvas, w, h, u)
+            is Layer.Sparkles -> drawScatteredSparkles(
+                canvas, w, h, u, look, layer.alpha * if (layer.yieldsToFrames) fade else 1f, layer.gold, layer.below, ::occupied
+            )
+            is Layer.Stickers -> drawStickers(scene, layer)
+            is Layer.Forest -> if (layer.front) ForestScene.drawFront(canvas, w, h, layer.scene) else ForestScene.drawBack(canvas, w, h, layer.scene)
+            Layer.Scrim -> canvas.drawRect(0f, 0f, w, h, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(w / 2f, h / 2f, u * 0.55f,
+                    intArrayOf(Color.argb(95, 10, 6, 2), Color.argb(0, 10, 6, 2)), null, Shader.TileMode.CLAMP)
+            })
+            Layer.ShapeStar -> drawShapeStar(scene)
+            Layer.ShapeCap -> drawShapeCap(scene)
+        }
+    }
+
+    private fun drawStickers(scene: Scene, layer: Layer.Stickers): Unit = with(scene) {
+        val svg = sticker(layer.sticker) ?: return@with
+        val shadow = when (layer.shadow) {
+            Layer.Shadow.NONE -> null
+            Layer.Shadow.SOFT -> stickerShadow(u)
+            Layer.Shadow.DEEP -> PrintRender.Shadow(u * 0.012f, u * 0.004f, u * 0.01f, Color.argb(120, 20, 0, 0))
+        }
+        val unit = if (layer.sizeOf == Layer.SizeOf.WIDTH) w else u
+        val alpha = layer.alpha * if (layer.yieldsToFrames) fade else 1f
+        for (spot in layer.spots) {
+            val size = unit * spot.size
+            if (occupied(w * spot.x, h * spot.y, size / 2f)) continue
+            PrintRender.drawSticker(canvas, svg, square(w * spot.x, h * spot.y, size), spot.rotation, shadow, alpha)
+        }
+    }
+
+    /** One photo with its frame, or the outline of an empty slot. */
+    private fun drawSlot(scene: Scene, s: OverlayRenderer.SlotRect, opts: RenderOpts, shots: ShotPool, frameId: String, frameText: String) = with(scene) {
+        val rect = Rect(s.left, s.top, s.right, s.bottom)
+        val edge = if (s.polaroidStyle) PhotoEdge.SOFT else template.edge
+        if (edge == PhotoEdge.MAT) {
+            val mat = RectF(rect).apply { inset(-w * CollageLayout.MAT_SHARE, -w * CollageLayout.MAT_SHARE) }
+            PrintRender.softShadowRect(canvas, mat, 0f, u * 0.014f, u * 0.006f, 120)
+            canvas.drawRect(mat, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        }
+        shots.use(s.shotIndex, s.width, s.height) { prepared ->
+            if (prepared == null) {
+                canvas.save()
+                if (template.tiltsEmptySlots) canvas.rotate(s.rotationDeg, rect.exactCenterX(), rect.exactCenterY())
+                drawEmptySlotPlaceholder(canvas, rect, look.roundedCorners, isNext = s.shotIndex == opts.nextShotIndex)
+                canvas.restore()
+            } else if (edge == PhotoEdge.SOFT) {
+                drawCollageSlot(canvas, prepared, rect, look, frameId, frameText, s.rotationDeg, s.polaroidStyle, opts.final, template.cardSticker)
+            } else {
+                drawPhoto(canvas, prepared, RectF(rect), 0f, opts.final)
+                drawFrameOver(canvas, RectF(rect), 0f, frameId, frameText)
+            }
         }
     }
 
@@ -549,7 +611,7 @@ internal class CollageRenderer(
         }
         val card = cardRect
         if (card != null && cardSticker) {
-            sticker(STICKER_HOLLY, HOLLY_PALETTE)?.let {
+            sticker(Layer.Sticker.HOLLY)?.let {
                 val s = card.width() * 0.30f
                 PrintRender.drawSticker(canvas, it, square(card.right - s * 0.18f, card.bottom - s * 0.22f, s), -14f, stickerShadow(card.width() * 1.5f))
             }
@@ -750,51 +812,17 @@ internal class CollageRenderer(
     // Filmstrip (Ref. 1)
     // ------------------------------------------------------------------
 
-    private fun stripRect(outW: Int, outH: Int): RectF {
-        val stripW = outW * 0.66f
-        val stripH = outH * 0.90f
-        val left = (outW - stripW) / 2f
-        val top = (outH - stripH) / 2f
-        return RectF(left, top, left + stripW, top + stripH)
-    }
-
-    private fun computeFilmstripSlots(outW: Int, outH: Int): List<OverlayRenderer.SlotRect> {
-        val strip = stripRect(outW, outH)
-        val stripW = strip.width()
-        val stripH = strip.height()
-        val innerLeft = strip.left + stripW * FILM_INNER_LEFT
-        val innerRight = strip.right - stripW * FILM_INNER_RIGHT
-        val innerW = (innerRight - innerLeft).toInt()
-        val gap = (stripH * 0.022f).toInt()
-        val vPad = (stripH * 0.035f).toInt()
-        val cellH = ((stripH - 2 * vPad - 2 * gap) / 3f).toInt()
-        return (0 until 3).map { idx ->
-            val boxTop = (strip.top + vPad + idx * (cellH + gap)).toInt()
-            CollageLayout.fit3by2InBox(innerLeft.toInt(), boxTop, innerW, cellH, idx)
-        }
-    }
-
-    private fun drawFilmstrip3(
-        canvas: Canvas,
-        outW: Int,
-        outH: Int,
-        look: TemplateLook,
-        title: String,
-        opts: RenderOpts,
-        shots: ShotPool,
-        frameFor: (Int) -> String,
-        frameText: String
-    ) {
-        val strip = stripRect(outW, outH)
+    /** The strip with its photos and the title along the edge, tilted as a whole. */
+    private fun drawFilmstrip(scene: Scene, opts: RenderOpts, shots: ShotPool, frameFor: (Int) -> String, frameText: String) = with(scene) {
+        val (left, top, right, bottom) = SlotLayout.Filmstrip.strip(outW, outH)
+        val strip = RectF(left, top, right, bottom)
         val stripW = strip.width()
         val stripH = strip.height()
         val radius = stripW * 0.018f
         val festive = look.festive
 
-        if (look.deco == Deco.PAPER_BANDS) drawSparkleBands(canvas, outW.toFloat(), outH.toFloat(), min(outW, outH).toFloat())
-
         canvas.save()
-        canvas.rotate(CollageLayout.FILMSTRIP_TILT_DEG, outW / 2f, outH / 2f)
+        canvas.rotate(SlotLayout.Filmstrip.TILT_DEG, outW / 2f, outH / 2f)
         PrintRender.softShadowRect(canvas, strip, radius, stripW * 0.03f, stripW * 0.015f, 120)
         val (c0, c1) = if (festive) Color.rgb(184, 86, 47) to Color.rgb(158, 68, 36) else Color.rgb(24, 24, 27) to Color.rgb(14, 14, 16)
         canvas.drawRoundRect(strip, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -823,7 +851,6 @@ internal class CollageRenderer(
             }
         }
 
-        val slots = computeFilmstripSlots(outW, outH)
         for ((idx, slot) in slots.withIndex()) {
             val rectF = RectF(slot.left.toFloat(), slot.top.toFloat(), slot.right.toFloat(), slot.bottom.toFloat())
             shots.use(slot.shotIndex, slot.width, slot.height) { prepared ->
@@ -849,7 +876,7 @@ internal class CollageRenderer(
             color = markColor; style = Paint.Style.STROKE; strokeWidth = stripW * 0.004f; strokeJoin = Paint.Join.ROUND
         }
         val sprocketEdge = 0.03f + 0.048f
-        val markX = strip.right - stripW * (sprocketEdge + FILM_INNER_RIGHT) / 2f
+        val markX = strip.right - stripW * (sprocketEdge + SlotLayout.Filmstrip.INNER_RIGHT) / 2f
         for ((idx, slot) in slots.withIndex()) {
             val y = slot.top + slot.height * 0.16f
             canvas.save()
@@ -863,7 +890,7 @@ internal class CollageRenderer(
             }, triPaint)
         }
         if (title.isNotEmpty()) {
-            val textX = strip.left + stripW * (sprocketEdge + FILM_INNER_LEFT) / 2f
+            val textX = strip.left + stripW * (sprocketEdge + SlotLayout.Filmstrip.INNER_LEFT) / 2f
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = markColor
                 textSize = (stripW * 0.032f).coerceAtLeast(6f)
@@ -883,166 +910,6 @@ internal class CollageRenderer(
         canvas.restore()
     }
 
-    private fun drawFilmstripDeco(canvas: Canvas, outW: Int, outH: Int, look: TemplateLook, alpha: Float) {
-        val w = outW.toFloat()
-        val h = outH.toFloat()
-        val u = min(outW, outH).toFloat()
-        val strip = stripRect(outW, outH)
-        sticker(STICKER_SNOWFLAKE, snowPalette(look))?.let {
-            PrintRender.drawSticker(canvas, it, square(w * 0.92f, h * 0.17f, w * 0.20f), 8f, alpha = alpha * 0.95f)
-            PrintRender.drawSticker(canvas, it, square(w * 0.07f, h * 0.62f, w * 0.15f), -6f, alpha = alpha * 0.95f)
-        }
-        drawScatteredSparkles(canvas, w, h, u, look, alpha)
-        sticker(STICKER_HOLLY, HOLLY_PALETTE)?.let {
-            val shadow = stickerShadow(u)
-            PrintRender.drawSticker(canvas, it, square(strip.left + w * 0.02f, strip.top + h * 0.04f, w * 0.30f), -28f, shadow, alpha)
-            PrintRender.drawSticker(canvas, it, square(strip.right - w * 0.02f, strip.bottom - h * 0.05f, w * 0.30f), 152f, shadow, alpha)
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // 2×2 full-bleed with centered gold title (Ref. 2)
-    // ------------------------------------------------------------------
-
-    private fun drawGridGold(
-        canvas: Canvas,
-        outW: Int,
-        outH: Int,
-        look: TemplateLook,
-        title: String,
-        opts: RenderOpts,
-        shots: ShotPool,
-        frameFor: (Int) -> String,
-        frameText: String
-    ): List<OverlayRenderer.SlotRect> {
-        val slots = CollageLayout.computeCollageSlots(CaptureMode.GRID_4_GOLD, outW, outH)
-        for (s in slots) {
-            val rect = RectF(s.left.toFloat(), s.top.toFloat(), s.right.toFloat(), s.bottom.toFloat())
-            shots.use(s.shotIndex, s.width, s.height) { prepared ->
-                if (prepared != null) {
-                    drawPhoto(canvas, prepared, rect, 0f, opts.final)
-                    drawFrameOver(canvas, rect, 0f, frameFor(s.shotIndex), frameText)
-                } else {
-                    drawEmptySlotPlaceholder(canvas, Rect(s.left, s.top, s.right, s.bottom), false, s.shotIndex == opts.nextShotIndex)
-                }
-            }
-        }
-        val w = outW.toFloat()
-        val h = outH.toFloat()
-        val u = min(w, h)
-        // soft center scrim keeps the gold title legible on any photo
-        canvas.drawRect(0f, 0f, w, h, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(w / 2f, h / 2f, u * 0.55f,
-                intArrayOf(Color.argb(95, 10, 6, 2), Color.argb(0, 10, 6, 2)), null, Shader.TileMode.CLAMP)
-        })
-        sticker(STICKER_BOW, BOW_PALETTE)?.let {
-            val shadow = PrintRender.Shadow(u * 0.012f, u * 0.004f, u * 0.01f, Color.argb(120, 20, 0, 0))
-            PrintRender.drawSticker(canvas, it, square(w * 0.13f, h * 0.075f, u * 0.36f), -32f, shadow)
-            PrintRender.drawSticker(canvas, it, square(w * 0.87f, h * 0.925f, u * 0.36f), 148f, shadow)
-        }
-        if (title.isNotEmpty()) {
-            drawTitleBlock(canvas, title, RectF(w * 0.06f, h * 0.38f, w * 0.94f, h * 0.62f), look, sizeFactor = 0.46f, overPhoto = true)
-        }
-        return slots
-    }
-
-    // ------------------------------------------------------------------
-    // Hero + 3 overlapping polaroids (Ref. 3)
-    // ------------------------------------------------------------------
-
-    private fun drawHeroPolaroids(
-        canvas: Canvas,
-        outW: Int,
-        outH: Int,
-        look: TemplateLook,
-        title: String,
-        opts: RenderOpts,
-        shots: ShotPool,
-        frameFor: (Int) -> String,
-        frameText: String
-    ): List<OverlayRenderer.SlotRect> {
-        val w = outW.toFloat()
-        val h = outH.toFloat()
-        val u = min(w, h)
-        drawStringLights(canvas, w, h * 0.15f, u, mirrored = false)
-        drawStringLights(canvas, w, h * 0.15f, u, mirrored = true)
-        sticker(STICKER_SNOWFLAKE, mapOf("#000000" to "#FFFFFF"))?.let { flake ->
-            val flakes = floatArrayOf(
-                0.068f, 0.33f, 0.065f, 0.105f, 0.64f, 0.042f, 0.022f, 0.50f, 0.05f, 0.062f, 0.88f, 0.05f,
-                0.94f, 0.25f, 0.062f, 0.915f, 0.44f, 0.04f, 0.972f, 0.62f, 0.06f, 0.905f, 0.90f, 0.042f
-            )
-            for (i in flakes.indices step 3) {
-                PrintRender.drawSticker(canvas, flake, square(w * flakes[i], h * flakes[i + 1], w * flakes[i + 2]), i * 4f)
-            }
-        }
-        if (title.isNotEmpty()) drawTitleBlock(canvas, title, RectF(w * 0.2f, h * 0.035f, w * 0.8f, h * 0.175f), look, sizeFactor = 0.78f)
-
-        val slots = CollageLayout.computeCollageSlots(CaptureMode.HERO_POLAROIDS_4, outW, outH)
-        val hero = slots.first()
-        val inset = w * 0.011f
-        val frame = RectF(hero.left - inset, hero.top - inset, hero.right + inset, hero.bottom + inset)
-        PrintRender.softShadowRect(canvas, frame, 0f, u * 0.014f, u * 0.006f, 120)
-        canvas.drawRect(frame, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val heroRect = RectF(hero.left.toFloat(), hero.top.toFloat(), hero.right.toFloat(), hero.bottom.toFloat())
-        shots.use(hero.shotIndex, hero.width, hero.height) { heroShot ->
-            if (heroShot != null) {
-                drawPhoto(canvas, heroShot, heroRect, 0f, opts.final)
-                drawFrameOver(canvas, heroRect, 0f, frameFor(hero.shotIndex), frameText)
-            } else {
-                drawEmptySlotPlaceholder(canvas, Rect(hero.left, hero.top, hero.right, hero.bottom), false, opts.nextShotIndex == hero.shotIndex)
-            }
-        }
-
-        for (s in slots.drop(1)) {
-            shots.use(s.shotIndex, s.width, s.height) { prepared ->
-                if (prepared != null) {
-                    drawCollageSlot(canvas, prepared, Rect(s.left, s.top, s.right, s.bottom), look, frameFor(s.shotIndex), frameText, 0f, true, opts.final, cardSticker = true)
-                } else {
-                    drawEmptySlotPlaceholder(canvas, Rect(s.left, s.top, s.right, s.bottom), false, s.shotIndex == opts.nextShotIndex)
-                }
-            }
-        }
-        return slots
-    }
-
-    // ------------------------------------------------------------------
-    // 3 fanned polaroids in a winter forest
-    // ------------------------------------------------------------------
-
-    private fun drawPolaroidFan(
-        canvas: Canvas,
-        outW: Int,
-        outH: Int,
-        look: TemplateLook,
-        title: String,
-        opts: RenderOpts,
-        shots: ShotPool,
-        frameFor: (Int) -> String,
-        frameText: String
-    ): List<OverlayRenderer.SlotRect> {
-        val w = outW.toFloat()
-        val h = outH.toFloat()
-        ForestScene.drawBack(canvas, w, h, ForestScene.POLAROIDS)
-
-        val slots = CollageLayout.computeCollageSlots(CaptureMode.POLAROID_FAN_3, outW, outH)
-        // center card last so it overlaps its neighbours like a fanned hand of cards (shared with hit-testing)
-        for (s in CollageLayout.paintOrder(CaptureMode.POLAROID_FAN_3, slots)) {
-            shots.use(s.shotIndex, s.width, s.height) { prepared ->
-                if (prepared != null) {
-                    drawCollageSlot(canvas, prepared, Rect(s.left, s.top, s.right, s.bottom), look, frameFor(s.shotIndex), frameText, s.rotationDeg, true, opts.final, cardSticker = false)
-                } else {
-                    canvas.save()
-                    canvas.rotate(s.rotationDeg, (s.left + s.right) / 2f, (s.top + s.bottom) / 2f)
-                    drawEmptySlotPlaceholder(canvas, Rect(s.left, s.top, s.right, s.bottom), false, s.shotIndex == opts.nextShotIndex)
-                    canvas.restore()
-                }
-            }
-        }
-        ForestScene.drawFront(canvas, w, h, ForestScene.POLAROIDS)
-        if (title.isNotEmpty()) drawTitleBlock(canvas, title, RectF(w * 0.12f, h * 0.04f, w * 0.88f, h * 0.20f), look, sizeFactor = 0.70f)
-        return slots
-    }
-
     private fun starPath(cx: Float, cy: Float, r: Float, inner: Float = 0.46f, rotDeg: Float = -90f): Path = Path().apply {
         for (i in 0 until 10) {
             val rr = if (i % 2 == 0) r else r * inner
@@ -1058,28 +925,9 @@ internal class CollageRenderer(
     // Shape-mask mosaics (Ref. 5)
     // ------------------------------------------------------------------
 
-    private fun drawShapeMosaic(
-        canvas: Canvas,
-        outW: Int,
-        outH: Int,
-        columns: Int,
-        photos: Int,
-        shape: ShapeGeometry.Shape,
-        look: TemplateLook,
-        title: String,
-        opts: RenderOpts,
-        shots: ShotPool
-    ): List<OverlayRenderer.SlotRect> {
-        val w = outW.toFloat()
-        val h = outH.toFloat()
-        val u = min(w, h)
-        val box = ShapeGeometry.shapeBox(outW, outH)
-        val bw = box[2] - box[0]
+    private fun drawMosaic(scene: Scene, shape: ShapeGeometry.Shape, opts: RenderOpts, shots: ShotPool) = with(scene) {
+        val box = shapeBox
         val path = ShapeGeometry.path(shape, box)
-        val tiles = ShapeGeometry.tiles(shape, outW, outH, columns, photos)
-
-        if (shape == ShapeGeometry.Shape.TREE) ForestScene.drawBack(canvas, w, h, ForestScene.PHOTO_TREE)
-        if (title.isNotEmpty()) drawTitleBlock(canvas, title, RectF(w * 0.10f, h * 0.035f, w * 0.90f, h * 0.15f), look, sizeFactor = 0.8f)
 
         // depth: soft shadow of the whole shape
         canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1092,7 +940,7 @@ internal class CollageRenderer(
         // (ShapeGeometry drops those cells) stay part of the silhouette.
         canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.mosaicBase })
         val holes = ArrayList<RectF>()
-        for (t in tiles) {
+        for (t in slots) {
             val rect = RectF(t.left.toFloat(), t.top.toFloat(), t.right.toFloat(), t.bottom.toFloat())
             shots.use(t.shotIndex, t.width, t.height) { prepared ->
                 if (prepared?.hole == true) holes += rect
@@ -1121,88 +969,62 @@ internal class CollageRenderer(
             strokeWidth = (u * 0.005f).coerceAtLeast(1f)
             strokeJoin = Paint.Join.ROUND
         })
+    }
 
-        val foil = Paint(Paint.ANTI_ALIAS_FLAG)
-        when (shape) {
-            ShapeGeometry.Shape.TREE -> {
-                val r = bw * 0.065f
-                val cx = (box[0] + box[2]) / 2f
-                val cy = box[1] - r * 0.15f
-                canvas.drawCircle(cx, cy, r * 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = RadialGradient(cx, cy, r * 2.2f, intArrayOf(Color.argb(110, 255, 226, 150), Color.argb(0, 255, 226, 150)), null, Shader.TileMode.CLAMP)
-                })
-                foil.shader = foilShader(RectF(cx - r, cy - r, cx + r, cy + r), Foil.GOLD)
-                canvas.drawPath(starPath(cx, cy, r), foil)
-            }
-            ShapeGeometry.Shape.BAUBLE -> {
-                val circleTop = box[1] + 0.12f * (box[3] - box[1])
-                val cx = (box[0] + box[2]) / 2f
-                val capW = bw * 0.15f
-                val capH = bw * 0.065f
-                val cap = RectF(cx - capW / 2f, circleTop - capH * 0.75f, cx + capW / 2f, circleTop + capH * 0.25f)
-                PrintRender.softShadowRect(canvas, cap, capH * 0.2f, (u * 0.004f).coerceAtLeast(1f), u * 0.002f, 90)
-                foil.shader = foilShader(cap, Foil.GOLD)
-                canvas.drawRoundRect(cap, capH * 0.2f, capH * 0.2f, foil)
-                sticker(STICKER_BOW, BOW_PALETTE)?.let {
-                    val s = bw * 0.18f
-                    PrintRender.drawSticker(canvas, it, square(cx, cap.top - s * 0.30f, s), 0f, stickerShadow(u))
-                }
-            }
-            ShapeGeometry.Shape.STAR -> {
-                sticker(STICKER_SNOWFLAKE, mapOf("#000000" to "#E8CFA0"))?.let { flake ->
-                    val spots = floatArrayOf(0.16f, 0.30f, 0.05f, 0.85f, 0.32f, 0.045f, 0.12f, 0.70f, 0.04f, 0.88f, 0.74f, 0.05f, 0.30f, 0.90f, 0.035f, 0.72f, 0.92f, 0.035f)
-                    for (i in spots.indices step 3) {
-                        if (ShapeGeometry.near(shape, box, w * spots[i], h * spots[i + 1], w * spots[i + 2] / 2f)) continue
-                        PrintRender.drawSticker(canvas, flake, square(w * spots[i], h * spots[i + 1], w * spots[i + 2]), i * 7f, alpha = 0.9f)
-                    }
-                }
-                drawScatteredSparkles(canvas, w, h, u, look, 1f, gold = true, minYFraction = 0.17f) { x, y, r -> ShapeGeometry.near(shape, box, x, y, r) }
-            }
-            ShapeGeometry.Shape.HEART -> drawScatteredSparkles(canvas, w, h, u, look, 0.8f, gold = true, minYFraction = 0.17f) { x, y, r -> ShapeGeometry.near(shape, box, x, y, r) }
+    private fun drawShapeStar(scene: Scene) = with(scene) {
+        val r = (shapeBox[2] - shapeBox[0]) * 0.065f
+        val cx = (shapeBox[0] + shapeBox[2]) / 2f
+        val cy = shapeBox[1] - r * 0.15f
+        canvas.drawCircle(cx, cy, r * 2.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(cx, cy, r * 2.2f, intArrayOf(Color.argb(110, 255, 226, 150), Color.argb(0, 255, 226, 150)), null, Shader.TileMode.CLAMP)
+        })
+        canvas.drawPath(starPath(cx, cy, r), Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = foilShader(RectF(cx - r, cy - r, cx + r, cy + r), Foil.GOLD) })
+    }
+
+    private fun drawShapeCap(scene: Scene) = with(scene) {
+        val bw = shapeBox[2] - shapeBox[0]
+        val circleTop = shapeBox[1] + 0.12f * (shapeBox[3] - shapeBox[1])
+        val cx = (shapeBox[0] + shapeBox[2]) / 2f
+        val capW = bw * 0.15f
+        val capH = bw * 0.065f
+        val cap = RectF(cx - capW / 2f, circleTop - capH * 0.75f, cx + capW / 2f, circleTop + capH * 0.25f)
+        PrintRender.softShadowRect(canvas, cap, capH * 0.2f, (u * 0.004f).coerceAtLeast(1f), u * 0.002f, 90)
+        canvas.drawRoundRect(cap, capH * 0.2f, capH * 0.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = foilShader(cap, Foil.GOLD) })
+        sticker(Layer.Sticker.BOW)?.let {
+            val size = bw * 0.18f
+            PrintRender.drawSticker(canvas, it, square(cx, cap.top - size * 0.30f, size), 0f, stickerShadow(u))
         }
-        return tiles
     }
 
     // ------------------------------------------------------------------
     // Decoration bands (vector only)
     // ------------------------------------------------------------------
 
-    private fun sticker(name: String, palette: Map<String, String> = emptyMap()): SVG? = frameStore.loadSticker(name, palette)
+    private fun sticker(kind: Layer.Sticker): SVG? = when (kind) {
+        Layer.Sticker.HOLLY -> frameStore.loadSticker("holly.svg", mapOf("#616834" to "#1C6A35", "#909650" to "#3E9A50", "#ea563a" to "#D2232E"))
+        Layer.Sticker.BOW -> frameStore.loadSticker("bow.svg", mapOf("#444DBD" to "#8E0F1C", "#515BE0" to "#C8202F", "#6E76E5" to "#E5484F"))
+        Layer.Sticker.WHITE_SNOWFLAKE -> snowflake("#FFFFFF")
+        Layer.Sticker.GOLD_SNOWFLAKE -> snowflake("#E8CFA0")
+        Layer.Sticker.RUST_SNOWFLAKE -> snowflake("#C0532F")
+        Layer.Sticker.ICE_SNOWFLAKE -> snowflake("#EAF4FF")
+    }
+
+    private fun snowflake(color: String): SVG? = frameStore.loadSticker("snowflake.svg", mapOf("#000000" to color))
 
     private fun stickerShadow(u: Float) = PrintRender.Shadow(u * 0.006f, u * 0.003f, u * 0.006f, Color.argb(100, 30, 10, 0))
 
     private fun square(cx: Float, cy: Float, size: Float) = RectF(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
 
-    private fun snowPalette(look: TemplateLook): Map<String, String> = mapOf(
-        "#000000" to when {
-            look.deco == Deco.PAPER_BANDS -> "#C0532F"
-            look.foil == Foil.SILVER -> "#EAF4FF"
-            look.deco == Deco.PINE_GARLAND -> "#E8CFA0"
-            else -> "#FFFFFF"
-        }
-    )
-
-    private fun drawDecoBands(
-        canvas: Canvas,
-        outW: Int,
-        outH: Int,
-        mode: CaptureMode,
-        look: TemplateLook,
-        slots: List<OverlayRenderer.SlotRect>,
-        alpha: Float,
-        footerH: Int
-    ) {
-        val u = min(outW, outH).toFloat()
-        val w = outW.toFloat()
-        val fullH = outH.toFloat()
-        val h = (outH - footerH).toFloat()
-        val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH - footerH)
+    private fun drawDecoration(scene: Scene, deco: Deco) = with(scene) {
+        val fullH = h
+        val photosH = (outH - footerH).toFloat()
+        val alpha = fade
         val topBand = reserves.top.toFloat()
         val bottomBand = reserves.bottom.toFloat()
-        val holly = sticker(STICKER_HOLLY, HOLLY_PALETTE)
+        val holly = sticker(Layer.Sticker.HOLLY)
         val shadow = stickerShadow(u)
 
-        when (look.deco) {
+        when (deco) {
             Deco.PINE_GARLAND -> {
                 drawBaubleGarland(canvas, w, topBand, u, alpha)
                 holly?.let {
@@ -1214,7 +1036,7 @@ internal class CollageRenderer(
             Deco.STRING_LIGHTS -> {
                 drawStringLights(canvas, w, topBand, u, mirrored = false)
                 drawStringLights(canvas, w, topBand, u, mirrored = true)
-                sticker(STICKER_BOW, BOW_PALETTE)?.let {
+                sticker(Layer.Sticker.BOW)?.let {
                     PrintRender.drawSticker(canvas, it, square(w / 2f, topBand * 0.5f, topBand * 1.05f), 0f, shadow, alpha)
                 }
                 holly?.let {
@@ -1223,47 +1045,39 @@ internal class CollageRenderer(
                     PrintRender.drawSticker(canvas, it, square(w - s * 0.45f, fullH - s * 0.40f, s), -25f, shadow, alpha)
                 }
             }
-            Deco.SNOWFLAKES -> sticker(STICKER_SNOWFLAKE, snowPalette(look))?.let {
+            Deco.SNOWFLAKES -> sticker(Layer.Sticker.ICE_SNOWFLAKE)?.let {
                 val sizes = floatArrayOf(0.62f, 0.42f, 0.78f, 0.5f, 0.66f, 0.38f, 0.72f, 0.46f)
                 val n = sizes.size
                 for (i in 0 until n) {
                     val cx = w * (i + 0.5f) / n
                     PrintRender.drawSticker(canvas, it, square(cx, topBand * 0.5f, topBand * sizes[i]), i * 13f, alpha = alpha * 0.9f)
-                    PrintRender.drawSticker(canvas, it, square(cx, h - bottomBand * 0.5f, bottomBand * sizes[(i + 3) % n]), i * 17f, alpha = alpha * 0.85f)
+                    PrintRender.drawSticker(canvas, it, square(cx, photosH - bottomBand * 0.5f, bottomBand * sizes[(i + 3) % n]), i * 17f, alpha = alpha * 0.85f)
                 }
             }
-            Deco.PAPER_BANDS -> {
-                drawSparkleBands(canvas, w, fullH, u)
-                sticker(STICKER_SNOWFLAKE, snowPalette(look))?.let {
-                    PrintRender.drawSticker(canvas, it, square(w - topBand * 0.9f, topBand * 0.95f, topBand * 1.2f), 8f, alpha = alpha)
-                }
-                holly?.let { PrintRender.drawSticker(canvas, it, square(topBand * 0.95f, topBand * 0.9f, topBand * 1.6f), -28f, shadow, alpha) }
-            }
-            Deco.NONE -> Unit
         }
+    }
 
-        // Vector dividers between stacked slots in strip/story layouts
-        if (mode == CaptureMode.STRIP_3 || mode == CaptureMode.STRIP_DOUBLE || mode == CaptureMode.STORY_3) {
-            val foil = Paint(Paint.ANTI_ALIAS_FLAG)
-            for (colSlots in slots.groupBy { it.left }.values) {
-                val sorted = colSlots.sortedBy { it.top }
-                for (i in 0 until sorted.size - 1) {
-                    val upper = sorted[i]
-                    val lower = sorted[i + 1]
-                    val midY = (upper.bottom + lower.top) / 2f
-                    val cx = upper.left + upper.width / 2f
-                    val r = ((lower.top - upper.bottom) * 0.42f).coerceAtLeast(3f)
-                    val len = upper.width * 0.22f
-                    foil.shader = foilShader(RectF(cx - len - r * 2, midY - r, cx + len + r * 2, midY + r), look.foil)
-                    foil.alpha = (230 * alpha).toInt()
-                    foil.style = Paint.Style.FILL
-                    canvas.drawPath(PrintRender.sparklePath(cx, midY, r), foil)
-                    foil.style = Paint.Style.STROKE
-                    foil.strokeWidth = (r * 0.12f).coerceAtLeast(1f)
-                    foil.strokeCap = Paint.Cap.ROUND
-                    canvas.drawLine(cx - r * 1.8f - len, midY, cx - r * 1.8f, midY, foil)
-                    canvas.drawLine(cx + r * 1.8f, midY, cx + r * 1.8f + len, midY, foil)
-                }
+    private fun drawDividers(scene: Scene) = with(scene) {
+        val alpha = fade
+        val foil = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (colSlots in slots.groupBy { it.left }.values) {
+            val sorted = colSlots.sortedBy { it.top }
+            for (i in 0 until sorted.size - 1) {
+                val upper = sorted[i]
+                val lower = sorted[i + 1]
+                val midY = (upper.bottom + lower.top) / 2f
+                val cx = upper.left + upper.width / 2f
+                val r = ((lower.top - upper.bottom) * 0.42f).coerceAtLeast(3f)
+                val len = upper.width * 0.22f
+                foil.shader = foilShader(RectF(cx - len - r * 2, midY - r, cx + len + r * 2, midY + r), look.foil)
+                foil.alpha = (230 * alpha).toInt()
+                foil.style = Paint.Style.FILL
+                canvas.drawPath(PrintRender.sparklePath(cx, midY, r), foil)
+                foil.style = Paint.Style.STROKE
+                foil.strokeWidth = (r * 0.12f).coerceAtLeast(1f)
+                foil.strokeCap = Paint.Cap.ROUND
+                canvas.drawLine(cx - r * 1.8f - len, midY, cx - r * 1.8f, midY, foil)
+                canvas.drawLine(cx + r * 1.8f, midY, cx + r * 1.8f + len, midY, foil)
             }
         }
     }
@@ -1316,7 +1130,7 @@ internal class CollageRenderer(
 
     /** Gold wire across the top band with svgrepo baubles hanging on thin threads. */
     private fun drawBaubleGarland(canvas: Canvas, w: Float, band: Float, u: Float, alpha: Float) {
-        val bauble = sticker(STICKER_BAUBLE) ?: return
+        val bauble = frameStore.loadSticker("bauble.svg") ?: return
         val wireY = band * 0.16f
         val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = foilShader(RectF(0f, 0f, w, band), Foil.GOLD)
@@ -1388,7 +1202,7 @@ internal class CollageRenderer(
      * Editorial headline inside the reserved top band [band] (= the actual slot inset, which
      * shrinks when a footer is shown) so it never overlaps the photos. Geometry: [RecapHeadline].
      */
-    private fun drawRecapHeadline(canvas: Canvas, outW: Int, outH: Int, mode: CaptureMode, look: TemplateLook, band: Float, year: Int) {
+    private fun drawRecapHeadline(canvas: Canvas, outW: Int, outH: Int, kind: HeadlineKind, look: TemplateLook, band: Float, year: Int) {
         val light = look.light
         val titleColor = if (light) Color.rgb(40, 24, 16) else Color.rgb(246, 236, 212)
         val kickerColor = if (light) Color.rgb(130, 90, 30) else Color.rgb(222, 190, 134)
@@ -1397,10 +1211,10 @@ internal class CollageRenderer(
         val serifDisplay = font(FONT_SERIF, Typeface.create(Typeface.SERIF, Typeface.BOLD))
         val italicSerif = font(FONT_SERIF_ITALIC, Typeface.create(Typeface.SERIF, Typeface.ITALIC))
         val sansBold = font(FONT_SANS_BOLD, Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD))
-        val g = RecapHeadline.layout(mode, outW, outH, band) ?: return
+        val g = RecapHeadline.layout(kind, outW, outH, band) ?: return
 
-        when (mode) {
-            CaptureMode.RECAP_HERO_4 -> {
+        when (kind) {
+            HeadlineKind.BADGE -> {
                 val badgeRect = RectF(g.badgeL, g.badgeT, g.badgeR, g.badgeB)
                 val badgeH = badgeRect.height()
                 canvas.drawRoundRect(badgeRect, badgeH * 0.3f, badgeH * 0.3f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1416,7 +1230,7 @@ internal class CollageRenderer(
                 val fm = labelPaint.fontMetrics
                 canvas.drawText("RECAP", badgeRect.centerX(), badgeRect.centerY() - (fm.ascent + fm.descent) / 2f, labelPaint)
             }
-            CaptureMode.RECAP_YEAR_6 -> {
+            HeadlineKind.ISSUE -> {
                 canvas.drawText(string(R.string.recap_kicker), g.padX, g.kickerBaseline, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = kickerColor; textSize = g.kickerSize; typeface = sansBold; letterSpacing = 0.22f; isSubpixelText = true
                 })
@@ -1435,7 +1249,7 @@ internal class CollageRenderer(
                     color = ruleColor; strokeWidth = g.ruleStroke; strokeCap = Paint.Cap.ROUND
                 })
             }
-            CaptureMode.RECAP_GRID_9 -> {
+            HeadlineKind.YEAR -> {
                 canvas.drawText("— YEAR IN REVIEW —", outW / 2f, g.kickerBaseline, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = kickerColor; textSize = g.kickerSize; typeface = sansBold; textAlign = Paint.Align.CENTER; letterSpacing = 0.30f; isSubpixelText = true
                 })
@@ -1443,7 +1257,6 @@ internal class CollageRenderer(
                     color = titleColor; textSize = g.titleSize; typeface = serifDisplay; textAlign = Paint.Align.CENTER; isSubpixelText = true
                 })
             }
-            else -> Unit
         }
     }
 
@@ -1460,22 +1273,10 @@ internal class CollageRenderer(
         /** Minimum JPEG quality for collage print masters. */
         const val PRINT_JPEG_QUALITY = 95
 
-        /** Filmstrip inner margins (fraction of strip width) between sprockets and photos. */
-        const val FILM_INNER_LEFT = 0.125f
-        const val FILM_INNER_RIGHT = 0.14f
-
         const val FONT_SCRIPT = "fonts/GreatVibes-Regular.ttf"
         const val FONT_BRUSH = "fonts/KaushanScript-Regular.ttf"
         const val FONT_SERIF = "fonts/DMSerifDisplay-Regular.ttf"
         const val FONT_SERIF_ITALIC = "fonts/DMSerifDisplay-Italic.ttf"
         const val FONT_SANS_BOLD = "fonts/Lato-Bold.ttf"
-
-        const val STICKER_HOLLY = "holly.svg"
-        const val STICKER_SNOWFLAKE = "snowflake.svg"
-        const val STICKER_BAUBLE = "bauble.svg"
-        const val STICKER_BOW = "bow.svg"
-
-        val HOLLY_PALETTE = mapOf("#616834" to "#1C6A35", "#909650" to "#3E9A50", "#ea563a" to "#D2232E")
-        val BOW_PALETTE = mapOf("#444DBD" to "#8E0F1C", "#515BE0" to "#C8202F", "#6E76E5" to "#E5484F")
     }
 }

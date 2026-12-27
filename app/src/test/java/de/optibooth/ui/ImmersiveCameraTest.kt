@@ -1,6 +1,7 @@
 package de.optibooth.ui
 
 import de.optibooth.render.CollageLayout
+import de.optibooth.render.SlotLayout
 import de.optibooth.render.OverlayRenderer.SlotRect
 import de.optibooth.settings.CaptureMode
 import org.junit.Assert.assertEquals
@@ -137,7 +138,7 @@ class ImmersiveCameraTest {
     fun filmstripVisualSlotsCarryTheStripTilt() {
         val slots = listOf(SlotRect(400, 100, 600, 250, 0), SlotRect(400, 750, 600, 900, 1))
         val visual = CollageLayout.visualSlots(CaptureMode.FILMSTRIP_3, slots, 1000, 1000)
-        assertEquals(CollageLayout.FILMSTRIP_TILT_DEG, visual[0].rotationDeg, 0f)
+        assertEquals(SlotLayout.Filmstrip.TILT_DEG, visual[0].rotationDeg, 0f)
         assertEquals(200, visual[0].width)
         assertEquals(150, visual[0].height)
         // above the pivot, a negative (counter-clockwise) tilt moves the slot to the left
