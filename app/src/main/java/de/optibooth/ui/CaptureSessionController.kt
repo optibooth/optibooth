@@ -245,10 +245,12 @@ internal class CaptureSessionController(
                         miniPreviewFile = null,
                         miniPreviewInteractive = false,
                         miniPreviewRemainingSec = 0,
-                        canRetakeLastShot = false
+                        canRetakeLastShot = false,
+                        isRendering = false
                     )
                 }
             }
+            is CaptureEvent.ShotFailed -> onBanner(UiText.Res(R.string.banner_shot_retry, event.index), true)
             is CaptureEvent.AfState -> {
                 val st = when (event.locked) {
                     null -> AfStatus.FOCUSING

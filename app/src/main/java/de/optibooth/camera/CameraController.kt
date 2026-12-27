@@ -26,6 +26,8 @@ sealed interface CaptureEvent {
     /** Immersive capture: template base with the first [filled] shots and holes for the rest. */
     data class CollageProgress(val base: CollagePreviewResult, val filled: Int) : CaptureEvent
     data class ShotRetaken(val index: Int) : CaptureEvent
+    /** Photo [index] of a collage failed and is taken again; the earlier ones are kept. */
+    data class ShotFailed(val index: Int) : CaptureEvent
     data class Completed(val result: Result<File>) : CaptureEvent
     /** Boomerang: recording progress 0..1, or null once recording ended and the clip is encoded. */
     data class Recording(val progress: Float?) : CaptureEvent

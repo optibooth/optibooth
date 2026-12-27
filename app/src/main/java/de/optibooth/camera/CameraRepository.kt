@@ -1,5 +1,6 @@
 package de.optibooth.camera
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import de.optibooth.core.LocalizedException
 import de.optibooth.R
@@ -84,6 +85,13 @@ class CameraRepository(
     }
 
     companion object {
+        /** How often a photo of a collage is tried again before the session ends. */
+        private const val MAX_SHOT_RETRIES = 2
+        /** Time for the camera to come back (reconnecting takes a few seconds). */
+        private const val RETRY_CAMERA_WAIT_MS = 20_000L
+        /** Guests have to take up their pose again. */
+        private const val MIN_RETRY_COUNTDOWN_SEC = 3
+
         private const val TAG = LogTags.APP
         private const val MAX_IMPORT_BYTES = 40 * 1024 * 1024
         private const val MAX_IMPORT_DIM = 6000
@@ -619,16 +627,39 @@ class CameraRepository(
                     val interShotMax = interShotSec.coerceIn(INTER_SHOT_RANGE_SEC)
                     var baseJob: Job? = null
                     var idx = 1
+                    var failures = 0 // of the current photo
                     while (idx <= totalShots) {
                         // Pause is only offered during a countdown. One tapped as it ran out has no
                         // resume button any more: drop it, waiting here would hang the session.
                         _capturePaused.value = false
                         send(CaptureEvent.ShotProgress(idx, totalShots))
-                        val raw = provider.captureRawShot(
-                            useAf = afBeforeShutter,
-                            onAfState = { trySend(CaptureEvent.AfState(it.locked, it.areas)) },
-                            onShutterFired = { trySend(CaptureEvent.ShutterFired) }
-                        )
+                        val shot = runCatchingCancellable {
+                            provider.captureRawShot(
+                                useAf = afBeforeShutter,
+                                onAfState = { trySend(CaptureEvent.AfState(it.locked, it.areas)) },
+                                onShutterFired = { trySend(CaptureEvent.ShutterFired) }
+                            )
+                        }
+                        val raw = shot.getOrElse { e ->
+                            // One missed focus or a cable that slipped must not cost the photos taken so far.
+                            // The first photo has nothing to lose: its error is told right away.
+                            if (shots.isEmpty() || ++failures > MAX_SHOT_RETRIES) throw e
+                            Log.w(TAG, "SHOT_RETRY shot=$idx/$totalShots failure=$failures", e)
+                            send(CaptureEvent.ShotRetaken(idx))
+                            send(CaptureEvent.ShotFailed(idx))
+                            withTimeoutOrNull(RETRY_CAMERA_WAIT_MS) { _cameraState.first { it is CameraState.Ready } } ?: throw e
+                            val retakePrevious = interShotCountdown(provider, maxOf(interShotMax, MIN_RETRY_COUNTDOWN_SEC))
+                            send(CaptureEvent.InterShotCountdown(null))
+                            if (retakePrevious) {
+                                baseJob?.cancel()
+                                shots.removeAt(shots.size - 1)
+                                idx--
+                                failures = 0
+                                send(CaptureEvent.ShotRetaken(idx))
+                            }
+                            null
+                        } ?: continue
+                        failures = 0
                         shots.add(raw)
                         if (collageBaseMaxPx > 0 && idx < totalShots) {
                             // Off the capture thread: the inter-shot countdown must not wait for

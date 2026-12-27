@@ -1,5 +1,8 @@
 package de.optibooth
 
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import android.Manifest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -317,6 +320,16 @@ class MainActivity : ComponentActivity() {
                     // off, so scripted taps never land in an idle blackout.
                     val automationLabel by remember { AutomationSignal.labels(applicationContext) }
                         .collectAsStateWithLifecycle(initialValue = null)
+                    val idleReturnMs = uiState.idleReturnMs.takeIf { automationLabel == null && blockedPermission == null }
+                    // Changed settings count as activity: typing happens in the window of the keyboard.
+                    LaunchedEffect(idleReturnMs, uiState.settings, uiState.gallery.selectedFile) {
+                        if (idleReturnMs != null) {
+                            interactionSignals.onStart { emit(Unit) }.collectLatest {
+                                delay(idleReturnMs)
+                                viewModel.onIdle()
+                            }
+                        }
+                    }
                     Box {
                         PowerSaverHost(
                             controller = powerSaver,

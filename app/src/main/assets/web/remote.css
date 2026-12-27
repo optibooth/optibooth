@@ -29,7 +29,7 @@
 .halo{width:calc(var(--size) * 1.5);height:calc(var(--size) * 1.5);margin:calc(var(--size) * -.25);border-radius:50%;background:radial-gradient(circle,rgba(232,207,160,.2),rgba(232,207,160,.06) 42%,transparent 68%);opacity:.5;transition:opacity .6s,transform .8s var(--ease);pointer-events:none}
 body[data-state="ready"] .halo{opacity:.85;animation:halo 3.2s ease-in-out infinite}
 body[data-state="countdown"] .halo,body[data-state="capturing"] .halo{opacity:1;transform:scale(1.2)}
-body[data-state="no_camera"] .halo,body[data-state="offline"] .halo,body[data-state="revoked"] .halo,body[data-state="busy"] .halo,body[data-state="other"] .halo{opacity:.12}
+body[data-state="no_camera"] .halo,body[data-state="storage_full"] .halo,body[data-state="offline"] .halo,body[data-state="revoked"] .halo,body[data-state="busy"] .halo,body[data-state="other"] .halo{opacity:.12}
 @keyframes halo{50%{transform:scale(1.12);opacity:.55}}
 .ring{width:calc(var(--size) + 40px);height:calc(var(--size) + 40px);transform:rotate(-90deg);pointer-events:none;overflow:visible}
 .ring circle{fill:none;stroke-width:2.6}

@@ -1,5 +1,10 @@
 package de.optibooth.ui.settings
 
+import de.optibooth.ui.captureModeIcon
+import de.optibooth.ui.MosaicGridSelector
+import de.optibooth.settings.isMosaic
+import de.optibooth.settings.CaptureMode
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.remember
 import androidx.compose.material3.DropdownMenuItem
@@ -345,3 +350,28 @@ private fun profileSummary(s: EventSettings): String =
     listOf(stringResource(s.captureMode.labelRes), stringResource(s.photoLook.labelRes), s.frameText)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
+
+/** Where guests start: the template to begin with, and whether their own choices last. */
+@Composable
+internal fun GuestStartSection(settings: OptiboothSettings, onUpdate: (SettingsTransform) -> Unit) {
+    SettingsSectionCard(icon = Icons.Rounded.Groups, title = stringResource(R.string.settings_guest_start_section)) {
+        OptionDropdownRow(
+            title = stringResource(R.string.common_template),
+            options = CaptureMode.entries,
+            selected = settings.captureMode,
+            optionLabel = { stringResource(it.labelRes) },
+            onSelect = { onUpdate { s -> s.copy(captureMode = it) } },
+            optionIcon = ::captureModeIcon
+        )
+        if (settings.captureMode.isMosaic) {
+            MosaicGridSelector(count = settings.mosaicGrid, onChange = { onUpdate { s -> s.copy(mosaicGrid = it) } })
+        }
+        HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_guest_reset),
+            subtitle = stringResource(R.string.settings_guest_reset_hint, attractIdleLabel(settings.attractIdleSec)),
+            checked = settings.resetGuestStyle,
+            onCheckedChange = { onUpdate { s -> s.copy(resetGuestStyle = it) } }
+        )
+    }
+}

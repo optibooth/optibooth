@@ -4,12 +4,14 @@
     <string name="common_retry">Erneut versuchen</string>
     <!-- System status -->
     <string name="banner_storage_full">Speicher fast voll – bitte Fotos sichern und löschen</string>
+    <string name="banner_shot_retry">Foto %1$d hat nicht geklappt – bitte noch einmal</string>
     <string name="banner_restarted_after_crash">Die Fotobox wurde nach einem Fehler neu gestartet</string>
     <string name="settings_status_section">Systemstatus</string>
     <string name="settings_status_storage">Freier Speicher</string>
     <string name="settings_status_storage_value">%1$s frei · %2$s</string>
     <string name="settings_status_storage_low">Wird knapp – Fotos sichern und löschen</string>
     <string name="settings_status_storage_full">Voll – neue Aufnahmen sind gesperrt</string>
+    <string name="settings_status_storage_full_short">Speicher voll – keine neuen Fotos möglich</string>
     <string name="settings_status_storage_ok">Genug Platz</string>
     <string name="settings_status_crash">Letzter Absturz</string>
     <string name="settings_status_no_crash">Keine Abstürze aufgezeichnet</string>
@@ -79,6 +81,9 @@
     <string name="cd_attract_dismiss">Zur Live-Ansicht</string>
     <string name="settings_tab_event">Event</string>
     <string name="settings_attract_section">Attract-Modus</string>
+    <string name="settings_guest_start_section">Start für Gäste</string>
+    <string name="settings_guest_reset">Auswahl der Gäste zurücksetzen</string>
+    <string name="settings_guest_reset_hint">Nach %1$s ohne Berührung gelten wieder Vorlage, Rahmen und Look, wie du sie hier eingestellt hast</string>
     <string name="settings_attract">Diashow im Leerlauf</string>
     <string name="settings_attract_hint">Lockt Gäste an, wenn niemand die Fotobox bedient; ein Tipp startet das nächste Foto. Energiesparen greift erst danach.</string>
     <string name="settings_attract_idle">Startet nach</string>

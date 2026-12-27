@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.PhotoLook
 import de.optibooth.core.LocalizedException
 import org.junit.Assert.assertNotNull
 
@@ -422,6 +423,73 @@ class OptiboothViewModelTest {
         fakeRepo.captureEventFlow.emit(CaptureEvent.Completed(Result.failure(IllegalStateException("x"))))
         testDispatcher.scheduler.runCurrent()
         assertFalse(isRendering())
+    }
+
+    @Test
+    fun anIdleBoothForgetsTheChoiceOfGuestsButNotTheOneOfTheOperator() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        advanceUntilIdle()
+        fun state() = viewModel.uiState.value
+        viewModel.setCaptureMode(CaptureMode.STRIP_3)
+        assertNull("without settings of the operator there is nothing to go back to", state().idleReturnMs)
+
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        viewModel.onAction(OptiboothAction.CloseSettings)
+        assertNull("what was set when the settings were closed counts", state().idleReturnMs)
+
+        viewModel.setCaptureMode(CaptureMode.RECAP_GRID_9)
+        viewModel.updateSettings { it.copy(photoLook = PhotoLook.BW_HIGH_CONTRAST, countdownSec = 9) }
+        assertEquals(state().settings.attractIdleSec * 1000L, state().idleReturnMs)
+        viewModel.onIdle()
+        assertEquals(CaptureMode.STRIP_3, state().settings.captureMode)
+        assertEquals(PhotoLook.NONE, state().settings.photoLook)
+        assertEquals("only what guests can change", 9, state().settings.countdownSec)
+        assertNull(state().idleReturnMs)
+
+        viewModel.updateSettings { it.copy(resetGuestStyle = false, captureMode = CaptureMode.RECAP_GRID_9) }
+        assertNull("the operator may switch it off", state().idleReturnMs)
+    }
+
+    @Test
+    fun anAbandonedScreenGoesBackToTheCamera() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        advanceUntilIdle()
+        fun state() = viewModel.uiState.value
+        assertNull(state().idleReturnMs)
+        viewModel.onIdle()
+
+        viewModel.onAction(OptiboothAction.OpenGallery)
+        val gallery = state().idleReturnMs!!
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        assertTrue("the operator gets more time than a guest", state().idleReturnMs!! > gallery)
+        viewModel.onIdle()
+        assertTrue("settings behind the PIN must not stay open for guests", state().isLiveViewInFront)
+    }
+
+    @Test
+    fun theOperatorIsWarnedBeforeTheStorageIsFull() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        advanceUntilIdle()
+        fun state() = viewModel.uiState.value
+        assertNull(state().storageWarning)
+        fakeRepo.freeBytes = 800L * 1024 * 1024
+        fakeRepo._savedPhotoCount.value = 1
+        advanceUntilIdle()
+        assertEquals(UiText.Res(R.string.banner_storage_full), state().storageWarning)
+        assertEquals(RemoteShutterState.READY, OptiboothViewModel.remoteShutterStatus(state()).state)
+
+        fakeRepo.freeBytes = 10L * 1024 * 1024
+        fakeRepo._savedPhotoCount.value = 2
+        advanceUntilIdle()
+        assertEquals("phones must say why", RemoteShutterState.STORAGE_FULL, OptiboothViewModel.remoteShutterStatus(state()).state)
+
+        fakeRepo.freeBytes = Long.MAX_VALUE
+        fakeRepo._savedPhotoCount.value = 0
+        advanceUntilIdle()
+        assertNull("deleting clears the warning", state().storageWarning)
     }
 
     @Test
@@ -1089,7 +1157,8 @@ class OptiboothViewModelTest {
         override fun freeStorageBytes(): Long = freeBytes
         override val connectedProviderIds: StateFlow<Set<String>> = MutableStateFlow(setOf("fake"))
         override val liveViewBitmap: StateFlow<Bitmap?> = MutableStateFlow(null)
-        override val savedPhotoCount: StateFlow<Int> = MutableStateFlow(0)
+        val _savedPhotoCount = MutableStateFlow(0)
+        override val savedPhotoCount: StateFlow<Int> = _savedPhotoCount
         override val exposureSummary: StateFlow<String?> = MutableStateFlow(null)
         override val activeProviderInfo: StateFlow<CameraProviderInfo> = MutableStateFlow(providerInfo)
         private val _capturePaused = MutableStateFlow(false)

@@ -1,5 +1,7 @@
 package de.optibooth.ui
 
+import de.optibooth.core.Log
+import de.optibooth.settings.BoothStyle
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -271,7 +273,10 @@ class OptiboothViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            library.savedPhotoCount.collect { count -> _uiState.update { it.copy(savedCount = count) } }
+            library.savedPhotoCount.collect { count ->
+                _uiState.update { it.copy(savedCount = count) }
+                refreshStorage()
+            }
         }
         viewModelScope.launch {
             camera.focusProblems.collect { problems -> _uiState.update { it.copy(focusProblems = problems.toImmutableSet()) } }
@@ -472,7 +477,35 @@ class OptiboothViewModel @Inject constructor(
         }
     }
 
+    /** After every photo and deletion: the operator learns of a full tablet before the guests do. */
+    private suspend fun refreshStorage() {
+        val free = withContext(dispatchers.io) { library.freeStorageBytes() }
+        val used = if (_uiState.value.showSettings) withContext(dispatchers.io) { runCatching { library.storageUsageBytes() }.getOrNull() } else null
+        _uiState.update {
+            it.copy(freeBytes = free, systemStatus = it.systemStatus?.copy(freeBytes = free), storageUsageBytes = used ?: it.storageUsageBytes)
+        }
+    }
+
+    /** Nobody touched the screen for [OptiboothUiState.idleReturnMs]: back to the camera, as the operator set it up. */
+    fun onIdle() {
+        val s = _uiState.value
+        if (s.idleReturnMs == null) return
+        Log.i(TAG, "IDLE_RETURN settings=${s.showSettings} gallery=${s.gallery.isOpen} editor=${s.collageEditor.isOpen} paused=${s.capture.isCapturePaused}")
+        if (s.isLiveViewInFront) {
+            if (s.capture.countdown != null) capture.cancel()
+            else settings.mutate { it.operatorStyle?.applyTo(it) ?: it }
+            return
+        }
+        if (s.pinPrompt != null) adminPin.dismiss()
+        if (s.frameEditor != null) frameEditor.close()
+        if (s.collageEditor.isOpen) collageEditorController.onAction(CollageEditorAction.Close)
+        if (s.showSettings) closeSettings()
+        if (s.gallery.isOpen) gallery.close()
+        _uiState.update { it.copy(showSupportedDevices = false, showLicenses = false, appLog = null) }
+    }
+
     fun closeSettings() {
+        settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
         _uiState.update { it.copy(showSettings = false, ptpDiagnostics = null, appLog = null) }
     }
 
@@ -702,6 +735,7 @@ class OptiboothViewModel @Inject constructor(
                     total = c.collageShotTotal
                 )
                 s.cameraState !is CameraState.Ready -> RemoteShutterStatus(RemoteShutterState.NO_CAMERA)
+                s.isStorageFull -> RemoteShutterStatus(RemoteShutterState.STORAGE_FULL)
                 !s.isLiveViewInFront -> RemoteShutterStatus(RemoteShutterState.BUSY)
                 else -> RemoteShutterStatus(RemoteShutterState.READY)
             }

@@ -6,12 +6,14 @@
     <string name="common_retry">Try again</string>
     <!-- System status -->
     <string name="banner_storage_full">Storage almost full – please back up and delete photos</string>
+    <string name="banner_shot_retry">Photo %1$d did not work – once more, please</string>
     <string name="banner_restarted_after_crash">The photo booth was restarted after an error</string>
     <string name="settings_status_section">System status</string>
     <string name="settings_status_storage">Free storage</string>
     <string name="settings_status_storage_value">%1$s free · %2$s</string>
     <string name="settings_status_storage_low">Running low – back up and delete photos</string>
     <string name="settings_status_storage_full">Full – new captures are blocked</string>
+    <string name="settings_status_storage_full_short">Storage full – no new photos possible</string>
     <string name="settings_status_storage_ok">Plenty of space</string>
     <string name="settings_status_crash">Last crash</string>
     <string name="settings_status_no_crash">No crashes recorded</string>
@@ -81,6 +83,9 @@
     <string name="cd_attract_dismiss">Go to live view</string>
     <string name="settings_tab_event">Event</string>
     <string name="settings_attract_section">Attract mode</string>
+    <string name="settings_guest_start_section">Start for guests</string>
+    <string name="settings_guest_reset">Reset choices of guests</string>
+    <string name="settings_guest_reset_hint">After %1$s without a touch, template, frame and look are as you set them here</string>
     <string name="settings_attract">Slideshow when idle</string>
     <string name="settings_attract_hint">Attracts guests while nobody uses the photo booth; a tap starts the next photo. Power saving only kicks in afterwards.</string>
     <string name="settings_attract_idle">Starts after</string>

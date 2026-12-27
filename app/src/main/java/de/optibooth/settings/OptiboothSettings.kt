@@ -262,6 +262,10 @@ data class OptiboothSettings(
     val burstBoomerang: Boolean = true,
     /** Live view and photos like in a mirror; off: as others see it, text stays readable. */
     val mirrorPhotos: Boolean = true,
+    /** An idle booth goes back to [operatorStyle], so that no guest starts with the choice of another. */
+    val resetGuestStyle: Boolean = true,
+    /** As the operator left the settings; null until they were closed once. */
+    val operatorStyle: BoothStyle? = null,
     val skinSmoothing: SkinSmoothing? = null,
     val powerSavingEnabled: Boolean = false,
     val powerSavingIdleSec: Int = 120,
@@ -302,6 +306,32 @@ data class OptiboothSettings(
 
     val powerSavingMinBrightness: Float
         get() = (powerSavingMinBrightnessPercent.coerceIn(0, 100)) / 100f
+}
+
+/** What guests may change on the booth screen or their phone. */
+@Serializable
+data class BoothStyle(
+    val captureMode: CaptureMode = CaptureMode.SINGLE,
+    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    val selectedFrameId: String = "none",
+    val photoLook: PhotoLook = PhotoLook.NONE,
+    val cameraLook: CameraLook? = null,
+    val skinSmoothing: SkinSmoothing? = null
+) {
+    fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
+        captureMode = captureMode,
+        mosaicGrid = mosaicGrid,
+        selectedFrameId = selectedFrameId,
+        photoLook = photoLook,
+        // null: not touched by the operator. Once a guest changed the camera, its standard brings it back.
+        cameraLook = cameraLook ?: s.cameraLook?.let { CameraLook.STANDARD },
+        skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF }
+    )
+
+    companion object {
+        fun of(s: OptiboothSettings) =
+            BoothStyle(s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing)
+    }
 }
 
 interface SettingsRepository {
