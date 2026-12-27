@@ -25,6 +25,7 @@ import de.optibooth.camera.ExposureParam
 import de.optibooth.camera.ExposureState
 import de.optibooth.diagnostics.CrashReport
 import de.optibooth.render.frame.FrameOption
+import de.optibooth.settings.EventDate
 import de.optibooth.settings.EventProfile
 import de.optibooth.settings.EventProfilesState
 import de.optibooth.settings.EventSettings
@@ -43,12 +44,15 @@ import de.optibooth.ui.settings.EventProfilesSection
 import de.optibooth.ui.settings.ExposureSection
 import de.optibooth.ui.settings.GuestWifiSection
 import de.optibooth.ui.settings.SystemStatusSection
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 /**
  * Screenshot tests of operator settings sections (Roborazzi on Robolectric). Record with
@@ -61,6 +65,16 @@ class SettingsScreenshotTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    @Before
+    fun pinDate() {
+        EventDate.today = { LocalDate.of(2026, 12, 27) }
+    }
+
+    @After
+    fun releaseDate() {
+        EventDate.today = LocalDate::now
+    }
 
     private fun snap(name: String, content: @Composable () -> Unit) {
         compose.setContent {

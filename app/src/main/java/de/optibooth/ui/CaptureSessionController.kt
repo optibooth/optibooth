@@ -98,15 +98,12 @@ internal class CaptureSessionController(
         val settings = current.boothSettings
         val countdownSec = settings.countdownSec.coerceIn(1, 10)
         val realFramePool = realFramePool(current.availableFrames)
-        val frameId = resolveActiveFrameId(settings.selectedFrameId, realFramePool)
         val mode = settings.captureMode
         // Drop ids of frames that no longer exist (e.g. deleted uploads still persisted).
         val storedFramePool = settings.collageFramePool.filterTo(mutableSetOf()) { it in realFramePool }
-        val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID && storedFramePool.isEmpty()) {
-            realFramePool.toSet()
-        } else {
-            storedFramePool
-        }
+        val randomPool = randomFramePool(storedFramePool, current.availableFrames)
+        val frameId = resolveActiveFrameId(settings.selectedFrameId, randomPool)
+        val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID) randomPool else storedFramePool
         val collageConfig = CollageConfig(
             showFooter = settings.collageShowFooter,
             framesOnCollages = settings.framesOnCollages,
@@ -531,9 +528,13 @@ internal class CaptureSessionController(
                 .filter { it != "none" && it != FrameStore.RANDOM_FRAME_ID }
                 .toList()
 
-        internal fun resolveActiveFrameId(selectedId: String, realFramePool: List<String>): String {
+        /** What "random" picks from: the operator's [mix], or else every frame that fits any event. */
+        internal fun randomFramePool(mix: Set<String>, frames: List<FrameOption>): Set<String> =
+            mix.ifEmpty { realFramePool(frames.filter { it.inRandom }).toSet() }
+
+        internal fun resolveActiveFrameId(selectedId: String, pool: Collection<String>): String {
             if (selectedId != FrameStore.RANDOM_FRAME_ID) return selectedId
-            return realFramePool.randomOrNull() ?: "none"
+            return pool.randomOrNull() ?: "none"
         }
 
         /** User-facing text for a failed capture: actionable cause instead of a generic error. */

@@ -407,7 +407,7 @@
     <string name="settings_frames_text_label">Titel / Event-Text (leer = ohne Text)</string>
     <string name="settings_frames_on_collages">Rahmen auf Collagen</string>
     <string name="settings_frames_on_collages_hint">Jedes Collage-Foto bekommt den Rahmen (Mosaike ausgenommen)</string>
-    <string name="settings_frames_mix_label">Collage-Rahmen-Mix (Zufall pro Bild, optional)</string>
+    <string name="settings_frames_mix_label">Rahmen-Mix (Zufall pro Bild, optional)</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d Rahmen im Zufalls-Mix</item>
         <item quantity="other">%d Rahmen im Zufalls-Mix</item>
@@ -499,6 +499,7 @@
     <string name="mode_collage_3">Trio · Klassik Weiß</string>
     <string name="mode_strip_double">Doppelstreifen · Klassik</string>
     <string name="mode_collage_5">Mosaik 5 · Champagner</string>
+    <string name="mode_new_year_4">4er-Grid · Silvesternacht</string>
     <string name="mode_recap_hero_4">Recap · Magazin-Hero</string>
     <string name="mode_recap_year_6">Recap · Jahresrückblick</string>
     <string name="mode_recap_grid_9">Recap · Year-in-Review</string>

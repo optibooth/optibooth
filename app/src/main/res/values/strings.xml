@@ -410,7 +410,7 @@
     <string name="settings_frames_text_label">Title / event text (empty = no text)</string>
     <string name="settings_frames_on_collages">Frames on collages</string>
     <string name="settings_frames_on_collages_hint">Every collage photo gets the frame (except mosaics)</string>
-    <string name="settings_frames_mix_label">Collage frame mix (random per picture, optional)</string>
+    <string name="settings_frames_mix_label">Frame mix (random per picture, optional)</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d frame in the random mix</item>
         <item quantity="other">%d frames in the random mix</item>
@@ -502,6 +502,7 @@
     <string name="mode_collage_3">Trio · Classic white</string>
     <string name="mode_strip_double">Double strip · Classic</string>
     <string name="mode_collage_5">Mosaic of 5 · Champagne</string>
+    <string name="mode_new_year_4">Grid of 4 · New Year\'s night</string>
     <string name="mode_recap_hero_4">Recap · Magazine hero</string>
     <string name="mode_recap_year_6">Recap · Looking back</string>
     <string name="mode_recap_grid_9">Recap · Year in review</string>

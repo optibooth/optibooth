@@ -1007,7 +1007,12 @@ internal class CollageRenderer(
         Layer.Sticker.GOLD_SNOWFLAKE -> snowflake("#E8CFA0")
         Layer.Sticker.RUST_SNOWFLAKE -> snowflake("#C0532F")
         Layer.Sticker.ICE_SNOWFLAKE -> snowflake("#EAF4FF")
+        Layer.Sticker.GOLD_FIREWORK -> firework(rays = "#E9B949", tips = "#F6DC9A")
+        Layer.Sticker.ROSE_FIREWORK -> firework(rays = "#E58C9A", tips = "#F6DC9A")
+        Layer.Sticker.ICE_FIREWORK -> firework(rays = "#A9C8E8", tips = "#FFFFFF")
     }
+
+    private fun firework(rays: String, tips: String): SVG? = frameStore.loadSticker("firework.svg", mapOf("#111111" to rays, "#222222" to tips))
 
     private fun snowflake(color: String): SVG? = frameStore.loadSticker("snowflake.svg", mapOf("#000000" to color))
 

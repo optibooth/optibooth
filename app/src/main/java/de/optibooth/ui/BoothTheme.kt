@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.CropLandscape
 import androidx.compose.material.icons.rounded.Dashboard
@@ -86,6 +87,7 @@ internal fun captureModeIcon(mode: CaptureMode): ImageVector = when (mode) {
     CaptureMode.POLAROID_4 -> Icons.Rounded.PhotoLibrary
     CaptureMode.STORY_3 -> Icons.Rounded.Smartphone
     CaptureMode.COLLAGE_5 -> Icons.Rounded.Dashboard
+    CaptureMode.NEW_YEAR_4 -> Icons.Rounded.Celebration
     CaptureMode.RECAP_HERO_4 -> Icons.Rounded.AutoStories
     CaptureMode.RECAP_YEAR_6 -> Icons.Rounded.Collections
     CaptureMode.RECAP_GRID_9 -> Icons.Rounded.AutoAwesome

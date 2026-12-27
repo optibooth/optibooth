@@ -58,6 +58,8 @@ internal object CollageTemplates {
     private val NIGHT_GOLD = TemplateLook(argb(18, 12, 10), argb(18, 12, 10), false, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, false, false)
     private val FOREST = TemplateLook(argb(20, 54, 40), argb(20, 54, 40), false, TitleFont.SCRIPT, argb(252, 246, 232), false, Foil.GOLD, true, false, false, mottleAlpha = 0)
 
+    private val NIGHT_BLUE = TemplateLook(argb(30, 46, 82), argb(13, 20, 40), false, TitleFont.SCRIPT, 0, true, Foil.GOLD, true, true, true)
+
     // ---- templates
 
     private val SHORT_SQUARE = CanvasShape(CanvasShape.Side.SHORT, ratio = CanvasShape.Ratio(1, 1))
@@ -148,6 +150,18 @@ internal object CollageTemplates {
         tiltsEmptySlots = true
     )
 
+    /** Fireworks behind the photos, title between them. */
+    private val NEW_YEAR = CollageTemplate(
+        NIGHT_BLUE, SlotLayout.Grid(columns = 2, rows = 2), CARD_4_3, Bands(top = 0.21f, bottom = 0.045f),
+        behind = listOf(
+            stickers(Layer.Sticker.GOLD_FIREWORK, Layer.Spot(0.115f, 0.135f, 0.21f), Layer.Spot(0.885f, 0.135f, 0.21f, 11f)),
+            stickers(Layer.Sticker.ROSE_FIREWORK, Layer.Spot(0.255f, 0.085f, 0.10f, 5f), Layer.Spot(0.50f, 0.60f, 0.17f, 8f)),
+            stickers(Layer.Sticker.ICE_FIREWORK, Layer.Spot(0.745f, 0.085f, 0.10f), Layer.Spot(0.03f, 0.60f, 0.12f), Layer.Spot(0.97f, 0.60f, 0.12f, 9f)),
+            Layer.Title(0.29f, 0.05f, 0.71f, 0.20f, size = 0.72f)
+        ),
+        front = emptyList()
+    )
+
     private val HEART = mosaic(
         CRIMSON.copy(foilTitle = false, titleColor = argb(250, 238, 220)), ShapeGeometry.Shape.HEART,
         Layer.Sparkles(gold = true, alpha = 0.8f, below = 0.17f)
@@ -198,6 +212,7 @@ internal object CollageTemplates {
         CaptureMode.STRIP_3 -> STRIP
         CaptureMode.STORY_3 -> STORY
         CaptureMode.STRIP_DOUBLE -> DOUBLE_STRIP
+        CaptureMode.NEW_YEAR_4 -> NEW_YEAR
         CaptureMode.RECAP_HERO_4 -> RECAP_HERO
         CaptureMode.RECAP_YEAR_6 -> RECAP_YEAR
         CaptureMode.RECAP_GRID_9 -> RECAP_GRID
