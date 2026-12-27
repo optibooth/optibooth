@@ -22,6 +22,7 @@ internal object DeviceCameraReport {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) appendLine("Sensor: ${chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION) ?: "-"} at most")
         fun modes(name: String, key: CameraCharacteristics.Key<IntArray>) = appendLine("$name: ${chars.get(key)?.joinToString(" ") ?: "-"}")
         modes("Tone mapping", CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES)
+        appendLine("Frame rates: ${chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.joinToString { "${it.lower}-${it.upper}" } ?: "-"}")
         modes("Exposure modes (6 = low light boost)", CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES)
         modes("Scene modes (1 = faces, 18 = HDR)", CameraCharacteristics.CONTROL_AVAILABLE_SCENE_MODES)
         modes("Capabilities", CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)

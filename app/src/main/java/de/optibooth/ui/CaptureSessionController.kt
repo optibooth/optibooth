@@ -151,7 +151,7 @@ internal class CaptureSessionController(
         }
 
         val job = scope.launch {
-            runCountdown(countdownSec)
+            runCountdown(countdownSec, isPhoto = mode != CaptureMode.BOOMERANG)
             state.update { it.copy(countdown = null) }
             try {
                 captureFlowOf(
@@ -198,7 +198,7 @@ internal class CaptureSessionController(
         flow.withInactivityTimeout(CAPTURE_IDLE_TIMEOUT_MS, CAPTURE_WATCHDOG_TICK_MS) { isPaused }
 
     /** Pausing restarts the countdown from the full duration once resumed. */
-    private suspend fun runCountdown(countdownSec: Int) {
+    private suspend fun runCountdown(countdownSec: Int, isPhoto: Boolean) {
         var sec = countdownSec
         while (sec >= 1) {
             if (isPaused) {
@@ -210,7 +210,12 @@ internal class CaptureSessionController(
             onClearBanner()
             state.update { it.copy(countdown = sec, afStatus = null, afIndicator = null, focusAreas = persistentListOf()) }
             beep(isAccent = sec == 1)
-            val pausedMidSecond = withTimeoutOrNull(1000L) { camera.capturePaused.first { it } } != null
+            suspend fun pausedWithin(ms: Long) = withTimeoutOrNull(ms) { camera.capturePaused.first { it } } != null
+            var pausedMidSecond = pausedWithin(500L)
+            if (!pausedMidSecond) {
+                if (sec == 1 && isPhoto) camera.expectPhotoSoon()
+                pausedMidSecond = pausedWithin(500L)
+            }
             if (!pausedMidSecond) sec--
         }
     }

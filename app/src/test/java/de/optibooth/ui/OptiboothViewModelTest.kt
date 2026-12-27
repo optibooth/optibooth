@@ -969,6 +969,28 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun theCameraHearsShortlyBeforeAPhotoButNotBeforeABoomerang() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(countdownSec = 2, httpShareEnabled = false) }
+        advanceUntilIdle()
+
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1400)
+        assertEquals(0, fakeRepo.photosAnnounced)
+        testDispatcher.scheduler.advanceTimeBy(200)
+        assertEquals(1, fakeRepo.photosAnnounced)
+        viewModel.cancelCountdown()
+
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.BOOMERANG) }
+        testDispatcher.scheduler.advanceTimeBy(100)
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1900)
+        assertEquals("a boomerang needs the fluent live view", 1, fakeRepo.photosAnnounced)
+        viewModel.cancelCountdown()
+    }
+
+    @Test
     fun countdownStartsAndCanBeCancelled() = runTest {
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
@@ -1164,6 +1186,8 @@ class OptiboothViewModelTest {
         private val _capturePaused = MutableStateFlow(false)
         override val capturePaused: StateFlow<Boolean> = _capturePaused
         override fun setCapturePaused(paused: Boolean) { _capturePaused.value = paused }
+        var photosAnnounced = 0
+        override fun expectPhotoSoon() { photosAnnounced++ }
         var retakeRequests = 0
         override fun requestRetakeLastShot() { retakeRequests++ }
 

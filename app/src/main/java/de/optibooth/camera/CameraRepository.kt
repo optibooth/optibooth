@@ -97,6 +97,8 @@ class CameraRepository(
         private const val MAX_IMPORT_DIM = 6000
         private const val INTER_SHOT_SECOND_MS = 900L
         private const val INTER_SHOT_TICK_MS = 100L
+        /** See [CameraProvider.expectPhotoSoon]; whole ticks. */
+        private const val PHOTO_AHEAD_MS = 500L
         private const val MIN_BOOMERANG_FRAMES = 4
 
         /** Fewer photos make a jerky clip: then the live view is recorded instead. */
@@ -347,6 +349,7 @@ class CameraRepository(
                     pausedMidSecond = true
                     break
                 }
+                if (sec == 1 && waited == INTER_SHOT_SECOND_MS - PHOTO_AHEAD_MS) provider.expectPhotoSoon()
                 val slice = minOf(INTER_SHOT_TICK_MS, INTER_SHOT_SECOND_MS - waited)
                 provider.pauseBetweenShots(slice)
                 waited += slice
@@ -563,6 +566,8 @@ class CameraRepository(
         deviceAvailability.refresh()
         activeProvider.onUsbAttachedIntent()
     }
+
+    override fun expectPhotoSoon() = activeProvider.expectPhotoSoon()
 
     override fun capturePhoto(
         frameId: String,
