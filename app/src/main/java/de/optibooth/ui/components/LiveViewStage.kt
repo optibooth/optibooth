@@ -1,5 +1,8 @@
 package de.optibooth.ui.components
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import de.optibooth.settings.isComposite
 import de.optibooth.settings.isSingleFrame
 
@@ -167,6 +170,8 @@ fun BoxScope.LiveViewStage(
     modeExpanded: Boolean,
     statusMenuExpanded: Boolean,
     fxExpanded: Boolean = false,
+    /** The photo just taken is on screen: a tap next to it is meant for it, not for the focus. */
+    reviewing: Boolean = false,
     onDismissPopups: () -> Unit,
     onLiveViewTap: (xNorm: Float, yNorm: Float) -> Unit
 ) {
@@ -184,6 +189,9 @@ fun BoxScope.LiveViewStage(
         else ViewfinderCrop.imageRect(stageW, stageH, liveAspect)
     }
     val latestDisplayRect by rememberUpdatedState(displayRect)
+    val latestReviewing by rememberUpdatedState(reviewing)
+    val insets = WindowInsets.safeDrawing
+    val layoutDirection = LocalLayoutDirection.current
 
     if (hasLiveView) {
         LiveViewBackground(
@@ -208,9 +216,17 @@ fun BoxScope.LiveViewStage(
                     detectTapGestures { offset ->
                         if (statusMenuExpanded || modeExpanded || fxExpanded) {
                             onDismissPopups()
-                        } else if (hasLiveView) {
-                            val (xn, yn) = ViewfinderCrop.stageToImage(offset.x, offset.y, latestDisplayRect)
-                            onLiveViewTap(xn, yn)
+                        } else if (hasLiveView && !latestReviewing) {
+                            val (left, top) = insets.getLeft(this, layoutDirection).toDp().value to insets.getTop(this).toDp().value
+                            val width = size.width.toDp().value - left - insets.getRight(this, layoutDirection).toDp().value
+                            val height = size.height.toDp().value - top - insets.getBottom(this).toDp().value
+                            val free = FocusTapArea.contains(offset.x.toDp().value - left, offset.y.toDp().value - top, width, height)
+                            val r = latestDisplayRect
+                            val onPicture = offset.x in r[0]..r[2] && offset.y in r[1]..r[3]
+                            if (free && onPicture) {
+                                val (xn, yn) = ViewfinderCrop.stageToImage(offset.x, offset.y, r)
+                                onLiveViewTap(xn, yn)
+                            }
                         }
                     }
                 }

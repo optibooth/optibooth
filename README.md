@@ -15,7 +15,7 @@ Built for an Android tablet + Sony α7 IV at a Christmas party, written to survi
 ## Features
 
 **Capture**
-- Sony Alpha via pure-Kotlin PTP/USB (live view, tap-to-focus, AF + shutter, JPEG download, RAW+JPEG safe) or the device's front/back camera (CameraX).
+- Sony Alpha via pure-Kotlin PTP/USB (live view, tap-to-focus, AF + shutter, JPEG download, RAW+JPEG safe) or the device's front/back camera (CameraX, full resolution, Ultra HDR photos where the device offers them).
 - **Camera health** (Sony): battery, temperature, memory card and save destination, with warnings in the app and on the operator's web remote. The camera clock follows the tablet, and a refused photo names its reason (movie mode, card, focus …).
 - **Looks of the camera** (Sony Creative Looks) next to those of the app, plus its soft skin effect.
 - **Exposure control**: aperture, shutter, ISO, exposure bias, white balance and flash for the Sony (values the mode dial dictates are shown locked); exposure compensation for device cameras.

@@ -1,5 +1,10 @@
 package de.optibooth.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.DisposableEffect
+import androidx.activity.compose.LocalActivity
+import android.os.Build
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -168,6 +173,8 @@ internal fun PhotoDetailOverlay(
             detailDateFormatter.format(Instant.ofEpochMilli(currentFile.lastModified()))
         }
     }
+
+    HdrScreenEffect()
 
     // Clips can be shared and deleted; the collage editor works on stills only.
     val isClip = de.optibooth.io.MediaFiles.isVideo(currentFile)
@@ -495,6 +502,18 @@ internal fun PhotoDetailOverlay(
                 }
             )
         }
+    }
+}
+
+/** Lets the bright parts of Ultra HDR photos shine while one is on screen; other pictures look the same. */
+@Composable
+private fun HdrScreenEffect() {
+    val window = LocalActivity.current?.window
+    val hdrScreen = LocalConfiguration.current.isScreenHdr
+    DisposableEffect(window, hdrScreen) {
+        val useHdr = window != null && hdrScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        if (useHdr) window.colorMode = ActivityInfo.COLOR_MODE_HDR
+        onDispose { if (useHdr) window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT }
     }
 }
 
