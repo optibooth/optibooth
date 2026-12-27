@@ -31,7 +31,7 @@ internal class RemoteControl(
     private val screen: () -> OptiboothUiState,
     private val dispatchers: DispatcherProvider,
     private val capture: (onFinished: (File?) -> Unit) -> Boolean,
-    private val refreshStorage: suspend () -> Unit,
+    private val recheckStorage: () -> Unit,
     private val updateSettings: (SettingsTransform) -> Unit,
     private val wakeScreen: () -> Unit,
     private val templatePreview: suspend (CaptureMode) -> Bitmap?,
@@ -44,11 +44,14 @@ internal class RemoteControl(
 
     private val OptiboothUiState.isRemoteOn: Boolean get() = settings.remoteTriggerAccess != RemoteTriggerAccess.OFF
 
-    override fun status(): RemoteShutterStatus = OptiboothViewModel.remoteShutterStatus(screen()).copy(idleScreen = idleScreen)
+    override fun status(): RemoteShutterStatus {
+        if (screen().isStorageFull) recheckStorage()
+        return currentStatus()
+    }
+
+    private fun currentStatus(): RemoteShutterStatus = OptiboothViewModel.remoteShutterStatus(screen()).copy(idleScreen = idleScreen)
 
     override suspend fun trigger(onResult: (File?) -> Unit): Boolean = withContext(dispatchers.mainImmediate) {
-        // Space may have been freed outside the app since the last photo.
-        if (screen().isRemoteOn && screen().isStorageFull) refreshStorage()
         val s = screen()
         s.isRemoteOn && OptiboothViewModel.remoteShutterStatus(s).state == RemoteShutterState.READY && capture(onResult)
     }

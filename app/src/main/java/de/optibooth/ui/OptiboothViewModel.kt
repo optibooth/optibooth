@@ -89,6 +89,8 @@ class OptiboothViewModel @Inject constructor(
 
     private var overlayJob: Job? = null
     private var bannerJob: Job? = null
+    @Volatile
+    private var storageJob: Job? = null
     private var framesWarmedUp = false
 
     private val settings = SettingsController(
@@ -113,8 +115,11 @@ class OptiboothViewModel @Inject constructor(
         onFramesUpdated = { activateId ->
             viewModelScope.launch {
                 // The page is for the operator: the idle booth must not take its frame back.
+                // "none" follows the deletion of the frame in use, which may be the choice of a guest; if it was
+                // the start, refreshFramesAndLiveOverlay notices.
                 if (activateId != null) settings.mutate {
-                    it.copy(selectedFrameId = activateId, operatorStyle = it.operatorStyle?.copy(selectedFrameId = activateId))
+                    val start = if (activateId == "none") it.operatorStyle else it.operatorStyle?.copy(selectedFrameId = activateId)
+                    it.copy(selectedFrameId = activateId, operatorStyle = start)
                 }
                 refreshFramesAndLiveOverlay(settings.value)
             }
@@ -207,7 +212,7 @@ class OptiboothViewModel @Inject constructor(
         screen = { _uiState.value },
         dispatchers = dispatchers,
         capture = { onFinished -> capture.start(onFinished = onFinished) },
-        refreshStorage = ::refreshStorage,
+        recheckStorage = ::recheckStorage,
         updateSettings = settings::mutate,
         wakeScreen = { _events.trySend(OptiboothEvent.WakeScreen) },
         templatePreview = { mode -> loadTemplatePreview(mode, _uiState.value.settings.mosaicGrid) },
@@ -510,6 +515,15 @@ class OptiboothViewModel @Inject constructor(
         }
     }
 
+    /** Phones ask for the status every moment; space freed outside the app has to unlock them. */
+    private fun recheckStorage() {
+        if (storageJob?.isActive == true) return
+        storageJob = viewModelScope.launch {
+            refreshStorage()
+            delay(STORAGE_RECHECK_MS)
+        }
+    }
+
     /** Nobody touched the screen for [OptiboothUiState.idleReturnMs]: back to the camera, as the operator set it up. */
     fun onIdle() {
         val s = _uiState.value
@@ -753,6 +767,7 @@ class OptiboothViewModel @Inject constructor(
         /** Errors tell what to do: long enough to walk up and read them, a tap closes them. */
         const val ERROR_BANNER_DURATION_MS = 9_000L
         const val ATTRACT_PHOTO_LIMIT = 30
+        private const val STORAGE_RECHECK_MS = 5_000L
         private const val TAG = "OptiboothViewModel"
         private const val APP_LOG_LINES = 3_000
         private const val APP_LOG_SHARE_CHARS = 200_000

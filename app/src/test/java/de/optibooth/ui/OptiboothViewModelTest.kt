@@ -101,6 +101,9 @@ class OptiboothViewModelTest {
         override fun clearLog() = fakeLog.clear()
     }
 
+    /** What the frames page of the web server reports. */
+    private var framesPage: (String?) -> Unit = {}
+
     private fun newViewModel(lanNetwork: LanNetworkMonitor = NoLanNetworkMonitor) = OptiboothViewModel(
             diagnostics = fakeDiagnostics,
             camera = fakeRepo,
@@ -109,6 +112,7 @@ class OptiboothViewModelTest {
             frames = fakeRepo.overlayRenderer,
             settingsStore = fakeSettings,
             photoServerFactory = PhotoServerFactory { onFramesUpdated, getActiveFrameId ->
+                framesPage = onFramesUpdated
                 LocalPhotoServer(
                     photosDir = tempDir,
                     overlayRenderer = fakeRepo.overlayRenderer,
@@ -502,7 +506,22 @@ class OptiboothViewModelTest {
         viewModel.deleteCustomOverlay("custom_b.png")
         advanceUntilIdle()
         viewModel.onAction(OptiboothAction.CloseSettings)
-        assertEquals("custom_a.png", viewModel.uiState.value.settings.operatorStyle?.selectedFrameId)
+        fun start() = viewModel.uiState.value.settings.operatorStyle?.selectedFrameId
+        assertEquals("custom_a.png", start())
+
+        // The same on the frames page, which reports "none" for the frame in use.
+        offer("custom_a.png", "custom_b.png")
+        viewModel.updateSettings { it.copy(selectedFrameId = "custom_b.png") }
+        advanceUntilIdle()
+        offer("custom_a.png")
+        framesPage("none")
+        advanceUntilIdle()
+        assertEquals("custom_a.png", start())
+
+        offer("custom_a.png", "custom_c.png")
+        framesPage("custom_c.png")
+        advanceUntilIdle()
+        assertEquals("a frame activated there is the choice of the operator", "custom_c.png", start())
     }
 
     @Test
@@ -587,10 +606,13 @@ class OptiboothViewModelTest {
         fakeRepo.freeBytes = 10L * 1024 * 1024
         fakeRepo._savedPhotoCount.value = 1
         advanceUntilIdle()
-        assertFalse(viewModel.remoteShutter.trigger {})
+        fun phone() = viewModel.remoteShutter.status().state
+        assertEquals(RemoteShutterState.STORAGE_FULL, phone())
+        advanceUntilIdle()
         fakeRepo.freeBytes = Long.MAX_VALUE
-        assertTrue("phones must not stay locked out", viewModel.remoteShutter.trigger {})
-        viewModel.cancelCountdown()
+        phone() // the page asks all the time, its button is locked
+        advanceUntilIdle()
+        assertEquals("phones must not stay locked out", RemoteShutterState.READY, phone())
     }
 
     @Test
