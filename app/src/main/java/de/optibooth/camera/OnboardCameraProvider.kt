@@ -62,6 +62,10 @@ class OnboardCameraProvider(
         const val ID_FRONT = "onboard_front"
         const val ID_BACK = "onboard_back"
         private const val TAG = LogTags.APP
+        /** A tap counts for the photo after the longest countdown, not for the next guests. */
+        private const val TAP_HOLD_SEC = 15L
+        /** Several exposures in the dark take their time. */
+        private const val CAPTURE_TIMEOUT_MS = 15_000L
         /** One on screen, one about to be drawn, one being filled, one spare. */
         private const val REUSED_FRAMES = 4
     }
@@ -428,11 +432,17 @@ class OnboardCameraProvider(
             onResult(FocusResult.FAILED)
             return
         }
-        val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
-        val point = factory.createPoint((xNorm ?: 0.5f).coerceIn(0f, 1f), (yNorm ?: 0.5f).coerceIn(0f, 1f))
+        val analysis = imageAnalysis
+        val factory = if (analysis != null) SurfaceOrientedMeteringPointFactory(1f, 1f, analysis) else SurfaceOrientedMeteringPointFactory(1f, 1f)
+        // The point is on the upright picture, the camera measures on the sensor, which lies on its side in most devices.
+        val (x, y) = SensorPoint.of(
+            (xNorm ?: 0.5f).coerceIn(0f, 1f), (yNorm ?: 0.5f).coerceIn(0f, 1f),
+            camera.cameraInfo.getSensorRotationDegrees(currentDisplayRotation())
+        )
+        val point = factory.createPoint(x, y)
         if (!hasAutoFocus(camera)) {
             val aeAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE)
-                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                .setAutoCancelDuration(TAP_HOLD_SEC, TimeUnit.SECONDS)
                 .build()
             if (camera.cameraInfo.isFocusMeteringSupported(aeAction)) {
                 val future = camera.cameraControl.startFocusAndMetering(aeAction)
@@ -446,7 +456,7 @@ class OnboardCameraProvider(
             return
         }
         val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
-            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+            .setAutoCancelDuration(TAP_HOLD_SEC, TimeUnit.SECONDS)
             .build()
         val future = camera.cameraControl.startFocusAndMetering(action)
         future.addListener({
@@ -461,30 +471,19 @@ class OnboardCameraProvider(
         onShutterFired: () -> Unit
     ): ByteArray {
         val capture = imageCapture ?: throw LocalizedException(R.string.capture_error_not_ready, "device camera not ready")
-        val camera = boundCamera
-        if (useAf && camera != null && hasAutoFocus(camera)) {
-            val area = listOf(FocusArea.at(0.5f, 0.5f))
-            onAfState(AfUpdate(null, area))
-            val afResult = withTimeoutOrNull(1500L) {
-                suspendCancellableCoroutine<FocusResult> { cont ->
-                    triggerFocus(0.5f, 0.5f) { res ->
-                        if (cont.isActive) cont.resume(res)
-                    }
-                }
-            }
-            // no answer in time is no focus either
-            onAfState(AfUpdate(afResult != null && afResult != FocusResult.FAILED, area))
-        }
-
+        // Nothing is forced onto the middle of the picture: in the best mode CameraX itself focuses and
+        // measures right before the photo, on the point of a tap or where the camera sees fit (faces).
         _cameraState.value = CameraState.Capturing
         try {
-            return withTimeoutOrNull(8_000L) {
+            return withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
                 suspendCancellableCoroutine<ByteArray> { cont ->
                     val exec = analysisExecutor ?: ContextCompat.getMainExecutor(context)
-                    onShutterFired()
                     capture.takePicture(
                         exec,
                         object : ImageCapture.OnImageCapturedCallback() {
+                            // Focusing comes first: a sound before it would let the guests go too early.
+                            override fun onCaptureStarted() = onShutterFired()
+
                             override fun onCaptureSuccess(image: ImageProxy) {
                                 try {
                                     val bytes = imageProxyToJpegBytes(image)
@@ -548,6 +547,8 @@ class OnboardCameraProvider(
             appendLine("Source: ${info.displayName}")
             appendLine("Camera ID: ${info2.cameraId} | Level: $level")
             appendLine("Sensor rotation: ${sensorRot}°")
+            appendLine("Live view: ${imageAnalysis?.resolutionInfo?.resolution} | Photo: ${imageCapture?.resolutionInfo?.resolution} | Steps down: $stepsDown")
+            runCatching { append(DeviceCameraReport.of(context, info2.cameraId, chars)) }.onFailure { appendLine("Report failed: $it") }
         }
         onResult(text)
     }
