@@ -1,6 +1,10 @@
 package de.optibooth.ui.components
 
 
+import de.optibooth.ui.StatusRed
+import de.optibooth.ui.asString
+import de.optibooth.ui.UiText
+import androidx.compose.material.icons.rounded.SdCardAlert
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import de.optibooth.ui.OptionDropdownRow
@@ -74,6 +78,7 @@ fun BoxScope.TopStatusAndQuickMenu(
     untestedCamera: Boolean,
     focusProblems: ImmutableSet<FocusProblem>,
     health: CameraHealth,
+    storageWarning: UiText?,
     savedCount: Int,
     /** A captured photo is flying into the gallery pill (bounce). */
     isPhotoFlying: Boolean,
@@ -109,7 +114,7 @@ fun BoxScope.TopStatusAndQuickMenu(
         StatusPill(
             cameraState = cameraState,
             highlighted = statusMenuExpanded,
-            warning = health.warnings.isNotEmpty() || focusProblems.isNotEmpty(),
+            warning = health.warnings.isNotEmpty() || focusProblems.isNotEmpty() || storageWarning != null,
             onClick = onToggleStatusMenu,
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -212,6 +217,13 @@ fun BoxScope.TopStatusAndQuickMenu(
                             Icon(Icons.Rounded.Science, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.camera_untested), color = TextSecondary, fontSize = 12.sp)
+                        }
+                    }
+                    storageWarning?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.SdCardAlert, contentDescription = null, tint = StatusRed, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(it.asString(), color = Color.White, fontSize = 12.sp)
                         }
                     }
                     CameraHealthNotice(health)

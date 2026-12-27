@@ -144,7 +144,8 @@ data class EventSettings(
             "kioskModeEnabled", "adminPinHash", "remoteShutterKeysEnabled", "remoteTriggerAccess",
             "remoteStyleEnabled",
             "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
-            "photoWallEnabled", "burstBoomerang", "mirrorPhotos"
+            "photoWallEnabled", "burstBoomerang", "mirrorPhotos",
+            "resetGuestStyle", "operatorStyle"
         )
     }
 }

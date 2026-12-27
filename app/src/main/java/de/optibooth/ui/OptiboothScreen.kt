@@ -244,6 +244,7 @@ fun OptiboothScreen(
                 untestedCamera = state.cameraTraits.isUntested,
                 focusProblems = state.focusProblems,
                 health = state.cameraHealth,
+                storageWarning = state.storageWarning,
                 savedCount = state.savedCount,
                 isPhotoFlying = state.capture.flyingPhotoBitmap != null,
                 isMirrored = state.isMirrored,

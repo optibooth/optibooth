@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.ui.settings.GuestStartSection
 import de.optibooth.camera.CameraHealth
 import de.optibooth.camera.FocusProblem
 import kotlinx.collections.immutable.ImmutableSet
@@ -361,6 +362,7 @@ internal fun SettingsOverlay(
                                         textFieldColors = textFieldColors,
                                         onAction = onAction
                                     )
+                                    GuestStartSection(settings = settings, onUpdate = onUpdate)
                                     AttractModeSection(settings = settings, onUpdate = onUpdate)
                                 }
 

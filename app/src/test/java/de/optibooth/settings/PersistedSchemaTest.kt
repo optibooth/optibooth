@@ -32,6 +32,7 @@ class PersistedSchemaTest {
             "remoteTriggerAccess", "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
             "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang", "mirrorPhotos",
+            "resetGuestStyle", "operatorStyle",
             "remoteStyleEnabled"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
@@ -42,6 +43,7 @@ class PersistedSchemaTest {
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
             "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing"
         ),
+        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing"),
         ShareKeys.serializer() to listOf(
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),

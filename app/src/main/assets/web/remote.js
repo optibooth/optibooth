@@ -1,6 +1,6 @@
 (function () {
   var Q = document.body.dataset.q || '';
-  var STATES = ['ready', 'countdown', 'paused', 'capturing', 'other', 'busy', 'no_camera', 'offline', 'revoked'];
+  var STATES = ['ready', 'countdown', 'paused', 'capturing', 'other', 'busy', 'no_camera', 'storage_full', 'offline', 'revoked'];
   var HINTS = ['ready', 'busy', 'paused', 'other'];
   function stateText(st) { return PB.t('js.remote.' + (STATES.indexOf(st) >= 0 ? st : 'offline')); }
   function hintText(st) { return HINTS.indexOf(st) >= 0 ? PB.t('js.remote.hint_' + st) : ''; }

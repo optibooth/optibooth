@@ -186,6 +186,43 @@ class CameraRepositoryTest {
     }
 
     @Test
+    fun aFailedPhotoOfACollageIsRepeatedAndTheEarlierOnesAreKept() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        primaryProvider.failAttempts[2] = IllegalStateException("no focus")
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        val events = repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).toList()
+
+        assertEquals("only the failed photo is taken again", listOf(1, 2, 2, 3), events.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
+        assertEquals(listOf(CaptureEvent.ShotFailed(2)), events.filterIsInstance<CaptureEvent.ShotFailed>())
+        val failedAt = events.indexOf(CaptureEvent.ShotFailed(2))
+        assertEquals("guests need time to pose again", CaptureEvent.InterShotCountdown(3), events.drop(failedAt).first { it is CaptureEvent.InterShotCountdown })
+        repo.stop()
+    }
+
+    @Test
+    fun aCollageEndsWhenTheSamePhotoKeepsFailingOrTheFirstOneFails() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        val broken = IllegalStateException("card only")
+        (2..10).forEach { primaryProvider.failAttempts[it] = broken }
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        suspend fun collage() = repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).toList()
+        val keepsFailing = collage()
+        assertEquals("two more tries", listOf(1, 2, 2, 2), keepsFailing.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
+        assertEquals(broken, (keepsFailing.last() as CaptureEvent.Completed).result.exceptionOrNull())
+
+        val first = collage()
+        assertEquals("nothing to lose yet: the reason is told right away", listOf(1), first.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
+        assertEquals(broken, (first.last() as CaptureEvent.Completed).result.exceptionOrNull())
+        repo.stop()
+    }
+
+    @Test
     fun mosaicWithGridOneCapturesOneShotThroughTheCollagePath() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repo = createRepo(dispatcher)
@@ -550,6 +587,8 @@ class CameraRepositoryTest {
         var lastLiveViewQuality: LiveViewQuality? = null
         var forceReconnectCount: Int = 0
         val afRequested = mutableListOf<Boolean>()
+        /** Attempts (1-based, over the whole test) that fail. */
+        val failAttempts = mutableMapOf<Int, Exception>()
         /** Photos taken when the focus point was cleared, one entry per call. */
         val clearedAfterShots = mutableListOf<Int>()
         override fun clearFocusPoint() { clearedAfterShots += afRequested.size }
@@ -583,6 +622,7 @@ class CameraRepositoryTest {
             onShutterFired: () -> Unit
         ): ByteArray {
             afRequested += useAf
+            failAttempts[afRequested.size]?.let { throw it }
             onAfState(AfUpdate(true))
             onShutterFired()
             return byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())

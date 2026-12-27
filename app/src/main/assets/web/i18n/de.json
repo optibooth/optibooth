@@ -94,6 +94,7 @@
   "js.remote.busy": "Fotobox gerade nicht bereit",
   "js.remote.other": "Gerade ist jemand anderes dran",
   "js.remote.no_camera": "Kamera nicht verbunden",
+  "js.remote.storage_full": "Kein Speicherplatz mehr – bitte dem Gastgeber sagen",
   "js.remote.offline": "Keine Verbindung zur Fotobox",
   "js.remote.revoked": "Fernauslöser nicht mehr freigegeben",
   "js.remote.hint_ready": "Tippe auf den Auslöser – der Countdown läuft an der Fotobox.",

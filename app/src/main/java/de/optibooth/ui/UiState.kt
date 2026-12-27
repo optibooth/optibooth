@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.R
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import de.optibooth.camera.CameraHealth
@@ -153,6 +154,8 @@ data class OptiboothUiState(
     val collageEditor: CollageEditorUiState = CollageEditorUiState(),
     /** Free space and last crash; loaded when settings open. */
     val systemStatus: SystemStatus? = null,
+    /** Free space, checked after every photo; null until then. */
+    val freeBytes: Long? = null,
     /** App storage in use; loaded when settings open. */
     val storageUsageBytes: Long? = null,
     /** Non-null while the operator PIN is requested before opening settings. */
@@ -176,6 +179,35 @@ data class OptiboothUiState(
     /** The attract slideshow only replaces a running viewfinder, never the connection dialog or settings. */
     val isAttractAllowed: Boolean
         get() = isLiveViewInFront && cameraState is CameraState.Ready && !keepsScreenAwake
+
+    val isStorageFull: Boolean get() = freeBytes != null && freeBytes < CaptureSessionController.MIN_FREE_STORAGE_BYTES
+
+    /** What the operator has to know about the storage before guests can take no more photos. */
+    val storageWarning: UiText?
+        get() = when {
+            isStorageFull -> UiText.Res(R.string.settings_status_storage_full_short)
+            freeBytes != null && freeBytes < CaptureSessionController.LOW_STORAGE_BYTES -> UiText.Res(R.string.banner_storage_full)
+            else -> null
+        }
+
+    /** Guests chose something else than the operator set up. */
+    private val hasGuestStyle: Boolean
+        get() = settings.resetGuestStyle && settings.operatorStyle?.let { it.applyTo(settings) != settings } == true
+
+    /**
+     * How long nobody has to touch the screen until the booth is made ready for the next guests:
+     * whoever walks away leaves the gallery, a photo or the unlocked settings open. null: nothing to do.
+     */
+    val idleReturnMs: Long?
+        get() = when {
+            collageEditor.isSaving -> null
+            collageEditor.isOpen -> IDLE_EDITOR_MS
+            showSettings || frameEditor != null || showSupportedDevices || showLicenses || appLog != null -> IDLE_SETTINGS_MS
+            gallery.isOpen || pinPrompt != null -> IDLE_GUEST_MS
+            capture.countdown != null && capture.isCapturePaused -> IDLE_PAUSE_MS
+            hasGuestStyle && !keepsScreenAwake -> settings.attractIdleSec * 1000L
+            else -> null
+        }
 
     /** The power saver must not black out while a session or an editor is in progress. */
     val keepsScreenAwake: Boolean
@@ -280,3 +312,11 @@ internal class SubState<T>(
         }
     }
 }
+
+/** Long enough to join the Wi-Fi and load a photo. */
+private const val IDLE_GUEST_MS = 90_000L
+private const val IDLE_PAUSE_MS = 180_000L
+/** The operator may walk to the camera and back. */
+private const val IDLE_SETTINGS_MS = 300_000L
+/** Closing loses the edits, the photos stay. */
+private const val IDLE_EDITOR_MS = 600_000L

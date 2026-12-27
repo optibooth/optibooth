@@ -13,7 +13,9 @@ enum class RemoteShutterState(val wire: String) {
     CAPTURING("capturing"),
     /** Settings, gallery, an editor or a dialog is in front of the live view. */
     BUSY("busy"),
-    NO_CAMERA("no_camera")
+    NO_CAMERA("no_camera"),
+    /** Too little space for another photo. */
+    STORAGE_FULL("storage_full")
 }
 
 /** What covers the live view while nobody uses the booth; [wire] is the JSON value. */
