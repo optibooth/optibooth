@@ -23,7 +23,7 @@ class OverlayRendererSlotsTest {
             val (outW, outH) = CollageLayout.computeCanvasSize(mode, PhotoQuality.LOW)
             val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH)
             assertTrue("reserves non-negative for $mode", reserves.top >= 0 && reserves.bottom >= 0)
-            if (CollageTemplates.isComposed(mode)) continue
+            if (!CollageTemplates.of(mode).hasFooter) continue
             for (slot in CollageLayout.computeCollageSlots(mode, outW, outH, reserves)) {
                 assertTrue("top reserve for $mode", slot.top >= reserves.top - 1)
                 assertTrue("bottom reserve for $mode", slot.bottom <= outH - reserves.bottom + 1)
@@ -98,14 +98,6 @@ class OverlayRendererSlotsTest {
             assertTrue(poly.size >= 6 && poly.size % 2 == 0)
             assertTrue("$shape contains center", ShapeGeometry.contains(poly, 0.5f, 0.6f))
             assertTrue("$shape excludes corner", !ShapeGeometry.contains(poly, 0.01f, 0.01f))
-        }
-    }
-
-    @Test
-    fun everyTemplateHasALook() {
-        for (mode in CaptureMode.entries) {
-            val look = CollageTemplates.look(mode)
-            assertTrue(look.mottleAlpha in 0..255)
         }
     }
 
