@@ -190,10 +190,6 @@ data class OptiboothUiState(
             else -> null
         }
 
-    /** Guests chose something else than the operator set up. */
-    private val hasGuestStyle: Boolean
-        get() = settings.resetGuestStyle && settings.operatorStyle?.let { it.applyTo(settings) != settings } == true
-
     /**
      * How long nobody has to touch the screen until the booth is made ready for the next guests:
      * whoever walks away leaves the gallery, a photo or the unlocked settings open. null: nothing to do.
@@ -205,7 +201,7 @@ data class OptiboothUiState(
             showSettings || frameEditor != null || showSupportedDevices || showLicenses || appLog != null -> IDLE_SETTINGS_MS
             gallery.isOpen || pinPrompt != null -> IDLE_GUEST_MS
             capture.countdown != null && capture.isCapturePaused -> IDLE_PAUSE_MS
-            hasGuestStyle && !keepsScreenAwake -> settings.attractIdleSec * 1000L
+            settings.hasGuestStyle && !keepsScreenAwake -> settings.attractIdleSec * 1000L
             else -> null
         }
 

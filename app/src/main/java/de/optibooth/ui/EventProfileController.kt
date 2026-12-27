@@ -48,18 +48,18 @@ internal class EventProfileController(
     private var canSave = false
     private val saveMutex = Mutex()
 
-    /** [fillFrameMix]: the profiles come from an older version, see [ChristmasFrames]. */
-    fun load(fillFrameMix: Boolean = false) {
+    fun load() {
         scope.launch {
             val loaded = loadRetrying()
             if (loaded == null) {
                 onBanner(UiText.Res(R.string.banner_profiles_load_failed), true)
                 return@launch
             }
-            val kept = if (fillFrameMix) withFramesOfRandom(loaded.state) else loaded.state
+            // Not from this version yet: see [ChristmasFrames]. Repeated until it was saved.
+            val kept = if (loaded.state.hasFrameMixes) loaded.state else withFramesOfRandom(loaded.state)
             state.update { kept }
             canSave = true
-            if (kept != loaded.state) persist(kept, null)
+            if (kept.custom != loaded.state.custom || kept.edited != loaded.state.edited) persist(kept)
             if (loaded.incomplete) onBanner(UiText.Res(R.string.banner_profiles_incomplete), true)
         }
     }
@@ -69,7 +69,8 @@ internal class EventProfileController(
         fun EventSettings.filled() = copy(collageFramePool = ChristmasFrames.mixFor(selectedFrameId, collageFramePool, former))
         return stored.copy(
             custom = stored.custom.map { it.copy(settings = it.settings.filled()) },
-            edited = stored.edited.mapValues { (_, s) -> s.filled() }
+            edited = stored.edited.mapValues { (_, s) -> s.filled() },
+            hasFrameMixes = true
         )
     }
 

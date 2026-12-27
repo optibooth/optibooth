@@ -86,6 +86,8 @@
     <string name="settings_guest_start_section">Start for guests</string>
     <string name="settings_guest_reset">Reset choices of guests</string>
     <string name="settings_guest_reset_hint">After %1$s without a touch, template, frame and look are as you set them here</string>
+    <string name="settings_guest_style_differs">A different template, frame or look is chosen right now</string>
+    <string name="settings_guest_style_adopt">Use as start</string>
     <string name="settings_attract">Slideshow when idle</string>
     <string name="settings_attract_hint">Attracts guests while nobody uses the photo booth; a tap starts the next photo. Power saving only kicks in afterwards.</string>
     <string name="settings_attract_idle">Starts after</string>

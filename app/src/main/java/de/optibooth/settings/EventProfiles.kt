@@ -230,7 +230,9 @@ data class EventProfilesState(
      * Unsaved changes of the profiles that are not active, by profile id: switching to another
      * event and back must not lose them. Those of the active profile are the current settings.
      */
-    val edited: Map<String, EventSettings> = emptyMap()
+    val edited: Map<String, EventSettings> = emptyMap(),
+    /** false: stored before "random" lost the Christmas frames, see [ChristmasFrames]. */
+    val hasFrameMixes: Boolean = false
 ) {
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }
@@ -296,7 +298,8 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
             val edited = (root["edited"] as? JsonObject).orEmpty()
                 .mapNotNull { (id, s) -> runCatching { id to json.decodeFromJsonElement<EventSettings>(s) }.getOrNull() }.toMap()
             val activeId = (root["activeId"] as? JsonPrimitive)?.contentOrNull
-            return LoadedProfiles(EventProfilesState(custom, activeId, edited), incomplete = true)
+            val hasFrameMixes = (root["hasFrameMixes"] as? JsonPrimitive)?.contentOrNull == "true"
+            return LoadedProfiles(EventProfilesState(custom, activeId, edited, hasFrameMixes), incomplete = true)
         }
     }
 }

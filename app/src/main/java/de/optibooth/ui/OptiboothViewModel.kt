@@ -257,9 +257,8 @@ class OptiboothViewModel @Inject constructor(
                     showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true)
                 }
             }
-            val olderVersion = settingsStore.predatesFrameMix
-            if (olderVersion) keepFramesOfRandom()
-            profiles.load(fillFrameMix = olderVersion)
+            if (settingsStore.predatesFrameMix) keepFramesOfRandom()
+            profiles.load()
             refreshFramesAndLiveOverlay(settings.value)
             guestWifi.apply(loaded)
             shareLinks.configure(loaded)
@@ -475,8 +474,6 @@ class OptiboothViewModel @Inject constructor(
 
     fun openSettings() {
         endWaitingSession()
-        // Closing keeps what is set then: the choice of the last guest must not slip in.
-        settings.mutate { s -> s.operatorStyle?.takeIf { s.resetGuestStyle }?.applyTo(s) ?: s }
         _uiState.update { it.copy(showSettings = true) }
         shareLinks.refreshAll(settings.value)
         viewModelScope.launch {
@@ -493,12 +490,12 @@ class OptiboothViewModel @Inject constructor(
 
     /**
      * A collage waiting for its lost camera would go on behind the gallery or the settings and take
-     * pictures of whoever stands there. One that is only being rendered is safe.
+     * pictures of whoever stands there. One that is only being rendered needs no camera any more.
      */
     private fun endWaitingSession() {
         val s = _uiState.value
         val cameraLost = s.cameraState !is CameraState.Ready && s.cameraState !is CameraState.Capturing
-        if (cameraLost && s.isCaptureActive && !s.capture.isRendering) capture.cancel()
+        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangProcessing) capture.cancel()
     }
 
     /** After every photo and deletion, and when space may have been freed elsewhere: the operator learns of a full tablet before the guests do. */
@@ -529,8 +526,9 @@ class OptiboothViewModel @Inject constructor(
     }
 
     fun closeSettings() {
+        // The first time everything counts, later only changes made in the settings (see onSettingsChanged).
         // Also called with the settings closed, e.g. when a guest reconnects the camera.
-        if (_uiState.value.showSettings) settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
+        if (_uiState.value.showSettings) settings.mutate { it.copy(operatorStyle = it.operatorStyle ?: BoothStyle.of(it)) }
         _uiState.update { it.copy(showSettings = false, ptpDiagnostics = null, appLog = null) }
     }
 
@@ -553,6 +551,10 @@ class OptiboothViewModel @Inject constructor(
     fun updateSettings(transform: SettingsTransform) = settings.mutate(transform)
 
     private fun onSettingsChanged(prev: OptiboothSettings, newSettings: OptiboothSettings) {
+        val (before, after) = BoothStyle.of(prev) to BoothStyle.of(newSettings)
+        if (_uiState.value.showSettings && before != after) {
+            settings.mutate { it.copy(operatorStyle = it.operatorStyle?.follow(before, after)) }
+        }
         if (newSettings.photoQuality != prev.photoQuality) {
             camera.setDownloadQuality(newSettings.photoQuality.cameraOriginal)
         }

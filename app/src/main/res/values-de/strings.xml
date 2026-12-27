@@ -84,6 +84,8 @@
     <string name="settings_guest_start_section">Start für Gäste</string>
     <string name="settings_guest_reset">Auswahl der Gäste zurücksetzen</string>
     <string name="settings_guest_reset_hint">Nach %1$s ohne Berührung gelten wieder Vorlage, Rahmen und Look, wie du sie hier eingestellt hast</string>
+    <string name="settings_guest_style_differs">Gerade sind Vorlage, Rahmen oder Look anders gewählt</string>
+    <string name="settings_guest_style_adopt">Als Start übernehmen</string>
     <string name="settings_attract">Diashow im Leerlauf</string>
     <string name="settings_attract_hint">Lockt Gäste an, wenn niemand die Fotobox bedient; ein Tipp startet das nächste Foto. Energiesparen greift erst danach.</string>
     <string name="settings_attract_idle">Startet nach</string>

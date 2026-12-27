@@ -659,8 +659,8 @@ class CameraRepository(
                             // Ready may be another camera by now; the one of this session is stopped.
                             if (activeProvider !== provider) throw e
                             val retakePrevious = interShotCountdown(provider, maxOf(interShotMax, MIN_RETRY_COUNTDOWN_SEC))
-                            if (activeProvider !== provider) throw e
                             send(CaptureEvent.InterShotCountdown(null))
+                            if (activeProvider !== provider) throw e
                             if (retakePrevious) {
                                 baseJob?.cancel()
                                 shots.removeAt(shots.size - 1)

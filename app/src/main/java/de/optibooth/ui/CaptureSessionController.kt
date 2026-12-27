@@ -549,7 +549,9 @@ internal class CaptureSessionController(
 
         /** The same in versions up to 1.8, see [ChristmasFrames]. */
         internal fun formerRandomFrames(frames: List<FrameOption>): List<String> =
-            realFramePool(frames.filter { it.inRandom || it.id in ChristmasFrames.IDS })
+            // Without Christmas frames nothing changes, and an empty mix goes on taking new uploads.
+            if (frames.none { it.id in ChristmasFrames.IDS }) emptyList()
+            else realFramePool(frames.filter { it.inRandom || it.id in ChristmasFrames.IDS })
 
         internal fun resolveActiveFrameId(selectedId: String, pool: Collection<String>): String {
             if (selectedId != FrameStore.RANDOM_FRAME_ID) return selectedId

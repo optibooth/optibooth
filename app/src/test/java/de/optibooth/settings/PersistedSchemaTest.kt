@@ -43,12 +43,12 @@ class PersistedSchemaTest {
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
             "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing"
         ),
-        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "mirrorPhotos"),
+        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages"),
         ShareKeys.serializer() to listOf(
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),
         EventProfile.serializer() to listOf("id", "name", "settings", "builtIn"),
-        EventProfilesState.serializer() to listOf("custom", "activeId", "edited"),
+        EventProfilesState.serializer() to listOf("custom", "activeId", "edited", "hasFrameMixes"),
         EventProfileArchive.Manifest.serializer() to listOf("format", "name", "settings", "frames"),
         EventProfileArchive.FrameRef.serializer() to listOf("id", "label", "file"),
         PhotoRecipe.serializer() to listOf(

@@ -304,6 +304,10 @@ data class OptiboothSettings(
     /** Photos the given template needs with these settings (see [CaptureMode.photoCount]). */
     fun photoCount(mode: CaptureMode = captureMode): Int = mode.photoCount(mosaicGrid)
 
+    /** Something else is chosen on the booth screen than the operator set up as the start. */
+    val hasGuestStyle: Boolean
+        get() = resetGuestStyle && operatorStyle?.let { it.applyTo(this) != this } == true
+
     val powerSavingMinBrightness: Float
         get() = (powerSavingMinBrightnessPercent.coerceIn(0, 100)) / 100f
 }
@@ -317,9 +321,8 @@ data class BoothStyle(
     val photoLook: PhotoLook = PhotoLook.NONE,
     val cameraLook: CameraLook? = null,
     val skinSmoothing: SkinSmoothing? = null,
-    /** null: stored before these two belonged to the style. */
-    val framesOnCollages: Boolean? = null,
-    val mirrorPhotos: Boolean? = null
+    /** null: stored before this belonged to the style. */
+    val framesOnCollages: Boolean? = null
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
@@ -329,14 +332,24 @@ data class BoothStyle(
         // null: not touched by the operator. Once a guest changed the camera, its standard brings it back.
         cameraLook = cameraLook ?: s.cameraLook?.let { CameraLook.STANDARD },
         skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF },
-        framesOnCollages = framesOnCollages ?: s.framesOnCollages,
-        mirrorPhotos = mirrorPhotos ?: s.mirrorPhotos
+        framesOnCollages = framesOnCollages ?: s.framesOnCollages
+    )
+
+    /** Takes over what changed from [before] to [after], and nothing a guest had chosen earlier. */
+    fun follow(before: BoothStyle, after: BoothStyle): BoothStyle = BoothStyle(
+        captureMode = if (after.captureMode != before.captureMode) after.captureMode else captureMode,
+        mosaicGrid = if (after.mosaicGrid != before.mosaicGrid) after.mosaicGrid else mosaicGrid,
+        selectedFrameId = if (after.selectedFrameId != before.selectedFrameId) after.selectedFrameId else selectedFrameId,
+        photoLook = if (after.photoLook != before.photoLook) after.photoLook else photoLook,
+        cameraLook = if (after.cameraLook != before.cameraLook) after.cameraLook else cameraLook,
+        skinSmoothing = if (after.skinSmoothing != before.skinSmoothing) after.skinSmoothing else skinSmoothing,
+        framesOnCollages = if (after.framesOnCollages != before.framesOnCollages) after.framesOnCollages else framesOnCollages
     )
 
     companion object {
         fun of(s: OptiboothSettings) = BoothStyle(
             s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,
-            s.framesOnCollages, s.mirrorPhotos
+            s.framesOnCollages
         )
     }
 }

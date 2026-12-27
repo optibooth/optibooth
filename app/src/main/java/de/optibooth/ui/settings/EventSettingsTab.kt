@@ -1,5 +1,7 @@
 package de.optibooth.ui.settings
 
+import androidx.compose.material3.TextButton
+import de.optibooth.settings.BoothStyle
 import de.optibooth.ui.captureModeIcon
 import de.optibooth.ui.MosaicGridSelector
 import de.optibooth.settings.isMosaic
@@ -373,5 +375,17 @@ internal fun GuestStartSection(settings: OptiboothSettings, onUpdate: (SettingsT
             checked = settings.resetGuestStyle,
             onCheckedChange = { onUpdate { s -> s.copy(resetGuestStyle = it) } }
         )
+        // Looks are chosen on the booth screen only: from here they become the start.
+        if (settings.hasGuestStyle) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.settings_guest_style_differs),
+                    color = AccentChampagne, fontSize = 13.sp, modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onUpdate { s -> s.copy(operatorStyle = BoothStyle.of(s)) } }) {
+                    Text(stringResource(R.string.settings_guest_style_adopt))
+                }
+            }
+        }
     }
 }

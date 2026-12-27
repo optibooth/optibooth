@@ -452,29 +452,51 @@ class OptiboothViewModelTest {
     }
 
     @Test
-    fun theChoiceOfAGuestNeverBecomesTheOneOfTheOperator() = runTest {
+    fun theChoiceOfAGuestNeverBecomesTheOneOfTheOperatorByItself() = runTest {
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
         advanceUntilIdle()
         fun state() = viewModel.uiState.value
+        fun start() = state().settings.operatorStyle!!
         viewModel.onAction(OptiboothAction.OpenSettings)
-        viewModel.updateSettings { it.copy(captureMode = CaptureMode.STRIP_3, framesOnCollages = true, mirrorPhotos = true) }
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.STRIP_3, framesOnCollages = true) }
         viewModel.onAction(OptiboothAction.CloseSettings)
 
-        fun guest() = viewModel.updateSettings { it.copy(captureMode = CaptureMode.RECAP_GRID_9, framesOnCollages = false, mirrorPhotos = false) }
-        guest()
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.RECAP_GRID_9, photoLook = PhotoLook.BW_HIGH_CONTRAST, framesOnCollages = false) }
         viewModel.forceReconnect()
-        assertEquals("reconnecting is not closing the settings", CaptureMode.STRIP_3, state().settings.operatorStyle?.captureMode)
+        assertEquals("reconnecting is not closing the settings", CaptureMode.STRIP_3, start().captureMode)
 
         viewModel.onAction(OptiboothAction.OpenSettings)
-        assertEquals("the settings show what the operator set", CaptureMode.STRIP_3, state().settings.captureMode)
+        viewModel.updateSettings { it.copy(selectedFrameId = "none", mosaicGrid = 4) }
+        assertEquals("counts at once: the app may end with the settings open", 4, start().mosaicGrid)
         viewModel.onAction(OptiboothAction.CloseSettings)
-        assertEquals(CaptureMode.STRIP_3, state().settings.operatorStyle?.captureMode)
+        assertEquals("only what was changed in the settings", CaptureMode.STRIP_3, start().captureMode)
+        assertEquals(PhotoLook.NONE, start().photoLook)
 
-        guest()
+        assertTrue("the settings offer to keep it", state().settings.hasGuestStyle)
         viewModel.onIdle()
+        assertEquals(CaptureMode.STRIP_3, state().settings.captureMode)
+        assertEquals(4, state().settings.mosaicGrid)
         assertTrue("guests can switch the frames on collages off", state().settings.framesOnCollages)
-        assertTrue("guests can switch the mirror off", state().settings.mirrorPhotos)
+        assertFalse(state().settings.hasGuestStyle)
+    }
+
+    @Test
+    fun aBoomerangBeingSavedNeedsNoCamera() = runTest {
+        fakeRepo.useCaptureEventFlow = true
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.BOOMERANG, httpShareEnabled = false) }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_100)
+        fakeRepo.captureEventFlow.emit(CaptureEvent.Recording(null))
+        fakeRepo._cameraState.value = CameraState.Disconnected
+        testDispatcher.scheduler.runCurrent()
+        viewModel.onAction(OptiboothAction.OpenGallery)
+        testDispatcher.scheduler.runCurrent()
+        assertTrue("the clip must not be thrown away", viewModel.uiState.value.isCaptureActive)
+        viewModel.cancelCountdown()
     }
 
     @Test
@@ -527,6 +549,8 @@ class OptiboothViewModelTest {
         }
         assertEquals(setOf(christmas, "custom_1.png"), mixAfterStart(older = true, selected = "random"))
         assertEquals("not chosen", emptySet<String>(), mixAfterStart(older = true, selected = "none"))
+        fakeRepo.listFramesOverride = fakeRepo.listFramesOverride.filterNot { it.id == christmas }
+        assertEquals("nothing is lost, and new uploads stay included", emptySet<String>(), mixAfterStart(older = true, selected = "random"))
         assertEquals("an empty mix of this version is meant that way", emptySet<String>(), mixAfterStart(older = false, selected = "random"))
     }
 
