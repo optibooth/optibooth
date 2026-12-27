@@ -1,5 +1,8 @@
 package de.optibooth.ui
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -48,28 +51,30 @@ internal fun GlassIconPill(
     contentDescription: String,
     tint: Color,
     highlighted: Boolean,
+    /** On/off state of a switch; null: a plain button. */
+    checked: Boolean? = null,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = GlassBg,
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp) // icon only: a circle
             .border(
                 1.dp,
                 glassBorderBrush(highlighted = highlighted, accent = tint),
                 RoundedCornerShape(24.dp)
             )
             .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.Button
-                // With a visible label TalkBack reads the label; the description is for icon-only pills.
-                if (label == null) this.contentDescription = contentDescription
-            }
+            .then(
+                if (checked != null) Modifier.toggleable(checked, role = Role.Switch) { onClick() }
+                else Modifier.clickable(role = Role.Button, onClick = onClick)
+            )
+            .semantics { this.contentDescription = if (label == null) contentDescription else "$contentDescription, $label" }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = if (label != null) 14.dp else 12.dp)
         ) {
             Icon(

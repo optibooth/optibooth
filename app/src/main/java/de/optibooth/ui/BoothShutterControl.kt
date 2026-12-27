@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import androidx.compose.ui.unit.Dp
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -22,8 +23,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +76,7 @@ import de.optibooth.settings.isMosaic
 /** Diameter of the centered shutter button; neighbours keep clear of it. */
 internal val SHUTTER_SIZE = 96.dp
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AnimatedShutterControl(
     currentMode: CaptureMode,
@@ -135,6 +134,7 @@ internal fun AnimatedShutterControl(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 CaptureModePickerGroups(
+                    minTileWidth = TEMPLATE_TILE_MIN_WIDTH_COMPACT,
                     currentMode = currentMode,
                     hasLiveView = hasLiveView,
                     frameText = frameText,
@@ -155,19 +155,22 @@ internal fun AnimatedShutterControl(
         AnimatedVisibility(
             visible = !isCompactWidth && modeExpanded,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f)
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f),
+            // short windows: the picker shrinks, the shutter below it stays
+            modifier = Modifier.weight(1f, fill = false)
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = Color(0xEB14161D),
                 modifier = Modifier
-                    .padding(bottom = 10.dp)
-                    .widthIn(max = 840.dp)
-                    .heightIn(max = 560.dp)
+                    .padding(top = 12.dp, bottom = 10.dp)
+                    .widthIn(max = 680.dp) // four columns: the size of most groups
+                    .heightIn(max = 640.dp)
                     .border(1.dp, glassBorderBrush(highlighted = true), RoundedCornerShape(24.dp))
             ) {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
                     CaptureModePickerGroups(
+                        minTileWidth = TEMPLATE_TILE_MIN_WIDTH,
                         currentMode = currentMode,
                         hasLiveView = hasLiveView,
                         frameText = frameText,
@@ -298,9 +301,9 @@ internal val captureModeGroups: List<Pair<Int, List<CaptureMode>>> = run {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CaptureModePickerGroups(
+    minTileWidth: Dp,
     currentMode: CaptureMode,
     hasLiveView: Boolean,
     frameText: String,
@@ -312,22 +315,17 @@ private fun CaptureModePickerGroups(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         captureModeGroups.forEach { (groupTitleRes, modes) ->
             Text(text = stringResource(groupTitleRes), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            FlowRow(
-                modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                modes.forEach { mode ->
-                    TemplatePreviewTile(
-                        mode = mode,
-                        selected = currentMode == mode,
-                        frameText = frameText,
-                        onLoadPreview = onLoadTemplatePreview,
-                        onClick = { onSelectMode(mode) },
-                        mosaicGrid = mosaicGrid,
-                        enabled = mode.isAvailable(hasLiveView)
-                    )
-                }
+            AdaptiveTileGrid(items = modes, minTileWidth = minTileWidth, modifier = Modifier.selectableGroup()) { mode, tileModifier ->
+                TemplatePreviewTile(
+                    mode = mode,
+                    selected = currentMode == mode,
+                    frameText = frameText,
+                    onLoadPreview = onLoadTemplatePreview,
+                    onClick = { onSelectMode(mode) },
+                    mosaicGrid = mosaicGrid,
+                    enabled = mode.isAvailable(hasLiveView),
+                    modifier = tileModifier
+                )
             }
             if (currentMode.isMosaic && currentMode in modes) {
                 MosaicGridSelector(count = mosaicGrid, onChange = onMosaicGridChange)

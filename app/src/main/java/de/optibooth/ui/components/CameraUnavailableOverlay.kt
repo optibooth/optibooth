@@ -1,5 +1,7 @@
 package de.optibooth.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import de.optibooth.ui.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -133,7 +135,7 @@ internal fun CameraUnavailableOverlay(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(32.dp)
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(32.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CameraAlt,

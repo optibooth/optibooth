@@ -52,18 +52,23 @@
     <string name="settings_profiles_intro">A profile remembers template, frame, title, look, timer and attract mode. Device, PIN, Wi-Fi and sharing stay untouched.</string>
     <string name="settings_profiles_builtin">Built-in</string>
     <string name="settings_profiles_modified">Modified</string>
+    <string name="cd_settings_profile_menu">More for %1$s</string>
+    <string name="settings_profiles_discard_title">Discard the changes to “%1$s”?</string>
+    <string name="settings_profiles_discard">Discard changes</string>
     <string name="settings_profiles_update">Save to “%1$s”</string>
     <string name="settings_profiles_save_as">Save as new profile</string>
     <string name="settings_profiles_import">Import</string>
-    <string name="settings_profiles_export">Export %1$s</string>
-    <string name="settings_profiles_rename">Rename %1$s</string>
+    <string name="settings_profiles_export">Export</string>
+    <string name="settings_profiles_rename">Rename</string>
     <string name="settings_profiles_rename_title">Rename profile</string>
     <string name="settings_profiles_save_title">Current settings as profile</string>
     <string name="settings_profiles_name">Name</string>
     <string name="settings_profiles_delete_title">Delete profile “%1$s”?</string>
     <string name="banner_profile_applied">Profile “%1$s” active</string>
+    <string name="banner_profile_applied_kept">Profile “%1$s” active · changes to “%2$s” kept</string>
     <string name="banner_profile_saved">Profile “%1$s” saved</string>
     <string name="banner_profile_updated">Profile “%1$s” updated</string>
+    <string name="banner_profile_discarded">Changes to “%1$s” discarded</string>
     <string name="banner_profile_exported">Profile “%1$s” exported</string>
     <string name="banner_profile_export_failed">Export failed</string>
     <string name="banner_profile_import_failed">Not a valid profile file</string>
@@ -237,11 +242,6 @@
     <string name="cd_countdown_resume">Resume countdown</string>
     <string name="cd_countdown_pause">Pause countdown</string>
     <string name="cd_countdown_cancel">Cancel countdown</string>
-    <string name="cd_af_focusing">Autofocus running</string>
-    <string name="cd_af_success">Focus found</string>
-    <string name="cd_af_failed">No focus – focus again</string>
-    <string name="cd_af_fixed">Fixed focus</string>
-    <string name="cd_af_idle">Autofocus</string>
     <string name="cd_gallery">Gallery</string>
     <string name="cd_look_quick_control">Look and frame</string>
 
@@ -361,6 +361,7 @@
     <string name="settings_camera_live_quality">Live view quality</string>
     <string name="settings_camera_photo_quality">Photo &amp; collage quality</string>
     <string name="settings_camera_file_format">File format &amp; size optimization</string>
+    <string name="settings_camera_max_size">Maximum file size</string>
     <string name="settings_camera_section_live">Live view &amp; diagnostics</string>
     <string name="settings_camera_reconnect">Reconnect camera</string>
     <string name="settings_camera_diagnostics_open">Camera diagnostics (PTP)</string>
@@ -510,6 +511,7 @@
 
     <!-- Looks, formats and quality levels -->
     <string name="look_none">Original</string>
+    <string name="look_tab">Look</string>
     <string name="look_warm_gold">Warm &amp; gold</string>
     <string name="look_vintage_film">Vintage film</string>
     <string name="look_bw_high_contrast">B/W contrast</string>

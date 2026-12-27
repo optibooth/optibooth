@@ -1,19 +1,23 @@
 package de.optibooth.ui.settings
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.remember
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Box
+import de.optibooth.ui.OptionDropdownRow
 import de.optibooth.ui.SettingsTransform
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Slideshow
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,10 +29,8 @@ import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.GlassBorder
 import de.optibooth.ui.SettingsSectionCard
-import de.optibooth.ui.SettingsSubLabel
 import de.optibooth.ui.SettingsSwitchRow
 import de.optibooth.ui.SurfaceElevated
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -79,7 +81,6 @@ import de.optibooth.ui.components.ConfirmDeleteDialog
 /** Idle delays offered for the attract slideshow (seconds). */
 internal val ATTRACT_IDLE_CHOICES = listOf(15, 30, 60, 120, 300)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (SettingsTransform) -> Unit) {
     SettingsSectionCard(
@@ -100,31 +101,13 @@ internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (Settings
         AnimatedVisibility(visible = settings.attractModeEnabled) {
             Column {
                 HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                    SettingsSubLabel(stringResource(R.string.settings_attract_idle))
-                    val selected = ATTRACT_IDLE_CHOICES.minBy { kotlin.math.abs(it - settings.attractIdleSec) }
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-                        ATTRACT_IDLE_CHOICES.forEachIndexed { idx, sec ->
-                            SegmentedButton(
-                                selected = sec == selected,
-                                onClick = { onUpdate { s -> s.copy(attractIdleSec = sec) } },
-                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = ATTRACT_IDLE_CHOICES.size),
-                                colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = AccentChampagne,
-                                    activeContentColor = Color.Black,
-                                    inactiveContainerColor = SurfaceElevated,
-                                    inactiveContentColor = Color.White
-                                ),
-                                icon = {}
-                            ) {
-                                Text(
-                                    attractIdleLabel(sec),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
+                OptionDropdownRow(
+                    title = stringResource(R.string.settings_attract_idle),
+                    options = ATTRACT_IDLE_CHOICES,
+                    selected = ATTRACT_IDLE_CHOICES.minBy { kotlin.math.abs(it - settings.attractIdleSec) },
+                    optionLabel = { attractIdleLabel(it) },
+                    onSelect = { onUpdate { s -> s.copy(attractIdleSec = it) } }
+                )
                 HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_attract_photos),
@@ -159,9 +142,10 @@ internal fun EventProfilesSection(
     var nameDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var renameId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDiscard by rememberSaveable { mutableStateOf<String?>(null) }
     val current = EventSettings.of(settings)
     val active = profiles.active
-    val modified = active != null && active.settings != current
+    val modified = active != null && profiles.isModified(active, current)
 
     SettingsSectionCard(icon = Icons.Rounded.Celebration, title = stringResource(R.string.settings_profiles_section)) {
         Text(
@@ -174,11 +158,13 @@ internal fun EventProfilesSection(
         profiles.all.forEachIndexed { idx, profile ->
             ProfileRow(
                 profile = profile,
+                shown = profiles.settingsOf(profile, current),
                 active = profile.id == profiles.activeId,
-                modified = profile.id == profiles.activeId && modified,
+                modified = profiles.isModified(profile, current),
                 onApply = { onAction(OptiboothAction.ApplyProfile(profile.id)) },
                 onExport = { onAction(OptiboothAction.ExportProfile(profile.id)) },
                 onRename = { renameId = profile.id; nameDialog = profile.name },
+                onDiscard = { pendingDiscard = profile.id },
                 onDelete = { pendingDelete = profile.id }
             )
             if (idx < profiles.all.lastIndex) HorizontalDivider(color = GlassBorder)
@@ -193,6 +179,13 @@ internal fun EventProfilesSection(
                     Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.settings_profiles_update, active.name))
+                }
+            }
+            if (modified) {
+                OutlinedButton(onClick = { pendingDiscard = active.id }) {
+                    Icon(Icons.Rounded.Restore, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_profiles_discard), color = Color.White)
                 }
             }
             OutlinedButton(onClick = { renameId = null; nameDialog = "" }) {
@@ -242,6 +235,18 @@ internal fun EventProfilesSection(
             }
         )
     }
+    pendingDiscard?.let { id ->
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.settings_profiles_discard_title, profiles.all.firstOrNull { it.id == id }?.name.orEmpty()),
+            confirmLabel = stringResource(R.string.common_discard),
+            icon = Icons.Rounded.Restore,
+            onConfirm = {
+                pendingDiscard = null
+                onAction(OptiboothAction.DiscardProfileChanges(id))
+            },
+            onDismiss = { pendingDiscard = null }
+        )
+    }
     pendingDelete?.let { id ->
         val name = profiles.all.firstOrNull { it.id == id }?.name.orEmpty()
         ConfirmDeleteDialog(
@@ -258,19 +263,23 @@ internal fun EventProfilesSection(
 @Composable
 private fun ProfileRow(
     profile: EventProfile,
+    /** Its settings including unsaved changes. */
+    shown: EventSettings,
     active: Boolean,
     modified: Boolean,
     onApply: () -> Unit,
     onExport: () -> Unit,
     onRename: () -> Unit,
+    onDiscard: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.RadioButton, onClick = onApply)
+            .selectable(selected = active, role = Role.RadioButton, onClick = onApply)
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -289,22 +298,34 @@ private fun ProfileRow(
                     fontSize = 15.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false) // the badges stay visible
                 )
                 if (profile.builtIn) ProfileBadge(stringResource(R.string.settings_profiles_builtin), AccentChampagne)
                 if (modified) ProfileBadge(stringResource(R.string.settings_profiles_modified), Color(0xFFFBBF24))
             }
-            Text(profileSummary(profile), color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(profileSummary(shown), color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = onExport) {
-            Icon(Icons.Rounded.IosShare, contentDescription = stringResource(R.string.settings_profiles_export, profile.name), tint = AccentChampagne)
-        }
-        if (!profile.builtIn) {
-            IconButton(onClick = onRename) {
-                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.settings_profiles_rename, profile.name), tint = Color.White)
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_settings_profile_menu, profile.name), tint = Color.White)
             }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.common_delete), tint = StatusRed)
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(12.dp), containerColor = SurfaceElevated) {
+                @Composable
+                fun Entry(icon: ImageVector, label: String, color: Color = Color.White, onClick: () -> Unit) = DropdownMenuItem(
+                    text = { Text(label, color = color) },
+                    leadingIcon = { Icon(icon, contentDescription = null, tint = color) },
+                    onClick = {
+                        menuOpen = false
+                        onClick()
+                    }
+                )
+                if (modified) Entry(Icons.Rounded.Restore, stringResource(R.string.settings_profiles_discard), onClick = onDiscard)
+                Entry(Icons.Rounded.IosShare, stringResource(R.string.settings_profiles_export), onClick = onExport)
+                if (!profile.builtIn) {
+                    Entry(Icons.Rounded.Edit, stringResource(R.string.settings_profiles_rename), onClick = onRename)
+                    Entry(Icons.Rounded.DeleteOutline, stringResource(R.string.common_delete), StatusRed, onDelete)
+                }
             }
         }
     }
@@ -318,7 +339,7 @@ private fun ProfileBadge(text: String, color: Color) {
 }
 
 @Composable
-private fun profileSummary(p: EventProfile): String =
-    listOf(stringResource(p.settings.captureMode.labelRes), stringResource(p.settings.photoLook.labelRes), p.settings.frameText)
+private fun profileSummary(s: EventSettings): String =
+    listOf(stringResource(s.captureMode.labelRes), stringResource(s.photoLook.labelRes), s.frameText)
         .filter { it.isNotBlank() }
         .joinToString(" · ")

@@ -78,6 +78,14 @@ data class EventSettings(
         attractShowPhotos = attractShowPhotos
     )
 
+    /**
+     * Same event: a look the camera was never asked for equals its standard, which [applyTo] writes
+     * once the camera was changed from here.
+     */
+    fun sameAs(other: EventSettings): Boolean = normalized() == other.normalized()
+
+    private fun normalized() = copy(cameraLook = cameraLook ?: CameraLook.STANDARD, skinSmoothing = skinSmoothing ?: SkinSmoothing.OFF)
+
     /** Frame ids this event depends on (user uploads only; "none"/"random" are always there). */
     fun referencedFrameIds(): Set<String> =
         (collageFramePool + selectedFrameId).filterTo(linkedSetOf()) { it.startsWith(CUSTOM_FRAME_PREFIX) }
@@ -193,10 +201,29 @@ object BuiltInProfiles {
 @Serializable
 data class EventProfilesState(
     val custom: List<EventProfile> = emptyList(),
-    val activeId: String? = BuiltInProfiles.PARTY_ID
+    val activeId: String? = BuiltInProfiles.PARTY_ID,
+    /**
+     * Unsaved changes of the profiles that are not active, by profile id: switching to another
+     * event and back must not lose them. Those of the active profile are the current settings.
+     */
+    val edited: Map<String, EventSettings> = emptyMap()
 ) {
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }
+
+    /** [profile] as the booth would run it, unsaved changes included; [current]: the settings in use. */
+    fun settingsOf(profile: EventProfile, current: EventSettings): EventSettings =
+        if (profile.id == activeId) current else edited[profile.id] ?: profile.settings
+
+    fun isModified(profile: EventProfile, current: EventSettings): Boolean =
+        !settingsOf(profile, current).sameAs(profile.settings)
+
+    /** Makes [id] active and keeps what was changed in the profile left behind. */
+    fun switchTo(id: String, current: EventSettings): EventProfilesState {
+        val left = active ?: return copy(activeId = id, edited = edited - id)
+        val kept = if (isModified(left, current)) edited + (left.id to current) else edited - left.id
+        return copy(activeId = id, edited = kept - id)
+    }
 }
 
 interface EventProfileRepository {

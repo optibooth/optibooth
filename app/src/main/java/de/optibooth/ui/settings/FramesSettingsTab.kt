@@ -115,17 +115,16 @@ internal fun FramesSettingsTab(
                 }
             }
         }
-        if (settings.selectedFrameId.endsWith(".svg", ignoreCase = true) || settings.collageShowFooter) {
-            Spacer(modifier = Modifier.height(10.dp))
-            OutlinedTextField(
-                value = settings.frameText,
-                onValueChange = { onUpdate { s -> s.copy(frameText = it.take(50)) } },
-                label = { Text(stringResource(R.string.settings_frames_text_label)) },
-                singleLine = true,
-                colors = textFieldColors,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        // always editable: attract mode shows the text even if no frame or collage does
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedTextField(
+            value = settings.frameText,
+            onValueChange = { onUpdate { s -> s.copy(frameText = it.take(50)) } },
+            label = { Text(stringResource(R.string.settings_frames_text_label)) },
+            singleLine = true,
+            colors = textFieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         SettingsSwitchRow(
             title = stringResource(R.string.settings_frames_on_collages),

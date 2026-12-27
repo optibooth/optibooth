@@ -1,5 +1,6 @@
 package de.optibooth.ui.components
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.AlertDialog
@@ -15,10 +16,12 @@ import de.optibooth.R
 import de.optibooth.ui.StatusRed
 import de.optibooth.ui.SurfaceCard
 
-/** Confirmation for irreversible deletes (frames, presets). */
+/** Confirmation for what cannot be undone (deleting frames and profiles, dropping changes). */
 @Composable
 internal fun ConfirmDeleteDialog(
     title: String,
+    confirmLabel: String = stringResource(R.string.common_delete),
+    icon: ImageVector = Icons.Rounded.DeleteOutline,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -26,13 +29,13 @@ internal fun ConfirmDeleteDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceCard,
         titleContentColor = Color.White,
-        icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = StatusRed) },
+        icon = { Icon(icon, contentDescription = null, tint = StatusRed) },
         title = { Text(title) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(containerColor = StatusRed, contentColor = Color.White)
-            ) { Text(stringResource(R.string.common_delete)) }
+            ) { Text(confirmLabel) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel), color = Color.White) }

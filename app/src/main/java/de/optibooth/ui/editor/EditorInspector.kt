@@ -1,9 +1,10 @@
 package de.optibooth.ui.editor
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -58,14 +58,6 @@ internal fun EditorInspectorPanel(
     onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
     modifier: Modifier = Modifier
 ) {
-    val chipColors = FilterChipDefaults.filterChipColors(
-        containerColor = SurfaceElevated,
-        labelColor = Color.White.copy(alpha = 0.86f),
-        iconColor = Color.White.copy(alpha = 0.86f),
-        selectedContainerColor = AccentChampagne,
-        selectedLabelColor = Color.Black,
-        selectedLeadingIconColor = Color.Black
-    )
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = AccentChampagne,
         unfocusedBorderColor = GlassBorder,
@@ -100,7 +92,6 @@ internal fun EditorInspectorPanel(
                     CollageEditorTab.LAYOUT -> LayoutTabContent(
                         state = state,
                         isCompact = isCompact,
-                        chipColors = chipColors,
                         onAction = onAction,
                         onPickCustomOverlay = onPickCustomOverlay,
                         onLoadTemplatePreview = onLoadTemplatePreview
@@ -115,7 +106,6 @@ internal fun EditorInspectorPanel(
                     )
                     CollageEditorTab.LOOK_FX -> LookFxTabContent(
                         state = state,
-                        chipColors = chipColors,
                         onAction = onAction,
                         onPickCustomOverlay = onPickCustomOverlay
                     )
@@ -148,7 +138,7 @@ private fun InspectorTabBar(
                 color = if (selected) AccentChampagne else SurfaceElevated,
                 modifier = Modifier
                     .weight(1f)
-                    .clickable { onSelect(tab) }
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(tab) }
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),

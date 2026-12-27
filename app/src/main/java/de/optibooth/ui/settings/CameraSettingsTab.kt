@@ -1,5 +1,9 @@
 package de.optibooth.ui.settings
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
+import de.optibooth.ui.OptionSegments
+import de.optibooth.ui.components.CameraDropdown
 import de.optibooth.ui.components.CameraHealthNotice
 import de.optibooth.ui.components.FocusProblemNotice
 import de.optibooth.camera.FocusProblem
@@ -26,12 +30,10 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Troubleshoot
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,7 +77,6 @@ internal fun CameraSettingsTab(
     focusProblems: ImmutableSet<FocusProblem>,
     health: CameraHealth,
     onSetExposure: (ExposureParam, Long) -> Unit,
-    chipColors: SelectableChipColors,
     onUpdate: (SettingsTransform) -> Unit,
     onForceReconnect: () -> Unit,
     onOpenPtpDiagnostics: () -> Unit,
@@ -84,7 +85,6 @@ internal fun CameraSettingsTab(
     onOpenSupportedDevices: () -> Unit
 ) {
     SettingsSectionCard(icon = Icons.Rounded.CameraAlt, title = stringResource(R.string.common_camera)) {
-        SettingsSubLabel(stringResource(R.string.common_connected_cameras))
         if (cameraPicker.selectable.isEmpty()) {
             Text(
                 text = stringResource(R.string.settings_camera_none_connected),
@@ -92,26 +92,8 @@ internal fun CameraSettingsTab(
                 fontSize = 12.sp
             )
         } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                cameraPicker.selectable.forEach { option ->
-                    val provider = option.info
-                    val isConnected = option.connected
-                    FilterChip(
-                        selected = option.active,
-                        onClick = { onSelectCamera(provider.id) },
-                        leadingIcon = { Icon(provider.kind.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        label = {
-                            Text(
-                                if (isConnected) provider.displayName
-                                else stringResource(R.string.common_provider_disconnected, provider.displayName)
-                            )
-                        },
-                        colors = chipColors
-                    )
-                }
+            Box(modifier = Modifier.widthIn(max = 420.dp)) {
+                CameraDropdown(cameraPicker, showTitle = false, onSelect = onSelectCamera)
             }
         }
         if (health != CameraHealth.UNKNOWN) {
@@ -146,7 +128,7 @@ internal fun CameraSettingsTab(
         }
     }
 
-    ExposureSection(exposure = exposure, chipColors = chipColors, onSet = onSetExposure)
+    ExposureSection(exposure = exposure, onSet = onSetExposure)
 
     SettingsSectionCard(
         icon = Icons.Rounded.Troubleshoot,
@@ -154,19 +136,12 @@ internal fun CameraSettingsTab(
         summary = stringResource(settings.liveViewQuality.labelRes)
     ) {
         SettingsSubLabel(stringResource(R.string.settings_camera_live_quality))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            LiveViewQuality.entries.forEach { lvq ->
-                FilterChip(
-                    selected = settings.liveViewQuality == lvq,
-                    onClick = { onUpdate { s -> s.copy(liveViewQuality = lvq) } },
-                    label = { Text(stringResource(lvq.labelRes)) },
-                    colors = chipColors
-                )
-            }
-        }
+        OptionSegments(
+            options = LiveViewQuality.entries,
+            selected = settings.liveViewQuality,
+            optionLabel = { stringResource(it.labelRes) },
+            onSelect = { onUpdate { s -> s.copy(liveViewQuality = it) } }
+        )
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedButton(
             onClick = {

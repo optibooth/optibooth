@@ -1,5 +1,40 @@
 package de.optibooth.ui.components
 
+import kotlinx.coroutines.flow.StateFlow
+import de.optibooth.ui.SettingsSwitchRow
+import de.optibooth.ui.SettingsSubLabel
+import de.optibooth.ui.PreviewTile
+import de.optibooth.ui.OptionSegments
+import de.optibooth.ui.FramePreviewTile
+import de.optibooth.ui.FRAME_TILE_MIN_WIDTH
+import de.optibooth.ui.AdaptiveTileGrid
+import de.optibooth.settings.CameraLook
+import de.optibooth.settings.isComposite
+import de.optibooth.render.CollageTemplates
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.annotation.StringRes
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,8 +46,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,33 +55,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FilterFrames
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -78,7 +100,6 @@ import de.optibooth.ui.GlassBg
 import de.optibooth.ui.SHUTTER_SIZE
 import de.optibooth.ui.SettingsTransform
 import de.optibooth.ui.SurfaceCard
-import de.optibooth.ui.TextSecondary
 import de.optibooth.ui.glassBorderBrush
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +110,10 @@ fun BoxScope.LookAndFxQuickControl(
     settings: OptiboothSettings,
     availableFrames: List<FrameOption>,
     cameraLooks: CameraLooks,
+    liveViewBitmapFlow: StateFlow<Bitmap?>,
+    hasLiveView: Boolean,
+    isMirrored: Boolean,
+    onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     isCompactWidth: Boolean,
     fxExpanded: Boolean,
     onToggleFxMenu: () -> Unit,
@@ -98,29 +123,43 @@ fun BoxScope.LookAndFxQuickControl(
     val randomLabel = stringResource(R.string.common_random)
     val summary = LookQuickControlState.pillSummary(settings, availableFrames, randomLabel, cameraLooks)
 
-    if (isCompactWidth && fxExpanded && canShow) {
+    var tab by rememberSaveable { mutableStateOf(LookPanelTab.LOOK) }
+    // Next to the centered shutter only wide windows have room for a panel.
+    val asSheet = isCompactWidth || LocalConfiguration.current.screenWidthDp < PANEL_MIN_WINDOW_WIDTH_DP
+    val panel: @Composable () -> Unit = {
+        LookAndFxPanelContent(
+            tab = tab,
+            onSelectTab = { tab = it },
+            settings = settings,
+            availableFrames = availableFrames,
+            cameraLooks = cameraLooks,
+            canReset = summary.hasActiveCustomisation,
+            sideways = asSheet,
+            lookPreview = { look ->
+                if (hasLiveView) LiveViewBackground(liveViewBitmapFlow, isMirrored, look) else LookSample(look)
+            },
+            onLoadFramePreview = onLoadFramePreview,
+            onUpdateSettings = onUpdateSettings
+        )
+    }
+
+    if (asSheet && fxExpanded && canShow) {
         val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
         ModalBottomSheet(
             onDismissRequest = onDismissFxMenu,
             sheetState = sheetState,
             containerColor = SurfaceCard,
-            contentColor = Color.White
+            contentColor = Color.White,
+            // The live view above the sheet shows the choice.
+            scrimColor = Color.Transparent
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp)
-            ) {
-                LookAndFxPanelContent(
-                    settings = settings,
-                    availableFrames = availableFrames,
-                    cameraLooks = cameraLooks,
-                    summary = summary,
-                    onUpdateSettings = onUpdateSettings
-                )
-            }
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 20.dp)
+            ) { panel() }
         }
     }
 
@@ -139,7 +178,8 @@ fun BoxScope.LookAndFxQuickControl(
     ) {
         Column(horizontalAlignment = Alignment.Start) {
             AnimatedVisibility(
-                visible = !isCompactWidth && fxExpanded,
+                visible = !asSheet && fxExpanded,
+                modifier = Modifier.weight(1f, fill = false),
                 enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.92f),
                 exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f)
             ) {
@@ -148,24 +188,16 @@ fun BoxScope.LookAndFxQuickControl(
                     color = Color(0xEB14161D),
                     shadowElevation = 14.dp,
                     modifier = Modifier
-                        .padding(bottom = 10.dp)
-                        .widthIn(min = 320.dp, max = 420.dp)
-                        .heightIn(max = 520.dp)
+                        .padding(top = 12.dp, bottom = 10.dp)
+                        .width(PANEL_WIDTH)
+                        .heightIn(max = 560.dp)
                         .border(1.dp, glassBorderBrush(highlighted = true), RoundedCornerShape(24.dp))
                 ) {
                     Column(
                         modifier = Modifier
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp)
-                    ) {
-                        LookAndFxPanelContent(
-                            settings = settings,
-                            availableFrames = availableFrames,
-                            cameraLooks = cameraLooks,
-                            summary = summary,
-                            onUpdateSettings = onUpdateSettings
-                        )
-                    }
+                    ) { panel() }
                 }
             }
 
@@ -176,7 +208,7 @@ fun BoxScope.LookAndFxQuickControl(
                 color = GlassBg,
                 modifier = Modifier
                     .leftOfShutter(startPadding)
-                    .heightIn(min = 48.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp) // icon only: a circle
                     .border(
                         1.dp,
                         glassBorderBrush(highlighted = summary.hasActiveCustomisation || fxExpanded),
@@ -191,6 +223,7 @@ fun BoxScope.LookAndFxQuickControl(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(
                         horizontal = if (isCompactWidth) 12.dp else 16.dp,
                         vertical = 10.dp
@@ -243,172 +276,166 @@ private fun Modifier.leftOfShutter(start: Dp): Modifier = layout { measurable, c
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private val PANEL_WIDTH = 440.dp
+private const val PANEL_MIN_WINDOW_WIDTH_DP = 960
+
+private enum class LookPanelTab(@param:StringRes val label: Int, val icon: ImageVector) {
+    LOOK(R.string.look_tab, Icons.Rounded.Palette),
+    FRAME(R.string.common_frame, Icons.Rounded.FilterFrames)
+}
+
 @Composable
 private fun LookAndFxPanelContent(
+    tab: LookPanelTab,
+    onSelectTab: (LookPanelTab) -> Unit,
     settings: OptiboothSettings,
     availableFrames: List<FrameOption>,
     cameraLooks: CameraLooks,
-    summary: LookQuickControlState.PillSummary,
+    canReset: Boolean,
+    /** One row to swipe through instead of a grid: leaves the live view visible. */
+    sideways: Boolean,
+    lookPreview: @Composable (PhotoLook) -> Unit,
+    onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onUpdateSettings: (SettingsTransform) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = AccentChampagne,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.look_panel_title),
-                color = AccentChampagne,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-        if (summary.hasActiveCustomisation) {
-            TextButton(
-                onClick = { onUpdateSettings(LookQuickControlState::resetSettings) }
-            ) {
-                Text(stringResource(R.string.common_reset), color = TextSecondary, fontSize = 12.sp)
-            }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        OptionSegments(
+            options = LookPanelTab.entries,
+            selected = tab,
+            optionLabel = { stringResource(it.label) },
+            onSelect = onSelectTab,
+            optionIcon = { it.icon },
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        IconButton(
+            onClick = { onUpdateSettings(LookQuickControlState::resetSettings) },
+            enabled = canReset,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.3f))
+        ) {
+            Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.common_reset))
         }
     }
-
-    Spacer(modifier = Modifier.height(10.dp))
-    SectionHeader(icon = Icons.Rounded.Palette, title = stringResource(R.string.common_photo_look))
-    Spacer(modifier = Modifier.height(6.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        val cameraLook = LookQuickControlState.activeCameraLook(settings, cameraLooks)
-        PhotoLook.entries.forEach { look ->
-            LookChip(
-                label = stringResource(look.labelRes),
-                selected = settings.photoLook == look && cameraLook == null,
-                onClick = { onUpdateSettings { s -> LookQuickControlState.withPhotoLook(s, look) } }
-            )
-        }
-        val fromCamera = stringResource(R.string.cd_look_from_camera)
-        LookQuickControlState.cameraLookChoices(cameraLooks).forEach { look ->
-            LookChip(
-                label = stringResource(look.labelRes),
-                selected = cameraLook == look,
-                onClick = { onUpdateSettings { s -> LookQuickControlState.withCameraLook(s, look) } },
-                leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = fromCamera, modifier = Modifier.size(16.dp)) }
-            )
-        }
-    }
-
-    if (cameraLooks.skin.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        SectionHeader(icon = Icons.Rounded.Face, title = stringResource(R.string.look_skin))
-        Spacer(modifier = Modifier.height(6.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            cameraLooks.skin.forEachIndexed { i, level ->
-                SegmentedButton(
-                    selected = (settings.skinSmoothing ?: SkinSmoothing.OFF) == level,
-                    onClick = { onUpdateSettings { s -> s.copy(skinSmoothing = level) } },
-                    shape = SegmentedButtonDefaults.itemShape(i, cameraLooks.skin.size),
-                    icon = {},
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = AccentChampagne,
-                        activeContentColor = Color.Black,
-                        inactiveContainerColor = Color.Transparent,
-                        inactiveContentColor = Color.White
-                    ),
-                    label = { Text(stringResource(level.labelRes), fontSize = 12.sp, maxLines = 1) }
-                )
-            }
-        }
-    }
-
     Spacer(modifier = Modifier.height(12.dp))
-    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-    Spacer(modifier = Modifier.height(12.dp))
-
-    SectionHeader(icon = Icons.Rounded.FilterFrames, title = stringResource(R.string.common_frame))
-    Spacer(modifier = Modifier.height(6.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        LookQuickControlState.quickControlFrames(
-            availableFrames,
-            noneLabel = stringResource(R.string.common_none),
-            randomLabel = stringResource(R.string.common_random)
-        ).forEach { frame ->
-            val selected = settings.selectedFrameId == frame.id
-            FilterChip(
-                selected = selected,
-                onClick = { onUpdateSettings { s -> s.copy(selectedFrameId = frame.id) } },
-                leadingIcon = {
-                    Icon(
-                        imageVector = frameChipIcon(frame.id),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                label = { Text(frame.label, fontSize = 12.sp) },
-                modifier = Modifier.heightIn(min = 44.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = AccentChampagne,
-                    selectedLabelColor = Color.Black,
-                    selectedLeadingIconColor = Color.Black,
-                    labelColor = Color.White,
-                    iconColor = Color.White.copy(alpha = 0.85f)
-                )
-            )
-        }
+    when (tab) {
+        LookPanelTab.LOOK -> LookChoices(settings, cameraLooks, sideways, lookPreview, onUpdateSettings)
+        LookPanelTab.FRAME -> FrameChoices(settings, availableFrames, sideways, onLoadFramePreview, onUpdateSettings)
     }
 }
 
 @Composable
-private fun LookChip(label: String, selected: Boolean, onClick: () -> Unit, leadingIcon: (@Composable () -> Unit)? = null) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        leadingIcon = leadingIcon,
-        label = { Text(label, fontSize = 12.sp) },
-        modifier = Modifier.heightIn(min = 44.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = AccentChampagne,
-            selectedLabelColor = Color.Black,
-            selectedLeadingIconColor = Color.Black,
-            labelColor = Color.White,
-            iconColor = Color.White.copy(alpha = 0.85f)
+private fun LookChoices(
+    settings: OptiboothSettings,
+    cameraLooks: CameraLooks,
+    sideways: Boolean,
+    preview: @Composable (PhotoLook) -> Unit,
+    onUpdateSettings: (SettingsTransform) -> Unit
+) {
+    // Looks of the app first, then those the camera develops itself.
+    val choices: List<Any> = PhotoLook.entries + LookQuickControlState.cameraLookChoices(cameraLooks)
+    val cameraLook = LookQuickControlState.activeCameraLook(settings, cameraLooks)
+    val selected: Any = cameraLook ?: settings.photoLook
+    PreviewTiles(choices, selected, sideways) { look, modifier ->
+        when (look) {
+            is PhotoLook -> PreviewTile(
+                label = stringResource(look.labelRes),
+                selected = look == selected,
+                onClick = { onUpdateSettings { s -> LookQuickControlState.withPhotoLook(s, look) } },
+                modifier = modifier
+            ) { preview(look) }
+            is CameraLook -> {
+                val fromCamera = stringResource(R.string.cd_look_from_camera)
+                PreviewTile(
+                    label = stringResource(look.labelRes),
+                    selected = look == selected,
+                    onClick = { onUpdateSettings { s -> LookQuickControlState.withCameraLook(s, look) } },
+                    modifier = modifier.semantics { stateDescription = fromCamera }
+                ) {
+                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(26.dp))
+                }
+            }
+        }
+    }
+    if (cameraLooks.skin.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(14.dp))
+        SettingsSubLabel(stringResource(R.string.look_skin))
+        OptionSegments(
+            options = cameraLooks.skin,
+            selected = settings.skinSmoothing ?: SkinSmoothing.OFF,
+            optionLabel = { stringResource(it.labelRes) },
+            onSelect = { onUpdateSettings { s -> s.copy(skinSmoothing = it) } }
         )
+    }
+}
+
+@Composable
+private fun FrameChoices(
+    settings: OptiboothSettings,
+    availableFrames: List<FrameOption>,
+    sideways: Boolean,
+    onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
+    onUpdateSettings: (SettingsTransform) -> Unit
+) {
+    val frames = LookQuickControlState.quickControlFrames(
+        availableFrames,
+        noneLabel = stringResource(R.string.common_none),
+        randomLabel = stringResource(R.string.common_random)
+    )
+    PreviewTiles(frames, frames.firstOrNull { it.id == settings.selectedFrameId }, sideways) { frame, modifier ->
+        FramePreviewTile(
+            frame = frame,
+            selected = settings.selectedFrameId == frame.id,
+            frameText = settings.frameText,
+            onLoadPreview = onLoadFramePreview,
+            onClick = { onUpdateSettings { s -> s.copy(selectedFrameId = frame.id) } },
+            modifier = modifier
+        )
+    }
+    // A collage may ignore the frame: say so where it is picked.
+    if (settings.captureMode.isComposite) {
+        Spacer(modifier = Modifier.height(8.dp))
+        val canHaveFrames = CollageTemplates.framesApply(settings.captureMode, framesOnCollages = true)
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_frames_on_collages),
+            subtitle = stringResource(R.string.settings_frames_on_collages_hint),
+            checked = settings.framesOnCollages && canHaveFrames,
+            enabled = canHaveFrames,
+            onCheckedChange = { onUpdateSettings { s -> s.copy(framesOnCollages = it) } }
+        )
+    }
+}
+
+/** [sideways]: one row that opens at the selected tile, else a grid. */
+@Composable
+private fun <T> PreviewTiles(items: List<T>, selected: T?, sideways: Boolean, tile: @Composable (item: T, modifier: Modifier) -> Unit) {
+    if (sideways) {
+        LazyRow(
+            state = rememberLazyListState(initialFirstVisibleItemIndex = (items.indexOf(selected) - 1).coerceAtLeast(0)),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().selectableGroup()
+        ) {
+            items(items) { tile(it, Modifier.width(FRAME_TILE_MIN_WIDTH)) }
+        }
+    } else {
+        AdaptiveTileGrid(items = items, minTileWidth = FRAME_TILE_MIN_WIDTH, modifier = Modifier.selectableGroup(), tile = tile)
+    }
+}
+
+/** What a look does to colors, for places without a live view. */
+@Composable
+internal fun LookSample(look: PhotoLook) {
+    var layerSize by remember { mutableStateOf(IntSize.Zero) }
+    val effect = remember(look, layerSize) {
+        if (layerSize == IntSize.Zero) null else liveViewLookEffect(look, layerSize.width.toFloat(), layerSize.height.toFloat())
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { layerSize = it }
+            .graphicsLayer { renderEffect = effect }
+            .background(Brush.linearGradient(LOOK_SAMPLE_COLORS))
     )
 }
 
-@Composable
-private fun SectionHeader(icon: ImageVector, title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = TextSecondary,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = title,
-            color = TextSecondary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-private fun frameChipIcon(frameId: String): ImageVector = when (frameId) {
-    LookQuickControlState.NO_FRAME_ID -> Icons.Rounded.VisibilityOff
-    LookQuickControlState.RANDOM_FRAME_ID -> Icons.Rounded.Shuffle
-    else -> Icons.Rounded.FilterFrames
-}
+/** Evening sky to skin to candle light: the colors of a party photo. */
+private val LOOK_SAMPLE_COLORS = listOf(Color(0xFF2E4A7D), Color(0xFF8A5A78), Color(0xFFD99A7C), Color(0xFFFFE3B0))

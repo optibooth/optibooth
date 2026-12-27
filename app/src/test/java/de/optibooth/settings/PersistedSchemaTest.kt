@@ -46,7 +46,7 @@ class PersistedSchemaTest {
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),
         EventProfile.serializer() to listOf("id", "name", "settings", "builtIn"),
-        EventProfilesState.serializer() to listOf("custom", "activeId"),
+        EventProfilesState.serializer() to listOf("custom", "activeId", "edited"),
         EventProfileArchive.Manifest.serializer() to listOf("format", "name", "settings", "frames"),
         EventProfileArchive.FrameRef.serializer() to listOf("id", "label", "file"),
         PhotoRecipe.serializer() to listOf(

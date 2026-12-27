@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.isMosaic
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -52,7 +53,6 @@ sealed interface OptiboothAction {
     data object ToggleCapturePause : OptiboothAction
     data object RetakeLastShot : OptiboothAction
     data class SelectCaptureMode(val mode: CaptureMode) : OptiboothAction
-    data object AfClick : OptiboothAction
     /** Tap on the live image, normalized to the displayed (possibly mirrored) image, 0..1. */
     data class LiveViewTap(val xNorm: Float, val yNorm: Float) : OptiboothAction
     data object ToggleMirror : OptiboothAction
@@ -79,6 +79,8 @@ sealed interface OptiboothAction {
     data class ApplyProfile(val id: String) : OptiboothAction
     data class SaveProfileAs(val name: String) : OptiboothAction
     data object UpdateActiveProfile : OptiboothAction
+    /** Drops the unsaved changes of a profile. */
+    data class DiscardProfileChanges(val id: String) : OptiboothAction
     data class RenameProfile(val id: String, val name: String) : OptiboothAction
     data class DeleteProfile(val id: String) : OptiboothAction
     data class ExportProfile(val id: String) : OptiboothAction
@@ -238,11 +240,9 @@ fun OptiboothScreen(
             }
             TopStatusAndQuickMenu(
                 cameraState = state.cameraState,
-                hasLiveView = hasLiveView,
                 untestedCamera = state.cameraTraits.isUntested,
                 focusProblems = state.focusProblems,
                 health = state.cameraHealth,
-                afStatus = state.capture.afStatus,
                 savedCount = state.savedCount,
                 isPhotoFlying = state.capture.flyingPhotoBitmap != null,
                 isMirrored = state.isMirrored,
@@ -267,7 +267,6 @@ fun OptiboothScreen(
                     galleryTargetX = x
                     galleryTargetY = y
                 },
-                onAfClick = { onAction(OptiboothAction.AfClick) },
                 onOpenGallery = { onAction(OptiboothAction.OpenGallery) },
                 onToggleMirror = { onAction(OptiboothAction.ToggleMirror) },
                 onOpenSettings = { onAction(OptiboothAction.OpenSettings) },
@@ -295,7 +294,7 @@ fun OptiboothScreen(
                 onDismissModeMenu = { modeExpanded = false },
                 onSelectCaptureMode = {
                     onAction(OptiboothAction.SelectCaptureMode(it))
-                    modeExpanded = false
+                    modeExpanded = it.isMosaic // the grid level is set next
                 },
                 onLoadTemplatePreview = onLoadTemplatePreview,
                 onSetMosaicGrid = { onAction(OptiboothAction.UpdateSettings { s -> s.copy(mosaicGrid = it) }) },
@@ -325,6 +324,10 @@ fun OptiboothScreen(
                 settings = settings,
                 availableFrames = state.availableFrames,
                 cameraLooks = state.cameraLooks,
+                liveViewBitmapFlow = liveViewBitmapFlow,
+                hasLiveView = hasLiveView,
+                isMirrored = state.isMirrored,
+                onLoadFramePreview = onLoadFramePreview,
                 isCompactWidth = isCompactWidth,
                 fxExpanded = fxExpanded,
                 onToggleFxMenu = {

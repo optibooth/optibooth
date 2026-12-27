@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.optibooth.R
 import de.optibooth.audio.SoundFeedback
-import de.optibooth.camera.CameraProviderInfo
 import de.optibooth.camera.CameraState
 import de.optibooth.camera.FocusArea
 import de.optibooth.camera.CameraController
@@ -32,9 +31,7 @@ import de.optibooth.share.RemoteShutterStatus
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -299,7 +296,6 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.ToggleCapturePause -> capture.togglePause()
             OptiboothAction.RetakeLastShot -> capture.retakeLastShot()
             is OptiboothAction.SelectCaptureMode -> setCaptureMode(action.mode)
-            OptiboothAction.AfClick -> capture.triggerFocus(null, null)
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)
             OptiboothAction.ToggleMirror -> toggleMirror()
             OptiboothAction.MiniPreviewClick -> capture.openReviewInGallery()
@@ -324,6 +320,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.ApplyProfile -> profiles.apply(action.id)
             is OptiboothAction.SaveProfileAs -> profiles.saveCurrentAs(action.name)
             OptiboothAction.UpdateActiveProfile -> profiles.updateActive()
+            is OptiboothAction.DiscardProfileChanges -> profiles.discardChanges(action.id)
             is OptiboothAction.RenameProfile -> profiles.rename(action.id, action.name)
             is OptiboothAction.DeleteProfile -> profiles.delete(action.id)
             is OptiboothAction.ExportProfile -> profiles.requestExport(action.id)

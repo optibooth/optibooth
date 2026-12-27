@@ -352,6 +352,41 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun switchingProfilesKeepsUnsavedChangesUntilTheyAreDiscarded() = runTest {
+        fakeRepo.listFramesOverride = listOf(FrameOption("none", "No frame", null), FrameOption("random", "Random", null))
+        advanceUntilIdle()
+        val party = de.optibooth.settings.BuiltInProfiles.PARTY_ID
+        val christmas = de.optibooth.settings.BuiltInProfiles.CHRISTMAS_ID
+        fun profiles() = viewModel.uiState.value.profiles
+        fun isModified(id: String) = profiles().run {
+            isModified(all.single { it.id == id }, de.optibooth.settings.EventSettings.of(viewModel.uiState.value.settings))
+        }
+        val original = viewModel.uiState.value.settings.frameText
+        viewModel.updateSettings { it.copy(frameText = "Anna turns 30", countdownSec = 7) }
+
+        viewModel.onAction(OptiboothAction.ApplyProfile(christmas))
+        advanceUntilIdle()
+        assertTrue("the profile left behind must still show that it was changed", isModified(party))
+        assertFalse("a profile just applied is not modified", isModified(christmas))
+
+        viewModel.onAction(OptiboothAction.ApplyProfile(party))
+        advanceUntilIdle()
+        assertEquals("switching away and back must not lose changes", "Anna turns 30", viewModel.uiState.value.settings.frameText)
+        assertEquals(7, viewModel.uiState.value.settings.countdownSec)
+        assertTrue(isModified(party))
+        assertTrue("the changes live in the settings again, not twice", profiles().edited.isEmpty())
+
+        viewModel.onAction(OptiboothAction.ApplyProfile(party))
+        advanceUntilIdle()
+        assertEquals("tapping the active profile must not reset it", "Anna turns 30", viewModel.uiState.value.settings.frameText)
+
+        viewModel.onAction(OptiboothAction.DiscardProfileChanges(party))
+        advanceUntilIdle()
+        assertEquals(original, viewModel.uiState.value.settings.frameText)
+        assertFalse(isModified(party))
+    }
+
+    @Test
     fun toggleMirrorAndCaptureModeUpdateStateAndPersist() = runTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isMirrored)

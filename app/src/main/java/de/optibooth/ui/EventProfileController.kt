@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Event profiles: named snapshots of the event part of the settings ([EventSettings]). Applying a
- * profile rewrites only those fields; export/import carries the user frames it references.
+ * profile rewrites only those fields and keeps unsaved changes of the one left; export/import carries the user frames it references.
  */
 internal class EventProfileController(
     private val store: EventProfileRepository,
@@ -44,10 +44,27 @@ internal class EventProfileController(
     }
 
     fun apply(id: String) {
+        val before = state.value
+        if (id == before.activeId) return
+        val profile = before.all.firstOrNull { it.id == id } ?: return
+        val current = EventSettings.of(settings())
+        val left = before.active?.takeIf { before.isModified(it, current) }
+        val next = before.settingsOf(profile, current)
+        persist(before.switchTo(id, current))
+        updateSettings { next.applyTo(it) }
+        onBanner(
+            if (left != null) UiText.Res(R.string.banner_profile_applied_kept, profile.name, left.name)
+            else UiText.Res(R.string.banner_profile_applied, profile.name),
+            false
+        )
+    }
+
+    /** Back to the saved state of a profile. */
+    fun discardChanges(id: String) {
         val profile = state.value.all.firstOrNull { it.id == id } ?: return
-        updateSettings { profile.settings.applyTo(it) }
-        persist(state.value.copy(activeId = id))
-        onBanner(UiText.Res(R.string.banner_profile_applied, profile.name), false)
+        if (id == state.value.activeId) updateSettings { profile.settings.applyTo(it) }
+        else persist(state.value.copy(edited = state.value.edited - id))
+        onBanner(UiText.Res(R.string.banner_profile_discarded, profile.name), false)
     }
 
     fun saveCurrentAs(name: String) {
@@ -75,7 +92,7 @@ internal class EventProfileController(
 
     fun delete(id: String) {
         val s = state.value
-        persist(s.copy(custom = s.custom.filterNot { it.id == id }, activeId = s.activeId.takeUnless { it == id }))
+        persist(s.copy(custom = s.custom.filterNot { it.id == id }, activeId = s.activeId.takeUnless { it == id }, edited = s.edited - id))
     }
 
     fun requestExport(id: String) {
@@ -87,7 +104,9 @@ internal class EventProfileController(
     fun exportTo(uri: Uri) {
         val id = pendingExportId ?: return
         pendingExportId = null
-        val profile = state.value.all.firstOrNull { it.id == id } ?: return
+        // as listed, unsaved changes included
+        val profile = state.value.all.firstOrNull { it.id == id }
+            ?.let { it.copy(settings = state.value.settingsOf(it, EventSettings.of(settings()))) } ?: return
         scope.launch {
             val ok = runCatching {
                 withContext(dispatchers.io) {
