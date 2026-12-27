@@ -135,9 +135,7 @@ fun BoxScope.LookAndFxQuickControl(
             cameraLooks = cameraLooks,
             canReset = summary.hasActiveCustomisation,
             sideways = asSheet,
-            lookPreview = { look ->
-                if (hasLiveView) LiveViewBackground(liveViewBitmapFlow, isMirrored, look) else LookSample(look)
-            },
+            livePreview = if (hasLiveView) { look -> LiveViewBackground(liveViewBitmapFlow, isMirrored, look) } else null,
             onLoadFramePreview = onLoadFramePreview,
             onUpdateSettings = onUpdateSettings
         )
@@ -294,7 +292,8 @@ private fun LookAndFxPanelContent(
     canReset: Boolean,
     /** One row to swipe through instead of a grid: leaves the live view visible. */
     sideways: Boolean,
-    lookPreview: @Composable (PhotoLook) -> Unit,
+    /** The live view with a look of the app; null without one. */
+    livePreview: (@Composable (PhotoLook) -> Unit)?,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onUpdateSettings: (SettingsTransform) -> Unit
 ) {
@@ -318,8 +317,8 @@ private fun LookAndFxPanelContent(
     }
     Spacer(modifier = Modifier.height(12.dp))
     when (tab) {
-        LookPanelTab.LOOK -> LookChoices(settings, cameraLooks, sideways, lookPreview, onUpdateSettings)
-        LookPanelTab.FRAME -> FrameChoices(settings, availableFrames, sideways, onLoadFramePreview, onUpdateSettings)
+        LookPanelTab.LOOK -> LookChoices(settings, cameraLooks, sideways, livePreview, onUpdateSettings)
+        LookPanelTab.FRAME -> FrameChoices(settings, availableFrames, sideways, livePreview, onLoadFramePreview, onUpdateSettings)
     }
 }
 
@@ -328,7 +327,7 @@ private fun LookChoices(
     settings: OptiboothSettings,
     cameraLooks: CameraLooks,
     sideways: Boolean,
-    preview: @Composable (PhotoLook) -> Unit,
+    livePreview: (@Composable (PhotoLook) -> Unit)?,
     onUpdateSettings: (SettingsTransform) -> Unit
 ) {
     // Looks of the app first, then those the camera develops itself.
@@ -342,7 +341,10 @@ private fun LookChoices(
                 selected = look == selected,
                 onClick = { onUpdateSettings { s -> LookQuickControlState.withPhotoLook(s, look) } },
                 modifier = modifier
-            ) { preview(look) }
+            ) {
+                // A look of the camera is already in its live view and would tint the others.
+                if (livePreview != null && cameraLook == null) livePreview(look) else LookSample(look)
+            }
             is CameraLook -> {
                 val fromCamera = stringResource(R.string.cd_look_from_camera)
                 PreviewTile(
@@ -351,7 +353,9 @@ private fun LookChoices(
                     onClick = { onUpdateSettings { s -> LookQuickControlState.withCameraLook(s, look) } },
                     modifier = modifier.semantics { stateDescription = fromCamera }
                 ) {
-                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(26.dp))
+                    // The camera develops one look at a time: only the chosen one can be shown.
+                    if (livePreview != null && look == selected) livePreview(PhotoLook.NONE)
+                    else Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(26.dp))
                 }
             }
         }
@@ -373,6 +377,7 @@ private fun FrameChoices(
     settings: OptiboothSettings,
     availableFrames: List<FrameOption>,
     sideways: Boolean,
+    livePreview: (@Composable (PhotoLook) -> Unit)?,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onUpdateSettings: (SettingsTransform) -> Unit
 ) {
@@ -388,7 +393,8 @@ private fun FrameChoices(
             frameText = settings.frameText,
             onLoadPreview = onLoadFramePreview,
             onClick = { onUpdateSettings { s -> s.copy(selectedFrameId = frame.id) } },
-            modifier = modifier
+            modifier = modifier,
+            backdrop = livePreview?.let { live -> { live(settings.photoLook) } }
         )
     }
     // A collage may ignore the frame: say so where it is picked.

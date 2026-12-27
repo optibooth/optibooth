@@ -1,5 +1,6 @@
 package de.optibooth.camera
 
+import android.os.SystemClock
 import de.optibooth.core.LocalizedException
 import de.optibooth.R
 import de.optibooth.core.LogTags
@@ -61,6 +62,8 @@ class OnboardCameraProvider(
         const val ID_FRONT = "onboard_front"
         const val ID_BACK = "onboard_back"
         private const val TAG = LogTags.APP
+        /** One on screen, one about to be drawn, one being filled, one spare. */
+        private const val REUSED_FRAMES = 4
     }
 
     private val isFront = lensFacing == CameraCharacteristics.LENS_FACING_FRONT
@@ -93,10 +96,17 @@ class OnboardCameraProvider(
 
     private val running = AtomicBoolean(false)
     private val frameSkipCounter = AtomicInteger(0)
-    private val lifecycleLock = Any()
 
+    /** The device was too slow for the live view: smaller until the app ends, see [LiveViewSize]. */
     @Volatile
-    private var desiredOriginalQuality = true
+    private var stepsDown = 0
+    /** Analysis thread only, like the counters below. */
+    private val reused = arrayOfNulls<Bitmap>(REUSED_FRAMES)
+    private var nextReused = 0
+    private var frameCount = 0
+    private var frameWorkMs = 0L
+    private var speedLogged = false
+    private val lifecycleLock = Any()
 
     @Volatile
     private var liveViewQuality = LiveViewQuality.MEDIUM
@@ -204,13 +214,8 @@ class OnboardCameraProvider(
         }.getOrDefault(false)
     }
 
-    override fun setDownloadQuality(original: Boolean) = synchronized(lifecycleLock) {
-        val changed = desiredOriginalQuality != original
-        desiredOriginalQuality = original
-        if (changed && running.get()) {
-            forceReconnect()
-        }
-    }
+    /** Saves time on USB only. */
+    override fun setDownloadQuality(original: Boolean) = Unit
 
     @Volatile
     private var liveViewPaused = false
@@ -254,11 +259,8 @@ class OnboardCameraProvider(
                 }
 
                 val displayRotation = currentDisplayRotation()
-                val previewTarget = when (liveViewQuality) {
-                    LiveViewQuality.LOW -> Size(640, 480)
-                    LiveViewQuality.MEDIUM -> Size(960, 720)
-                    LiveViewQuality.FULL -> Size(1280, 960)
-                }
+                val (liveWidth, liveHeight) = LiveViewSize.of(liveViewQuality, stepsDown)
+                val previewTarget = Size(liveWidth, liveHeight)
                 val analysisResolution = ResolutionSelector.Builder()
                     .setResolutionStrategy(
                         ResolutionStrategy(
@@ -272,6 +274,7 @@ class OnboardCameraProvider(
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setResolutionSelector(analysisResolution)
+                    .setOutputImageRotationEnabled(true) // in native code, without a second bitmap per frame
                     .setTargetRotation(displayRotation)
                     .build()
 
@@ -280,27 +283,11 @@ class OnboardCameraProvider(
                     processAnalysisFrame(imageProxy)
                 }
 
-                val captureBuilder = ImageCapture.Builder()
-                    .setCaptureMode(
-                        if (desiredOriginalQuality) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-                        else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
-                    )
+                // Always the best the camera has: unlike with a USB camera, there is no transfer to wait for.
+                val capture = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                     .setTargetRotation(displayRotation)
-
-                if (!desiredOriginalQuality) {
-                    captureBuilder.setResolutionSelector(
-                        ResolutionSelector.Builder()
-                            .setResolutionStrategy(
-                                ResolutionStrategy(
-                                    Size(1920, 1440),
-                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
-                                )
-                            )
-                            .build()
-                    )
-                }
-
-                val capture = captureBuilder.build()
+                    .build()
 
                 provider.unbindAll()
                 lifecycleOwner?.moveToDestroyed()
@@ -314,10 +301,11 @@ class OnboardCameraProvider(
 
                 val label = info.displayName
                 readyModelLabel = label
-                _exposureSummary.value = "${previewTarget.width}×${previewTarget.height} Live"
+                val live = analysis.resolutionInfo?.resolution ?: previewTarget
+                _exposureSummary.value = "${live.width}×${live.height} Live"
                 publishExposure(camera, applyDesired = true)
-                _cameraState.value = CameraState.Ready(label)
-                Log.i(TAG, "CAMERAX_READY id=${info.id}")
+                _cameraState.value = CameraState.Ready(label, CameraTraits(isBuiltIn = true))
+                Log.i(TAG, "CAMERAX_READY id=${info.id} live=$live photo=${capture.resolutionInfo?.resolution}")
             }.onFailure { err ->
                 Log.e(TAG, "CAMERAX_BIND_FAIL: ${err.message}", err)
                 _cameraState.value = CameraState.Error(err.message ?: context.getString(R.string.camera_error_start_failed))
@@ -366,25 +354,58 @@ class OnboardCameraProvider(
             if (q == LiveViewQuality.LOW && frameSkipCounter.incrementAndGet() % 2 != 0) {
                 return
             }
-            val rawBmp = imageProxy.toBitmap()
+            val startedAt = SystemClock.elapsedRealtime()
+            val rawBmp = copyToReused(imageProxy) ?: imageProxy.toBitmap()
             val rot = imageProxy.imageInfo.rotationDegrees
             val finalBmp = if (rot != 0) {
                 val matrix = Matrix().apply { postRotate(rot.toFloat()) }
                 val rotated = Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, matrix, true)
-                if (rotated !== rawBmp) rawBmp.recycle()
+                if (rotated !== rawBmp && rawBmp !in reused) rawBmp.recycle()
                 rotated
             } else {
                 rawBmp
             }
             if (!running.get()) {
-                finalBmp.recycle()
+                if (finalBmp !in reused) finalBmp.recycle()
                 return
             }
             _liveViewBitmap.value = finalBmp
+            judgeSpeed(SystemClock.elapsedRealtime() - startedAt)
         } catch (t: Throwable) {
             Log.w(TAG, "CAMERAX_FRAME_ERR: ${t.message}")
         } finally {
             imageProxy.close()
+        }
+    }
+
+    /**
+     * Live frames are several MB each: a few bitmaps take turns instead of new ones 30 times a second.
+     * As with USB cameras, whoever keeps a frame has to copy it. null: rows with padding, copied by CameraX.
+     */
+    private fun copyToReused(image: ImageProxy): Bitmap? {
+        val plane = image.planes.singleOrNull() ?: return null
+        if (plane.pixelStride != 4 || plane.rowStride != image.width * 4) return null
+        nextReused = (nextReused + 1) % reused.size
+        val target = reused[nextReused]?.takeIf { it.width == image.width && it.height == image.height }
+            ?: Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also { reused[nextReused] = it }
+        plane.buffer.rewind()
+        target.copyPixelsFromBuffer(plane.buffer)
+        return target
+    }
+
+    private fun judgeSpeed(frameMs: Long) {
+        frameWorkMs += frameMs
+        if (++frameCount < LiveViewSize.SAMPLE_FRAMES) return
+        val tooSlow = LiveViewSize.isTooSlow(frameWorkMs, frameCount)
+        if (tooSlow || !speedLogged) Log.i(TAG, "CAMERAX_LIVE_SPEED msPerFrame=${frameWorkMs / frameCount} stepsDown=$stepsDown")
+        speedLogged = true
+        frameCount = 0
+        frameWorkMs = 0L
+        // Not during a photo: the camera restarts.
+        if (tooSlow && _cameraState.value is CameraState.Ready && LiveViewSize.canStepDown(liveViewQuality, stepsDown)) {
+            stepsDown++
+            speedLogged = false
+            forceReconnect()
         }
     }
 
@@ -484,7 +505,7 @@ class OnboardCameraProvider(
             } ?: throw LocalizedException(R.string.capture_error_timeout, "timed out while taking the photo")
         } finally {
             if (running.get() && boundCamera != null) {
-                _cameraState.value = CameraState.Ready(readyModelLabel)
+                _cameraState.value = CameraState.Ready(readyModelLabel, CameraTraits(isBuiltIn = true))
             }
         }
     }

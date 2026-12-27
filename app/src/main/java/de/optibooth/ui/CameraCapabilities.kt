@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.PhotoQuality
 import androidx.annotation.StringRes
 import de.optibooth.R
 import de.optibooth.camera.CameraErrorReason
@@ -23,10 +24,18 @@ internal fun CaptureMode.isAvailable(hasLiveView: Boolean): Boolean = hasLiveVie
 
 /**
  * Settings as the connected camera can serve them: a template that needs a live view becomes a
- * single photo. The stored choice stays and is back with the next camera that has a live view.
+ * single photo, the quality one that is [offered][photoQualities]. The stored choice stays and is
+ * back with the next camera that can serve it.
  */
-internal fun OptiboothSettings.servedBy(traits: CameraTraits): OptiboothSettings =
-    if (captureMode.isAvailable(traits.hasLiveView)) this else copy(captureMode = CaptureMode.SINGLE)
+internal fun OptiboothSettings.servedBy(traits: CameraTraits): OptiboothSettings {
+    val mode = captureMode.takeIf { it.isAvailable(traits.hasLiveView) } ?: CaptureMode.SINGLE
+    val quality = photoQuality.takeIf { it in traits.photoQualities } ?: PhotoQuality.MEDIUM
+    return if (mode == captureMode && quality == photoQuality) this else copy(captureMode = mode, photoQuality = quality)
+}
+
+/** Low quality saves the time a photo takes over USB; with a built-in camera it would only cost sharpness. */
+internal val CameraTraits.photoQualities: List<PhotoQuality>
+    get() = if (isBuiltIn) PhotoQuality.entries - PhotoQuality.LOW else PhotoQuality.entries
 
 /** What to change on the camera; null = nothing the operator could do there. */
 @StringRes

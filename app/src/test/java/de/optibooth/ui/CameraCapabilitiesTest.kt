@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.PhotoQuality
 import de.optibooth.R
 import de.optibooth.camera.CameraErrorReason
 import de.optibooth.camera.CameraState
@@ -52,6 +53,17 @@ class CameraCapabilitiesTest {
             CaptureMode.BOOMERANG,
             state.withCamera(CameraState.Ready("ILCE-7M4")).boothSettings.captureMode
         )
+    }
+
+    @Test
+    fun builtInCamerasNeverTakeLowQualityPhotos() {
+        val low = OptiboothUiState(settings = OptiboothSettings(photoQuality = PhotoQuality.LOW))
+        val builtIn = low.withCamera(CameraState.Ready("Front", CameraTraits(isBuiltIn = true)))
+        assertEquals("low quality only saves transfer time over USB", PhotoQuality.MEDIUM, builtIn.boothSettings.photoQuality)
+        assertFalse("and is not offered", PhotoQuality.LOW in builtIn.cameraTraits.photoQualities)
+        assertEquals("the stored choice is back with a USB camera", PhotoQuality.LOW, builtIn.withCamera(CameraState.Ready("ILCE-7M4")).boothSettings.photoQuality)
+        val full = low.copy(settings = OptiboothSettings(photoQuality = PhotoQuality.FULL)).withCamera(CameraState.Ready("Front", CameraTraits(isBuiltIn = true)))
+        assertEquals(PhotoQuality.FULL, full.boothSettings.photoQuality)
     }
 
     @Test

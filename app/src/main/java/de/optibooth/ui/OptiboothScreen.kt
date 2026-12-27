@@ -442,6 +442,7 @@ fun OptiboothScreen(
                 focusProblems = state.focusProblems,
                 cameraHealth = state.cameraHealth,
                 canBurst = state.cameraTraits.canBurst,
+                photoQualities = state.cameraTraits.photoQualities,
                 systemStatus = state.systemStatus,
                 onAction = onAction,
                 onPickCustomOverlay = { onAction(OptiboothAction.PickCustomOverlay) },

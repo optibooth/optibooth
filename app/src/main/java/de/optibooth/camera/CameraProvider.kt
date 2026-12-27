@@ -33,7 +33,9 @@ data class CameraTraits(
     val hasLiveView: Boolean = true,
     val support: CameraSupport = CameraSupport.TESTED,
     /** Takes many photos a second, see [CameraProvider.captureBurst]. */
-    val canBurst: Boolean = false
+    val canBurst: Boolean = false,
+    /** Camera of the phone or tablet itself: photos do not have to come over a cable. */
+    val isBuiltIn: Boolean = false
 )
 
 /** How well the app knows the connected body; decided by the driver lookup (model, vendor, generic). */
