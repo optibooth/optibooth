@@ -219,7 +219,7 @@ enum class WifiSecurity(val qrType: String) {
 }
 
 /** Default title for frames and collage footers, fits any event; follows the calendar and the device language. */
-fun defaultFrameText(year: Int = java.time.Year.now().value, locale: Locale = Locale.getDefault()): String =
+fun defaultFrameText(year: Int = EventDate.today().year, locale: Locale = Locale.getDefault()): String =
     EventTexts.of(locale).party.title(year)
 
 @Serializable

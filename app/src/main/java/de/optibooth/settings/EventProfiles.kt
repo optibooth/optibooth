@@ -159,7 +159,7 @@ object BuiltInProfiles {
     const val WEDDING_ID = "builtin_wedding"
     const val BIRTHDAY_ID = "builtin_birthday"
 
-    fun all(today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): List<EventProfile> {
+    fun all(today: LocalDate = EventDate.today(), locale: Locale = Locale.getDefault()): List<EventProfile> {
         val texts = EventTexts.of(locale)
         return listOf(
             profile(PARTY_ID, texts.party, EventSettings(frameText = defaultFrameText(today.year, locale))),

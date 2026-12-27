@@ -1,6 +1,13 @@
 package de.optibooth.settings
 
+import java.time.LocalDate
 import java.util.Locale
+
+/** Date for the year in titles. Screenshot tests pin it, or their pictures would be wrong every January. */
+internal object EventDate {
+    @Volatile
+    var today: () -> LocalDate = LocalDate::now
+}
 
 /**
  * Event texts that are data, not UI: they are stored in settings and profiles and printed on
