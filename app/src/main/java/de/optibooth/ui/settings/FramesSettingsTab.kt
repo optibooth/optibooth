@@ -92,7 +92,7 @@ internal fun FramesSettingsTab(
                 modifier = tileModifier
             )
         }
-        // What "random" picks from; nothing marked = every frame that fits any event.
+        // What "random" picks from; nothing marked = every frame not made for one kind of event.
         val userFrames = availableFrames.filter { it.id != "none" && it.id != "random" }
         if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID && userFrames.size >= 2) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -116,14 +116,15 @@ internal fun FramesSettingsTab(
                     )
                 }
             }
+            val ownFrames = userFrames.any { it.inRandom }
             val activeInPool = userFrames.count { it.id in settings.collageFramePool }
             Text(
                 text = if (activeInPool > 0) {
                     pluralStringResource(R.plurals.settings_frames_mix_count, activeInPool, activeInPool)
                 } else {
-                    stringResource(R.string.settings_frames_mix_all)
+                    stringResource(if (ownFrames) R.string.settings_frames_mix_own else R.string.settings_frames_mix_empty)
                 },
-                color = TextSecondary,
+                color = if (activeInPool > 0 || ownFrames) TextSecondary else StatusRed,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -153,14 +154,7 @@ internal fun FramesSettingsTab(
         }
         // always editable: attract mode shows the text even if no frame or collage does
         Spacer(modifier = Modifier.height(10.dp))
-        OutlinedTextField(
-            value = settings.frameText,
-            onValueChange = { onUpdate { s -> s.copy(frameText = it.take(50)) } },
-            label = { Text(stringResource(R.string.settings_frames_text_label)) },
-            singleLine = true,
-            colors = textFieldColors,
-            modifier = Modifier.fillMaxWidth()
-        )
+        EventTextField(settings, textFieldColors, onUpdate)
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         SettingsSwitchRow(
             title = stringResource(R.string.settings_frames_on_collages),
@@ -192,4 +186,17 @@ internal fun FramesSettingsTab(
             onCheckedChange = { onUpdate { s -> s.copy(immersiveCollage = it) } }
         )
     }
+}
+
+/** Title of the event for frames, collages and the slideshow. */
+@Composable
+internal fun EventTextField(settings: OptiboothSettings, colors: TextFieldColors, onUpdate: (SettingsTransform) -> Unit) {
+    OutlinedTextField(
+        value = settings.frameText,
+        onValueChange = { onUpdate { s -> s.copy(frameText = it.take(50)) } },
+        label = { Text(stringResource(R.string.settings_frames_text_label)) },
+        singleLine = true,
+        colors = colors,
+        modifier = Modifier.fillMaxWidth()
+    )
 }

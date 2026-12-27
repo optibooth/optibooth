@@ -80,7 +80,9 @@ internal fun GalleryOverlay(
     files: List<File>,
     selectedFile: File?,
     selectedQr: Bitmap?,
-    selectedUrl: String?,
+    isOffline: Boolean = false,
+    /** The photo on screen was just taken, see [GalleryUiState.fromReview]. */
+    fromReview: Boolean = false,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
     onImportPhoto: () -> Unit,
@@ -97,15 +99,16 @@ internal fun GalleryOverlay(
             versions = versions,
             selectedFile = selectedFile,
             qrBitmap = selectedQr,
-            shareUrl = selectedUrl,
+            isOffline = isOffline,
+            openQrRightAway = fromReview,
             wifiQr = wifiQr,
             wifiSsid = wifiSsid,
-            actionLabel = stringResource(R.string.common_back),
+            actionLabel = stringResource(if (fromReview) R.string.common_done else R.string.common_back),
             onSelectPhoto = onSelectPhoto,
             onDelete = onDeletePhoto,
             onShare = onSharePhoto,
             onOpenCollageEditor = { file -> onOpenCollageEditor(file) },
-            onDismiss = { onSelectPhoto(null) }
+            onDismiss = { if (fromReview) onClose() else onSelectPhoto(null) }
         )
         return
     }

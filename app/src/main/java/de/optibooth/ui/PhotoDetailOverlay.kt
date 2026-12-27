@@ -1,5 +1,11 @@
 package de.optibooth.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.ui.graphics.FilterQuality
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -91,9 +97,12 @@ internal fun PhotoDetailOverlay(
     versions: Map<String, Long> = emptyMap(),
     selectedFile: File,
     qrBitmap: Bitmap?,
-    shareUrl: String?,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
+    /** No network: an explanation takes the place of the QR code. */
+    isOffline: Boolean = false,
+    /** Narrow screens keep the QR code in a sheet; a photo just taken shows it at once. */
+    openQrRightAway: Boolean = false,
     actionLabel: String,
     onSelectPhoto: (File?) -> Unit,
     onDelete: ((File) -> Unit)? = null,
@@ -108,7 +117,7 @@ internal fun PhotoDetailOverlay(
     val scope = rememberCoroutineScope()
 
     var showControls by remember { mutableStateOf(true) }
-    var showQrSheet by remember { mutableStateOf(false) }
+    var showQrSheet by remember { mutableStateOf(openQrRightAway) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var currentZoom by remember { mutableFloatStateOf(1f) }
 
@@ -147,7 +156,6 @@ internal fun PhotoDetailOverlay(
     val currentFile = files.getOrNull(pagerState.currentPage) ?: selectedFile
     // The QR is generated for the VM selection; only show it when it belongs to the visible photo.
     val qrBitmap = qrBitmap.takeIf { currentFile.absolutePath == selectedFile.absolutePath }
-    val shareUrl = shareUrl.takeIf { currentFile.absolutePath == selectedFile.absolutePath }
     var pendingDelete by remember { mutableStateOf<File?>(null) }
     val datePattern = stringResource(R.string.detail_date_pattern)
     val detailDateFormatter = remember(datePattern) {
@@ -274,9 +282,9 @@ internal fun PhotoDetailOverlay(
                             }
                         }
 
-                        if (!isWideLandscape && qrBitmap != null) {
+                        if (!isWideLandscape && (qrBitmap != null || isOffline)) {
                             GlassIconPill(
-                                icon = Icons.Rounded.QrCode2,
+                                icon = if (isOffline) Icons.Rounded.WifiOff else Icons.Rounded.QrCode2,
                                 label = stringResource(R.string.detail_qr_code),
                                 contentDescription = stringResource(R.string.cd_detail_show_qr),
                                 tint = AccentChampagne,
@@ -420,9 +428,9 @@ internal fun PhotoDetailOverlay(
                                 )
                             }
 
-                            if (qrBitmap != null) {
+                            if (qrBitmap != null || isOffline) {
                                 Spacer(modifier = Modifier.height(18.dp))
-                                QrShareCard(qrBitmap = qrBitmap, shareUrl = shareUrl, qrSizeDp = 176, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
+                                QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 176, isOffline = isOffline, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
                             }
                         }
 
@@ -432,7 +440,7 @@ internal fun PhotoDetailOverlay(
             }
         }
 
-        if (!isWideLandscape && showQrSheet && qrBitmap != null) {
+        if (!isWideLandscape && showQrSheet && (qrBitmap != null || isOffline)) {
             val qrSheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
             ModalBottomSheet(
                 onDismissRequest = { showQrSheet = false },
@@ -454,7 +462,7 @@ internal fun PhotoDetailOverlay(
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    QrShareCard(qrBitmap = qrBitmap, shareUrl = shareUrl, qrSizeDp = 200, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
+                    QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 200, isOffline = isOffline, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
                 }
             }
         }
@@ -497,12 +505,20 @@ internal fun PhotoDetailOverlay(
 @Composable
 private fun QrShareCard(
     qrBitmap: Bitmap?,
-    shareUrl: String?,
     qrSizeDp: Int,
+    isOffline: Boolean,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
     photoKey: String = ""
 ) {
+    if (isOffline) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Icon(Icons.Rounded.WifiOff, contentDescription = null, tint = StatusRed, modifier = Modifier.size(28.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(stringResource(R.string.detail_offline), color = Color.White, fontSize = 15.sp)
+        }
+        return
+    }
     if (qrBitmap == null) return
     val hasWifi = wifiQr != null && wifiSsid != null
     var wifiStep by remember(photoKey, hasWifi) { mutableStateOf(hasWifi) }
@@ -569,12 +585,23 @@ private fun QrShareCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (shareUrl != null && !(hasWifi && wifiStep)) {
-                Text(
-                    text = shareUrl.substringAfter("://").substringBefore("/"),
-                    color = Color.DarkGray,
-                    fontSize = 10.sp
-                )
+            if (hasWifi && wifiStep) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { wifiStep = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
+                    modifier = Modifier.width(qrSizeDp.dp).heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.detail_qr_next), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                }
+            } else if (!hasWifi) {
+                // A phone on mobile data opens a page that never loads.
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.width(qrSizeDp.dp)) {
+                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = Color.DarkGray, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.detail_qr_same_wifi), color = Color.DarkGray, fontSize = 12.sp, lineHeight = 15.sp)
+                }
             }
         }
     }
@@ -593,7 +620,7 @@ private fun QrStepChip(number: Int, icon: androidx.compose.ui.graphics.vector.Im
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp)
         ) {
             Text("$number", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(6.dp))

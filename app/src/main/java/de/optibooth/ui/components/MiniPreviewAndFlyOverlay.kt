@@ -1,5 +1,8 @@
 package de.optibooth.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.foundation.layout.Arrangement
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -51,7 +54,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +68,8 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
     miniPreviewBitmap: Bitmap?,
     /** Review phase: tappable (opens the photo) with a countdown bar. */
     miniPreviewInteractive: Boolean,
+    /** Behind the preview waits a QR code, not just the picture. */
+    canDownload: Boolean,
     miniPreviewRemainingSec: Int,
     /** Total review duration in seconds (progress bar scale). */
     reviewSec: Int,
@@ -110,8 +114,8 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
     ) {
         miniPreviewBitmap?.let { bmp ->
             val bmpRatio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()).coerceIn(0.4f, 2.2f)
-            val maxBoxW = if (isCompactWidth) 132.dp else 234.dp
-            val maxBoxH = if (isCompactWidth) 156.dp else 260.dp
+            val maxBoxW = if (isCompactWidth) 160.dp else 280.dp
+            val maxBoxH = if (isCompactWidth) 200.dp else 320.dp
             val totalReview = reviewSec.coerceAtLeast(1).toFloat()
             val progressTarget = if (miniPreviewInteractive) {
                 (miniPreviewRemainingSec / totalReview).coerceIn(0f, 1f)
@@ -146,45 +150,44 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
                         modifier = Modifier.fillMaxSize()
                     )
                     if (miniPreviewInteractive) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.Black.copy(alpha = 0.72f),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 10.dp)
+                                .fillMaxWidth()
+                                .background(AccentChampagne)
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.QrCode2,
-                                    contentDescription = null,
-                                    tint = AccentChampagne,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = stringResource(R.string.preview_tap_countdown, miniPreviewRemainingSec),
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    style = TextStyle(fontFeatureSettings = "tnum")
-                                )
-                            }
+                            Icon(
+                                imageVector = if (canDownload) Icons.Rounded.QrCode2 else Icons.Rounded.ZoomIn,
+                                contentDescription = null,
+                                tint = Color.Black,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(if (canDownload) R.string.preview_get_photo else R.string.preview_view_photo),
+                                color = Color.Black,
+                                fontSize = if (isCompactWidth) 14.sp else 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .height(3.dp)
-                                .background(Color.Black.copy(alpha = 0.4f))
+                                .height(4.dp)
+                                .background(Color.Black.copy(alpha = 0.25f))
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .fillMaxWidth(animatedProgress)
-                                    .background(AccentChampagne)
+                                    .background(Color.Black)
                             )
                         }
                     }

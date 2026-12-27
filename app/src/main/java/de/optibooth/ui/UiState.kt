@@ -63,6 +63,8 @@ data class CaptureUiState(
     val boomerangProcessing: Boolean = false,
     /** True from the shutter press until the capture flow ends (countdown, shots, processing). */
     val isCaptureActive: Boolean = false,
+    /** The last photo is taken, the finished picture is being made. */
+    val isRendering: Boolean = false,
     /** Experimental immersive collage capture; null = classic viewfinder + mini preview. */
     val immersive: ImmersiveCaptureState? = null,
     /** The flying photo starts as the full-screen review (immersive) instead of the mini preview. */
@@ -102,7 +104,11 @@ data class GalleryUiState(
     val versions: Map<String, Long> = emptyMap(),
     val selectedFile: File? = null,
     val selectedQr: Bitmap? = null,
-    val selectedUrl: String? = null
+    val selectedUrl: String? = null,
+    /** Sharing is on, but the booth has no network: there is no link to show. */
+    val isOffline: Boolean = false,
+    /** Opened from the preview of a photo just taken: "done" leads back to the camera, not to all photos. */
+    val fromReview: Boolean = false
 )
 
 @Immutable

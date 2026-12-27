@@ -28,13 +28,13 @@ internal class GalleryController(
 
     fun open() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = true, selectedFile = null, selectedQr = null, selectedUrl = null) }
+        state.update { it.copy(isOpen = true, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
         refreshFiles()
     }
 
     /** Opens the gallery directly on [file] (review preview tap, saved collage, import). */
-    fun openWith(file: File) {
-        state.update { it.copy(isOpen = true) }
+    fun openWith(file: File, fromReview: Boolean = false) {
+        state.update { it.copy(isOpen = true, fromReview = fromReview) }
         scope.launch {
             refreshFilesNow()
             select(file)
@@ -43,7 +43,7 @@ internal class GalleryController(
 
     fun close() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = false, selectedFile = null, selectedQr = null, selectedUrl = null) }
+        state.update { it.copy(isOpen = false, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
         // Heavy bitmap work during gallery browsing can starve the USB bulk-transfer loop and
         // kick the Sony session into a reconnecting state. Nudge the stack back to Ready.
         camera.wakeUpIfStale()
@@ -66,7 +66,7 @@ internal class GalleryController(
         // Only the latest selection may win; an older QR build finishing late must not
         // overwrite the photo the guest is currently looking at.
         selectJob?.cancel()
-        state.update { it.copy(selectedFile = file, selectedQr = null, selectedUrl = null) }
+        state.update { it.copy(selectedFile = file, selectedQr = null, selectedUrl = null, isOffline = false, fromReview = it.fromReview && file != null) }
         if (file != null) loadShareLink(file)
     }
 
@@ -78,13 +78,11 @@ internal class GalleryController(
     private fun loadShareLink(file: File) {
         selectJob?.cancel()
         selectJob = scope.launch {
-            val shareInfo = shareCoordinator.buildPhotoShareInfo(
-                fileName = file.name,
-                httpShareEnabled = httpShareEnabled()
-            )
+            val enabled = httpShareEnabled()
+            val shareInfo = shareCoordinator.buildPhotoShareInfo(fileName = file.name, httpShareEnabled = enabled)
             state.update {
                 if (it.selectedFile?.absolutePath != file.absolutePath) it
-                else it.copy(selectedQr = shareInfo.qr, selectedUrl = shareInfo.url)
+                else it.copy(selectedQr = shareInfo.qr, selectedUrl = shareInfo.url, isOffline = enabled && shareInfo.url == null)
             }
         }
     }

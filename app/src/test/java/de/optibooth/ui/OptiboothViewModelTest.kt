@@ -402,6 +402,48 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun theLastPhotoIsFollowedByASignOfWorkUntilThePictureIsReady() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        fakeRepo.useCaptureEventFlow = true
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_3, httpShareEnabled = false) }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_500)
+        fun isRendering() = viewModel.uiState.value.capture.isRendering
+        for (shot in 1..3) {
+            fakeRepo.captureEventFlow.emit(CaptureEvent.ShotProgress(shot, 3))
+            testDispatcher.scheduler.runCurrent()
+            assertFalse("photo $shot is still to come", isRendering())
+            fakeRepo.captureEventFlow.emit(CaptureEvent.ShutterFired)
+            testDispatcher.scheduler.runCurrent()
+            assertEquals("after photo $shot of 3", shot == 3, isRendering())
+        }
+        fakeRepo.captureEventFlow.emit(CaptureEvent.Completed(Result.failure(IllegalStateException("x"))))
+        testDispatcher.scheduler.runCurrent()
+        assertFalse(isRendering())
+    }
+
+    @Test
+    fun errorsStayLongEnoughToBeReadAndCloseOnATap() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        fakeRepo.freeBytes = 0
+        advanceUntilIdle()
+        fun banner() = viewModel.uiState.value.bannerMessage
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.runCurrent()
+        testDispatcher.scheduler.advanceTimeBy(8_000)
+        assertNotNull("an error must stay for someone walking up to the booth", banner())
+        testDispatcher.scheduler.advanceTimeBy(2_000)
+        assertNull(banner())
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.runCurrent()
+        viewModel.onAction(OptiboothAction.DismissBanner)
+        assertNull(banner())
+    }
+
+    @Test
     fun fullStorageBlocksNewSessionsWithABanner() = runTest {
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")

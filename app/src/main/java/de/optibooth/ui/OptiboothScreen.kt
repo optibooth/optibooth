@@ -103,6 +103,7 @@ sealed interface OptiboothAction {
     data object ForceReconnect : OptiboothAction
     data object OpenGallery : OptiboothAction
     data object CloseGallery : OptiboothAction
+    data object DismissBanner : OptiboothAction
     data object ImportGalleryPhoto : OptiboothAction
     data class SelectGalleryPhoto(val file: File?) : OptiboothAction
     data class DeletePhoto(val file: File) : OptiboothAction
@@ -229,6 +230,7 @@ fun OptiboothScreen(
                 isMirrored = state.isMirrored,
                 photoLook = settings.photoLook,
                 reviewInteractive = state.capture.miniPreviewInteractive,
+                canDownload = settings.httpShareEnabled,
                 reviewRemainingSec = state.capture.miniPreviewRemainingSec,
                 reviewSec = settings.reviewSec,
                 onOpenResult = { onAction(OptiboothAction.MiniPreviewClick) }
@@ -342,6 +344,7 @@ fun OptiboothScreen(
                 // the immersive stage is its own (full-screen) review
                 miniPreviewBitmap = state.capture.miniPreviewBitmap.takeIf { state.capture.immersive == null },
                 miniPreviewInteractive = state.capture.miniPreviewInteractive,
+                canDownload = settings.httpShareEnabled,
                 miniPreviewRemainingSec = state.capture.miniPreviewRemainingSec,
                 reviewSec = settings.reviewSec,
                 flyingPhotoBitmap = state.capture.flyingPhotoBitmap,
@@ -371,7 +374,8 @@ fun OptiboothScreen(
                 files = state.galleryFiles,
                 selectedFile = state.selectedGalleryFile,
                 selectedQr = state.selectedGalleryQr,
-                selectedUrl = state.selectedGalleryUrl,
+                isOffline = state.gallery.isOffline,
+                fromReview = state.gallery.fromReview,
                 wifiQr = state.guestWifi.qr,
                 wifiSsid = state.guestWifi.credentials?.ssid,
                 onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
@@ -511,7 +515,8 @@ fun OptiboothScreen(
 
         StatusBannerOverlay(
             bannerMessage = state.bannerMessage,
-            isCapturing = state.cameraState is CameraState.Capturing
+            isCapturing = state.cameraState is CameraState.Capturing || state.capture.isRendering,
+            onDismiss = { onAction(OptiboothAction.DismissBanner) }
         )
     }
 }
