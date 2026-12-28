@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.camera.CameraRepository
 import de.optibooth.settings.ChristmasFrames
 import de.optibooth.core.LocalizedException
 import android.graphics.Bitmap
@@ -11,6 +12,7 @@ import de.optibooth.camera.CaptureEvent
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import de.optibooth.settings.isComposite
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -132,7 +134,10 @@ internal class CaptureSessionController(
                 isCaptureActive = true,
                 collageShotIndex = if (photoTotal > 1) 1 else 0,
                 collageShotTotal = if (photoTotal > 1) photoTotal else 0,
-                immersive = renderer?.let { ImmersiveCaptureState(mode, photoTotal) }
+                immersive = renderer?.let {
+                    val pauseMs = settings.interShotSec.coerceIn(INTER_SHOT_RANGE_SEC) * CameraRepository.INTER_SHOT_SECOND_MS
+                    ImmersiveCaptureState(mode, photoTotal, timing = ImmersiveTiming.forPause(pauseMs))
+                }
             )
         }
         if (renderer != null) {
@@ -337,7 +342,7 @@ internal class CaptureSessionController(
     private fun flash() {
         scope.launch {
             state.update { it.copy(showFlash = true) }
-            delay(250)
+            delay((state.value.immersive?.timing ?: ImmersiveTiming()).flashMs)
             state.update { it.copy(showFlash = false) }
         }
     }
@@ -464,7 +469,8 @@ internal class CaptureSessionController(
         }
         focusJob?.cancel()
         focusJob = scope.launch {
-            delay(IMMERSIVE_FREEZE_HOLD_MS)
+            // Nothing follows the last shot: it gets its full time.
+            delay((if (shot + 1 < im.shotTotal) im.timing else ImmersiveTiming()).holdMs)
             state.update { s -> s.copy(immersive = s.immersive?.let { if (it.focusShot == shot) it.copy(focusShot = shot + 1) else it }) }
         }
     }
@@ -534,8 +540,6 @@ internal class CaptureSessionController(
         /** Long side of immersive bases: sharp when one slot of a 3×3 recap fills the view. */
         internal const val IMMERSIVE_BASE_MAX_PX = 2560
         internal const val IMMERSIVE_RESULT_MAX_PX = 2048
-        /** The frozen shot stays framed this long before the view travels on. */
-        internal const val IMMERSIVE_FREEZE_HOLD_MS = 700L
         /** Time to see what is sharp, beyond the flash. */
         internal const val AF_RESULT_MS = 900L
         internal const val CAPTURE_WATCHDOG_TICK_MS = 1_000L

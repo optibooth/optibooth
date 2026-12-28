@@ -95,7 +95,8 @@ class CameraRepository(
         private const val TAG = LogTags.APP
         private const val MAX_IMPORT_BYTES = 40 * 1024 * 1024
         private const val MAX_IMPORT_DIM = 6000
-        private const val INTER_SHOT_SECOND_MS = 900L
+        /** One second of the pause between two photos; the way to the shutter takes the rest. */
+        internal const val INTER_SHOT_SECOND_MS = 900L
         private const val INTER_SHOT_TICK_MS = 100L
         /** See [CameraProvider.expectPhotoSoon]; whole ticks. */
         private const val PHOTO_AHEAD_MS = 500L
