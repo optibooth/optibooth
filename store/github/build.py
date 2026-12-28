@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Builds the pictures of the GitHub page (README, social preview) from the captures in src/.
+"""Builds the pictures of the GitHub page (README, social preview) and the banner of the store listing
+from the captures in src/.
 
-Usage: python3 store/github/build.py      (needs Pillow with WebP; writes docs/images/)
+Usage: python3 store/github/build.py      (needs Pillow with WebP; writes docs/images/ and featureGraphic.png)
 
-src/screen-*: screenshots of the debug build with the demo camera (DemoCameraProvider), addresses
+src/screen-*, live-de: screenshots of the debug build with the demo camera (DemoCameraProvider), addresses
 of the local network painted over. src/print-*: files the app saved, scaled down. The people are
 AI-generated (Google Gemini image model, 2026-12-28); nobody in the pictures exists.
 """
@@ -130,6 +131,10 @@ def save(canvas, name, **options):
 
 LINES = ("The offline photo booth", "for your event")
 CHIPS = ("Sony Alpha or tablet camera", "Collages", "QR download")
+FEATURES = (
+    ("en-US", "screen-live", LINES, ("Sony Alpha", "Collages", "QR download")),
+    ("de-DE", "live-de", ("Die Offline-Fotobox", "für dein Event"), ("Sony Alpha", "Collagen", "QR-Download")),
+)
 
 
 def hero():
@@ -154,6 +159,17 @@ def social():
     paste(c, tablet("screen-live", 356), (985, 325), shadow=20, strength=190)
     title(c, 78, 150, 0.80, LINES, ("Sony Alpha", "Collages", "QR download"))
     save(c, "social-preview.jpg", quality=90, optimize=True)
+
+
+def feature(locale, live, lines, chips):
+    """Banner of the store listing. Google Play wants 1024x500 without transparency."""
+    c = background(1024, 500, (760, 245))
+    paste(c, source("print-recap-hero-4", 230), (600, 118), 7)
+    paste(c, source("print-strip-double", 178), (582, 372), -7)
+    paste(c, source("print-story-3", 150), (962, 250), -8)
+    paste(c, tablet(live, 286), (780, 258), shadow=16, strength=190)
+    title(c, 56, 104, 0.68, lines, chips)
+    save(c, ROOT / f"fastlane/metadata/android/{locale}/images/featureGraphic.png", optimize=True)
 
 
 def prints():
@@ -185,6 +201,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor() as pool:
         jobs = [pool.submit(job) for job in (hero, social, prints)]
+        jobs += [pool.submit(feature, *banner) for banner in FEATURES]
         jobs += [pool.submit(screen, p.stem) for p in sorted((HERE / "src").glob("screen-*.webp"))]
         for job in jobs:
             job.result()

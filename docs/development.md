@@ -24,7 +24,7 @@ Debug builds contain a camera called *Demo pictures*: images in the app's `files
 
 ## Pictures of the README
 
-`python3 store/github/build.py` builds everything in `docs/images/` from the captures in `store/github/src/`. `social-preview.jpg` is uploaded by hand under *Settings → General → Social preview*.
+`python3 store/github/build.py` builds everything in `docs/images/` and the banner of the store listing (`featureGraphic.png`) from the captures in `store/github/src/`. `social-preview.jpg` is uploaded by hand under *Settings → General → Social preview*.
 
 ## Store screenshots
 
