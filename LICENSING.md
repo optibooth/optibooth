@@ -9,6 +9,8 @@ Copyright (c) 2026 Optibooth Contributors. Contact: optibooth.app@gmail.com
 
 A company that uses the GitHub version needs a written permission; buying the app on Google Play is the simple way.
 
+> The app is still being tested and **not on Google Play yet**, so the link above does not work so far. Until then, companies please write to optibooth.app@gmail.com.
+
 ## Not allowed without written permission
 
 This applies to both versions:
