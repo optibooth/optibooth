@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Optibooth on a tablet: live view of a wedding couple with a flower frame, surrounded by finished collages" width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.webp">
+    <img src="docs/images/hero-animated.webp" alt="Optibooth on a tablet: four guests take three photos in a row, which turn into a collage. Finished collages lie around it" width="100%">
+  </picture>
 </p>
 
 <p align="center">

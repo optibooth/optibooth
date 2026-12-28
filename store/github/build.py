@@ -137,7 +137,7 @@ FEATURES = (
 )
 
 
-def hero():
+def hero_canvas():
     w, h = 1680, 840
     c = background(w, h, (1210, 400))
     paste(c, source("print-story-3", 250), (1550, 330), -9)
@@ -146,7 +146,11 @@ def hero():
     paste(c, source("print-shape-heart", 270), (1500, 690), 7)
     paste(c, tablet("screen-live", 478), (1235, 425), shadow=24, strength=190)
     title(c, 90, 215, 1.0, LINES, CHIPS)
-    save(round_corners(c, 28 * SS), "hero.webp", quality=88, method=6)
+    return round_corners(c, 28 * SS)
+
+
+def hero():
+    save(hero_canvas(), "hero.webp", quality=88, method=6)
 
 
 def social():
