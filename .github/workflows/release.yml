@@ -8,6 +8,7 @@ name: Release
 #   `main-<version>` with generated notes (creates its tag on the built commit; never marked "Latest").
 #   The version is `git describe`, e.g. 1.2.0-31-gfbf7f07 = 31 commits after v1.2.0. The versionCode stays
 #   that of the last tag, so main builds install over it and over each other, and the next tag over them.
+#   Only the three newest are kept.
 #
 # Separate jobs on purpose: `build` sees the signing secrets but only has a read-only token;
 # `publish` can write releases but never sees a secret, Gradle or the source tree; `play` can only
@@ -181,6 +182,22 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             "${flags[@]}" \
             --title "Optibooth $VERSION_NAME"
+
+      # Otherwise main builds bury the versions on the releases page. Their commits stay on main.
+      - name: Remove old main builds
+        if: github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: 3
+        run: |
+          # Only pre-releases named main-*: versions and drafts are never touched.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isPrerelease,publishedAt \
+            --jq "[.[] | select(.isPrerelease and (.tagName | startswith(\"main-\")))] | sort_by(.publishedAt) | reverse | .[$KEEP:][].tagName" |
+          while read -r tag; do
+            # The new build is already out: a failed cleanup must not fail the run, the next one tries again.
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag </dev/null ||
+              echo "::warning::Could not delete $tag"
+          done
 
   play:
     name: Google Play internal test
