@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup guide
+    url: https://github.com/optibooth/optibooth/blob/main/docs/guide.md
+    about: Installation, camera, guest Wi-Fi and the most common problems
+  - name: Report a vulnerability
+    url: https://github.com/optibooth/optibooth/security/advisories/new
+    about: Only the maintainers see it

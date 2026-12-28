@@ -76,7 +76,7 @@ jobs:
           [[ -n "$KA" ]] || missing+=(SIGNING_KEY_ALIAS)
           [[ -n "$KP" ]] || missing+=(SIGNING_KEY_PASSWORD)
           if (( ${#missing[@]} )); then
-            echo "::error::Missing repository secrets: ${missing[*]} (see README → Releases)."; exit 1
+            echo "::error::Missing repository secrets: ${missing[*]} (see docs/releasing.md → One-time signing setup)."; exit 1
           fi
 
       - name: Check privacy policy URL
@@ -203,7 +203,7 @@ jobs:
           ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
         run: |
           if [[ -z "$PROVIDER" || -z "$ACCOUNT" ]]; then
-            echo "::error::Set the repository variables PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT (see README → One-time Google Play setup), then re-run this job."; exit 1
+            echo "::error::Set the repository variables PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT (see docs/releasing.md → One-time Google Play setup), then re-run this job."; exit 1
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

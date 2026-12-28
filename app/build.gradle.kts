@@ -104,7 +104,7 @@ tasks.withType<Test>().configureEach {
 }
 
 roborazzi {
-    // Baselines live next to the tests and are reviewed in PRs (README pictures come from here too).
+    // Baselines live next to the tests and are reviewed in PRs.
     outputDir.set(file("src/test/screenshots"))
 }
 
