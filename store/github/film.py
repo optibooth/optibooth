@@ -24,15 +24,15 @@ SCREEN, BEZEL, CENTER = (604, 944), 18, (1420, 540)
 # from, to (seconds of the take), speed, headline, line below
 CUTS = (
     (0.6, 2.9, 1.0, "Your tablet is\nthe photo booth", "Tablet camera or Sony Alpha"),
-    (2.9, 8.4, 1.25, "Pick a\ntemplate", "20 collages, or a single photo"),
-    (8.4, 15.3, 1.0, "Strike\na pose", "The picture grows in front of you"),
-    (15.3, 18.4, 1.0, "And here\nit is", "With your names on it"),
-    (20.85, 23.8, 1.0, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
+    (2.9, 9.5, 1.5, "Pick a\ntemplate", "20 collages, or a single photo"),
+    (9.5, 16.2, 1.0, "Strike\na pose", "The picture grows in front of you"),
+    (16.2, 19.3, 1.0, "And here\nit is", "With your names on it"),
+    (21.75, 24.7, 1.0, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
 )
 QR = 4  # the only cut that shows Android's status bar
 CARDS = (  # print, width, center, angle
-    ("collage-3", 620, (1230, 330), -5), ("strip-double", 360, (1660, 420), 6), ("new-year-4", 560, (1180, 760), 4),
-    ("shape-heart", 420, (1610, 770), -6), ("story-3", 300, (990, 520), -4), ("recap-year-6", 640, (1380, 540), 2),
+    ("recap-year-6", 620, (1230, 330), -5), ("strip-double", 360, (1660, 420), 6), ("new-year-4", 560, (1180, 760), 4),
+    ("shape-heart", 420, (1610, 770), -6), ("story-3", 300, (990, 520), -4), ("polaroid-fan-3", 680, (1380, 540), 2),
 )
 DEAL, CARD_TIME, END_TIME = 13, 4.6, 4.0  # frames between two cards, seconds
 
@@ -201,7 +201,7 @@ def moving_banner(take, tmp):
     fps, size, at, scale = 12, (451, 705), (1010, 73), 0.75  # place of the screen in hero.webp
     still = shrink(hero_canvas())
     frames = []
-    for n, (start, end, speed) in enumerate(((1.0, 2.6, 1.0), (7.6, 17.2, 1.0))):
+    for n, (start, end, speed) in enumerate(((1.0, 2.6, 1.0), (8.7, 18.7, 1.0))):
         path = tmp / f"hero{n}.raw"
         frames += [frame_of(path, i, size) for i in range(read_take(take, start, end, speed, size, fps, path))]
     frames = without_flashes(frames)
