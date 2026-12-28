@@ -8,7 +8,7 @@ AUFNAHME
 • Andere USB-Kameras mit Fernauslösung: Fotos ohne Live-Bild (experimentell)
 • Belichtung steuern: Blende, Verschlusszeit, ISO, Belichtungskorrektur, Weißabgleich, Blitz
 • 20 Collage-Vorlagen: Fotostreifen, Polaroids, Mosaike und mehr
-• Rahmen, die sich jedem Format anpassen, Foto-Looks und automatischer Bildausschnitt anhand der Gesichter
+• Rahmen, die sich jedem Format anpassen, Foto-Looks und auf Wunsch ein Bildausschnitt anhand der Gesichter
 • Boomerang: kurze Clips, die vor- und zurücklaufen
 • Countdown mit Pause und Wiederholen, Auslösen per Bluetooth-Fernbedienung, Lautstärketaste oder Smartphone
 

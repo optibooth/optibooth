@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Optibooth (Android-App)
 
-Stand: 26. Dezember 2026
+Stand: 28. Dezember 2026
 
 <!-- German translation of privacy-policy.md; keep both in sync. Fill in name and postal address of the provider in section 1
      before publishing. -->
@@ -45,7 +45,7 @@ Der Abruf erfolgt durch die Gäste selbst; der Anbieter erhält davon nichts.
 
 ## 5. Gesichtserkennung für den Bildausschnitt (Google ML Kit)
 
-Für einen passenden Bildausschnitt in Collagen erkennt die App, wo sich Gesichter im Bild befinden. Dazu nutzt sie die Gesichtserkennung von Google ML Kit. Die Erkennung läuft vollständig auf dem Gerät. Gesichter werden **nicht** identifiziert oder wiedererkannt, und es werden keine Gesichtsmerkmale gespeichert oder übertragen.
+Wenn der Betreiber es einschaltet (standardmäßig aus), erkennt die App, wo sich Gesichter im Bild befinden, um den Bildausschnitt in Collagen danach auszurichten. Dazu nutzt sie die Gesichtserkennung von Google ML Kit. Die Erkennung läuft vollständig auf dem Gerät. Gesichter werden **nicht** identifiziert oder wiedererkannt, und es werden keine Gesichtsmerkmale gespeichert oder übertragen.
 
 ML Kit sendet, sofern das Gerät mit dem Internet verbunden ist, technische Diagnose- und Nutzungsdaten an Google: Geräteinformationen (Hersteller, Modell, Android-Version), App-Informationen (Paketname, Version), eine Installationskennung, die laut Google nicht zur Identifizierung von Personen oder Geräten bestimmt ist, Leistungswerte, Konfiguration und Fehlercodes. Bilder sind darin nicht enthalten. Die Übertragung ist verschlüsselt (HTTPS); Google gibt diese Daten laut eigener Angabe nicht an Dritte weiter. Rechtsgrundlage ist das berechtigte Interesse an einer stabilen Funktion (Art. 6 Abs. 1 lit. f DSGVO). Details: <https://developers.google.com/ml-kit/android-data-disclosure>
 

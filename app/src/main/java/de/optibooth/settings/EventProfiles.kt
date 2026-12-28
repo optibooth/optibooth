@@ -45,7 +45,7 @@ data class EventSettings(
     val photoLook: PhotoLook = PhotoLook.NONE,
     val cameraLook: CameraLook? = null,
     val skinSmoothing: SkinSmoothing? = null,
-    val smartCropEnabled: Boolean = true,
+    val smartCropEnabled: Boolean = false,
     val immersiveCollage: Boolean = false,
     val countdownSec: Int = 3,
     val reviewSec: Int = 5,

@@ -8,7 +8,7 @@ CAPTURE
 • Other USB cameras with remote release: photos without live view (experimental)
 • Exposure control: aperture, shutter speed, ISO, exposure compensation, white balance, flash
 • 20 collage templates: photo strips, polaroids, mosaics and more
-• Frames that adapt to every format, photo looks and automatic cropping based on faces
+• Frames that adapt to every format, photo looks and, on request, crops centered on faces
 • Boomerang: short clips that play forward and backward
 • Countdown with pause and retake, shutter via Bluetooth remote, volume key or smartphone
 

@@ -1,6 +1,6 @@
 # Privacy policy – Optibooth (Android app)
 
-Last updated: 26 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
+Last updated: 28 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
 
 <!-- Fill in before publishing (not acceptable for Play otherwise): name and postal address of the provider in section 1.
      Hosted at the URL in the repository variable PRIVACY_POLICY_URL.
@@ -46,7 +46,7 @@ Guests download the pictures themselves; the provider receives none of this data
 
 ## 5. Face detection for cropping (Google ML Kit)
 
-To crop pictures well in collages, the app detects where faces are in a picture. It uses the face detection of Google ML Kit for this. Detection runs entirely on the device. Faces are **not** identified or recognized, and no facial features are stored or transmitted.
+If the operator switches it on (off by default), the app detects where faces are in a picture to crop pictures in collages around them. It uses the face detection of Google ML Kit for this. Detection runs entirely on the device. Faces are **not** identified or recognized, and no facial features are stored or transmitted.
 
 If the device is connected to the internet, ML Kit sends technical diagnostics and usage data to Google: device information (manufacturer, model, Android version), app information (package name, version), an installation identifier that according to Google is not intended to identify people or devices, performance metrics, configuration and error codes. This does not include pictures. The transmission is encrypted (HTTPS); according to Google, this data is not passed on to third parties. The legal basis is the legitimate interest in stable operation (Art. 6(1)(f) GDPR). Details: <https://developers.google.com/ml-kit/android-data-disclosure>
 

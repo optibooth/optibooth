@@ -33,7 +33,7 @@ data class CollageEditorConfig(
     val framesOnCollages: Boolean = true,
     val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
     val photoLook: PhotoLook = PhotoLook.NONE,
-    val smartCropEnabled: Boolean = true,
+    val smartCropEnabled: Boolean = false,
     val quality: PhotoQuality = PhotoQuality.MEDIUM,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizeBytes: Int = 0,
@@ -99,6 +99,7 @@ data class PhotoRecipe(
     val framesOnCollages: Boolean = true,
     val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
     val photoLook: PhotoLook = PhotoLook.NONE,
+    /** On for recipes without the field: their collages were made with it. */
     val smartCropEnabled: Boolean = true,
     /** Legacy: random frame pool (only read for recipes without [slotFrames]). */
     val framePool: List<String> = emptyList(),

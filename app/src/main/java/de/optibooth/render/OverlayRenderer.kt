@@ -36,7 +36,7 @@ data class CollageConfig(
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizeBytes: Int = 0,
     val framePool: Set<String> = emptySet(),
-    val smartCropEnabled: Boolean = true,
+    val smartCropEnabled: Boolean = false,
     val photoLook: PhotoLook = PhotoLook.NONE,
     /**
      * Seed for the per-photo frame assignment when [framePool] has ≥ 2 frames. null = derived from

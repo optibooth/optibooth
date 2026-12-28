@@ -98,7 +98,7 @@ class EventProfilesTest {
         val event = EventSettings(
             captureMode = CaptureMode.STRIP_3, mosaicGrid = 2, selectedFrameId = "custom_a", collageFramePool = setOf("custom_b"),
             framesOnCollages = false, frameText = "X", collageShowFooter = false, photoLook = PhotoLook.SOFT_GLOW,
-            smartCropEnabled = false, countdownSec = 7, reviewSec = 9, interShotSec = 4, soundEnabled = false,
+            smartCropEnabled = true, countdownSec = 7, reviewSec = 9, interShotSec = 4, soundEnabled = false,
             afBeforeShutter = false, outputFormat = OutputFormat.WEBP, maxFileSizePreset = MaxFileSizePreset.MB_2,
             attractModeEnabled = false, attractIdleSec = 99, attractShowPhotos = false, immersiveCollage = true,
             cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.LOW

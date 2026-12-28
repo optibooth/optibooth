@@ -252,7 +252,8 @@ data class OptiboothSettings(
     val maxFileSizePreset: MaxFileSizePreset = MaxFileSizePreset.UNLIMITED,
     val interShotSec: Int = 2,
     val collageFramePool: Set<String> = emptySet(),
-    val smartCropEnabled: Boolean = true,
+    /** Moves crops towards faces. Off: photos stay as they were framed in the live view. */
+    val smartCropEnabled: Boolean = false,
     /** Experimental: collages are shot inside the template (live view in the current slot). */
     val immersiveCollage: Boolean = false,
     val photoLook: PhotoLook = PhotoLook.NONE,
