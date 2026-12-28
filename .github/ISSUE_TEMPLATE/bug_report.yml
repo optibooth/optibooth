@@ -1,0 +1,47 @@
+name: Problem
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Please attach **no photos of guests**, no Wi-Fi passwords and no download links.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      placeholder: |
+        1. Choose the template …
+        2. Tap …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Optibooth version
+      description: Settings → System → About
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Tablet or phone, and its Android version
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      placeholder: Built-in, or e.g. Sony ILCE-7M4
+  - type: textarea
+    id: log
+    attributes:
+      label: App log or crash report
+      description: Can be shared from the settings. Please read it before you paste it.
+      render: text

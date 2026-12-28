@@ -1,0 +1,40 @@
+name: Camera report
+description: Tell us whether a camera works, or help to add it
+title: "Camera: "
+labels: [camera]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Camera model and firmware
+      placeholder: Sony ILCE-7M3, firmware 4.02
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: The camera is found
+        - label: Live view
+        - label: Photos arrive on the tablet
+        - label: Autofocus
+        - label: Exposure settings
+  - type: textarea
+    id: details
+    attributes:
+      label: What does not work?
+      description: Error messages of the app, and the USB mode set on the camera
+  - type: input
+    id: version
+    attributes:
+      label: Optibooth version and device
+      placeholder: 1.7.0, Galaxy Tab S9 with Android 16
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Camera diagnostics
+      description: Settings → Camera → Live view & diagnostics → Camera diagnostics, then share. Remove the serial number of the camera if it is listed.
+      render: text

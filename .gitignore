@@ -17,3 +17,4 @@ captures/
 .cxx/
 .kotlin/
 .claude/worktrees/
+__pycache__/
