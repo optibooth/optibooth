@@ -181,17 +181,20 @@ def film(take, target, tmp):
     print(f"{target}  {len(jobs) / FPS:.1f} s  {Path(target).stat().st_size / 1024 / 1024:.1f} MB")
 
 
-def without_flashes(frames, limit=80):
-    """The app turns the screen white for every photo. Fine once, a nuisance in a loop: soft changes instead."""
+def soft_flashes(frames, limit=110, flash=200):
+    """The app turns the screen white for every photo: too harsh in an endless loop, but without it nobody
+    sees that a photo is taken. So the picture lights up briefly and fades into the next one."""
     level = [ImageStat.Stat(frame.convert("L")).mean[0] for frame in frames]
+    white = Image.new("RGB", frames[0].size, "#FFFFFF")
     calm, i = list(frames), 0
     while i < len(frames):
         end = i
         while end < len(frames) and level[end] > limit:
             end += 1
-        if 0 < i < end < len(frames):
+        if 0 < i < end < len(frames) and max(level[i:end]) > flash:
             for n in range(i, end):
-                calm[n] = Image.blend(frames[i - 1], frames[end], (n - i + 1) / (end - i + 1))
+                part = (n - i) / (end - i)
+                calm[n] = Image.blend(Image.blend(frames[i - 1], frames[end], part), white, 0.5 * (1 - part) ** 1.5)
         i = end + 1
     return calm
 
@@ -204,7 +207,7 @@ def moving_banner(take, tmp):
     for n, (start, end, speed) in enumerate(((1.0, 2.6, 1.0), (8.7, 18.7, 1.0))):
         path = tmp / f"hero{n}.raw"
         frames += [frame_of(path, i, size) for i in range(read_take(take, start, end, speed, size, fps, path))]
-    frames = without_flashes(frames)
+    frames = soft_flashes(frames)
     for i in range(5):  # soft way back to the start
         frames.append(Image.blend(frames[-1 - i], frames[0], (i + 1) / 6))
     corners = mask(size, 13)
