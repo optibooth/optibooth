@@ -4,6 +4,7 @@ For maintainers. Building and testing on your own machine: [development.md](deve
 
 - **CI** (`.github/workflows/ci.yml`): unit + screenshot tests, lint and a debug APK on every pull request and push to `main` (~10 min per run, superseded runs are cancelled, docs-only changes skip the build; `main` accepts a pull request only once it is green).
 - **Releases** (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` builds a signed AAB (Google Play) and APK (sideloading) (`versionName` X.Y.Z, `versionCode` X·10000 + Y·100 + Z) and attaches them with SHA-256 checksums to a **draft** GitHub release with generated notes. A maintainer reviews and publishes the draft. The AAB is uploaded to the internal testing track on Google Play at the same time, with the release notes from `fastlane/metadata/android/<locale>/changelogs/default.txt`; closed test and production are promoted by hand in the Play Console. Needs the repository variable `PRIVACY_POLICY_URL` (shown in the app).
+- **Store listing** (same workflow, after the upload): texts, icon, feature graphic and screenshots on Google Play follow `fastlane/metadata/android/<locale>/`; only what differs is sent. The files win: a text changed in the Play Console is overwritten with the next version, so change it here. Google reviews listing changes. Check the files before tagging: `python3 .github/scripts/play_listing.py --check`. Price, categories, content rating and data safety stay in the Play Console.
 - **Main builds** (same workflow): every push to `main` (changes to docs, store texts and graphics only are skipped, ~8 min) builds a signed APK and publishes it directly as pre-release `main-<version>`, e.g. `main-1.2.0-31-gfbf7f07` (31 commits after `v1.2.0`). They keep the `versionCode` of the last tag, so they install over it and over each other. Only the three newest are kept, older ones are deleted with their tags. Versioned releases still come from tags only.
 
 ## Publish a version
@@ -58,5 +59,5 @@ echo "PLAY_SERVICE_ACCOUNT=$ACCOUNT"
 ```
 
 1. Save the two printed values as repository **variables** (*Settings → Secrets and variables → Actions → Variables*).
-2. Play Console → *Users and permissions* → invite the service account's address, for this app only, with *Release apps to testing tracks*. It does not need production access.
+2. Play Console → *Users and permissions* → invite the service account's address, for this app only, with *Release apps to testing tracks* and *Manage store presence* (store listing). It does not need production access.
 3. GitHub → *Settings → Environments* → `google-play`: allow deployments from tags `v*` only.

@@ -4,6 +4,7 @@ name: Release
 # - Version tag pushed by a maintainer (e.g. `git tag v1.2.0 && git push origin v1.2.0`): signed release
 #   bundle (AAB) and APK (sideloading) as a *draft* GitHub release with generated notes that a human
 #   reviews and publishes. The AAB also goes straight to the internal testing track on Google Play.
+#   Afterwards the store listing follows fastlane/metadata/android/ (texts, graphics, screenshots).
 # - Push to `main` (docs-only changes skipped): signed APK only, published directly as pre-release
 #   `main-<version>` with generated notes (creates its tag on the built commit; never marked "Latest").
 #   The version is `git describe`, e.g. 1.2.0-31-gfbf7f07 = 31 commits after v1.2.0. The versionCode stays
@@ -11,8 +12,9 @@ name: Release
 #   Only the three newest are kept.
 #
 # Separate jobs on purpose: `build` sees the signing secrets but only has a read-only token;
-# `publish` can write releases but never sees a secret, Gradle or the source tree; `play` can only
-# sign in to Google (short-lived token, no stored key) and runs nothing but the upload script.
+# `publish` can write releases but never sees a secret, Gradle or the source tree; `play` and
+# `play-listing` can only sign in to Google (short-lived token, no stored key) and run nothing but
+# their upload script.
 on:
   push:
     branches: [main]
@@ -252,3 +254,41 @@ jobs:
           PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
           VERSION_NAME: ${{ needs.build.outputs.name }}
         run: python3 .github/scripts/play_upload.py "dist/optibooth-${VERSION_NAME}.aab" "$VERSION_NAME"
+
+  play-listing:
+    name: Google Play store listing
+    # After `play`, and a job of its own: it can fail and be re-run without the bundle, which Google
+    # accepts only once.
+    needs: play
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: google-play
+    concurrency:
+      group: google-play
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            fastlane/metadata/android
+          sparse-checkout-cone-mode: false
+
+      - name: Sign in to Google
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1200s
+          create_credentials_file: false
+
+      - name: Send texts and pictures that changed
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: python3 .github/scripts/play_listing.py
