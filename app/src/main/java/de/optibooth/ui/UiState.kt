@@ -95,7 +95,8 @@ data class ImmersiveCaptureState(
     /** Live-view stills taken at the shutter, shown in their slot until [base] holds the photo. */
     val frozen: ImmutableMap<Int, Bitmap> = persistentMapOf(),
     /** The saved collage (review). */
-    val result: Bitmap? = null
+    val result: Bitmap? = null,
+    val timing: ImmersiveTiming = ImmersiveTiming()
 ) {
     val isRevealed: Boolean get() = focusShot >= shotTotal
 }

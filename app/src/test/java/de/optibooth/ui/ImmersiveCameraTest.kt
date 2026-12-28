@@ -1,9 +1,11 @@
 package de.optibooth.ui
 
+import de.optibooth.camera.CameraRepository
 import de.optibooth.render.CollageLayout
 import de.optibooth.render.SlotLayout
 import de.optibooth.render.OverlayRenderer.SlotRect
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -145,5 +147,22 @@ class ImmersiveCameraTest {
         assertTrue((visual[0].left + visual[0].right) / 2f < 500f)
         assertTrue((visual[1].left + visual[1].right) / 2f > 500f)
         assertEquals(slots, CollageLayout.visualSlots(CaptureMode.COLLAGE_4, slots, 1000, 1000))
+    }
+
+    @Test
+    fun theViewArrivesBeforeTheNextShutterForEveryPause() {
+        for (sec in INTER_SHOT_RANGE_SEC) {
+            val pause = sec * CameraRepository.INTER_SHOT_SECOND_MS
+            val t = ImmersiveTiming.forPause(pause)
+            assertTrue("pause of $sec s: hold ${t.holdMs} + travel ${t.travelMs} ms leave no rest before the next photo", t.holdMs + t.travelMs <= pause * 9 / 10)
+            assertTrue("pause of $sec s: the flash hides the frozen photo", t.flashMs < t.holdMs / 2)
+            assertTrue("pause of $sec s: the photo still settles while the view leaves", t.snapMs <= t.holdMs)
+        }
+    }
+
+    @Test
+    fun longPausesDoNotSlowTheMoveDown() {
+        val full = ImmersiveTiming()
+        for (sec in 2..INTER_SHOT_RANGE_SEC.last) assertEquals(full, ImmersiveTiming.forPause(sec * CameraRepository.INTER_SHOT_SECOND_MS))
     }
 }

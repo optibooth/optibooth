@@ -833,6 +833,36 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun aShortPauseShortensTheWayToTheNextSlotButNotTheLastShot() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        fakeRepo.useCaptureEventFlow = true
+        viewModel.updateSettings {
+            it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_2, immersiveCollage = true, interShotSec = 1, httpShareEnabled = false)
+        }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_500)
+        advanceUntilIdle()
+        fun focusShot() = viewModel.uiState.value.capture.immersive?.focusShot
+
+        fakeRepo.captureEventFlow.emit(CaptureEvent.ShotProgress(1, 2))
+        fakeRepo.captureEventFlow.emit(CaptureEvent.ShutterFired)
+        testDispatcher.scheduler.advanceTimeBy(400)
+        assertEquals("the view must be on its way well before the next photo", 1, focusShot())
+
+        fakeRepo.captureEventFlow.emit(CaptureEvent.ShotProgress(2, 2))
+        fakeRepo.captureEventFlow.emit(CaptureEvent.ShutterFired)
+        testDispatcher.scheduler.advanceTimeBy(600)
+        assertEquals("nothing follows the last photo, it stays its full time", 1, focusShot())
+        testDispatcher.scheduler.advanceTimeBy(200)
+        assertEquals(2, focusShot())
+
+        fakeRepo.captureEventFlow.emit(CaptureEvent.Completed(Result.failure(IllegalStateException("x"))))
+        advanceUntilIdle()
+    }
+
+    @Test
     fun immersiveCollageStaysOffForSinglePhotosAndWhenDisabled() = runTest {
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")

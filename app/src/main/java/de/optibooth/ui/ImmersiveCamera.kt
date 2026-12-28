@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import androidx.compose.runtime.Immutable
 import de.optibooth.render.OverlayRenderer
 import kotlin.math.PI
 import kotlin.math.cos
@@ -15,6 +16,35 @@ import kotlin.math.sin
  * per canvas px, view rotated by [rotationDeg] (counter-rotates a tilted slot upright).
  */
 internal data class CameraPose(val cx: Float, val cy: Float, val scale: Float, val rotationDeg: Float)
+
+/**
+ * How long the parts of the way from one shot to the next take. A short pause between the photos
+ * shortens them, so that the view has arrived before the next shutter; a long one does not stretch
+ * them: the view then rests at the next slot.
+ */
+@Immutable
+data class ImmersiveTiming(
+    /** White flash of the shutter. */
+    val flashMs: Long = 250,
+    /** The frozen shot stays framed this long before the view travels on. */
+    val holdMs: Long = 700,
+    val travelMs: Int = 720,
+    /** The frozen shot settles into its slot. */
+    val snapMs: Int = 520
+) {
+    companion object {
+        fun forPause(pauseMs: Long): ImmersiveTiming {
+            val full = ImmersiveTiming()
+            val hold = minOf(full.holdMs, pauseMs * 2 / 5)
+            return ImmersiveTiming(
+                flashMs = minOf(full.flashMs, pauseMs / 7),
+                holdMs = hold,
+                travelMs = minOf(full.travelMs, (pauseMs / 2).toInt()),
+                snapMs = minOf(full.snapMs, hold.toInt())
+            )
+        }
+    }
+}
 
 /** Pure camera math of the immersive collage capture (poses, interpolation, mapping). */
 internal object ImmersiveCamera {
