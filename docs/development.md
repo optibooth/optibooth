@@ -26,6 +26,10 @@ Debug builds contain a camera called *Demo pictures*: images in the app's `files
 
 `python3 store/github/build.py` builds everything in `docs/images/` from the captures in `store/github/src/`. `social-preview.jpg` is uploaded by hand under *Settings → General → Social preview*.
 
+## Store screenshots
+
+`python3 store/screenshots.py CAPTURES` puts headlines on captures of the tablet and writes them to `fastlane/metadata/android/`, from where they go to Google Play with the next version ([releasing.md](releasing.md)).
+
 ## Baseline profile
 
 The `:baselineprofile` module records startup, settings and gallery journeys on a connected device:
