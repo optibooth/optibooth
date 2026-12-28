@@ -95,6 +95,14 @@ class OptiboothSettingsTest {
     }
 
     @Test
+    fun faceCroppingIsOffByDefaultButStaysAsItWasSet() {
+        assertFalse("crops that jump to faces confuse guests: only on request", OptiboothSettings().smartCropEnabled)
+        assertFalse("applying a built-in profile must not switch it on", BuiltInProfiles.all().any { it.settings.smartCropEnabled })
+        val chosen = OptiboothSettings(smartCropEnabled = true)
+        assertTrue("a booth that uses it keeps it", SettingsStore.json.decodeFromString<OptiboothSettings>(SettingsStore.json.encodeToString(chosen)).smartCropEnabled)
+    }
+
+    @Test
     fun unknownTemplateNameFallsBackInsteadOfResettingEverything() {
         val json = """{"countdownSec":7,"captureMode":"NOT_A_TEMPLATE"}"""
         val decoded = SettingsStore.json.decodeFromString<OptiboothSettings>(json)
