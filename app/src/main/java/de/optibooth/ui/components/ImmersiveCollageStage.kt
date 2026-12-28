@@ -109,11 +109,9 @@ import kotlin.math.roundToInt
 /** Quick start, long soft landing: the "camera move" between slots. */
 private val TravelEasing = CubicBezierEasing(0.62f, 0f, 0.18f, 1f)
 private const val INTRO_MS = 900
-private const val TRAVEL_MS = 720
 private const val REVEAL_MS = 950
 private const val BASE_FADE_MS = 340
 private const val RESULT_FADE_MS = 520
-private const val SNAP_MS = 520
 
 /**
  * Immersive collage capture: the template fills the screen, the live view sits in the slot of the
@@ -257,7 +255,7 @@ private fun ImmersiveCollageStage(
             val ms = when {
                 intro -> INTRO_MS
                 immersive.isRevealed -> REVEAL_MS
-                else -> TRAVEL_MS
+                else -> immersive.timing.travelMs
             }
             progress.animateTo(1f, tween(ms, easing = TravelEasing))
         }
@@ -291,7 +289,7 @@ private fun ImmersiveCollageStage(
             if (added == null) return@LaunchedEffect // a retake only removes one
             snapShot = added
             snap.snapTo(1f)
-            snap.animateTo(0f, tween(SNAP_MS, easing = TravelEasing))
+            snap.animateTo(0f, tween(immersive.timing.snapMs, easing = TravelEasing))
         }
 
         // ---- result (review) ----
