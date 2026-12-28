@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.webp">
-    <img src="docs/images/hero-animated.webp" alt="Optibooth on a tablet: four guests take three photos in a row, which turn into a collage. Finished collages lie around it" width="100%">
+    <img src="docs/images/banner.webp" alt="Optibooth on a tablet: four guests take three photos in a row, which turn into a collage. Finished collages lie around it" width="100%">
   </picture>
 </p>
 
@@ -21,7 +21,7 @@
 
 Optibooth turns an Android tablet into a photo booth for weddings, birthdays and parties. It uses the tablet's camera or a **Sony Alpha over USB**, builds collages and boomerangs, and gives every guest their picture by **QR code over the local Wi-Fi**. No cloud, no account, no ads, no internet.
 
-https://github.com/user-attachments/assets/79487b2a-f4d5-4fab-8302-0602272c7109
+https://github.com/user-attachments/assets/91507a4d-3483-4bb0-ad6d-f5e581a55d29
 
 ## From smile to phone
 
