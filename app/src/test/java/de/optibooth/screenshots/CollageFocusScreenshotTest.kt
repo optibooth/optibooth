@@ -110,4 +110,35 @@ class CollageFocusScreenshotTest {
         snap("collage_focus_locked", AfStatus.SUCCESS, persistentListOf(FocusArea(0.3f, 0.4f, 0.08f, 0.12f), FocusArea(0.62f, 0.45f, 0.08f, 0.12f)))
         snap("collage_focus_locked_unknown_position", AfStatus.SUCCESS, persistentListOf())
     }
+
+    /** The frame of the photo must not blink when the viewfinder turns into the collage. */
+    @Test
+    fun frameIsThereFromTheFirstMoment() {
+        val framed = template().also { bmp ->
+            val gold = Paint().apply { color = Color.rgb(232, 180, 60) }
+            Canvas(bmp).apply { slots.forEach { drawRect(it.left.toFloat(), it.top.toFloat(), it.left + 740f, it.top + 60f, gold) } }
+        }
+        val state = ImmersiveCaptureState(CaptureMode.COLLAGE_4, 4, CollagePreviewResult(framed, 1600, 1120, slots))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            BoothTheme {
+                ImmersiveCollageLayer(
+                    immersive = state,
+                    liveViewBitmapFlow = MutableStateFlow<Bitmap?>(liveImage()),
+                    facesFlow = MutableStateFlow(emptyList()),
+                    afStatus = null,
+                    focusAreas = persistentListOf(),
+                    isMirrored = false,
+                    photoLook = PhotoLook.NONE,
+                    reviewInteractive = false,
+                    canDownload = true,
+                    reviewRemainingSec = 0,
+                    reviewSec = 5,
+                    onOpenResult = {}
+                )
+            }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("src/test/screenshots/collage_start_with_frame.png")
+    }
 }
