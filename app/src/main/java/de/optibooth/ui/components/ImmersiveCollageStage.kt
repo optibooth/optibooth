@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.asComposePath
@@ -230,6 +231,17 @@ private fun ImmersiveCollageStage(
         // one spotlight mask per shot: a fresh complex path every frame would be re-tessellated
         val scrims = remember(slots, shapeOutline, canvasW, canvasH) { HashMap<Int, androidx.compose.ui.graphics.Path>() }
         val liveShot = if (immersive.isRevealed) -1 else immersive.focusShot
+        // Where the live photo is seen: its frame is there from the first moment, like in the viewfinder
+        // before, while the rest of the template fades in around it.
+        val liveHole = remember(slots, paintOrder, shapeOutline, liveShot) {
+            android.graphics.Path().apply {
+                for (s in spotSlots(liveShot)) {
+                    addPath(photoArea(s, shapeOutline).apply {
+                        for (above in paintOrder.drop(paintOrder.indexOf(s) + 1)) op(cutoutOf(above), android.graphics.Path.Op.DIFFERENCE)
+                    })
+                }
+            }.asComposePath()
+        }
         // spotlight follows the camera: old slot until mid-flight, then the new one
         var spotFrom by remember { mutableIntStateOf(liveShot) }
         var spotTo by remember { mutableIntStateOf(liveShot) }
@@ -390,12 +402,19 @@ private fun ImmersiveCollageStage(
             val pose = currentPose()
             withPose(pose) {
                 val dst = IntSize(canvasW.roundToInt(), canvasH.roundToInt())
-                previousBase?.bitmap?.takeIf { !it.isRecycled }?.let {
-                    drawImage(it.asImageBitmap(), dstSize = dst, alpha = reveal.value, filterQuality = FilterQuality.Medium)
+                fun drawTemplate(bitmap: Bitmap?, alpha: Float) {
+                    val image = bitmap?.takeIf { !it.isRecycled }?.asImageBitmap() ?: return
+                    if (reveal.value >= 1f) {
+                        drawImage(image, dstSize = dst, alpha = alpha, filterQuality = FilterQuality.Medium)
+                        return
+                    }
+                    clipPath(liveHole, ClipOp.Difference) {
+                        drawImage(image, dstSize = dst, alpha = alpha * reveal.value, filterQuality = FilterQuality.Medium)
+                    }
+                    clipPath(liveHole) { drawImage(image, dstSize = dst, alpha = alpha, filterQuality = FilterQuality.Medium) }
                 }
-                shownBase.bitmap?.takeIf { !it.isRecycled }?.let {
-                    drawImage(it.asImageBitmap(), dstSize = dst, alpha = reveal.value * baseFade.value, filterQuality = FilterQuality.Medium)
-                }
+                drawTemplate(previousBase?.bitmap, alpha = 1f)
+                drawTemplate(shownBase.bitmap, alpha = baseFade.value)
                 val px = 1f / pose.scale
                 val t = progress.value
                 val spotShot = if (t < 0.5f) spotFrom else spotTo
@@ -564,6 +583,10 @@ private fun cutout(s: OverlayRenderer.SlotRect, outline: android.graphics.Path?)
         if (outline != null) op(outline, android.graphics.Path.Op.INTERSECT)
     }
 }
+
+/** The photo of slot [s] without its polaroid card, rotated like the slot, clipped to a mosaic [outline]. */
+private fun photoArea(s: OverlayRenderer.SlotRect, outline: android.graphics.Path?): android.graphics.Path =
+    cutout(s.copy(polaroidStyle = false), outline)
 
 /** View transform of [pose]: canvas point (cx, cy) to the view center, rotated, scaled. */
 private inline fun DrawScope.withPose(pose: CameraPose, block: DrawScope.() -> Unit) {
