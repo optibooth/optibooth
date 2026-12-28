@@ -3,7 +3,7 @@
 Last updated: 28 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
 
 <!-- Fill in before publishing (not acceptable for Play otherwise): name and postal address of the provider in section 1.
-     Hosted at the URL in the repository variable PRIVACY_POLICY_URL.
+     Hosted at the URL in the repository variable PRIVACY_POLICY_URL (public).
      Keep privacy-policy.de.md in sync. -->
 
 ## 1. App provider
