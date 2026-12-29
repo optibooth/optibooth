@@ -45,8 +45,8 @@ data class RemoteStyle(val sections: List<RemoteStyleSection>) {
 class RemotePreview(val bytes: ByteArray, val isPng: Boolean)
 
 /**
- * App strings in the language of a guest's browser instead of the tablet's. A language that is not
- * installed (Play delivers only those of the device) falls back to the default strings.
+ * App strings in the language of a guest's browser instead of the tablet's. All languages are installed
+ * (the bundle is not split by language); one the app does not have falls back to the default strings.
  */
 class GuestLabels(private val context: Context) {
     private val localized = ConcurrentHashMap<String, Context>()

@@ -83,6 +83,9 @@ class OnboardCameraProvider(
         private const val LIGHT_TIMEOUT_MS = 900L
         private const val LIGHT_UNCHANGED_MS = 300L
         private const val NO_PHOTO_MS = 3_000L
+        /** An open camera shows something long before. */
+        private const val FIRST_FRAME_MS = 6_000L
+        private const val RETRY_MS = 15_000L
         /** One on screen, one about to be drawn, one being filled, one spare. */
         private const val REUSED_FRAMES = 4
     }
@@ -150,7 +153,21 @@ class OnboardCameraProvider(
     @Volatile
     private var sessionRunning = false
 
-    private data class BindPlan(val onGpu: Boolean, val ultraHdr: Boolean)
+    /** Plans that never delivered a picture; until the app ends. Main thread, like the next three. */
+    private val failedPlans = mutableSetOf<BindPlan>()
+    private var boundPlan: BindPlan? = null
+    private val checkFirstFrame = Runnable(::onFirstFrameDue)
+    private val retryBind = Runnable { if (running.get()) rebind() }
+
+    @Volatile
+    private var isOpen = false
+
+    @Volatile
+    private var hasFrame = false
+
+    /** Why there is no picture; stays on screen while [retryBind] keeps trying. */
+    @Volatile
+    private var trouble: CameraState.Error? = null
 
     /** Graphics driver without what [GpuLiveFrames] needs: the slower way until the app ends. */
     @Volatile
@@ -245,6 +262,10 @@ class OnboardCameraProvider(
         val execToShutdown = analysisExecutor
         analysisExecutor = null
         mainHandler.post {
+            mainHandler.removeCallbacks(checkFirstFrame)
+            mainHandler.removeCallbacks(retryBind)
+            isOpen = false
+            trouble = null
             runCatching { cameraProvider?.unbindAll() }
             lifecycleOwner?.moveToDestroyed()
             lifecycleOwner = null
@@ -266,10 +287,62 @@ class OnboardCameraProvider(
     override fun forceReconnect() = synchronized(lifecycleLock) {
         if (!running.get()) return@synchronized
         mainHandler.post {
-            runCatching { cameraProvider?.unbindAll() }
-            bindCameraX()
+            trouble = null
+            rebind()
         }
     }
+
+    private fun rebind() {
+        runCatching { cameraProvider?.unbindAll() }
+        bindCameraX()
+    }
+
+    private fun onCameraXState(state: androidx.camera.core.CameraState) {
+        isOpen = state.type == androidx.camera.core.CameraState.Type.OPEN
+        when (BindRecovery.troubleOf(state.error?.code)) {
+            CameraTrouble.IN_USE -> fail(CameraState.Error("camera in use, code ${state.error?.code}", CameraErrorReason.CAMERA_IN_USE))
+            CameraTrouble.SESSION_BROKEN -> tryNextPlan("error ${state.error?.code}")
+            CameraTrouble.NONE -> if (isOpen) trouble = null
+        }
+    }
+
+    private fun onFirstFrameDue() {
+        if (!running.get() || hasFrame || trouble != null) return
+        // Not open yet: the watchdog of the repository looks after a camera that hangs there.
+        if (isOpen) tryNextPlan("no picture") else mainHandler.postDelayed(checkFirstFrame, FIRST_FRAME_MS)
+    }
+
+    private fun tryNextPlan(reason: String) {
+        val plan = boundPlan ?: return
+        Log.w(TAG, "CAMERAX_PLAN_FAILED $plan: $reason")
+        if (BindRecovery.isLastResort(plan)) {
+            fail(CameraState.Error("camera delivers no picture: $reason", CameraErrorReason.START_FAILED))
+        } else {
+            failedPlans += plan
+            // Not from within the callback of the session that ends with this.
+            mainHandler.post { if (running.get()) rebind() }
+        }
+    }
+
+    private fun fail(error: CameraState.Error) {
+        if (!running.get()) return
+        Log.w(TAG, "CAMERAX_TROUBLE ${error.message}")
+        trouble = error
+        _cameraState.value = error
+        mainHandler.removeCallbacks(retryBind)
+        mainHandler.postDelayed(retryBind, RETRY_MS)
+    }
+
+    /** Ready is what guests can see, not what was asked for. Analysis thread. */
+    private fun onFrameArrived() {
+        hasFrame = true
+        val state = _cameraState.value
+        if (isOpen && trouble == null && (state is CameraState.Connecting || state is CameraState.Error)) {
+            _cameraState.compareAndSet(state, readyState())
+        }
+    }
+
+    private fun readyState() = CameraState.Ready(readyModelLabel, CameraTraits(isBuiltIn = true))
 
     override fun isPhysicallyConnected(): Boolean {
         val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
@@ -305,7 +378,8 @@ class OnboardCameraProvider(
             _cameraState.value = CameraState.Error("camera permission required", CameraErrorReason.CAMERA_PERMISSION)
             return
         }
-        _cameraState.value = CameraState.Connecting
+        mainHandler.removeCallbacks(retryBind)
+        if (trouble == null) _cameraState.value = CameraState.Connecting
 
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -367,11 +441,14 @@ class OnboardCameraProvider(
                 val onGpu = !gpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                     ImageAnalysis.getImageAnalysisCapabilities(cameraInfo).isOutputFormatSupported(ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE)
                 // Best first; what a device offers does not always work together. The last one works everywhere.
-                val plans = listOfNotNull(
+                val offered = listOfNotNull(
                     BindPlan(onGpu = true, ultraHdr = true).takeIf { onGpu && offersUltraHdr(cameraInfo) },
                     BindPlan(onGpu = true, ultraHdr = false).takeIf { onGpu },
                     BindPlan(onGpu = false, ultraHdr = false)
                 )
+                val plans = BindRecovery.plansToTry(offered, failedPlans)
+                isOpen = false
+                hasFrame = false
                 lateinit var analysis: ImageAnalysis
                 lateinit var capture: ImageCapture
                 val camera = plans.firstNotNullOf { plan ->
@@ -381,7 +458,7 @@ class OnboardCameraProvider(
                         val rates = ratesFor(cameraInfo, SessionConfig(analysis, capture))
                         requestedRate = LiveViewRate.choose(rates)
                         photoMayTakeLonger = LiveViewRate.allowsLongerExposure(rates)
-                        provider.bindToLifecycle(owner, selector, analysis, capture)
+                        provider.bindToLifecycle(owner, selector, analysis, capture).also { boundPlan = plan }
                     } catch (e: IllegalArgumentException) {
                         if (plan == plans.last()) throw e
                         Log.w(TAG, "CAMERAX_PLAN_REFUSED $plan: ${e.message?.take(120)}")
@@ -396,16 +473,17 @@ class OnboardCameraProvider(
                 imageAnalysis = analysis
                 imageCapture = capture
 
-                val label = info.displayName
-                readyModelLabel = label
+                readyModelLabel = info.displayName
                 val live = analysis.resolutionInfo?.resolution ?: previewTarget
                 _exposureSummary.value = "${live.width}×${live.height} Live"
                 publishExposure(camera, applyDesired = true)
-                _cameraState.value = CameraState.Ready(label, CameraTraits(isBuiltIn = true))
-                Log.i(TAG, "CAMERAX_READY id=${info.id} live=$live photo=${capture.resolutionInfo?.resolution} gpu=${analysis.outputImageFormat == ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE} ultraHdr=${capture.outputFormat == ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR}")
+                camera.cameraInfo.cameraState.observe(owner, ::onCameraXState)
+                mainHandler.removeCallbacks(checkFirstFrame)
+                mainHandler.postDelayed(checkFirstFrame, FIRST_FRAME_MS)
+                Log.i(TAG, "CAMERAX_BOUND id=${info.id} live=$live photo=${capture.resolutionInfo?.resolution} gpu=${analysis.outputImageFormat == ImageAnalysis.OUTPUT_IMAGE_FORMAT_PRIVATE} ultraHdr=${capture.outputFormat == ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR}")
             }.onFailure { err ->
                 Log.e(TAG, "CAMERAX_BIND_FAIL: ${err.message}", err)
-                _cameraState.value = CameraState.Error(err.message ?: context.getString(R.string.camera_error_start_failed))
+                fail(CameraState.Error(err.message ?: "camera could not be started", CameraErrorReason.START_FAILED))
             }
         }, ContextCompat.getMainExecutor(context))
     }
@@ -510,7 +588,9 @@ class OnboardCameraProvider(
 
     private fun processAnalysisFrame(imageProxy: ImageProxy) {
         try {
-            if (!running.get() || liveViewPaused) return
+            if (!running.get()) return
+            onFrameArrived()
+            if (liveViewPaused) return
             val q = liveViewQuality
             if (q == LiveViewQuality.LOW && frameSkipCounter.incrementAndGet() % 2 != 0) {
                 return
@@ -725,7 +805,7 @@ class OnboardCameraProvider(
         } finally {
             if (slowed && camera != null && camera === boundCamera) keepFluent(camera)
             if (running.get() && boundCamera != null) {
-                _cameraState.value = CameraState.Ready(readyModelLabel, CameraTraits(isBuiltIn = true))
+                _cameraState.value = trouble ?: readyState()
             }
         }
     }

@@ -57,6 +57,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -487,7 +489,8 @@ private fun CountdownOverlay(
                 val retakeLabel = stringResource(R.string.capture_retake_last)
                 GlassIconPill(
                     icon = Icons.Rounded.Replay,
-                    label = retakeLabel,
+                    // Next to it, "cancel" would not fit on a phone.
+                    label = retakeLabel.takeUnless { LocalConfiguration.current.screenWidthDp < 600 },
                     contentDescription = retakeLabel,
                     tint = AccentChampagne,
                     highlighted = false,
@@ -525,6 +528,7 @@ private fun FlashOverlay(visible: Boolean) {
 internal fun BoxScope.StatusBannerOverlay(
     bannerMessage: BannerMessage?,
     isCapturing: Boolean,
+    onSendCrashReport: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val bannerTopPad = if (isCapturing) 128.dp else 76.dp
@@ -570,8 +574,15 @@ internal fun BoxScope.StatusBannerOverlay(
                     text = banner?.text?.asString().orEmpty(),
                     color = Color.White,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                if (banner?.offersCrashReport == true) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(onClick = onSendCrashReport) {
+                        Text(stringResource(R.string.banner_send_report), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }

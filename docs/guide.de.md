@@ -13,7 +13,7 @@ Aus Google Play installiert und aktualisiert sich die App von selbst. Mit der AP
 
 Diese Version aktualisiert sich nicht selbst. Eine neuere APK lässt sich darüber installieren, Fotos und Einstellungen bleiben erhalten.
 
-Beim Deinstallieren verschwinden die Fotos in der App; die Kopien in *Pictures/Optibooth* bleiben.
+Beim Deinstallieren verschwinden die Fotos in der App; die Kopien in *Pictures/Optibooth* (ab Android 10) bleiben.
 
 ## 2. Erster Start
 
@@ -37,7 +37,7 @@ Handys laden die Fotos direkt vom Tablet, beide müssen also im selben WLAN sein
 
 | Auswahl | Gut für |
 | --- | --- |
-| **App-Hotspot** | kein WLAN vor Ort. Das Tablet öffnet ein eigenes Netz, ohne Internet; Name und Passwort wechseln bei jedem Start |
+| **App-Hotspot** (ab Android 13) | kein WLAN vor Ort. Das Tablet öffnet ein eigenes Netz, ohne Internet; Name und Passwort wechseln bei jedem Start |
 | **Eigenes WLAN** | Router vor Ort, Reiserouter oder Hotspot des Tablets. Name und Passwort einmal eintragen |
 | **Aus** | alle sind ohnehin im selben WLAN |
 
@@ -65,7 +65,7 @@ Ebenfalls unter *Teilen*, alles ab Werk aus:
   adb shell dpm set-device-owner de.optibooth/.kiosk.KioskAdminReceiver
   ```
 
-  Android nimmt ihn nur auf einem Gerät ohne Konten an, am besten direkt nach dem Zurücksetzen.
+  Android nimmt ihn nur auf einem Gerät ohne Konten an, am besten direkt nach dem Zurücksetzen. **In der App lässt sich das nicht rückgängig machen:** Soll das Tablet später wieder für etwas anderes da sein, musst du es auf Werkseinstellungen zurücksetzen. Zum Ausprobieren reicht der Schalter *Kiosk-Modus*.
 - **Automatischer Blackout** spart in ruhigen Stunden Strom und schont das Display.
 
 ## 7. Vor der Feier testen
@@ -85,6 +85,7 @@ Ebenfalls unter *Teilen*, alles ab Werk aus:
 | Kein JPEG kommt an | Kamera auf JPEG oder RAW+JPEG stellen |
 | Kamera speichert nur auf ihre Karte | Speicherziel *PC + Kamera* |
 | Die Kamera findet keinen Fokus | mehr Licht oder mehr Abstand; oder den Autofokus vor dem Auslösen abschalten |
+| „Eine andere App nutzt gerade die Kamera“ | Videoanrufe und andere Kamera-Apps schließen |
 | Das Handy öffnet die Download-Seite nicht | Selbes WLAN? Mobile Daten und VPN aus? Client-Isolation, siehe oben |
 | Speicher voll | Fotos woanders sichern, dann in der App löschen |
 
@@ -92,4 +93,4 @@ Es klemmt immer noch? *Einstellungen → System → Hilfe & Feedback* schreibt u
 
 ## Nach der Feier
 
-Die Fotos liegen in *Pictures/Optibooth*, Clips in *Movies/Optibooth* (ab Android 10). Kopiere sie per USB auf einen Computer, bevor du *Alle löschen* benutzt: Das entfernt auch diese Kopien.
+Die Fotos liegen in *Pictures/Optibooth*, Clips in *Movies/Optibooth*. Unter Android 8 und 9 bleiben sie nur in der App: Teile sie von dort. Kopiere sie per USB auf einen Computer, bevor du *Alle löschen* benutzt: Das entfernt auch diese Kopien.

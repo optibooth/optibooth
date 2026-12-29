@@ -14,7 +14,7 @@ CAPTURE
 
 FOR YOUR GUESTS
 • A QR code for every photo: guests download their picture to their phone over the local Wi-Fi
-• The app can open its own guest Wi-Fi
+• The app can open its own guest Wi-Fi (Android 13 or later)
 • Download page with video preview for boomerangs and “Add to Photos” on the iPhone
 • Photo wall: slideshow for a TV or projector, new pictures appear instantly
 • Attract mode: when idle, the photo booth shows the latest pictures and invites guests to join in

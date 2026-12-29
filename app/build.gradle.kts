@@ -79,6 +79,10 @@ android {
         // Version shown under Settings → System → About.
         buildConfig = true
     }
+    bundle {
+        // The web remote answers in the language of the guest's phone; Google Play would install only that of the tablet.
+        language { enableSplit = false }
+    }
     lint {
         abortOnError = true
         checkDependencies = false

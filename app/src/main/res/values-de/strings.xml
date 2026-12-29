@@ -212,7 +212,7 @@
     <string name="af_focusing">Fokus…</string>
     <string name="af_success">Scharf</string>
     <string name="af_failed">Kein Fokus</string>
-    <string name="af_fixed_focus">Fixed Focus</string>
+    <string name="af_fixed_focus">Fester Fokus</string>
     <string name="camera_status_connecting">Verbinde…</string>
     <string name="camera_status_disconnected">Getrennt</string>
     <string name="camera_untested">Ungetestetes Modell</string>
@@ -291,7 +291,7 @@
     <string name="cd_frame_adjust_anchor">Anker %1$s</string>
     <string name="pin_wrong">Falsche PIN</string>
     <string name="pin_mismatch">PINs stimmen nicht überein, bitte neu beginnen</string>
-    <string name="diagnostics_reading">Lese Kamera-Properties…</string>
+    <string name="diagnostics_reading">Kameradaten werden gelesen …</string>
     <string name="app_log_title">App-Protokoll</string>
     <string name="app_log_hint">Was Fotobox und Kamera getan haben, läuft immer mit</string>
     <string name="app_log_open">Anzeigen</string>
@@ -319,10 +319,10 @@
         <item quantity="one">%1$d/%2$d Foto belegt</item>
         <item quantity="other">%1$d/%2$d Fotos belegt</item>
     </plurals>
-    <string name="editor_auto_fill">Auto-Fill</string>
+    <string name="editor_auto_fill">Automatisch füllen</string>
     <string name="cd_editor_auto_fill">Leere Slots automatisch füllen</string>
     <string name="cd_editor_shuffle">Bilder mischen</string>
-    <string name="editor_undo">Undo</string>
+    <string name="editor_undo">Rückgängig</string>
     <string name="cd_editor_undo">Rückgängig</string>
     <string name="editor_saving">Speichert…</string>
     <string name="editor_discard_title">Änderungen verwerfen?</string>
@@ -560,9 +560,9 @@
     <string name="max_size_2mb">Max 2 MB</string>
     <string name="max_size_1mb">Max 1 MB (Schnell-Share)</string>
     <string name="max_size_500kb">Max 500 KB (Kompakt)</string>
-    <string name="quality_low">Low (Schnell)</string>
-    <string name="quality_medium">Medium</string>
-    <string name="quality_full">Full (Max)</string>
+    <string name="quality_low">Niedrig (schnell)</string>
+    <string name="quality_medium">Mittel</string>
+    <string name="quality_full">Voll (maximal)</string>
     <string name="quality_hint_low">Bis 1920 px · für Handys und kleine Abzüge</string>
     <string name="quality_hint_medium">Bis 3840 px · für Drucke bis A4</string>
     <string name="quality_hint_full">Alles, was die Kamera liefert · dauert am längsten</string>
@@ -671,4 +671,11 @@
     <string name="feedback_subject">Feedback zu Optibooth %1$s</string>
     <string name="feedback_body">Was hast du gemacht, was ist passiert, was hättest du erwartet?\n\n\n\n—\nOptibooth %1$s\n%2$s, Android %3$s\nKamera: %4$s</string>
     <string name="main_open_failed">Keine App kann das öffnen: %1$s</string>
+    <string name="camera_error_in_use">Eine andere App nutzt gerade die Kamera – schließ sie, dann geht es von selbst weiter</string>
+    <string name="detail_network_blocked">Handys dürfen dieses Gerät noch nicht erreichen, der QR-Code würde nicht funktionieren</string>
+    <string name="detail_network_allow">Zugriff erlauben</string>
+    <string name="banner_send_report">Bericht senden</string>
+    <string name="main_blocked_hotspot_title">Hotspot nicht erlaubt</string>
+    <string name="main_blocked_hotspot_text">Für ein eigenes WLAN braucht die App unter Android Zugriff auf Geräte in der Nähe. Er lässt sich in den App-Einstellungen wieder erlauben.</string>
+    <string name="settings_share_app_only">Unter dieser Android-Version bleiben die Fotos nur in der App. Teile oder lade sie, bevor du die App deinstallierst.</string>
 </resources>

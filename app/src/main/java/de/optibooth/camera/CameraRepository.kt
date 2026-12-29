@@ -397,7 +397,7 @@ class CameraRepository(
         target.setLiveViewPaused(liveViewPaused)
         bindProviderFlows(target)
 
-        if (wasStarted) {
+        if (wasStarted && !suspendedInBackground) {
             target.start()
         }
         Log.i(TAG, "CAMERA_PROVIDER_SWITCHED id=${target.info.id}")
@@ -489,7 +489,13 @@ class CameraRepository(
     @Volatile
     private var suspendedInBackground = false
 
+    /** Kept while nothing runs yet: the app may be left before its settings are read. */
+    @Volatile
+    private var inForeground = true
+
+    @Synchronized
     override fun setInForeground(foreground: Boolean) {
+        inForeground = foreground
         if (!started.get()) return
         if (foreground) {
             if (suspendedInBackground) {
@@ -498,12 +504,22 @@ class CameraRepository(
             } else {
                 activeProvider.wakeUpIfStale()
             }
-        } else if (!captureBusy.get() && !suspendedInBackground) {
-            // Never pull the camera away mid-session; the session finishes and the next
-            // background transition releases it.
-            suspendedInBackground = true
-            activeProvider.stop()
+        } else if (!captureBusy.get()) {
+            // Never pull the camera away mid-session: [endCapture] releases it.
+            suspendInBackground()
         }
+    }
+
+    private fun suspendInBackground() {
+        if (suspendedInBackground) return
+        suspendedInBackground = true
+        activeProvider.stop()
+    }
+
+    @Synchronized
+    private fun endCapture() {
+        captureBusy.set(false)
+        if (!inForeground && started.get()) suspendInBackground()
     }
 
     override fun start(initialProviderId: String) {
@@ -520,7 +536,7 @@ class CameraRepository(
         target.setLiveViewQuality(desiredLiveViewQuality)
         target.setLiveViewPaused(liveViewPaused)
         bindProviderFlows(target)
-        target.start()
+        if (inForeground) target.start() else suspendedInBackground = true
         if (liveViewWatchdog) startWatchdog()
     }
 
@@ -611,7 +627,7 @@ class CameraRepository(
                 send(CaptureEvent.Completed(result))
             } finally {
                 provider.clearFocusPoint()
-                captureBusy.set(false)
+                endCapture()
             }
             return@channelFlow
         }
@@ -750,7 +766,7 @@ class CameraRepository(
             send(CaptureEvent.Completed(result))
         } finally {
             provider.clearFocusPoint() // a tap counts for all photos of its session, not for the next guests
-            captureBusy.set(false)
+            endCapture()
         }
     }.flowOn(captureDispatcher)
 

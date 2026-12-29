@@ -1,5 +1,6 @@
 package de.optibooth.ui.settings
 
+import android.os.Build
 import de.optibooth.ui.components.ConfirmDeleteDialog
 import de.optibooth.ui.OptionDropdownRow
 import androidx.compose.ui.graphics.Color
@@ -221,12 +222,16 @@ private fun StorageSection(
 ) {
     var showConfirmClearDialog by remember { mutableStateOf(false) }
     SettingsSectionCard(icon = Icons.Rounded.Storage, title = stringResource(R.string.settings_share_section_storage)) {
-        SettingsSwitchRow(
-            title = stringResource(R.string.settings_share_system_gallery),
-            subtitle = stringResource(R.string.settings_share_system_gallery_hint),
-            checked = settings.exportToSystemGallery,
-            onCheckedChange = { onUpdate { s -> s.copy(exportToSystemGallery = it) } }
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_share_system_gallery),
+                subtitle = stringResource(R.string.settings_share_system_gallery_hint),
+                checked = settings.exportToSystemGallery,
+                onCheckedChange = { onUpdate { s -> s.copy(exportToSystemGallery = it) } }
+            )
+        } else {
+            Text(stringResource(R.string.settings_share_app_only), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(4.dp))
+        }
         if (savedCount > 0) {
             HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
             Row(

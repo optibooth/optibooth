@@ -51,6 +51,7 @@ class GuestWifiTest {
     private class FakeHotspot : GuestHotspot {
         override val state = MutableStateFlow<AppHotspotState>(AppHotspotState.Off)
         var starts = 0
+        override var isSupported = true
         var onStart: () -> AppHotspotState = { AppHotspotState.Starting }
         override fun start() { starts++; state.value = onStart() }
         override fun stop() { state.value = AppHotspotState.Off }
@@ -81,6 +82,25 @@ class GuestWifiTest {
         val before = hotspot.starts
         advanceTimeBy(200_000)
         assertEquals("switched off by the operator", before, hotspot.starts)
+    }
+
+    @Test
+    fun withoutSupportTheHotspotIsNeitherStartedNorOffered() = runTest {
+        val d = StandardTestDispatcher(testScheduler)
+        val dispatchers = object : DispatcherProvider {
+            override val main = d
+            override val mainImmediate = d
+            override val io = d
+            override val default = d
+        }
+        val hotspot = FakeHotspot().apply { isSupported = false }
+        val state = SubState.detached(GuestWifiUiState())
+        val controller = GuestWifiController(hotspot, backgroundScope, dispatchers, state, {})
+        // Set with a version of the app that still offered it on Android 12.
+        controller.apply(OptiboothSettings(httpShareEnabled = true, guestWifiMode = GuestWifiMode.APP_HOTSPOT))
+        advanceTimeBy(200_000)
+        assertEquals(0, hotspot.starts)
+        assertEquals(false, state.value.canOpenHotspot)
     }
 
     @Test

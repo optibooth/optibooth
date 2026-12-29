@@ -46,7 +46,7 @@ https://github.com/user-attachments/assets/91507a4d-3483-4bb0-ad6d-f5e581a55d29
 - Shutter on the screen, by Bluetooth remote, volume key or phone
 
 **🎉 For guests**
-- A QR code per photo, on request with a first code that joins the Wi-Fi. The app can open its own hotspot
+- A QR code per photo, on request with a first code that joins the Wi-Fi. On Android 13 and later the app can open its own hotspot
 - **Photo wall:** a live slideshow for a TV or laptop
 - **Attract mode:** an idle booth shows the latest pictures and invites people over
 

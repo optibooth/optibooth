@@ -38,7 +38,9 @@ data class AfIndicatorState(
 @Immutable
 data class BannerMessage(
     val text: UiText,
-    val isError: Boolean = true
+    val isError: Boolean = true,
+    /** The photo booth crashed: the banner offers to send the report. */
+    val offersCrashReport: Boolean = false
 )
 
 /** Everything a running capture session (countdown → shots → review) shows on screen. */
@@ -134,6 +136,8 @@ data class OptiboothUiState(
     val showSettings: Boolean = false,
     /** First steps after the installation, or reopened from the settings. */
     val showSetup: Boolean = false,
+    /** False: Android keeps phones from reaching the booth, a QR code would lead nowhere (Android 17 and later). */
+    val isNetworkAllowed: Boolean = true,
     /** Share server address and operator links ([ShareLinksController]). */
     val shareLinks: ShareLinksUiState = ShareLinksUiState(),
     val exposureSummary: String? = null,
@@ -305,8 +309,8 @@ sealed interface OptiboothEvent {
     data object RequestLocalNetworkPermission : OptiboothEvent
     /** The operator's guide in the browser. */
     data object OpenGuide : OptiboothEvent
-    /** A mail to the developer in the mail app; [camera]: the connected model. */
-    data class SendFeedback(val camera: String?) : OptiboothEvent
+    /** A mail to the developer in the mail app; [camera]: the connected model, [crash]: report to add. */
+    data class SendFeedback(val camera: String?, val crash: String? = null) : OptiboothEvent
     /** Runtime permission for the app-owned guest hotspot (NEARBY_WIFI_DEVICES / location). */
     data object RequestWifiPermission : OptiboothEvent
     /** SAF "create document" for a profile export with this suggested file name. */

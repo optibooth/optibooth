@@ -82,6 +82,8 @@ internal fun GalleryOverlay(
     selectedFile: File?,
     selectedQr: Bitmap?,
     isOffline: Boolean = false,
+    /** Not null: phones cannot reach the booth until Android was asked. */
+    onAllowNetwork: (() -> Unit)? = null,
     /** The photo on screen was just taken, see [GalleryUiState.fromReview]. */
     fromReview: Boolean = false,
     wifiQr: Bitmap? = null,
@@ -101,6 +103,7 @@ internal fun GalleryOverlay(
             selectedFile = selectedFile,
             qrBitmap = selectedQr,
             isOffline = isOffline,
+            onAllowNetwork = onAllowNetwork,
             openQrRightAway = fromReview,
             wifiQr = wifiQr,
             wifiSsid = wifiSsid,

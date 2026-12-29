@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import de.optibooth.core.Log
 import de.optibooth.settings.GuestWifiMode
 import de.optibooth.settings.OptiboothSettings
@@ -67,7 +68,7 @@ sealed interface AppHotspotState {
     data class Failed(val reason: Reason) : AppHotspotState
 
     enum class Reason {
-        /** NEARBY_WIFI_DEVICES (API 33+) / location (older) missing. */
+        /** NEARBY_WIFI_DEVICES missing. */
         PERMISSION,
         /** Tethering hotspot or another app's local hotspot is running. */
         INCOMPATIBLE_MODE,
@@ -79,6 +80,8 @@ sealed interface AppHotspotState {
 
 /** Seam for the app-owned hotspot (fake in JVM tests). */
 interface GuestHotspot {
+    /** Android 13 and later: before, a hotspot would need the precise location of the device. */
+    val isSupported: Boolean get() = true
     val state: StateFlow<AppHotspotState>
     fun start()
     fun stop()
@@ -105,9 +108,12 @@ class AppHotspotController(context: Context) : GuestHotspot {
     private val _state = MutableStateFlow<AppHotspotState>(AppHotspotState.Off)
     override val state: StateFlow<AppHotspotState> = _state.asStateFlow()
 
-    /** Idempotent; caller must hold the Wi-Fi permission (see [requiredPermission]). */
+    override val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    /** Idempotent; caller must hold NEARBY_WIFI_DEVICES. */
     @SuppressLint("MissingPermission")
     override fun start() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         wanted = true
         if (reservation != null || _state.value == AppHotspotState.Starting) return
         val manager = wifi ?: run {
@@ -167,36 +173,19 @@ class AppHotspotController(context: Context) : GuestHotspot {
         if (_state.value != AppHotspotState.Starting) _state.value = AppHotspotState.Off
     }
 
-    @Suppress("DEPRECATION")
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun credentialsOf(res: WifiManager.LocalOnlyHotspotReservation): GuestWifiCredentials? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val cfg: SoftApConfiguration = res.softApConfiguration
-            val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                cfg.wifiSsid?.toString()?.removeSurrounding("\"")
-            } else {
-                cfg.ssid
-            } ?: return null
-            val security = when (cfg.securityType) {
-                SoftApConfiguration.SECURITY_TYPE_OPEN -> WifiSecurity.OPEN
-                SoftApConfiguration.SECURITY_TYPE_WPA3_SAE -> WifiSecurity.WPA3
-                else -> WifiSecurity.WPA
-            }
-            GuestWifiCredentials(ssid, cfg.passphrase.orEmpty(), security)
-        } else {
-            val cfg = res.wifiConfiguration ?: return null
-            GuestWifiCredentials(cfg.SSID.removeSurrounding("\""), cfg.preSharedKey.orEmpty().removeSurrounding("\""), WifiSecurity.WPA)
+        val cfg: SoftApConfiguration = res.softApConfiguration
+        val ssid = cfg.wifiSsid?.toString()?.removeSurrounding("\"") ?: return null
+        val security = when (cfg.securityType) {
+            SoftApConfiguration.SECURITY_TYPE_OPEN -> WifiSecurity.OPEN
+            SoftApConfiguration.SECURITY_TYPE_WPA3_SAE -> WifiSecurity.WPA3
+            else -> WifiSecurity.WPA
         }
+        return GuestWifiCredentials(ssid, cfg.passphrase.orEmpty(), security)
     }
 
-    companion object {
-        private const val TAG = "AppHotspot"
-
-        /** Runtime permission [start] needs on this OS version. */
-        val requiredPermission: String
-            get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                android.Manifest.permission.NEARBY_WIFI_DEVICES
-            } else {
-                android.Manifest.permission.ACCESS_FINE_LOCATION
-            }
+    private companion object {
+        const val TAG = "AppHotspot"
     }
 }

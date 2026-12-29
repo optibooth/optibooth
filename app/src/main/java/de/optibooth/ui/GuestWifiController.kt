@@ -21,7 +21,9 @@ data class GuestWifiUiState(
     val credentials: GuestWifiCredentials? = null,
     val qr: Bitmap? = null,
     /** Only meaningful in [GuestWifiMode.APP_HOTSPOT]. */
-    val hotspot: AppHotspotState = AppHotspotState.Off
+    val hotspot: AppHotspotState = AppHotspotState.Off,
+    /** False: this Android version cannot open one, see [GuestHotspot.isSupported]. */
+    val canOpenHotspot: Boolean = true
 )
 
 /**
@@ -42,6 +44,7 @@ internal class GuestWifiController(
     private var restartJob: Job? = null
 
     init {
+        state.update { it.copy(canOpenHotspot = hotspot.isSupported) }
         scope.launch {
             hotspot.state.collect { hs ->
                 state.update { it.copy(hotspot = hs) }
@@ -56,7 +59,7 @@ internal class GuestWifiController(
     }
 
     private fun wantsHotspot(s: OptiboothSettings?): Boolean =
-        s != null && s.httpShareEnabled && s.guestWifiMode == GuestWifiMode.APP_HOTSPOT
+        hotspot.isSupported && s != null && s.httpShareEnabled && s.guestWifiMode == GuestWifiMode.APP_HOTSPOT
 
     /**
      * Android ends the hotspot on its own (Wi-Fi toggled, tethering, failed start). Without it guests

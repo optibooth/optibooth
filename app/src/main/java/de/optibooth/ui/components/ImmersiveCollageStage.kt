@@ -375,7 +375,7 @@ private fun ImmersiveCollageStage(
                         k < shownFilled && previousBase == null -> Unit // baked into the base
                         frozen != null -> {
                             val snapping = k == snapShot && snap.value > 0f
-                            drawCover(frozen, s, isMirrored, alpha = 1f, zoom = if (snapping) 1f + 0.06f * snap.value else 1f)
+                            drawCover(frozen, s, false, alpha = 1f, zoom = if (snapping) 1f + 0.06f * snap.value else 1f)
                             // flash of the still snapping in (under the template: clipped by its hole)
                             if (snapping) drawSlotFill(s, Color.White.copy(alpha = 0.55f * snap.value))
                         }
