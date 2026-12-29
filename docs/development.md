@@ -28,7 +28,7 @@ Debug builds contain a camera called *Demo pictures*: images in the app's `files
 
 ## Store screenshots
 
-`python3 store/screenshots.py CAPTURES` puts headlines on captures of the tablet and writes them to `fastlane/metadata/android/`, from where they go to Google Play with the next version ([releasing.md](releasing.md)).
+`python3 store/screenshots.py tablet|phone CAPTURES` puts headlines on captures of the app and writes them to `fastlane/metadata/android/`, from where they go to Google Play with the next version ([releasing.md](releasing.md)).
 
 ## Baseline profile
 
