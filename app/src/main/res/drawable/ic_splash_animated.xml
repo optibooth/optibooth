@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch screen: the aperture of the lens opens, then the flash dot appears. Ends as ic_launcher_foreground. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:fillColor="#E8CFA0"
+                android:pathData="M34,38 L42,38 L45,33 L63,33 L66,38 L74,38 C77.3,38 80,40.7 80,44 L80,68 C80,71.3 77.3,74 74,74 L34,74 C30.7,74 28,71.3 28,68 L28,44 C28,40.7 30.7,38 34,38 Z" />
+            <path
+                android:fillColor="#121419"
+                android:pathData="M54,56m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0" />
+            <group
+                android:name="aperture"
+                android:pivotX="54"
+                android:pivotY="56"
+                android:rotation="-120">
+                <path
+                    android:name="opening"
+                    android:fillColor="#E8CFA0"
+                    android:pathData="M55.50,56.00 C55.25,56.43 55.00,56.87 54.75,57.30 C54.25,57.30 53.75,57.30 53.25,57.30 C53.00,56.87 52.75,56.43 52.50,56.00 C52.75,55.57 53.00,55.13 53.25,54.70 C53.75,54.70 54.25,54.70 54.75,54.70 C55.00,55.13 55.25,55.57 55.50,56.00 Z" />
+            </group>
+            <group
+                android:name="flash"
+                android:pivotX="71"
+                android:pivotY="44"
+                android:scaleX="0"
+                android:scaleY="0">
+                <path
+                    android:fillColor="#121419"
+                    android:pathData="M71,44m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="aperture">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="rotation"
+                android:valueFrom="-120"
+                android:valueTo="0" />
+        </aapt:attr>
+    </target>
+    <target android:name="opening">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="350"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="pathData"
+                    android:valueFrom="M55.50,56.00 C55.25,56.43 55.00,56.87 54.75,57.30 C54.25,57.30 53.75,57.30 53.25,57.30 C53.00,56.87 52.75,56.43 52.50,56.00 C52.75,55.57 53.00,55.13 53.25,54.70 C53.75,54.70 54.25,54.70 54.75,54.70 C55.00,55.13 55.25,55.57 55.50,56.00 Z"
+                    android:valueTo="M61.00,56.00 C59.83,58.02 58.67,60.04 57.50,62.06 C55.17,62.06 52.83,62.06 50.50,62.06 C49.33,60.04 48.17,58.02 47.00,56.00 C48.17,53.98 49.33,51.96 50.50,49.94 C52.83,49.94 55.17,49.94 57.50,49.94 C58.67,51.96 59.83,53.98 61.00,56.00 Z"
+                    android:valueType="pathType" />
+                <objectAnimator
+                    android:duration="150"
+                    android:propertyName="pathData"
+                    android:valueFrom="M61.00,56.00 C59.83,58.02 58.67,60.04 57.50,62.06 C55.17,62.06 52.83,62.06 50.50,62.06 C49.33,60.04 48.17,58.02 47.00,56.00 C48.17,53.98 49.33,51.96 50.50,49.94 C52.83,49.94 55.17,49.94 57.50,49.94 C58.67,51.96 59.83,53.98 61.00,56.00 Z"
+                    android:valueTo="M61.00,56.00 C61.00,58.50 59.67,60.81 57.50,62.06 C55.33,63.31 52.67,63.31 50.50,62.06 C48.33,60.81 47.00,58.50 47.00,56.00 C47.00,53.50 48.33,51.19 50.50,49.94 C52.67,48.69 55.33,48.69 57.50,49.94 C59.67,51.19 61.00,53.50 61.00,56.00 Z"
+                    android:valueType="pathType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="flash">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="160"
+                    android:interpolator="@android:interpolator/overshoot"
+                    android:propertyName="scaleX"
+                    android:startOffset="340"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="160"
+                    android:interpolator="@android:interpolator/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="340"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

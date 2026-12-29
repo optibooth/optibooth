@@ -1,0 +1,95 @@
+# Fotobox einrichten
+
+Von der Installation bis zum ersten Gast · [English version](guide.md)
+
+Alle Einstellungen stecken hinter dem Zahnrad oben rechts. Die App läuft auf Tablets und Handys; für Gäste ist der größere Bildschirm schöner.
+
+## 1. Installieren
+
+Aus Google Play installiert und aktualisiert sich die App von selbst. Mit der APK für private Nutzung:
+
+1. Öffne die [neueste Version](https://github.com/optibooth/optibooth/releases/latest) auf dem Tablet und lade die `.apk`.
+2. Öffne die Datei. Android fragt einmal, ob dein Browser Apps installieren darf.
+
+Diese Version aktualisiert sich nicht selbst. Eine neuere APK lässt sich darüber installieren, Fotos und Einstellungen bleiben erhalten.
+
+Beim Deinstallieren verschwinden die Fotos in der App; die Kopien in *Pictures/Optibooth* bleiben.
+
+## 2. Erster Start
+
+Drei kurze Schritte: Kamera erlauben, Anlass wählen, festlegen, wie Gäste an ihre Fotos kommen. Du kannst sie überspringen und alles später ändern; *Einstellungen → System → Hilfe & Feedback → Erste Schritte* öffnet sie wieder.
+
+Ab Android 17 fragt das System auch nach Geräten in der Nähe. So erreichen die Handys das Tablet beim Herunterladen: bitte erlauben. Wenn du die Schritte überspringst, kommt die Frage mit dem ersten QR-Code.
+
+## 3. Kamera wählen
+
+Für die eingebaute Kamera ist nichts zu tun. Für eine Sony Alpha hilft [Set up a Sony Alpha](cameras.md#set-up-a-sony-alpha) (englisch). Bei mehreren Kameras: oben links auf den Kameranamen tippen.
+
+## 4. Anlass wählen
+
+Unter *Einstellungen → Event* gibt es fertige Profile: **Feier**, **Weihnachten**, **Silvester**, **Hochzeit** und **Geburtstag**. Trag deinen Titel ein („Anna & Ben“), wähle die Vorlage, mit der Gäste beginnen, und speichere alles auf Wunsch als eigenes Profil. Profile lassen sich samt Rahmen exportieren und importieren.
+
+Eigene Rahmen (PNG oder SVG mit Transparenz) kommen unter *Einstellungen → Rahmen* dazu. Die App passt sie an jedes Format an.
+
+## 5. Gäste laden ihre Fotos
+
+Handys laden die Fotos direkt vom Tablet, beide müssen also im selben WLAN sein. *Einstellungen → Teilen → Gäste-WLAN*:
+
+| Auswahl | Gut für |
+| --- | --- |
+| **App-Hotspot** | kein WLAN vor Ort. Das Tablet öffnet ein eigenes Netz, ohne Internet; Name und Passwort wechseln bei jedem Start |
+| **Eigenes WLAN** | Router vor Ort, Reiserouter oder Hotspot des Tablets. Name und Passwort einmal eintragen |
+| **Aus** | alle sind ohnehin im selben WLAN |
+
+Bei den ersten beiden sehen Gäste zwei QR-Codes nacheinander: ① WLAN beitreten, ② Foto laden.
+
+> [!TIP]
+> Viele Gästenetze in Hotels und Restaurants trennen die Geräte voneinander („Client-Isolation“), dann klappt das Herunterladen nicht. Nimm den App-Hotspot oder einen eigenen Router.
+
+In ihrem WLAN ist die Fotobox auch unter `http://optibooth.local:8080` erreichbar.
+
+Ebenfalls unter *Teilen*, alles ab Werk aus:
+
+- **Gäste dürfen alle Fotos ansehen:** eine Galerie auf ihren Handys.
+- **Fotowand:** eine Live-Diashow für Fernseher oder Laptop im selben WLAN.
+- **Fernauslöser:** Handys lösen aus und wählen, wenn du es erlaubst, Vorlage, Rahmen und Look.
+
+## 6. Gästesicher machen
+
+*Einstellungen → System*:
+
+- **Admin-PIN** schützt Einstellungen, Löschen, Teilen, Importieren und die Wahl der Kamera.
+- **Kiosk-Modus** hält die App im Vordergrund. Auf einem Tablet nur für die Fotobox braucht die volle Sperre einmalig einen Befehl vom Computer:
+
+  ```bash
+  adb shell dpm set-device-owner de.optibooth/.kiosk.KioskAdminReceiver
+  ```
+
+  Android nimmt ihn nur auf einem Gerät ohne Konten an, am besten direkt nach dem Zurücksetzen.
+- **Automatischer Blackout** spart in ruhigen Stunden Strom und schont das Display.
+
+## 7. Vor der Feier testen
+
+- [ ] Ein Einzelfoto und eine Collage aufnehmen.
+- [ ] Den QR-Code mit einem Handy scannen, das noch nie in diesem WLAN war.
+- [ ] Die Fotobox eine Minute stehen lassen: Die Diashow startet, ein Tipp führt zurück.
+- [ ] Das Kamerakabel ziehen und wieder einstecken: Das Live-Bild kommt zurück.
+- [ ] Freien Speicher unter *Einstellungen → System* prüfen.
+- [ ] Tablet und Kamera hängen am Strom.
+
+## Wenn etwas klemmt
+
+| Was du siehst | Was hilft |
+| --- | --- |
+| Kamera wird nicht gefunden | USB-Modus *PC-Fernbedienung*, ein Datenkabel, Kamera an; dann *Einstellungen → Kamera → Kamera neu verbinden* |
+| Kein JPEG kommt an | Kamera auf JPEG oder RAW+JPEG stellen |
+| Kamera speichert nur auf ihre Karte | Speicherziel *PC + Kamera* |
+| Die Kamera findet keinen Fokus | mehr Licht oder mehr Abstand; oder den Autofokus vor dem Auslösen abschalten |
+| Das Handy öffnet die Download-Seite nicht | Selbes WLAN? Mobile Daten und VPN aus? Client-Isolation, siehe oben |
+| Speicher voll | Fotos woanders sichern, dann in der App löschen |
+
+Es klemmt immer noch? *Einstellungen → System → Hilfe & Feedback* schreibt uns eine Mail, App-Version, Gerät und Kamera sind schon eingetragen. App-Protokoll und Absturzbericht liegen im selben Reiter und lassen sich teilen. Oder eröffne ein [Issue](https://github.com/optibooth/optibooth/issues/new/choose), aber **häng niemals Fotos von Gästen an**.
+
+## Nach der Feier
+
+Die Fotos liegen in *Pictures/Optibooth*, Clips in *Movies/Optibooth* (ab Android 10). Kopiere sie per USB auf einen Computer, bevor du *Alle löschen* benutzt: Das entfernt auch diese Kopien.

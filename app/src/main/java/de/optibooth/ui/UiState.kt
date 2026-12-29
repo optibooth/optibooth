@@ -15,6 +15,7 @@ import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
+import de.optibooth.settings.RemoteTriggerAccess
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
@@ -131,6 +132,8 @@ data class OptiboothUiState(
     val bannerMessage: BannerMessage? = null,
     val settings: OptiboothSettings = OptiboothSettings(),
     val showSettings: Boolean = false,
+    /** First steps after the installation, or reopened from the settings. */
+    val showSetup: Boolean = false,
     /** Share server address and operator links ([ShareLinksController]). */
     val shareLinks: ShareLinksUiState = ShareLinksUiState(),
     val exposureSummary: String? = null,
@@ -179,7 +182,7 @@ data class OptiboothUiState(
 
     /** True when the live view is the screen in front (no overlay, dialog or editor). The diagnostics are part of the settings. */
     val isLiveViewInFront: Boolean
-        get() = !showSettings && !gallery.isOpen && !collageEditor.isOpen && frameEditor == null &&
+        get() = !showSetup && !showSettings && !gallery.isOpen && !collageEditor.isOpen && frameEditor == null &&
             pinPrompt == null && !showSupportedDevices && !showLicenses && appLog == null
 
     /** The attract slideshow only replaces a running viewfinder, never the connection dialog or settings. */
@@ -204,6 +207,8 @@ data class OptiboothUiState(
         get() = when {
             collageEditor.isSaving -> null
             collageEditor.isOpen -> IDLE_EDITOR_MS
+            // A new install waits for its operator; reopened, the setup is as open as the settings.
+            showSetup -> IDLE_SETTINGS_MS.takeUnless { settings.setupPending }
             showSettings || frameEditor != null || showSupportedDevices || showLicenses || appLog != null -> IDLE_SETTINGS_MS
             gallery.isOpen || pinPrompt != null -> IDLE_GUEST_MS
             capture.countdown != null && capture.isCapturePaused -> IDLE_PAUSE_MS
@@ -211,9 +216,20 @@ data class OptiboothUiState(
             else -> null
         }
 
+    /**
+     * Phones need the booth's network now: a QR code is on the screen or a web page is switched on.
+     * Only then is Android's permission for it asked for, so that the question explains itself.
+     */
+    val servesPhones: Boolean
+        get() = !showSetup && (
+            gallery.selectedQr != null || settings.frameUploadWebEnabled ||
+                settings.remoteTriggerAccess != RemoteTriggerAccess.OFF ||
+                (settings.httpShareEnabled && (settings.photoWallEnabled || settings.galleryIndexEnabled))
+            )
+
     /** The power saver must not black out while a session or an editor is in progress. */
     val keepsScreenAwake: Boolean
-        get() = capture.keepsScreenAwake || collageEditor.isOpen || frameEditor != null
+        get() = showSetup || capture.keepsScreenAwake || collageEditor.isOpen || frameEditor != null
 
     // Flattened read accessors; prefer passing [capture] / [gallery] to composables so they
     // only recompose when their slice changes.
@@ -285,6 +301,12 @@ sealed interface OptiboothEvent {
     data object PickGalleryPhoto : OptiboothEvent
     /** Plain system share sheet for one photo. */
     data class SharePhoto(val file: File) : OptiboothEvent
+    /** Android's permission to be reached by phones in the network (Android 17 and later). */
+    data object RequestLocalNetworkPermission : OptiboothEvent
+    /** The operator's guide in the browser. */
+    data object OpenGuide : OptiboothEvent
+    /** A mail to the developer in the mail app; [camera]: the connected model. */
+    data class SendFeedback(val camera: String?) : OptiboothEvent
     /** Runtime permission for the app-owned guest hotspot (NEARBY_WIFI_DEVICES / location). */
     data object RequestWifiPermission : OptiboothEvent
     /** SAF "create document" for a profile export with this suggested file name. */

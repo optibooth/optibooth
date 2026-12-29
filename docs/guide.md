@@ -1,26 +1,37 @@
 # Set up your booth
 
-From the download to the first guest. All settings are behind the gear in the top right corner.
+From the installation to the first guest · [Deutsche Fassung](guide.de.md)
+
+All settings are behind the gear in the top right corner. The app runs on tablets and phones; for guests the larger screen is nicer.
 
 ## 1. Install
 
+From Google Play the app installs and updates itself. With the APK for private use:
+
 1. Open the [latest release](https://github.com/optibooth/optibooth/releases/latest) on the tablet and download the `.apk`.
 2. Open the file. Android asks once whether your browser may install apps.
-3. Start Optibooth and allow what it asks for: camera, nearby devices and local network (for the download over Wi-Fi).
 
-The app does not update itself. A newer APK installs over the old one and keeps photos and settings. Uninstalling removes the photos inside the app; the copies in *Pictures/Optibooth* stay.
+This version does not update itself. A newer APK installs over the old one and keeps photos and settings.
 
-## 2. Choose the camera
+Uninstalling removes the photos inside the app; the copies in *Pictures/Optibooth* stay.
+
+## 2. First start
+
+Three short steps: allow the camera, pick the event, choose how guests get their photos. You can skip them and change everything later; *Settings → System → Help & feedback → First steps* opens them again.
+
+Android 17 and later also ask about devices nearby. That is the way phones reach the tablet for the download: allow it. If you skip the steps, the question comes with the first QR code.
+
+## 3. Choose the camera
 
 Nothing to do for the built-in camera. For a Sony Alpha follow [Set up a Sony Alpha](cameras.md#set-up-a-sony-alpha). Several cameras: tap the camera name in the top left corner.
 
-## 3. Pick the event
+## 4. Pick the event
 
 *Settings → Event* has ready-made profiles: **Party**, **Christmas**, **New Year's Eve**, **Wedding** and **Birthday**. Enter your title ("Anna & Ben"), choose the template guests start with, and save it all as your own profile if you like. Profiles can be exported and imported, including their frames.
 
 Own frames (PNG or SVG with transparency) go under *Settings → Frame*. The app adapts them to every format; *Adapt to formats* corrects what it got wrong.
 
-## 4. Let guests download their photos
+## 5. Let guests download their photos
 
 Phones load the photos directly from the tablet, so both have to be in the same Wi-Fi. *Settings → Sharing → Guest Wi-Fi*:
 
@@ -43,7 +54,7 @@ Also under *Sharing*, all off by default:
 - **Photo wall:** a live slideshow for a TV or laptop in the same Wi-Fi.
 - **Remote shutter:** phones take the photo and, if you allow it, choose template, frame and look.
 
-## 5. Make it guest-proof
+## 6. Make it guest-proof
 
 *Settings → System*:
 
@@ -57,7 +68,7 @@ Also under *Sharing*, all off by default:
   Android accepts this only on a device without accounts, best right after a factory reset.
 - **Automatic blackout** saves power and the display in quiet hours.
 
-## 6. Test before the party
+## 7. Test before the party
 
 - [ ] Take a single photo and a collage.
 - [ ] Scan the QR code with a phone that has never been in this Wi-Fi.
@@ -77,7 +88,7 @@ Also under *Sharing*, all off by default:
 | The phone does not open the download page | same Wi-Fi? Mobile data and VPN off? Client isolation, see above |
 | "Storage full" | copy the photos elsewhere, then delete them in the app |
 
-Still stuck? *Settings → System* has an app log and, after a crash, a report. Both can be shared. Open an [issue](https://github.com/optibooth/optibooth/issues/new/choose), but please **never attach photos of guests**.
+Still stuck? *Settings → System → Help & feedback* writes a mail to us, with app version, device and camera filled in. The app log and, after a crash, a report are in the same tab and can be shared. Or open an [issue](https://github.com/optibooth/optibooth/issues/new/choose), but please **never attach photos of guests**.
 
 ## After the party
 

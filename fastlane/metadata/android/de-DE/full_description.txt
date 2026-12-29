@@ -1,7 +1,7 @@
 Optibooth macht aus einem Android-Tablet eine Fotobox für Hochzeiten, Firmenfeiern und Partys. Alles läuft auf dem Gerät: keine Cloud, kein Konto, keine Werbung, kein Internet nötig.
 
 DIE STORY
-Entstanden ist Optibooth als „Vibe-Coding“-Projekt für Weihnachten – weil alle verfügbaren Fotobox-Apps entweder nicht gesichert kompatibel waren, nicht zu meinen Anforderungen passten oder schlicht zu teuer waren. Weil das Ergebnis so gut geworden ist, stelle ich die App für alle bereit. Mit dem Kauf unterstützt du die Weiterentwicklung.
+Entstanden ist Optibooth als „Vibe-Coding“-Projekt für Weihnachten – weil ich keine Fotobox-App fand, die sicher mit meiner Kamera läuft und kann, was ich brauche. Weil das Ergebnis so gut geworden ist, stelle ich die App für alle bereit. Mit dem Kauf unterstützt du die Weiterentwicklung.
 
 AUFNAHME
 • Kamera des Tablets oder eine Sony-Systemkamera der Alpha-Serie über USB (Live-Bild, Fokus per Tippen, Auslösen und Übertragen)
@@ -28,4 +28,4 @@ FÜR DEN BETREIBER
 DATENSCHUTZ
 Fotos und Einstellungen bleiben auf dem Tablet. Gäste laden ihre Bilder über zufällige Links nur im lokalen Netz. Die Gesichtserkennung für den Bildausschnitt läuft auf dem Gerät.
 
-Optimiert für Tablets ab Android 8.0.
+Gemacht für Tablets, läuft auch auf dem Handy. Ab Android 8.0.

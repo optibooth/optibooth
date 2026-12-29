@@ -72,7 +72,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.EventDate
 import de.optibooth.settings.isMosaic
+import java.time.LocalDate
 
 /** Diameter of the centered shutter button; neighbours keep clear of it. */
 internal val SHUTTER_SIZE = 96.dp
@@ -83,7 +85,8 @@ internal fun AnimatedShutterControl(
     currentMode: CaptureMode,
     hasLiveView: Boolean,
     modeExpanded: Boolean,
-    isCompactWidth: Boolean,
+    /** The templates open as a sheet over the whole window instead of a menu above the shutter. */
+    asSheet: Boolean,
     onToggleModeMenu: () -> Unit,
     onDismissModeMenu: () -> Unit,
     onSelectMode: (CaptureMode) -> Unit,
@@ -112,7 +115,7 @@ internal fun AnimatedShutterControl(
         label = "press"
     )
 
-    if (isCompactWidth && modeExpanded) {
+    if (asSheet && modeExpanded) {
         val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
         ModalBottomSheet(
             onDismissRequest = onDismissModeMenu,
@@ -155,7 +158,7 @@ internal fun AnimatedShutterControl(
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(
-            visible = !isCompactWidth && modeExpanded,
+            visible = !asSheet && modeExpanded,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
             exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f),
             // short windows: the picker shrinks, the shutter below it stays
@@ -288,18 +291,21 @@ internal fun AnimatedShutterControl(
     }
 }
 
-/** Templates by group title, in picker order (booth screen and web remote). */
-internal val captureModeGroups: List<Pair<Int, List<CaptureMode>>> = run {
+/** Templates by group title, in picker order (booth screen and web remote). Out of season, Christmas comes last. */
+internal fun captureModeGroups(today: LocalDate = EventDate.today()): List<Pair<Int, List<CaptureMode>>> {
     val featured = listOf(CaptureMode.FILMSTRIP_3, CaptureMode.GRID_4_GOLD, CaptureMode.HERO_POLAROIDS_4, CaptureMode.POLAROID_FAN_3)
     val mosaics = CaptureMode.entries.filter { it.isMosaic }
     val recap = listOf(CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9)
     val single = listOf(CaptureMode.SINGLE, CaptureMode.BOOMERANG)
-    listOf(
+    val christmas = R.string.shutter_group_christmas to featured
+    val inSeason = today.monthValue >= 11 || today.monthValue == 1 && today.dayOfMonth <= 6
+    return listOfNotNull(
         R.string.shutter_group_single to single,
-        R.string.shutter_group_christmas to featured,
+        christmas.takeIf { inSeason },
         R.string.shutter_group_mosaics to mosaics,
         R.string.shutter_group_collages to CaptureMode.entries - (featured + mosaics + recap + single).toSet(),
-        R.string.shutter_group_recap to recap
+        R.string.shutter_group_recap to recap,
+        christmas.takeUnless { inSeason }
     )
 }
 
@@ -315,7 +321,7 @@ private fun CaptureModePickerGroups(
     onMosaicGridChange: (Int) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        captureModeGroups.forEach { (groupTitleRes, modes) ->
+        remember { captureModeGroups() }.forEach { (groupTitleRes, modes) ->
             Text(text = stringResource(groupTitleRes), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             AdaptiveTileGrid(items = modes, minTileWidth = minTileWidth, modifier = Modifier.selectableGroup()) { mode, tileModifier ->
                 TemplatePreviewTile(

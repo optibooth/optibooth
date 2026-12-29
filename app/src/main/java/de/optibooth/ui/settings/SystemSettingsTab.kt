@@ -78,6 +78,7 @@ internal fun SystemSettingsTab(
     SystemStatusSection(status = systemStatus, savedCount = savedCount, onAction = onAction)
     StorageSection(settings, savedCount, storageUsageBytes, onUpdate, onDeleteAllPhotos)
     PowerSavingSection(settings, onUpdate)
+    HelpSection(onAction = onAction)
     AboutSection(onAction = onAction)
 }
 

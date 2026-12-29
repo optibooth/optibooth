@@ -1,6 +1,6 @@
 # Datenschutzerklärung – Optibooth (Android-App)
 
-Stand: 28. Dezember 2026
+Stand: 29. Dezember 2026
 
 <!-- German translation of privacy-policy.md; keep both in sync. Fill in name and postal address of the provider in section 1
      before publishing. -->
@@ -10,7 +10,7 @@ Stand: 28. Dezember 2026
 Optibooth
 E-Mail: optibooth.app@gmail.com
 
-Der Anbieter stellt die App bereit. Er betreibt keine Server für die App und erhält keine Fotos, Clips, Einstellungen oder sonstigen Daten aus der App.
+Der Anbieter stellt die App bereit. Er betreibt keine Server für die App und erhält keine Fotos, Clips, Einstellungen oder sonstigen Daten aus der App, außer Sie schreiben ihm (Abschnitt 6).
 
 ## 2. Grundsatz: Verarbeitung nur auf dem Gerät
 
@@ -52,6 +52,8 @@ ML Kit sendet, sofern das Gerät mit dem Internet verbunden ist, technische Diag
 ## 6. Teilen an andere Apps
 
 Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App ein Foto über die Android-Teilen-Funktion an eine andere App. Ebenso kann der Betreiber das Absturzprotokoll, das App-Protokoll und die Kamera-Diagnose teilen (technische Daten der angeschlossenen Kamera wie Modell, Firmware und unterstützte Funktionen; keine Seriennummer, keine Bilder). Für die Verarbeitung in der Ziel-App gelten deren Datenschutzbestimmungen.
+
+„Feedback senden“ öffnet Ihre Mail-App mit einer Nachricht an den Anbieter. App-Version, Gerätemodell, Android-Version und der Name der angeschlossenen Kamera sind eingetragen und lassen sich ändern oder löschen. Erst wenn Sie die Mail abschicken, erhält der Anbieter sie zusammen mit Ihrer Mail-Adresse. Er nutzt sie, um zu antworten und die App zu verbessern, und löscht sie, wenn das erledigt ist (Art. 6 Abs. 1 lit. f DSGVO).
 
 ## 7. Berechtigungen
 

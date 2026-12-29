@@ -300,7 +300,9 @@ data class OptiboothSettings(
     val attractModeEnabled: Boolean = true,
     val attractIdleSec: Int = ATTRACT_IDLE_DEFAULT_SEC,
     /** Attract slideshow shows recent guest photos; off = animated call to action only. */
-    val attractShowPhotos: Boolean = true
+    val attractShowPhotos: Boolean = true,
+    /** Fresh install whose setup was not finished or skipped yet. Off by default: existing installs never see it. */
+    val setupPending: Boolean = false
 ) {
     /** Photos the given template needs with these settings (see [CaptureMode.photoCount]). */
     fun photoCount(mode: CaptureMode = captureMode): Int = mode.photoCount(mosaicGrid)
@@ -405,7 +407,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
             return decoded.settings
         }
         // Saved right away: the default event title keeps the language of the first start.
-        return OptiboothSettings().also { save(it) }
+        return OptiboothSettings(setupPending = true).also { save(it) }
     }
 
     /** Cleanup only: a failure must not keep the settings from loading. */

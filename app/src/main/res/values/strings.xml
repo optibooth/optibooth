@@ -101,8 +101,11 @@
     <string name="settings_wifi_section">Guest Wi-Fi</string>
     <string name="settings_wifi_intro">A Wi-Fi QR code appears before the photo QR code: guests join with one scan and then download their photo.</string>
     <string name="settings_wifi_mode_off">Off</string>
+    <string name="settings_wifi_mode_off_hint">Everybody is in the same Wi-Fi anyway</string>
     <string name="settings_wifi_mode_manual">Own Wi-Fi</string>
+    <string name="settings_wifi_mode_manual_hint">Router or hotspot of this device: guests join it with a first QR code</string>
     <string name="settings_wifi_mode_hotspot">App hotspot</string>
+    <string name="settings_wifi_mode_hotspot_hint">No Wi-Fi at the venue: this device opens one, without internet</string>
     <string name="settings_wifi_ssid">Wi-Fi name (SSID)</string>
     <string name="settings_wifi_password">Password</string>
     <string name="settings_wifi_password_invalid">WPA needs 8 to 63 characters</string>
@@ -263,7 +266,6 @@
     <!-- Gallery, photo detail, frame adjust, dialogs -->
     <string name="gallery_collage_short">Collage</string>
     <string name="cd_gallery_open_collage_studio">Open Collage Studio</string>
-    <string name="gallery_import_short">Import</string>
     <string name="gallery_empty_title">No photos yet</string>
     <string name="gallery_empty_body">Take a photo or import a picture from the device.</string>
     <string name="detail_date_pattern">MMM d, yyyy • HH:mm</string>
@@ -649,4 +651,28 @@
     <string name="recap_kicker">— RECAP —</string>
     <string name="recap_title">The best moments</string>
 
+    <!-- First steps -->
+    <string name="setup_title">First steps</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_start">Let\'s go</string>
+    <string name="cd_setup_progress">Step %1$d of %2$d</string>
+    <string name="setup_camera_title">Welcome to your photo booth</string>
+    <string name="setup_camera_text">It needs a camera. The photos stay on this device.</string>
+    <string name="setup_camera_ready">%1$s is ready</string>
+    <string name="setup_camera_usb">Got a Sony Alpha? Connect it by USB, now or later.</string>
+    <string name="setup_event_title">What are you celebrating?</string>
+    <string name="setup_event_text">Brings the right frames and a title for the photos.</string>
+    <string name="setup_guests_title">How do guests get their photos?</string>
+    <string name="setup_guests_text">They scan a QR code and load the photo straight from this device over Wi-Fi.</string>
+    <string name="setup_guests_permission">Android will ask in a moment whether phones may reach this device.</string>
+    <!-- Help -->
+    <string name="settings_help_section">Help &amp; feedback</string>
+    <string name="settings_help_feedback">Send feedback</string>
+    <string name="settings_help_feedback_hint">Opens your mail app, with app version, device and camera filled in</string>
+    <string name="settings_help_guide">Guide</string>
+    <string name="guide_url">https://github.com/optibooth/optibooth/blob/main/docs/guide.md#2-first-start</string>
+    <string name="feedback_address" translatable="false">optibooth.app@gmail.com</string>
+    <string name="feedback_subject">Feedback on Optibooth %1$s</string>
+    <string name="feedback_body">What did you do, what happened, what did you expect?\n\n\n\n—\nOptibooth %1$s\n%2$s, Android %3$s\nCamera: %4$s</string>
+    <string name="main_open_failed">No app can open this: %1$s</string>
 </resources>

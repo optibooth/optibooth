@@ -1,2 +1,5 @@
-• Collages: photos stay as you framed them. Cropping around faces is now off by default (Settings > Frame)
-• Immersive collage: the view arrives at the next photo in time, even with a pause of 1 second
+• First steps: camera, event and guest Wi-Fi in three short screens (again under Settings > System)
+• Permissions are explained, and asked for when they are needed
+• Send feedback right from the app, guide in English and German
+• Tidier on phones: gallery, photo view, templates in landscape
+• Christmas templates come first only in their season

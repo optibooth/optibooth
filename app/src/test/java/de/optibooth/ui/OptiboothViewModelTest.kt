@@ -135,6 +135,56 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun aFreshInstallStartsWithTheSetupAndAsksForNothingBefore() = runTest {
+        fakeSettings.currentSettings = OptiboothSettings(setupPending = true)
+        viewModel = newViewModel()
+        viewModel.events.test {
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.showSetup)
+            assertFalse("the live view behind the setup is not in front", viewModel.uiState.value.isLiveViewInFront)
+            assertNull("a new install waits for its operator", viewModel.uiState.value.idleReturnMs)
+            expectNoEvents()
+
+            viewModel.onAction(OptiboothAction.UpdateSettings { it.copy(captureMode = CaptureMode.STRIP_3) })
+            viewModel.onAction(OptiboothAction.FinishSetup(completed = true))
+            advanceUntilIdle()
+            assertEquals("the last step explained the network permission", OptiboothEvent.RequestLocalNetworkPermission, awaitItem())
+        }
+        assertFalse(viewModel.uiState.value.showSetup)
+        assertFalse("must not come again", fakeSettings.currentSettings.setupPending)
+        assertEquals("the choice is the start for guests", CaptureMode.STRIP_3, fakeSettings.currentSettings.operatorStyle?.captureMode)
+    }
+
+    @Test
+    fun aSkippedSetupLeavesTheNetworkQuestionToTheFirstQrCode() = runTest {
+        fakeSettings.currentSettings = OptiboothSettings(setupPending = true)
+        viewModel = newViewModel()
+        viewModel.events.test {
+            advanceUntilIdle()
+            viewModel.onAction(OptiboothAction.FinishSetup(completed = false))
+            advanceUntilIdle()
+            expectNoEvents()
+        }
+        assertFalse(viewModel.uiState.value.servesPhones)
+        assertFalse("sharing alone shows nothing to a phone yet", OptiboothUiState(settings = OptiboothSettings(httpShareEnabled = true)).servesPhones)
+        assertTrue(OptiboothUiState(settings = OptiboothSettings(remoteTriggerAccess = RemoteTriggerAccess.QR_ONLY)).servesPhones)
+    }
+
+    @Test
+    fun theSetupReopenedFromTheSettingsClosesWhenNobodyIsThere() = runTest {
+        advanceUntilIdle()
+        assertFalse("an update must not show the setup", viewModel.uiState.value.showSetup)
+        viewModel.openSettings()
+        viewModel.onAction(OptiboothAction.OpenSetup)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showSetup)
+        assertFalse(viewModel.uiState.value.showSettings)
+        assertNotNull(viewModel.uiState.value.idleReturnMs)
+        viewModel.onIdle()
+        assertFalse(viewModel.uiState.value.showSetup)
+    }
+
+    @Test
     fun initialLoadAppliesSettingsAndProviderState() = runTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
