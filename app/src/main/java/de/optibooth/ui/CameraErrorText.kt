@@ -13,5 +13,7 @@ internal fun CameraState.Error.text(): String = when (reason) {
     CameraErrorReason.USB_WRONG_MODE -> stringResource(R.string.camera_error_wrong_mode)
     CameraErrorReason.CAMERA_PERMISSION -> stringResource(R.string.devices_help_camera_permission)
     CameraErrorReason.NOT_FOUND -> stringResource(R.string.camera_error_not_found)
+    CameraErrorReason.CAMERA_IN_USE -> stringResource(R.string.camera_error_in_use)
+    CameraErrorReason.START_FAILED -> stringResource(R.string.camera_error_start_failed)
     CameraErrorReason.GENERIC -> message
 }

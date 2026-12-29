@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private enum class BlockedPermission { CAMERA, LOCAL_NETWORK }
+    private enum class BlockedPermission { CAMERA, LOCAL_NETWORK, HOTSPOT }
 
     private var blockedPermission by mutableStateOf<BlockedPermission?>(null)
 
@@ -160,6 +160,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onPermissionAnswered()
+        reportNetworkAccess()
         if (recordAnswer(Manifest.permission.ACCESS_LOCAL_NETWORK, granted) == PermissionAnswer.BLOCKED) {
             blockedPermission = BlockedPermission.LOCAL_NETWORK
         }
@@ -177,12 +178,17 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onPermissionAnswered()
-        if (granted) viewModel.onWifiPermissionGranted()
+        when (recordAnswer(Manifest.permission.NEARBY_WIFI_DEVICES, granted)) {
+            PermissionAnswer.GRANTED -> viewModel.onWifiPermissionGranted()
+            PermissionAnswer.BLOCKED -> blockedPermission = BlockedPermission.HOTSPOT
+            PermissionAnswer.DISMISSED, PermissionAnswer.DENIED -> Unit
+        }
     }
 
-    /** App-owned guest hotspot: NEARBY_WIFI_DEVICES (API 33+) or fine location (older). */
+    /** For the hotspot of the app, which only exists on Android 13 and later. */
     private fun ensureWifiPermission() {
-        val permission = de.optibooth.share.AppHotspotController.requiredPermission
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.NEARBY_WIFI_DEVICES
         if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
             viewModel.onWifiPermissionGranted()
         } else {
@@ -219,9 +225,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun mayServePhones(): Boolean = Build.VERSION.SDK_INT < SDK_LOCAL_NETWORK_RUNTIME ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    /** Also after a change in the app settings. */
+    private fun reportNetworkAccess() = viewModel.setNetworkAllowed(mayServePhones())
+
     private fun ensureLocalNetworkPermission() {
-        if (Build.VERSION.SDK_INT < SDK_LOCAL_NETWORK_RUNTIME) return
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= SDK_LOCAL_NETWORK_RUNTIME && !mayServePhones()) {
             requestPermission { requestLocalNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
         }
     }
@@ -232,6 +243,8 @@ class MainActivity : ComponentActivity() {
         private const val SDK_LOCAL_NETWORK_RUNTIME = 37
         private const val PERMISSION_PREFS = "permissions"
         private const val KEY_CAMERA_ASKED = "camera_asked"
+        /** The cause is at the top; mail apps cut or refuse longer links. */
+        private const val MAX_REPORT_CHARS = 4_000
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -303,7 +316,7 @@ class MainActivity : ComponentActivity() {
                                     OptiboothEvent.RequestWifiPermission -> ensureWifiPermission()
                                     OptiboothEvent.RequestLocalNetworkPermission -> ensureLocalNetworkPermission()
                                     OptiboothEvent.OpenGuide -> openGuide()
-                                    is OptiboothEvent.SendFeedback -> sendFeedback(event.camera)
+                                    is OptiboothEvent.SendFeedback -> sendFeedback(event.camera, event.crash)
                                     is OptiboothEvent.ShareText -> shareText(event.subject.asString(this@MainActivity), event.text)
                                     is OptiboothEvent.CreateProfileDocument -> exportProfileLauncher.launch(event.suggestedName)
                                     OptiboothEvent.OpenProfileDocument ->
@@ -319,10 +332,12 @@ class MainActivity : ComponentActivity() {
                             title = when (blocked) {
                                 BlockedPermission.CAMERA -> stringResource(R.string.main_blocked_camera_title)
                                 BlockedPermission.LOCAL_NETWORK -> stringResource(R.string.main_blocked_network_title)
+                                BlockedPermission.HOTSPOT -> stringResource(R.string.main_blocked_hotspot_title)
                             },
                             text = when (blocked) {
                                 BlockedPermission.CAMERA -> stringResource(R.string.main_blocked_camera_text)
                                 BlockedPermission.LOCAL_NETWORK -> stringResource(R.string.main_blocked_network_text)
+                                BlockedPermission.HOTSPOT -> stringResource(R.string.main_blocked_hotspot_text)
                             },
                             onOpenSettings = {
                                 blockedPermission = null
@@ -473,10 +488,11 @@ class MainActivity : ComponentActivity() {
     /** A tablet may have no browser or mail app: then the address is shown. */
     private fun openGuide() = openOrShow(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.guide_url))), getString(R.string.guide_url))
 
-    private fun sendFeedback(camera: String?) {
+    private fun sendFeedback(camera: String?, crash: String?) {
         val address = getString(R.string.feedback_address)
         val device = "${Build.MANUFACTURER} ${Build.MODEL}"
-        val body = getString(R.string.feedback_body, BuildConfig.VERSION_NAME, device, Build.VERSION.RELEASE, camera ?: "–")
+        val body = getString(R.string.feedback_body, BuildConfig.VERSION_NAME, device, Build.VERSION.RELEASE, camera ?: "–") +
+            crash?.let { "\n\n" + it.take(MAX_REPORT_CHARS) }.orEmpty()
         val query = "subject=${Uri.encode(getString(R.string.feedback_subject, BuildConfig.VERSION_NAME))}&body=${Uri.encode(body)}"
         openOrShow(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address?$query")), address)
     }
@@ -531,6 +547,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        reportNetworkAccess()
         enableImmersiveFullscreen()
     }
 

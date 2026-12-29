@@ -56,7 +56,10 @@ enum class CameraErrorReason {
     CAMERA_PERMISSION,
     USB_PERMISSION_DENIED,
     USB_WRONG_MODE,
-    NOT_FOUND
+    NOT_FOUND,
+    /** Another app has the built-in camera. */
+    CAMERA_IN_USE,
+    START_FAILED
 }
 
 /** What kind of camera a provider drives; the UI picks icons and wording from this, never from ids. */

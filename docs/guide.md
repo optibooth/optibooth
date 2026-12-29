@@ -13,7 +13,7 @@ From Google Play the app installs and updates itself. With the APK for private u
 
 This version does not update itself. A newer APK installs over the old one and keeps photos and settings.
 
-Uninstalling removes the photos inside the app; the copies in *Pictures/Optibooth* stay.
+Uninstalling removes the photos inside the app; the copies in *Pictures/Optibooth* (Android 10 and later) stay.
 
 ## 2. First start
 
@@ -37,7 +37,7 @@ Phones load the photos directly from the tablet, so both have to be in the same 
 
 | Option | Good for |
 | --- | --- |
-| **App hotspot** | no Wi-Fi at the venue. The tablet opens its own network, without internet; name and password change on every start |
+| **App hotspot** (Android 13 and later) | no Wi-Fi at the venue. The tablet opens its own network, without internet; name and password change on every start |
 | **Own Wi-Fi** | a venue router, a travel router or the hotspot of the tablet. Enter name and password once |
 | **Off** | everybody is in the same Wi-Fi anyway |
 
@@ -65,7 +65,7 @@ Also under *Sharing*, all off by default:
   adb shell dpm set-device-owner de.optibooth/.kiosk.KioskAdminReceiver
   ```
 
-  Android accepts this only on a device without accounts, best right after a factory reset.
+  Android accepts this only on a device without accounts, best right after a factory reset. **It cannot be undone in the app:** to use the tablet for something else later, you have to reset it to factory settings. For trying out, the switch *Kiosk mode* alone is enough.
 - **Automatic blackout** saves power and the display in quiet hours.
 
 ## 7. Test before the party
@@ -85,6 +85,7 @@ Also under *Sharing*, all off by default:
 | "no JPEG received" | set the camera to JPEG or RAW+JPEG |
 | "Camera saves to its card only" | save destination *PC + camera* |
 | "the camera found no focus" | more light or more distance; or switch off *Autofocus before shutter* |
+| "Another app is using the camera" | close video calls and other camera apps |
 | The phone does not open the download page | same Wi-Fi? Mobile data and VPN off? Client isolation, see above |
 | "Storage full" | copy the photos elsewhere, then delete them in the app |
 
@@ -92,4 +93,4 @@ Still stuck? *Settings → System → Help & feedback* writes a mail to us, with
 
 ## After the party
 
-The photos are in *Pictures/Optibooth*, clips in *Movies/Optibooth* (Android 10 and later). Copy them to a computer over USB before you use *Delete all*, which removes these copies, too.
+The photos are in *Pictures/Optibooth*, clips in *Movies/Optibooth*. On Android 8 and 9 they stay in the app only: share them from there. Copy them to a computer over USB before you use *Delete all*, which removes these copies, too.

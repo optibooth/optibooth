@@ -66,6 +66,9 @@ sealed interface OptiboothAction {
     data class FinishSetup(val completed: Boolean) : OptiboothAction
     data object OpenGuide : OptiboothAction
     data object SendFeedback : OptiboothAction
+    data object SendCrashReport : OptiboothAction
+    /** Phones may not reach the booth yet: ask Android. */
+    data object AllowNetwork : OptiboothAction
     data object OpenSupportedDevices : OptiboothAction
     data object CloseSupportedDevices : OptiboothAction
     data object OpenLicenses : OptiboothAction
@@ -396,6 +399,7 @@ fun OptiboothScreen(
                 selectedFile = state.selectedGalleryFile,
                 selectedQr = state.selectedGalleryQr,
                 isOffline = state.gallery.isOffline,
+                onAllowNetwork = if (state.isNetworkAllowed) null else { { onAction(OptiboothAction.AllowNetwork) } },
                 fromReview = state.gallery.fromReview,
                 wifiQr = state.guestWifi.qr,
                 wifiSsid = state.guestWifi.credentials?.ssid,
@@ -540,6 +544,7 @@ fun OptiboothScreen(
             // The setup shows itself what a tap did; only problems need a word.
             bannerMessage = state.bannerMessage?.takeIf { it.isError || !state.showSetup },
             isCapturing = state.cameraState is CameraState.Capturing || state.capture.isRendering,
+            onSendCrashReport = { onAction(OptiboothAction.SendCrashReport) },
             onDismiss = { onAction(OptiboothAction.DismissBanner) }
         )
     }

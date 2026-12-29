@@ -267,7 +267,7 @@ class OptiboothViewModel @Inject constructor(
 
             launch {
                 if (withContext(dispatchers.io) { runCatching { diagnostics.consumeUnseenCrash() }.getOrDefault(false) }) {
-                    showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true)
+                    showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true, offersCrashReport = true)
                 }
             }
             if (settingsStore.predatesFrameMix) keepFramesOfRandom()
@@ -335,6 +335,8 @@ class OptiboothViewModel @Inject constructor(
                 _uiState.update { it.copy(showSetup = true) }
             }
             is OptiboothAction.FinishSetup -> finishSetup(action.completed)
+            OptiboothAction.SendCrashReport -> operatorOnly(::sendCrashReport)
+            OptiboothAction.AllowNetwork -> _events.trySend(OptiboothEvent.RequestLocalNetworkPermission)
             OptiboothAction.OpenGuide -> _events.trySend(OptiboothEvent.OpenGuide)
             OptiboothAction.SendFeedback ->
                 _events.trySend(OptiboothEvent.SendFeedback((_uiState.value.cameraState as? CameraState.Ready)?.model))
@@ -564,6 +566,17 @@ class OptiboothViewModel @Inject constructor(
         _uiState.update { it.copy(showSettings = false, screenStyle = null, ptpDiagnostics = null, appLog = null) }
     }
 
+    private fun sendCrashReport() {
+        dismissBanner()
+        viewModelScope.launch {
+            val report = withContext(dispatchers.io) { runCatching { diagnostics.latestCrash() }.getOrNull() }
+            _events.trySend(OptiboothEvent.SendFeedback((_uiState.value.cameraState as? CameraState.Ready)?.model, report?.text))
+        }
+    }
+
+    /** Android's permission to be reached by phones, as it is now. */
+    fun setNetworkAllowed(allowed: Boolean) = _uiState.update { it.copy(isNetworkAllowed = allowed) }
+
     /** Finished or skipped: what was chosen so far is what the booth starts with. */
     private fun finishSetup(completed: Boolean) {
         val first = settings.value.setupPending
@@ -749,6 +762,9 @@ class OptiboothViewModel @Inject constructor(
 
     /** [MainActivity.onStop]: releases the camera while the booth isn't visible. */
     fun onAppBackground() {
+        // No more pictures of whoever stands there. One that is only being rendered needs no camera any more.
+        val c = _uiState.value.capture
+        if ((c.isCaptureActive || c.countdown != null) && !c.isRendering && !c.boomerangRecorded) capture.cancel()
         camera.setInForeground(false)
     }
 
@@ -764,11 +780,19 @@ class OptiboothViewModel @Inject constructor(
 
     // ------------------------------------------------------------------ banner
 
-    private fun showBanner(msg: UiText, isError: Boolean = true) {
+    private fun showBanner(msg: UiText, isError: Boolean = true) = showBanner(msg, isError, offersCrashReport = false)
+
+    private fun showBanner(msg: UiText, isError: Boolean, offersCrashReport: Boolean) {
         bannerJob?.cancel()
         bannerJob = viewModelScope.launch {
-            _uiState.update { it.copy(bannerMessage = BannerMessage(msg, isError)) }
-            delay(if (isError) ERROR_BANNER_DURATION_MS else BANNER_DURATION_MS)
+            _uiState.update { it.copy(bannerMessage = BannerMessage(msg, isError, offersCrashReport)) }
+            delay(
+                when {
+                    offersCrashReport -> CRASH_BANNER_DURATION_MS
+                    isError -> ERROR_BANNER_DURATION_MS
+                    else -> BANNER_DURATION_MS
+                }
+            )
             _uiState.update { if (it.bannerMessage?.text == msg) it.copy(bannerMessage = null) else it }
         }
     }
@@ -792,6 +816,8 @@ class OptiboothViewModel @Inject constructor(
         const val BANNER_DURATION_MS = 3_200L
         /** Errors tell what to do: long enough to walk up and read them, a tap closes them. */
         const val ERROR_BANNER_DURATION_MS = 9_000L
+        /** Time to read it and decide. */
+        const val CRASH_BANNER_DURATION_MS = 30_000L
         const val ATTRACT_PHOTO_LIMIT = 30
         private const val STORAGE_RECHECK_MS = 5_000L
         private const val TAG = "OptiboothViewModel"

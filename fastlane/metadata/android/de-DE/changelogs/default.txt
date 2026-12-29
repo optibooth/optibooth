@@ -1,5 +1,6 @@
-• Erste Schritte: Kamera, Anlass und Gäste-WLAN auf drei kurzen Seiten (später unter Einstellungen > System)
-• Berechtigungen werden erklärt und erst gefragt, wenn sie nötig sind
-• Feedback direkt aus der App senden, Anleitung auf Deutsch und Englisch
-• Aufgeräumter auf dem Handy: Galerie, Fotoansicht, Vorlagen im Querformat
-• Weihnachts-Vorlagen stehen nur in der Saison vorn
+• Erste Schritte: Kamera, Anlass und Gäste-WLAN auf drei kurzen Seiten
+• Fotos sind nicht mehr gespiegelt, Schrift bleibt lesbar. Das Live-Bild bleibt wie im Spiegel
+• Klare Hinweise, wenn eine andere App die Kamera nutzt oder Handys die Fotobox nicht erreichen
+• Feedback und Absturzberichte direkt aus der App senden
+• Mehr Geräte, aufgeräumter auf dem Handy
+• Der App-Hotspot braucht Android 13; keine Standort-Berechtigung mehr

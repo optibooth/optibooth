@@ -2,8 +2,7 @@
 
 Stand: 29. Dezember 2026
 
-<!-- German translation of privacy-policy.md; keep both in sync. Fill in name and postal address of the provider in section 1
-     before publishing. -->
+<!-- Keep privacy-policy.md and privacy-policy.de.md in sync. Hosted at the URL in the repository variable PRIVACY_POLICY_URL. -->
 
 ## 1. Anbieter der App
 
@@ -53,7 +52,7 @@ ML Kit sendet, sofern das Gerät mit dem Internet verbunden ist, technische Diag
 
 Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App ein Foto über die Android-Teilen-Funktion an eine andere App. Ebenso kann der Betreiber das Absturzprotokoll, das App-Protokoll und die Kamera-Diagnose teilen (technische Daten der angeschlossenen Kamera wie Modell, Firmware und unterstützte Funktionen; keine Seriennummer, keine Bilder). Für die Verarbeitung in der Ziel-App gelten deren Datenschutzbestimmungen.
 
-„Feedback senden“ öffnet Ihre Mail-App mit einer Nachricht an den Anbieter. App-Version, Gerätemodell, Android-Version und der Name der angeschlossenen Kamera sind eingetragen und lassen sich ändern oder löschen. Erst wenn Sie die Mail abschicken, erhält der Anbieter sie zusammen mit Ihrer Mail-Adresse. Er nutzt sie, um zu antworten und die App zu verbessern, und löscht sie, wenn das erledigt ist (Art. 6 Abs. 1 lit. f DSGVO).
+„Feedback senden“ öffnet Ihre Mail-App mit einer Nachricht an den Anbieter. App-Version, Gerätemodell, Android-Version und der Name der angeschlossenen Kamera sind eingetragen, nach einem Absturz über „Bericht senden“ auch das Absturzprotokoll. Alles lässt sich ändern oder löschen. Erst wenn Sie die Mail abschicken, erhält der Anbieter sie zusammen mit Ihrer Mail-Adresse. Er nutzt sie, um zu antworten und die App zu verbessern, und löscht sie, wenn das erledigt ist (Art. 6 Abs. 1 lit. f DSGVO).
 
 ## 7. Berechtigungen
 
@@ -62,7 +61,7 @@ Nur nach ausdrücklichem Tippen auf eine Teilen-Schaltfläche übergibt die App 
 | Kamera | Aufnahmen mit der Kamera des Tablets |
 | USB | Steuerung einer angeschlossenen Systemkamera |
 | Internet, lokales Netzwerk, Netzwerk-/WLAN-Status | eingebauter Webserver für den QR-Download im lokalen Netz |
-| WLAN-Geräte in der Nähe (ab Android 13) bzw. Standort (bis Android 12) | nur für das optionale Gäste-WLAN der App; Android verlangt diese Berechtigung dafür. Es werden keine Standortdaten erhoben. |
+| WLAN-Geräte in der Nähe (ab Android 13) | nur für das optionale Gäste-WLAN der App; Android verlangt diese Berechtigung dafür. Nach dem Standort fragt die App nicht. |
 | Geräteadministrator (optional) | Kiosk-Modus, der die Fotobox an die App bindet; nur nach ausdrücklicher Einrichtung durch den Betreiber |
 
 ## 8. Kinder

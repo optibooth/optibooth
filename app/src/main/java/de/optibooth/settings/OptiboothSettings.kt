@@ -261,7 +261,7 @@ data class OptiboothSettings(
     val cameraLook: CameraLook? = null,
     /** Boomerangs of photos in quick succession instead of the live view, if the camera can. */
     val burstBoomerang: Boolean = true,
-    /** Live view and photos like in a mirror; off: as others see it, text stays readable. */
+    /** Live view like in a mirror. Photos are always as others see it. The name is persisted. */
     val mirrorPhotos: Boolean = true,
     /** An idle booth goes back to [operatorStyle], so that no guest starts with the choice of another. */
     val resetGuestStyle: Boolean = true,

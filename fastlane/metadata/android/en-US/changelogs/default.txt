@@ -1,5 +1,6 @@
-• First steps: camera, event and guest Wi-Fi in three short screens (again under Settings > System)
-• Permissions are explained, and asked for when they are needed
-• Send feedback right from the app, guide in English and German
-• Tidier on phones: gallery, photo view, templates in landscape
-• Christmas templates come first only in their season
+• First steps: camera, event and guest Wi-Fi in three short screens
+• Photos are no longer mirrored, writing stays readable. The live view still is, like in a mirror
+• Clear hints when another app has the camera or phones cannot reach the booth
+• Send feedback and crash reports right from the app
+• More devices supported, tidier on phones
+• The hotspot of the app needs Android 13; no location permission any more

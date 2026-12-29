@@ -144,7 +144,7 @@ internal class CaptureSessionController(
             // the empty template renders during the countdown; shot bases come from the capture flow
             baseJob = scope.launch {
                 val base = try {
-                    renderer.render(emptyList(), mode, current.isMirrored, frameId, settings.frameText, collageConfig)
+                    renderer.render(emptyList(), mode, false, frameId, settings.frameText, collageConfig)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
@@ -166,7 +166,7 @@ internal class CaptureSessionController(
                 frameId = frameId,
                 frameText = settings.frameText,
                 afBeforeShutter = settings.afBeforeShutter,
-                mirrorPhoto = current.isMirrored,
+                mirrorPhoto = false, // only the live view is like a mirror: writing stays readable
                 mode = mode,
                 quality = settings.photoQuality,
                 collageConfig = collageConfig,

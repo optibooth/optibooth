@@ -108,16 +108,17 @@ internal fun GuestWifiSection(
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
+        val mode = settings.guestWifiMode.takeIf { it != GuestWifiMode.APP_HOTSPOT || guestWifi.canOpenHotspot } ?: GuestWifiMode.OFF
         Column(modifier = Modifier.selectableGroup()) {
-            WifiModeRow(GuestWifiMode.OFF, Icons.Rounded.Block, R.string.settings_wifi_mode_off, R.string.settings_wifi_mode_off_hint, settings, onUpdate)
-            WifiModeRow(GuestWifiMode.MANUAL, Icons.Rounded.Edit, R.string.settings_wifi_mode_manual, R.string.settings_wifi_mode_manual_hint, settings, onUpdate)
-            WifiModeRow(GuestWifiMode.APP_HOTSPOT, Icons.Rounded.WifiTethering, R.string.settings_wifi_mode_hotspot, R.string.settings_wifi_mode_hotspot_hint, settings, onUpdate)
+            WifiModeRow(GuestWifiMode.OFF, Icons.Rounded.Block, R.string.settings_wifi_mode_off, R.string.settings_wifi_mode_off_hint, mode, settings, onUpdate)
+            WifiModeRow(GuestWifiMode.MANUAL, Icons.Rounded.Edit, R.string.settings_wifi_mode_manual, R.string.settings_wifi_mode_manual_hint, mode, settings, onUpdate)
+            if (guestWifi.canOpenHotspot) WifiModeRow(GuestWifiMode.APP_HOTSPOT, Icons.Rounded.WifiTethering, R.string.settings_wifi_mode_hotspot, R.string.settings_wifi_mode_hotspot_hint, mode, settings, onUpdate)
         }
 
         AnimatedVisibility(visible = settings.guestWifiMode == GuestWifiMode.MANUAL) {
             ManualWifiFields(settings, textFieldColors, onUpdate)
         }
-        AnimatedVisibility(visible = settings.guestWifiMode == GuestWifiMode.APP_HOTSPOT) {
+        AnimatedVisibility(visible = guestWifi.canOpenHotspot && settings.guestWifiMode == GuestWifiMode.APP_HOTSPOT) {
             HotspotStatus(guestWifi.hotspot, onRetryHotspot)
         }
         AnimatedVisibility(visible = settings.guestWifiMode != GuestWifiMode.OFF && guestWifi.qr != null) {
@@ -133,10 +134,11 @@ private fun WifiModeRow(
     icon: ImageVector,
     @StringRes title: Int,
     @StringRes hint: Int,
+    current: GuestWifiMode,
     settings: OptiboothSettings,
     onUpdate: (SettingsTransform) -> Unit
 ) {
-    val selected = settings.guestWifiMode == mode
+    val selected = current == mode
     Row(
         modifier = Modifier
             .fillMaxWidth()

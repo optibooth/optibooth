@@ -675,4 +675,11 @@
     <string name="feedback_subject">Feedback on Optibooth %1$s</string>
     <string name="feedback_body">What did you do, what happened, what did you expect?\n\n\n\n—\nOptibooth %1$s\n%2$s, Android %3$s\nCamera: %4$s</string>
     <string name="main_open_failed">No app can open this: %1$s</string>
+    <string name="camera_error_in_use">Another app is using the camera – close it, the photo booth goes on by itself</string>
+    <string name="detail_network_blocked">Phones may not reach this device yet, so the QR code would not work</string>
+    <string name="detail_network_allow">Allow access</string>
+    <string name="banner_send_report">Send report</string>
+    <string name="main_blocked_hotspot_title">Hotspot not allowed</string>
+    <string name="main_blocked_hotspot_text">Android only lets the app open its own Wi-Fi with access to nearby devices. You can allow it again in the app settings.</string>
+    <string name="settings_share_app_only">On this Android version the photos stay in the app only. Share or download them before you uninstall it.</string>
 </resources>

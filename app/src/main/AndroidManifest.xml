@@ -8,23 +8,29 @@
     <!-- The booth's name in its network (optibooth.local) is asked for by multicast. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Guest Wi-Fi: local-only hotspot owned by the app (optional, operator-enabled). -->
+    <!-- Guest Wi-Fi: local-only hotspot owned by the app (optional, operator-enabled, Android 13 and later;
+         before, it would need the precise location). -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
-    <uses-permission
-        android:name="android.permission.ACCESS_COARSE_LOCATION"
-        android:maxSdkVersion="32" />
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION"
-        android:maxSdkVersion="32" />
 
     <uses-feature
         android:name="android.hardware.usb.host"
         android:required="false" />
+    <!-- The permissions above imply the next ones as required: Google Play would hide the app from
+         devices without a back camera or autofocus. -->
     <uses-feature
         android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi"
         android:required="false" />
 
     <!-- largeHeap: dedicated kiosk device; a 9-shot collage keeps up to 9 full camera JPEGs
@@ -42,7 +48,7 @@
         android:theme="@style/Theme.Optibooth">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|colorMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Optibooth.Starting">

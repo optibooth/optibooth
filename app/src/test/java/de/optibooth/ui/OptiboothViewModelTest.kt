@@ -96,9 +96,12 @@ class OptiboothViewModelTest {
     }
 
     private val fakeLog = mutableListOf("first", "second")
+    private var crash: de.optibooth.diagnostics.CrashReport? = null
     private val fakeDiagnostics = object : de.optibooth.diagnostics.Diagnostics by de.optibooth.diagnostics.NoDiagnostics {
         override fun recentLog(maxLines: Int) = fakeLog.toList()
         override fun clearLog() = fakeLog.clear()
+        override fun latestCrash() = crash
+        override fun consumeUnseenCrash() = crash != null
     }
 
     /** What the frames page of the web server reports. */
@@ -153,6 +156,33 @@ class OptiboothViewModelTest {
         assertFalse(viewModel.uiState.value.showSetup)
         assertFalse("must not come again", fakeSettings.currentSettings.setupPending)
         assertEquals("the choice is the start for guests", CaptureMode.STRIP_3, fakeSettings.currentSettings.operatorStyle?.captureMode)
+    }
+
+    @Test
+    fun afterACrashTheReportIsOneTapAway() = runTest {
+        crash = de.optibooth.diagnostics.CrashReport(1L, "boom", "stack trace")
+        viewModel = newViewModel()
+        viewModel.events.test {
+            testDispatcher.scheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.bannerMessage!!.offersCrashReport)
+            viewModel.onAction(OptiboothAction.SendCrashReport)
+            advanceUntilIdle()
+            assertEquals("stack trace", (awaitItem() as OptiboothEvent.SendFeedback).crash)
+        }
+        assertNull(viewModel.uiState.value.bannerMessage)
+    }
+
+    @Test
+    fun leavingTheAppEndsTheCountdown() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("Cam")
+        testDispatcher.scheduler.runCurrent()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.runCurrent()
+        assertNotNull(viewModel.uiState.value.countdown)
+        viewModel.onAppBackground()
+        assertNull("nobody poses for an app that is not there", viewModel.uiState.value.countdown)
+        assertFalse(viewModel.uiState.value.isCaptureActive)
     }
 
     @Test

@@ -14,7 +14,7 @@ AUFNAHME
 
 FÜR DIE GÄSTE
 • QR-Code zu jedem Foto: Gäste laden ihr Bild direkt im lokalen WLAN aufs eigene Handy
-• Auf Wunsch öffnet die App ein eigenes Gäste-WLAN
+• Auf Wunsch öffnet die App ein eigenes Gäste-WLAN (ab Android 13)
 • Download-Seite mit Video-Vorschau für Boomerangs und „Zu Fotos hinzufügen“ auf dem iPhone
 • Foto-Wand: Diashow für Fernseher oder Beamer, neue Bilder erscheinen sofort
 • Attract-Modus: Im Leerlauf zeigt die Fotobox die letzten Bilder und lädt zum Mitmachen ein

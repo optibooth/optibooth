@@ -215,7 +215,7 @@ internal fun CameraUnavailableOverlay(
                             Text(stringResource(R.string.booth_allow_usb_access), fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    if (cameraState is CameraState.Error && activeProviderInfo?.requiresCameraPermission == true) {
+                    if (cameraState is CameraState.Error && cameraState.reason == CameraErrorReason.CAMERA_PERMISSION) {
                         Button(
                             onClick = onRequestCameraPermission,
                             colors = ButtonDefaults.buttonColors(containerColor = AccentChampagne, contentColor = Color.Black),

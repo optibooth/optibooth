@@ -107,6 +107,7 @@ internal fun PhotoDetailOverlay(
     wifiSsid: String? = null,
     /** No network: an explanation takes the place of the QR code. */
     isOffline: Boolean = false,
+    onAllowNetwork: (() -> Unit)? = null,
     /** Narrow screens keep the QR code in a sheet; a photo just taken shows it at once. */
     openQrRightAway: Boolean = false,
     actionLabel: String,
@@ -441,7 +442,7 @@ internal fun PhotoDetailOverlay(
 
                             if (qrBitmap != null || isOffline) {
                                 Spacer(modifier = Modifier.height(18.dp))
-                                QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 176, isOffline = isOffline, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
+                                QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 176, isOffline = isOffline, onAllowNetwork = onAllowNetwork, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
                             }
                         }
 
@@ -474,7 +475,7 @@ internal fun PhotoDetailOverlay(
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 200, isOffline = isOffline, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
+                    QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 200, isOffline = isOffline, onAllowNetwork = onAllowNetwork, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
                 }
             }
         }
@@ -531,6 +532,7 @@ private fun QrShareCard(
     qrBitmap: Bitmap?,
     qrSizeDp: Int,
     isOffline: Boolean,
+    onAllowNetwork: (() -> Unit)?,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
     photoKey: String = ""
@@ -544,6 +546,21 @@ private fun QrShareCard(
         return
     }
     if (qrBitmap == null) return
+    if (onAllowNetwork != null) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.WifiOff, contentDescription = null, tint = StatusRed, modifier = Modifier.size(28.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(stringResource(R.string.detail_network_blocked), color = Color.White, fontSize = 15.sp)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onAllowNetwork,
+                colors = ButtonDefaults.buttonColors(containerColor = AccentChampagne, contentColor = Color.Black)
+            ) { Text(stringResource(R.string.detail_network_allow), fontWeight = FontWeight.SemiBold) }
+        }
+        return
+    }
     val hasWifi = wifiQr != null && wifiSsid != null
     var wifiStep by remember(photoKey, hasWifi) { mutableStateOf(hasWifi) }
     Surface(

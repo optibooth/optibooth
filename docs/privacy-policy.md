@@ -2,9 +2,7 @@
 
 Last updated: 29 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
 
-<!-- Fill in before publishing (not acceptable for Play otherwise): name and postal address of the provider in section 1.
-     Hosted at the URL in the repository variable PRIVACY_POLICY_URL.
-     Keep privacy-policy.de.md in sync. -->
+<!-- Keep privacy-policy.md and privacy-policy.de.md in sync. Hosted at the URL in the repository variable PRIVACY_POLICY_URL. -->
 
 ## 1. App provider
 
@@ -54,7 +52,7 @@ If the device is connected to the internet, ML Kit sends technical diagnostics a
 
 Only after an explicit tap on a share button does the app hand a photo to another app through Android's share function. In the same way the operator can share the crash log, the app log and the camera diagnostics (technical data of the connected camera such as model, firmware and supported functions; no serial number, no pictures). Processing in the target app is subject to that app's privacy policy.
 
-"Send feedback" opens your mail app with a message to the provider. App version, device model, Android version and the name of the connected camera are filled in; you can change or delete them. Only when you send the mail does the provider receive it together with your mail address, uses it to answer and to improve the app, and deletes it once that is done (Art. 6(1)(f) GDPR).
+"Send feedback" opens your mail app with a message to the provider. App version, device model, Android version and the name of the connected camera are filled in; after a crash, "Send report" adds the crash log. You can change or delete all of it. Only when you send the mail does the provider receive it together with your mail address, uses it to answer and to improve the app, and deletes it once that is done (Art. 6(1)(f) GDPR).
 
 ## 7. Permissions
 
@@ -63,7 +61,7 @@ Only after an explicit tap on a share button does the app hand a photo to anothe
 | Camera | taking pictures with the tablet's camera |
 | USB | controlling a connected system camera |
 | Internet, local network, network/Wi-Fi state | built-in web server for the QR download on the local network |
-| Nearby Wi-Fi devices (Android 13 and later) or location (up to Android 12) | only for the app's optional guest Wi-Fi; Android requires this permission for it. No location data is collected. |
+| Nearby Wi-Fi devices (Android 13 and later) | only for the app's optional guest Wi-Fi; Android requires this permission for it. The app does not ask for your location. |
 | Device administrator (optional) | kiosk mode, which locks the photo booth to the app; only after explicit setup by the operator |
 
 ## 8. Children

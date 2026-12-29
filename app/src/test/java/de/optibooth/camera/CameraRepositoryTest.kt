@@ -1,5 +1,7 @@
 package de.optibooth.camera
 
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import android.content.BroadcastReceiver
 import android.content.ContextWrapper
@@ -583,6 +585,39 @@ class CameraRepositoryTest {
         repo.setInForeground(false)
         assertFalse(primaryProvider.started)
 
+        repo.setInForeground(true)
+        assertTrue(primaryProvider.started)
+        repo.stop()
+    }
+
+    @Test
+    fun theCameraIsReleasedOnceASessionLeftInTheBackgroundEnds() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        primaryProvider.delayPauseBetweenShots = true
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        val session = launch { repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 2).collect {} }
+        runCurrent()
+        repo.setInForeground(false)
+        assertTrue("not in the middle of a photo", primaryProvider.started)
+        session.cancel()
+        advanceUntilIdle()
+        assertFalse("other apps need the camera, and Android takes it away anyway", primaryProvider.started)
+
+        repo.setInForeground(true)
+        assertTrue(primaryProvider.started)
+        repo.stop()
+    }
+
+    @Test
+    fun leftBeforeTheCameraStartedItWaitsForTheReturn() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        repo.setInForeground(false)
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+        assertFalse(primaryProvider.started)
         repo.setInForeground(true)
         assertTrue(primaryProvider.started)
         repo.stop()
