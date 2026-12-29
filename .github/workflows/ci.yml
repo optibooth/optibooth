@@ -1,8 +1,8 @@
 name: CI
 
-# Budget (GitHub Free, private repo: 2,000 Linux minutes/month): one job of ~8–10 min per PR push
-# and per push to main; superseded runs are cancelled, docs-only changes skip the build.
-# release.yml adds ~8 min per push to main (signed APK).
+# Minutes are free while the repo is public. In a private repo on GitHub Free, artifact storage runs
+# out first (500 MB averaged over the month, a debug APK is ~45 MB): keep artifacts few and short-lived.
+# Superseded runs are cancelled, docs-only changes skip the build.
 #
 # The ruleset of main requires the check of the job `result` by its name: rename both together.
 on:
@@ -72,6 +72,7 @@ jobs:
       # Baselines live in app/src/test/screenshots. Missing baselines or `record` → record a set
       # (artifact) instead of verifying; commit it to update the baselines.
       - name: Unit + screenshot tests
+        id: tests
         env:
           RECORD: ${{ inputs.record }}
         run: |
@@ -79,6 +80,7 @@ jobs:
             ./gradlew verifyRoborazziDebug --stacktrace
           else
             echo "::notice::Recording screenshot baselines instead of verifying."
+            echo "recorded=true" >> "$GITHUB_OUTPUT"
             ./gradlew recordRoborazziDebug --stacktrace
           fi
 
@@ -88,8 +90,9 @@ jobs:
       - name: Debug APK
         run: ./gradlew assembleDebug
 
+      # Only when someone needs them: new baselines to commit, or the diffs of a failed comparison.
       - name: Upload screenshots
-        if: always()
+        if: ${{ failure() || steps.tests.outputs.recorded == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots
@@ -97,6 +100,7 @@ jobs:
             app/src/test/screenshots/
             app/build/outputs/roborazzi/
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload reports
         if: failure()
@@ -106,13 +110,14 @@ jobs:
           path: |
             app/build/reports/
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: optibooth-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 1
 
   # The required check. Always runs, because a skipped job reports its name unresolved.
   result:
