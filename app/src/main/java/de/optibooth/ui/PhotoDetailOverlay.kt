@@ -199,6 +199,7 @@ internal fun PhotoDetailOverlay(
             .background(Color.Black)
     ) {
         val isWideLandscape = maxWidth >= 780.dp
+        val isNarrow = maxWidth < 600.dp
         val showSidePanel = isWideLandscape && showControls && currentZoom <= 1.05f
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -379,18 +380,20 @@ internal fun PhotoDetailOverlay(
                                 .weight(1f)
                                 .padding(end = 12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = StatusGreen,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            if (!isNarrow) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = StatusGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                            }
                             Column {
                                 Text(
                                     text = formattedDate,
                                     color = Color.White,
-                                    fontSize = 14.sp,
+                                    fontSize = if (isNarrow) 12.sp else 14.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -398,7 +401,7 @@ internal fun PhotoDetailOverlay(
                             }
                         }
 
-                        DetailActionBar(actions)
+                        DetailActionBar(actions, isNarrow = isNarrow)
                     }
                 }
             }

@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -193,16 +194,21 @@ private fun AttractOverlay(
                     )
                 )
         )
+        val isCompact = LocalConfiguration.current.screenWidthDp < 600
         Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = 40.dp, horizontal = 32.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                // On phones the title is as wide as the buttons of the live view behind it: it goes below them.
+                .padding(top = if (isCompact) 84.dp else 40.dp, bottom = 40.dp, start = if (isCompact) 20.dp else 32.dp, end = if (isCompact) 20.dp else 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 44.sp,
-                lineHeight = 50.sp,
+                fontSize = if (isCompact) 34.sp else 44.sp,
+                lineHeight = if (isCompact) 40.sp else 50.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 letterSpacing = (-0.5).sp,
@@ -210,7 +216,7 @@ private fun AttractOverlay(
                     shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 18f)
                 )
             )
-            StartButton(onStart)
+            StartButton(isCompact, onStart)
         }
     }
 }
@@ -273,7 +279,7 @@ private fun AuroraBackdrop() {
 }
 
 @Composable
-private fun StartButton(onStart: () -> Unit) {
+private fun StartButton(isCompact: Boolean, onStart: () -> Unit) {
     val pulse = rememberInfiniteTransition(label = "attractCta").animateFloat(
         initialValue = 1f,
         targetValue = 1.06f,
@@ -292,11 +298,11 @@ private fun StartButton(onStart: () -> Unit) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 36.dp, vertical = 22.dp)
+            modifier = Modifier.padding(horizontal = if (isCompact) 24.dp else 36.dp, vertical = if (isCompact) 18.dp else 22.dp)
         ) {
             Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.Black, modifier = Modifier.size(34.dp))
             Spacer(modifier = Modifier.width(14.dp))
-            Text(label, color = Color.Black, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color.Black, fontSize = if (isCompact) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(14.dp))
             Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = Color.Black.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
         }

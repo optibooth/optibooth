@@ -30,6 +30,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
@@ -63,7 +64,8 @@ internal fun EditorTopToolbar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
         ) {
             GlassIconPill(
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -75,7 +77,9 @@ internal fun EditorTopToolbar(
             )
             Column {
                 Text(
-                    text = stringResource(R.string.common_collage_studio),
+                    text = stringResource(if (isCompact) R.string.gallery_collage_short else R.string.common_collage_studio),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = Color.White,
                     fontSize = if (isCompact) 16.sp else 18.sp,
                     fontWeight = FontWeight.SemiBold
@@ -88,6 +92,8 @@ internal fun EditorTopToolbar(
                     },
                     color = TextSecondary,
                     fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }

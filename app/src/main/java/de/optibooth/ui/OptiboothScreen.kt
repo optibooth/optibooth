@@ -4,6 +4,7 @@ import de.optibooth.settings.isMosaic
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +44,7 @@ import de.optibooth.ui.components.StatusBannerOverlay
 import de.optibooth.ui.components.SupportedDevicesDialog
 import de.optibooth.ui.components.TopStatusAndQuickMenu
 import de.optibooth.ui.components.inertUnderModal
+import de.optibooth.ui.setup.SetupOverlay
 import java.io.File
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +61,11 @@ sealed interface OptiboothAction {
     data object MiniPreviewClick : OptiboothAction
     data object OpenSettings : OptiboothAction
     data object CloseSettings : OptiboothAction
+    data object OpenSetup : OptiboothAction
+    /** [completed]: went through to the end instead of skipping. */
+    data class FinishSetup(val completed: Boolean) : OptiboothAction
+    data object OpenGuide : OptiboothAction
+    data object SendFeedback : OptiboothAction
     data object OpenSupportedDevices : OptiboothAction
     data object CloseSupportedDevices : OptiboothAction
     data object OpenLicenses : OptiboothAction
@@ -144,6 +151,8 @@ fun OptiboothScreen(
 
     val density = LocalDensity.current
     val isCompactWidth = with(density) { rootW < 600.dp.toPx() }
+    // Phones in landscape: too low for a menu above the shutter.
+    val isCompactHeight = with(density) { rootH < 480.dp.toPx() }
 
     // Kiosk: Back on the live view must not leave the booth. Registered first = lowest priority,
     // so every overlay's own handler still wins.
@@ -169,7 +178,7 @@ fun OptiboothScreen(
     val aboveSettings = frameEditorOpen || state.showSupportedDevices || state.showLicenses || state.appLog != null
     val aboveEditors = state.showSettings || aboveSettings
     val aboveGallery = state.collageEditor.isOpen || aboveEditors
-    val aboveLiveView = state.showGallery || aboveGallery
+    val aboveLiveView = state.showSetup || state.showGallery || aboveGallery
 
     Box(
         modifier = Modifier
@@ -288,6 +297,7 @@ fun OptiboothScreen(
                 showGallery = state.gallery.isOpen,
                 showSettings = state.showSettings,
                 isCompactWidth = isCompactWidth,
+                isCompactHeight = isCompactHeight,
                 modeExpanded = modeExpanded,
                 onToggleModeMenu = {
                     fxExpanded = false
@@ -364,6 +374,15 @@ fun OptiboothScreen(
                 },
                 onMiniPreviewClick = { onAction(OptiboothAction.MiniPreviewClick) }
             )
+        }
+
+        AnimatedVisibility(
+            visible = state.showSetup,
+            enter = EnterTransition.None, // the first thing to see after the installation
+            exit = fadeOut(tween(220)),
+            modifier = Modifier.inertUnderModal(aboveGallery)
+        ) {
+            SetupOverlay(state = state, liveViewBitmapFlow = liveViewBitmapFlow, onAction = onAction)
         }
 
         AnimatedVisibility(
@@ -518,7 +537,8 @@ fun OptiboothScreen(
         }
 
         StatusBannerOverlay(
-            bannerMessage = state.bannerMessage,
+            // The setup shows itself what a tap did; only problems need a word.
+            bannerMessage = state.bannerMessage?.takeIf { it.isError || !state.showSetup },
             isCapturing = state.cameraState is CameraState.Capturing || state.capture.isRendering,
             onDismiss = { onAction(OptiboothAction.DismissBanner) }
         )

@@ -1,7 +1,7 @@
 Optibooth turns an Android tablet into a photo booth for weddings, company events and parties. Everything runs on the device: no cloud, no account, no ads, no internet needed.
 
 THE STORY
-I vibecoded Optibooth for Christmas because every existing photo booth option I found was either not guaranteed to be compatible with my setup, didn't fit my requirements, or was simply too expensive. Since the result turned out so well, I'm sharing it with everyone. Your purchase supports further development.
+I vibecoded Optibooth for Christmas because no photo booth app I found was sure to work with my camera and did what I needed. Since the result turned out so well, I'm sharing it with everyone. Your purchase supports further development.
 
 CAPTURE
 • Tablet camera or a Sony Alpha system camera over USB (live view, tap to focus, shutter and transfer)
@@ -28,4 +28,4 @@ FOR THE OPERATOR
 PRIVACY
 Photos and settings stay on the tablet. Guests download their pictures via random links on the local network only. Face detection for cropping runs on the device.
 
-Optimized for tablets with Android 8.0 or later.
+Made for tablets, works on phones too. Android 8.0 or later.

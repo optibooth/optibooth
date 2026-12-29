@@ -3,6 +3,16 @@ package de.optibooth.ui.settings
 import de.optibooth.ui.SettingsTransform
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -60,7 +70,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
@@ -83,7 +92,6 @@ import kotlinx.coroutines.flow.drop
  * Guest network: which Wi-Fi the photo QR is preceded by. Manual entry (tablet hotspot or venue
  * router) or the app's own hotspot; the resulting `WIFI:` QR is previewed right here.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GuestWifiSection(
     settings: OptiboothSettings,
@@ -100,29 +108,10 @@ internal fun GuestWifiSection(
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
-        val options = listOf(
-            Triple(GuestWifiMode.OFF, Icons.Rounded.Block, R.string.settings_wifi_mode_off),
-            Triple(GuestWifiMode.MANUAL, Icons.Rounded.Edit, R.string.settings_wifi_mode_manual),
-            Triple(GuestWifiMode.APP_HOTSPOT, Icons.Rounded.WifiTethering, R.string.settings_wifi_mode_hotspot)
-        )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-            options.forEachIndexed { idx, (mode, icon, label) ->
-                SegmentedButton(
-                    selected = settings.guestWifiMode == mode,
-                    onClick = { onUpdate { s -> s.copy(guestWifiMode = mode) } },
-                    enabled = settings.httpShareEnabled,
-                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = options.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = AccentChampagne,
-                        activeContentColor = Color.Black,
-                        inactiveContainerColor = SurfaceElevated,
-                        inactiveContentColor = Color.White
-                    ),
-                    icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                ) {
-                    Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+        Column(modifier = Modifier.selectableGroup()) {
+            WifiModeRow(GuestWifiMode.OFF, Icons.Rounded.Block, R.string.settings_wifi_mode_off, R.string.settings_wifi_mode_off_hint, settings, onUpdate)
+            WifiModeRow(GuestWifiMode.MANUAL, Icons.Rounded.Edit, R.string.settings_wifi_mode_manual, R.string.settings_wifi_mode_manual_hint, settings, onUpdate)
+            WifiModeRow(GuestWifiMode.APP_HOTSPOT, Icons.Rounded.WifiTethering, R.string.settings_wifi_mode_hotspot, R.string.settings_wifi_mode_hotspot_hint, settings, onUpdate)
         }
 
         AnimatedVisibility(visible = settings.guestWifiMode == GuestWifiMode.MANUAL) {
@@ -134,6 +123,44 @@ internal fun GuestWifiSection(
         AnimatedVisibility(visible = settings.guestWifiMode != GuestWifiMode.OFF && guestWifi.qr != null) {
             WifiQrPreview(guestWifi.qr, guestWifi.credentials)
         }
+    }
+}
+
+/** The three ways differ in what the venue has to offer, which does not fit on a segment. */
+@Composable
+private fun WifiModeRow(
+    mode: GuestWifiMode,
+    icon: ImageVector,
+    @StringRes title: Int,
+    @StringRes hint: Int,
+    settings: OptiboothSettings,
+    onUpdate: (SettingsTransform) -> Unit
+) {
+    val selected = settings.guestWifiMode == mode
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .selectable(selected = selected, enabled = settings.httpShareEnabled, role = Role.RadioButton) {
+                onUpdate { s -> s.copy(guestWifiMode = mode) }
+            }
+            .alpha(if (settings.httpShareEnabled) 1f else 0.45f)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) AccentChampagne else TextSecondary,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(title), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(hint), color = TextSecondary, fontSize = 12.sp)
+        }
+        Icon(icon, contentDescription = null, tint = if (selected) AccentChampagne else TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
 

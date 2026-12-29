@@ -1,6 +1,6 @@
 # Privacy policy – Optibooth (Android app)
 
-Last updated: 28 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
+Last updated: 29 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
 
 <!-- Fill in before publishing (not acceptable for Play otherwise): name and postal address of the provider in section 1.
      Hosted at the URL in the repository variable PRIVACY_POLICY_URL.
@@ -11,7 +11,7 @@ Last updated: 28 December 2026 · [Deutsche Fassung](privacy-policy.de.md)
 Optibooth
 Email: optibooth.app@gmail.com
 
-The provider makes the app available. The provider runs no servers for the app and receives no photos, clips, settings or other data from it.
+The provider makes the app available. The provider runs no servers for the app and receives no photos, clips, settings or other data from it, unless you write to them (section 6).
 
 ## 2. Principle: processing on the device only
 
@@ -53,6 +53,8 @@ If the device is connected to the internet, ML Kit sends technical diagnostics a
 ## 6. Sharing with other apps
 
 Only after an explicit tap on a share button does the app hand a photo to another app through Android's share function. In the same way the operator can share the crash log, the app log and the camera diagnostics (technical data of the connected camera such as model, firmware and supported functions; no serial number, no pictures). Processing in the target app is subject to that app's privacy policy.
+
+"Send feedback" opens your mail app with a message to the provider. App version, device model, Android version and the name of the connected camera are filled in; you can change or delete them. Only when you send the mail does the provider receive it together with your mail address, uses it to answer and to improve the app, and deletes it once that is done (Art. 6(1)(f) GDPR).
 
 ## 7. Permissions
 

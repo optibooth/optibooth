@@ -126,7 +126,7 @@ internal object RemoteStyles {
 
     private fun templates(s: OptiboothUiState): List<RemoteStyleOption> {
         val settings = s.boothSettings
-        return captureModeGroups.flatMap { (group, modes) ->
+        return captureModeGroups().flatMap { (group, modes) ->
             modes.filter { it.isAvailable(s.cameraTraits.hasLiveView) }.map { mode ->
                 val look = if (mode.isMosaic) "${settings.frameText}|${settings.mosaicGrid}" else settings.frameText
                 RemoteStyleOption(

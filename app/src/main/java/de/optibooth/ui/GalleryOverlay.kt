@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
@@ -136,18 +137,22 @@ internal fun GalleryOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoLibrary,
-                        contentDescription = null,
-                        tint = AccentChampagne,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    if (!isCompact) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoLibrary,
+                            contentDescription = null,
+                            tint = AccentChampagne,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
                     Text(
                         text = stringResource(R.string.common_gallery_count, files.size),
                         color = Color.White,
                         fontSize = if (isCompact) 19.sp else 22.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
                 }
@@ -162,7 +167,7 @@ internal fun GalleryOverlay(
                     )
                     GlassIconPill(
                         icon = Icons.Rounded.AddPhotoAlternate,
-                        label = stringResource(if (isCompact) R.string.gallery_import_short else R.string.common_import_image),
+                        label = if (isCompact) null else stringResource(R.string.common_import_image),
                         contentDescription = stringResource(R.string.common_import_image),
                         tint = AccentChampagne,
                         highlighted = false,

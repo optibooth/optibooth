@@ -93,6 +93,11 @@ class OptiboothViewModel @Inject constructor(
     private var storageJob: Job? = null
     private var framesWarmedUp = false
 
+    /** The settings are read and the first screen is known; until then the launch screen stays. */
+    @Volatile
+    var hasStarted: Boolean = false
+        private set
+
     private val settings = SettingsController(
         store = settingsStore,
         scope = viewModelScope,
@@ -255,7 +260,10 @@ class OptiboothViewModel @Inject constructor(
             camera.setCameraLook(loaded.cameraLook, loaded.skinSmoothing)
             library.setSystemGalleryExport(loaded.exportToSystemGallery)
             camera.start(initialProviderId)
-            requestCameraPermissionIfNeeded(initialProviderId, userInitiated = false)
+            // The setup explains what the camera is for before Android asks.
+            if (loaded.setupPending) _uiState.update { it.copy(showSetup = true) }
+            else requestCameraPermissionIfNeeded(initialProviderId, userInitiated = false)
+            hasStarted = true
 
             launch {
                 if (withContext(dispatchers.io) { runCatching { diagnostics.consumeUnseenCrash() }.getOrDefault(false) }) {
@@ -322,6 +330,14 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.DismissAdminPin -> adminPin.dismiss()
             is OptiboothAction.SetAdminPin -> adminPin.setPin(action.pin)
             OptiboothAction.CloseSettings -> closeSettings()
+            OptiboothAction.OpenSetup -> {
+                closeSettings()
+                _uiState.update { it.copy(showSetup = true) }
+            }
+            is OptiboothAction.FinishSetup -> finishSetup(action.completed)
+            OptiboothAction.OpenGuide -> _events.trySend(OptiboothEvent.OpenGuide)
+            OptiboothAction.SendFeedback ->
+                _events.trySend(OptiboothEvent.SendFeedback((_uiState.value.cameraState as? CameraState.Ready)?.model))
             OptiboothAction.OpenSupportedDevices -> _uiState.update { it.copy(showSupportedDevices = true) }
             OptiboothAction.CloseSupportedDevices -> _uiState.update { it.copy(showSupportedDevices = false) }
             OptiboothAction.OpenLicenses -> _uiState.update { it.copy(showLicenses = true) }
@@ -539,13 +555,23 @@ class OptiboothViewModel @Inject constructor(
         if (s.collageEditor.isOpen) collageEditorController.onAction(CollageEditorAction.Close)
         if (s.showSettings) closeSettings()
         if (s.gallery.isOpen) gallery.close()
-        _uiState.update { it.copy(showSupportedDevices = false, showLicenses = false, appLog = null) }
+        _uiState.update { it.copy(showSetup = false, showSupportedDevices = false, showLicenses = false, appLog = null) }
     }
 
     fun closeSettings() {
         // Also called with the settings closed, e.g. when a guest reconnects the camera.
         if (_uiState.value.showSettings) settings.mutate { it.copy(operatorStyle = BoothStyle.of(it)) }
         _uiState.update { it.copy(showSettings = false, screenStyle = null, ptpDiagnostics = null, appLog = null) }
+    }
+
+    /** Finished or skipped: what was chosen so far is what the booth starts with. */
+    private fun finishSetup(completed: Boolean) {
+        val first = settings.value.setupPending
+        settings.mutate { it.copy(setupPending = false, operatorStyle = BoothStyle.of(it)) }
+        _uiState.update { it.copy(showSetup = false) }
+        if (first) requestCameraPermissionIfNeeded(camera.activeProviderInfo.value.id, userInitiated = false)
+        // The last step told what it is for; skipped, the first QR code asks.
+        if (completed && settings.value.httpShareEnabled) _events.trySend(OptiboothEvent.RequestLocalNetworkPermission)
     }
 
     private fun requestCameraPermissionIfNeeded(providerId: String, userInitiated: Boolean) {

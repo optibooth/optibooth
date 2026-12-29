@@ -1,2 +1,5 @@
-• Collagen: Fotos bleiben so, wie du sie siehst. Der Zuschnitt auf Gesichter ist jetzt standardmäßig aus (Einstellungen > Rahmen)
-• Immersive Collage: Die Ansicht ist rechtzeitig beim nächsten Foto, auch bei 1 Sekunde Pause
+• Erste Schritte: Kamera, Anlass und Gäste-WLAN auf drei kurzen Seiten (später unter Einstellungen > System)
+• Berechtigungen werden erklärt und erst gefragt, wenn sie nötig sind
+• Feedback direkt aus der App senden, Anleitung auf Deutsch und Englisch
+• Aufgeräumter auf dem Handy: Galerie, Fotoansicht, Vorlagen im Querformat
+• Weihnachts-Vorlagen stehen nur in der Saison vorn

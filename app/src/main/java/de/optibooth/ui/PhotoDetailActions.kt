@@ -87,11 +87,16 @@ internal fun detailActions(
     }
 }
 
-/** Compact bottom-bar rendering: pill buttons, share/delete as icon-only. */
+/**
+ * Compact bottom-bar rendering: pill buttons, share/delete as icon-only. On phones ([isNarrow]) all
+ * are icons and the exit, which the top bar has as well, is left out: the date needs the room.
+ */
 @Composable
-internal fun DetailActionBar(actions: List<DetailAction>, modifier: Modifier = Modifier) {
+internal fun DetailActionBar(actions: List<DetailAction>, modifier: Modifier = Modifier, isNarrow: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
-        actions.sortedBy { it.barOrder }.forEach { action -> DetailBarButton(action) }
+        actions.sortedBy { it.barOrder }
+            .filter { !isNarrow || it.icon != null }
+            .forEach { action -> DetailBarButton(if (isNarrow) action.copy(barIconOnly = true) else action) }
     }
 }
 

@@ -63,10 +63,10 @@ https://github.com/user-attachments/assets/91507a4d-3483-4bb0-ad6d-f5e581a55d29
 ## Get started
 
 1. Download the `.apk` from the [latest release](https://github.com/optibooth/optibooth/releases/latest) on your tablet and open it. Android 8.0 or later, 64-bit.
-2. Pick an event profile and enter your title.
-3. Choose how guests reach the Wi-Fi, set a PIN, done.
+2. The first steps lead through camera, event and guest Wi-Fi.
+3. Set a PIN, done.
 
-The [setup guide](docs/guide.md) covers all of it, with a checklist for the day before.
+The [setup guide](docs/guide.md) ([auf Deutsch](docs/guide.de.md)) covers all of it, with a checklist for the day before.
 
 ### Which cameras work?
 

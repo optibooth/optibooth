@@ -7,7 +7,9 @@ import kotlinx.coroutines.delay
 import android.Manifest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
-import de.optibooth.settings.RemoteTriggerAccess
+import de.optibooth.core.PermissionAnswer
+import de.optibooth.core.PermissionMemory
+import kotlinx.coroutines.flow.first
 import de.optibooth.share.RemoteIdleScreen
 import de.optibooth.ui.components.BlockedPermissionDialog
 import de.optibooth.kiosk.RemoteShutterKeys
@@ -111,6 +113,7 @@ class MainActivity : ComponentActivity() {
      */
     private val waitingPermissionRequests = ArrayDeque<() -> Unit>()
     private var permissionDialogOpen = false
+    private var networkAskedForPhones = false
 
     private fun requestPermission(launch: () -> Unit) {
         if (permissionDialogOpen) {
@@ -131,11 +134,11 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onPermissionAnswered()
-        if (granted) {
-            viewModel.onCameraPermissionGranted()
-        } else if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
-            // Permanently denied: explain in-app and let the operator decide to open settings.
-            blockedPermission = BlockedPermission.CAMERA
+        when (recordAnswer(Manifest.permission.CAMERA, granted)) {
+            PermissionAnswer.GRANTED -> viewModel.onCameraPermissionGranted()
+            // Explain in-app and let the operator decide to open settings.
+            PermissionAnswer.BLOCKED -> blockedPermission = BlockedPermission.CAMERA
+            PermissionAnswer.DISMISSED, PermissionAnswer.DENIED -> Unit
         }
     }
 
@@ -157,7 +160,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onPermissionAnswered()
-        if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK)) {
+        if (recordAnswer(Manifest.permission.ACCESS_LOCAL_NETWORK, granted) == PermissionAnswer.BLOCKED) {
             blockedPermission = BlockedPermission.LOCAL_NETWORK
         }
     }
@@ -187,22 +190,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val permissionPrefs get() = getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE)
+
+    /** Up to version 1.9 only "asked" was stored for the camera; it counts as denied, a tap finds out. */
+    private fun wasDenied(permission: String): Boolean = permissionPrefs.getBoolean(
+        permission, permission == Manifest.permission.CAMERA && permissionPrefs.getBoolean(KEY_CAMERA_ASKED, false)
+    )
+
+    private fun recordAnswer(permission: String, granted: Boolean): PermissionAnswer {
+        val answer = PermissionMemory.answer(granted, shouldShowRequestPermissionRationale(permission), wasDenied(permission))
+        when (answer) {
+            PermissionAnswer.GRANTED -> permissionPrefs.edit().putBoolean(permission, false).apply()
+            PermissionAnswer.DENIED -> permissionPrefs.edit().putBoolean(permission, true).apply()
+            PermissionAnswer.DISMISSED, PermissionAnswer.BLOCKED -> Unit
+        }
+        return answer
+    }
+
     /**
-     * The system no longer shows a dialog once the camera permission is permanently denied (asked
-     * before, no rationale): a cold start then stays silent (the camera screen offers the grant
-     * button), while an operator tap leads straight to the app settings.
+     * A cold start stays silent once the camera is permanently denied (the camera screen offers the
+     * grant button); after a tap of the operator the way to the app settings is shown.
      */
     private fun ensureCameraPermission(userInitiated: Boolean) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return
-        val prefs = getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE)
-        val permanentlyDenied = prefs.getBoolean(KEY_CAMERA_ASKED, false) &&
-            !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
-        when {
-            !permanentlyDenied -> requestPermission {
-                prefs.edit().putBoolean(KEY_CAMERA_ASKED, true).apply()
-                requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-            userInitiated -> blockedPermission = BlockedPermission.CAMERA
+        val rationale = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+        if (PermissionMemory.mayAsk(userInitiated, rationale, wasDenied(Manifest.permission.CAMERA))) {
+            requestPermission { requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
         }
     }
 
@@ -222,7 +235,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        installSplashScreen().setKeepOnScreenCondition { !viewModel.hasStarted }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         enableImmersiveFullscreen()
@@ -250,15 +263,13 @@ class MainActivity : ComponentActivity() {
             }.distinctUntilChanged().collect(viewModel::setIdleScreen)
         }
         lifecycleScope.launch {
-            // Ask for local-network access only once something is actually served to phones.
+            // Once per start, when phones need it for the first time.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState
-                    .map {
-                        it.settings.httpShareEnabled || it.settings.frameUploadWebEnabled ||
-                            it.settings.remoteTriggerAccess != RemoteTriggerAccess.OFF
-                    }
-                    .distinctUntilChanged()
-                    .collect { sharing -> if (sharing) ensureLocalNetworkPermission() }
+                viewModel.uiState.map { it.servesPhones }.distinctUntilChanged().first { it }
+                if (!networkAskedForPhones) {
+                    networkAskedForPhones = true
+                    ensureLocalNetworkPermission()
+                }
             }
         }
         lifecycleScope.launch {
@@ -290,6 +301,9 @@ class MainActivity : ComponentActivity() {
                                         pickGalleryPhotoLauncher.launch(arrayOf("image/*"))
                                     is OptiboothEvent.SharePhoto -> sharePhoto(event.file)
                                     OptiboothEvent.RequestWifiPermission -> ensureWifiPermission()
+                                    OptiboothEvent.RequestLocalNetworkPermission -> ensureLocalNetworkPermission()
+                                    OptiboothEvent.OpenGuide -> openGuide()
+                                    is OptiboothEvent.SendFeedback -> sendFeedback(event.camera)
                                     is OptiboothEvent.ShareText -> shareText(event.subject.asString(this@MainActivity), event.text)
                                     is OptiboothEvent.CreateProfileDocument -> exportProfileLauncher.launch(event.suggestedName)
                                     OptiboothEvent.OpenProfileDocument ->
@@ -454,6 +468,22 @@ class MainActivity : ComponentActivity() {
                 .createChooserIntent()
                 .let(::startActivity)
         }.onFailure { Toast.makeText(this, R.string.main_share_failed, Toast.LENGTH_SHORT).show() }
+    }
+
+    /** A tablet may have no browser or mail app: then the address is shown. */
+    private fun openGuide() = openOrShow(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.guide_url))), getString(R.string.guide_url))
+
+    private fun sendFeedback(camera: String?) {
+        val address = getString(R.string.feedback_address)
+        val device = "${Build.MANUFACTURER} ${Build.MODEL}"
+        val body = getString(R.string.feedback_body, BuildConfig.VERSION_NAME, device, Build.VERSION.RELEASE, camera ?: "–")
+        val query = "subject=${Uri.encode(getString(R.string.feedback_subject, BuildConfig.VERSION_NAME))}&body=${Uri.encode(body)}"
+        openOrShow(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address?$query")), address)
+    }
+
+    private fun openOrShow(intent: Intent, address: String) {
+        runCatching { startActivity(intent) }
+            .onFailure { Toast.makeText(this, getString(R.string.main_open_failed, address), Toast.LENGTH_LONG).show() }
     }
 
     private fun sharePhoto(file: File) {
