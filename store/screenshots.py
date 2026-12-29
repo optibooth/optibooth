@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Builds the store screenshots: captures of the tablet with a headline, in the 9:16 Google Play asks for.
+"""Builds the store screenshots: captures of the app with a headline, in the 9:16 Google Play asks for.
 
-Usage: python3 store/screenshots.py CAPTURES      (needs Pillow)
+Usage: python3 store/screenshots.py tablet|phone CAPTURES      (needs Pillow)
 
 CAPTURES/<locale>/01_liveview.png ... are screenshots of the debug build with the demo camera
-(DemoCameraProvider), 1920 x 3000. Writes fastlane/metadata/android/<locale>/images/tenInchScreenshots/.
+(DemoCameraProvider): 1920 x 3000 for the tablet; 1296 x 2808 for the phone, made on the tablet with
+`wm size 1296x2808` and `wm density 528`. Writes fastlane/metadata/android/<locale>/images/.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -27,7 +28,11 @@ HEADLINES = {
     "07_qr": ("Scan and keep, without internet", "Scannen und behalten, ohne Internet"),
     "08_settings_event": ("Ready for every occasion", "Für jeden Anlass bereit"),
 }
+PHONE_HEADLINES = HEADLINES | {"01_liveview": ("Your phone is the photo booth", "Dein Handy ist die Fotobox")}
 LOCALES = ("en-US", "de-DE")
+
+PHONE_SIZE, PHONE_CAPTURE = (1440, 2560), (1296, 2808)
+PHONE_WIDTH, PHONE_TOP, PHONE_RADIUS = 1010, 320, 64
 
 
 def clean(im, name):
@@ -57,14 +62,51 @@ def build(source, target, name, headline):
     canvas.save(target, quality=90, optimize=True)
 
 
+def two_lines(text):
+    """The most even split."""
+    words = text.split()
+    return min(("\n".join((" ".join(words[:i]), " ".join(words[i:]))) for i in range(1, len(words))),
+               key=lambda t: max(map(len, t.split("\n"))))
+
+
+def build_phone(source, target, name, headline):
+    """The whole screen of a phone with rounded corners below the headline: it is too long to fill 9:16."""
+    capture = Image.open(source).convert("RGB")
+    if capture.size != PHONE_CAPTURE:
+        sys.exit(f"{source}: {capture.size}, expected {PHONE_CAPTURE}")
+    if name in ("03_templates", "07_qr"):  # sheets bring the status bar of the tablet back
+        ImageDraw.Draw(capture).rectangle((0, 0, 1296, 110), fill=capture.getpixel((648, 125)))
+    height = round(PHONE_CAPTURE[1] * PHONE_WIDTH / PHONE_CAPTURE[0])
+    capture = capture.resize((PHONE_WIDTH, height), Image.LANCZOS)
+    mask = Image.new("L", (PHONE_WIDTH * 2, height * 2))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, PHONE_WIDTH * 2 - 1, height * 2 - 1), PHONE_RADIUS * 2, fill=255)
+    canvas = Image.new("RGB", PHONE_SIZE, DARK)
+    left = (PHONE_SIZE[0] - PHONE_WIDTH) // 2
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle((left - 6, PHONE_TOP - 6, left + PHONE_WIDTH + 5, PHONE_TOP + height + 5), PHONE_RADIUS + 6, fill="#4A4438")
+    canvas.paste(capture, (left, PHONE_TOP), mask.resize(capture.size, Image.LANCZOS))
+    font = ImageFont.truetype(str(FONT), 100)
+    text = headline if font.getlength(headline) <= PHONE_SIZE[0] - 160 else two_lines(headline)
+    draw.multiline_text((PHONE_SIZE[0] / 2, PHONE_TOP / 2), text, font=font, fill=GOLD, anchor="mm", align="center", spacing=14)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(target, quality=90, optimize=True)
+
+
+KINDS = {
+    "tablet": (build, HEADLINES, "tenInchScreenshots"),
+    "phone": (build_phone, PHONE_HEADLINES, "phoneScreenshots"),
+}
+
+
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 3 or sys.argv[1] not in KINDS:
         sys.exit(__doc__)
+    make, headlines, folder = KINDS[sys.argv[1]]
     with ProcessPoolExecutor() as pool:
         jobs = [
-            pool.submit(build, Path(sys.argv[1]) / locale / f"{name}.png",
-                        ROOT / f"fastlane/metadata/android/{locale}/images/tenInchScreenshots/{name}.jpg", name, texts[i])
-            for i, locale in enumerate(LOCALES) for name, texts in HEADLINES.items()
+            pool.submit(make, Path(sys.argv[2]) / locale / f"{name}.png",
+                        ROOT / f"fastlane/metadata/android/{locale}/images/{folder}/{name}.jpg", name, texts[i])
+            for i, locale in enumerate(LOCALES) for name, texts in headlines.items()
         ]
         for job in jobs:
             job.result()

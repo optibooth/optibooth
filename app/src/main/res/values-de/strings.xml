@@ -513,10 +513,10 @@
     <string name="mode_grid_4_gold">2×2 randlos · Goldtitel</string>
     <string name="mode_hero_polaroids_4">Großbild + 3 Polaroids</string>
     <string name="mode_polaroid_fan_3">3 Polaroids · Winterwald</string>
-    <string name="mode_shape_heart">Herz-Mosaik</string>
-    <string name="mode_shape_tree">Tannenbaum-Mosaik</string>
-    <string name="mode_shape_bauble">Christbaumkugel-Mosaik</string>
-    <string name="mode_shape_star">Stern-Mosaik</string>
+    <string name="mode_shape_heart">Mosaik · Herz</string>
+    <string name="mode_shape_tree">Mosaik · Tannenbaum</string>
+    <string name="mode_shape_bauble">Mosaik · Christbaumkugel</string>
+    <string name="mode_shape_star">Mosaik · Stern</string>
     <string name="mode_collage_4">4er-Grid · Tannengrün &amp; Gold</string>
     <string name="mode_polaroid_4">Polaroid-Mix · Festlich Rot</string>
     <string name="mode_strip_3">Fotostreifen · Eisblau</string>
