@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#0b2a30">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="{{canonical}}">
+<link rel="alternate" hreflang="en" href="{{site}}">
+<link rel="alternate" hreflang="de" href="{{site}}de/">
+<link rel="alternate" hreflang="x-default" href="{{site}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Optibooth">
+<meta property="og:locale" content="{{og_locale}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{site}}img/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="{{og_alt}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{root}}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{root}}icon-180.png">
+<link rel="preload" href="{{root}}fonts/DMSerifDisplay-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}style.css">
+<script src="{{root}}booth.js" defer></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Optibooth","applicationCategory":"MultimediaApplication","operatingSystem":"Android 8.0+","url":"{{canonical}}","downloadUrl":"https://github.com/optibooth/optibooth/releases/latest","image":"{{site}}img/social-preview.jpg","inLanguage":["en","de"]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">{{skip}}</a>
+
+<div class="curtain">
+  <header class="bar wrap">
+    <a class="brand" href="./" aria-label="Optibooth"><img src="{{root}}icon.svg" alt="" width="36" height="36">Optibooth</a>
+    <nav aria-label="{{nav_label}}">
+      <a href="{{guide_url}}">{{nav_guide}}</a>
+      <a href="https://github.com/optibooth/optibooth">GitHub</a>
+      <a href="{{other_url}}" hreflang="{{other_lang}}" lang="{{other_lang}}">{{other_name}}</a>
+    </nav>
+  </header>
+
+  <main id="main" class="hero wrap">
+    <div class="pitch">
+      <h1>{{hero_title}}</h1>
+      <p class="lead">{{hero_lead}}</p>
+      <p class="actions">
+        <a class="button" href="https://github.com/optibooth/optibooth/releases/latest">{{download}}</a>
+        <a class="quiet" href="{{guide_url}}">{{guide}}</a>
+      </p>
+      <p class="fine">{{hero_fine}}</p>
+    </div>
+
+    <div class="booth" data-done="{{booth_done}}">
+      <img class="print p1" src="{{root}}img/print-hero.webp" width="720" height="540" alt="{{alt_large}}">
+      <img class="print p2" src="{{root}}img/print-stars.webp" width="720" height="720" alt="{{alt_stars}}">
+      <div class="tablet">
+        <img src="{{root}}img/{{live_image}}" width="720" height="1125" fetchpriority="high" alt="{{alt_live}}">
+        <span class="count" aria-hidden="true"></span>
+        <span class="flash" aria-hidden="true"></span>
+        <button class="shutter" type="button" hidden><span class="sr">{{booth_button}}</span></button>
+      </div>
+      <p class="hint" hidden>{{booth_hint}}</p>
+      <p class="sr" role="status"></p>
+      <template>
+        <img class="print" src="{{root}}img/print-fan.webp" width="720" height="540" alt="{{alt_fan}}">
+        <img class="print" src="{{root}}img/print-rings.webp" width="720" height="540" alt="{{alt_rings}}">
+        <img class="print" src="{{root}}img/print-baubles.webp" width="720" height="720" alt="{{alt_baubles}}">
+      </template>
+    </div>
+  </main>
+</div>
+
+<section class="wrap steps" aria-labelledby="steps">
+  <h2 id="steps">{{steps_title}}</h2>
+  <ol>
+    <li><img src="{{root}}img/screen-templates.webp" width="720" height="1125" loading="lazy" alt="{{alt_templates}}"><h3>{{step1}}</h3><p>{{step1_text}}</p></li>
+    <li><img src="{{root}}img/screen-immersive.webp" width="720" height="1125" loading="lazy" alt="{{alt_immersive}}"><h3>{{step2}}</h3><p>{{step2_text}}</p></li>
+    <li><img src="{{root}}img/screen-finished.webp" width="720" height="1125" loading="lazy" alt="{{alt_finished}}"><h3>{{step3}}</h3><p>{{step3_text}}</p></li>
+    <li><img src="{{root}}img/screen-qr.webp" width="720" height="1125" loading="lazy" alt="{{alt_qr}}"><h3>{{step4}}</h3><p>{{step4_text}}</p></li>
+  </ol>
+</section>
+
+<section class="table" aria-labelledby="prints">
+  <div class="wrap">
+    <h2 id="prints">{{prints_title}}</h2>
+    <p class="lead">{{prints_lead}}</p>
+    <div class="spread">
+      <img class="wide" src="{{root}}img/print-fan.webp" width="720" height="540" loading="lazy" alt="{{alt_fan}}">
+      <img class="square" src="{{root}}img/print-stars.webp" width="720" height="720" loading="lazy" alt="{{alt_stars}}">
+      <img class="wide" src="{{root}}img/print-hero.webp" width="720" height="540" loading="lazy" alt="{{alt_large}}">
+      <img class="tall" src="{{root}}img/print-story.webp" width="720" height="1279" loading="lazy" alt="{{alt_story}}">
+      <img class="wide" src="{{root}}img/print-rings.webp" width="720" height="540" loading="lazy" alt="{{alt_rings}}">
+      <img class="strip" src="{{root}}img/print-film.webp" width="360" height="1046" loading="lazy" alt="{{alt_film}}">
+      <img class="square" src="{{root}}img/print-baubles.webp" width="720" height="720" loading="lazy" alt="{{alt_baubles}}">
+    </div>
+    <p class="fine">{{prints_fine}}</p>
+  </div>
+</section>
+
+<section class="wrap host" aria-labelledby="host">
+  <div>
+    <h2 id="host">{{host_title}}</h2>
+    <dl>
+      <div><dt>{{host1}}</dt><dd>{{host1_text}}</dd></div>
+      <div><dt>{{host2}}</dt><dd>{{host2_text}}</dd></div>
+      <div><dt>{{host3}}</dt><dd>{{host3_text}}</dd></div>
+      <div><dt>{{host4}}</dt><dd>{{host4_text}}</dd></div>
+    </dl>
+  </div>
+  <img src="{{root}}img/screen-settings-event.webp" width="720" height="1125" loading="lazy" alt="{{alt_settings}}">
+</section>
+
+<section class="curtain room" aria-labelledby="room">
+  <div class="wrap">
+    <h2 id="room">{{room_title}}</h2>
+    <p class="lead">{{room_text}}</p>
+    <p><a href="https://github.com/optibooth/optibooth/blob/main/SECURITY.md#what-the-app-protects">{{room_link}}</a></p>
+  </div>
+</section>
+
+<section class="wrap start" aria-labelledby="start">
+  <div>
+    <h2 id="start">{{start_title}}</h2>
+    <ol>
+      <li>{{start1}}</li>
+      <li>{{start2}}</li>
+      <li>{{start3}}</li>
+    </ol>
+    <p class="actions">
+      <a class="button" href="https://github.com/optibooth/optibooth/releases/latest">{{download}}</a>
+      <a class="quiet" href="{{guide_url}}">{{guide}}</a>
+    </p>
+    <p class="fine">{{license_text}} <a href="https://github.com/optibooth/optibooth/blob/main/LICENSING.md">{{license_link}}</a></p>
+  </div>
+  <div>
+    <table>
+      <caption>{{cameras_title}}</caption>
+      <thead><tr><th scope="col">{{camera}}</th><th scope="col">{{live_view}}</th><th scope="col">{{photos}}</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">{{camera_builtin}}</th><td>{{yes}}</td><td>{{yes}}</td></tr>
+        <tr><th scope="row">Sony α7 IV</th><td>{{yes}}</td><td>{{yes}}</td></tr>
+        <tr><th scope="row">Sony α6000</th><td>{{no}}</td><td>{{yes}}</td></tr>
+        <tr><th scope="row">{{camera_other}}</th><td colspan="2">{{untested}}</td></tr>
+      </tbody>
+    </table>
+    <p class="fine"><a href="https://github.com/optibooth/optibooth/issues/new?template=camera_report.yml">{{camera_report}}</a></p>
+  </div>
+</section>
+
+<footer class="wrap">
+  <p>{{ai_note}}</p>
+  <nav aria-label="{{footer_label}}">
+    <a href="https://github.com/optibooth/optibooth">{{source}}</a>
+    <a href="{{privacy_url}}">{{privacy}}</a>
+    <a href="https://github.com/optibooth/optibooth/blob/main/LICENSING.md">{{license}}</a>
+    <a href="https://github.com/optibooth/optibooth/issues/new/choose">{{report}}</a>
+    <a href="{{root}}fonts/licenses.txt">{{font_licenses}}</a>
+  </nav>
+</footer>
+</body>
+</html>

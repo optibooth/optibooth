@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Builds the pictures of the GitHub page (README, social preview) and the banner of the store listing
-from the captures in src/.
+"""Builds the pictures of the GitHub page (README, social preview), of the website (docs/site) and the banner
+of the store listing from the captures in src/.
 
-Usage: python3 store/github/build.py      (needs Pillow with WebP; writes docs/images/ and featureGraphic.png)
+Usage: python3 store/github/build.py [site]   (needs Pillow with WebP; writes docs/images/, docs/site/img/ and
+featureGraphic.png; `site` builds only the pictures of the website)
 
 src/screen-*, live-de: screenshots of the debug build with the demo camera (DemoCameraProvider), addresses
 of the local network painted over. src/print-*: files the app saved, scaled down. The people are
 AI-generated (Google Gemini image model, 2026-12-28); nobody in the pictures exists.
 """
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -201,10 +203,26 @@ def screen(name):
     save(tablet(name, 640), f"{name}.webp", quality=84, method=6)
 
 
+def site():
+    """Plain captures, only smaller: the page draws tablet, paper edge and shadow itself."""
+    out = ROOT / "docs/site/img"
+    out.mkdir(parents=True, exist_ok=True)
+    screens = ("templates", "immersive", "finished", "qr", "live", "settings-event")
+    for path in (*(HERE / "src" / f"screen-{n}.webp" for n in screens), HERE / "src/live-de.webp",
+                 *sorted((HERE / "src").glob("print-*.webp"))):
+        im = Image.open(path).convert("RGB")
+        width = 360 if path.stem == "print-film" else 720
+        im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+        im.save(out / path.name, quality=80, method=6)
+        print(f"docs/site/img/{path.name}  {im.width}x{im.height}  {(out / path.name).stat().st_size // 1024} KB")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["site"]:
+        sys.exit(site())
     OUT.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor() as pool:
-        jobs = [pool.submit(job) for job in (hero, social, prints)]
+        jobs = [pool.submit(job) for job in (hero, social, prints, site)]
         jobs += [pool.submit(feature, *banner) for banner in FEATURES]
         jobs += [pool.submit(screen, p.stem) for p in sorted((HERE / "src").glob("screen-*.webp"))]
         for job in jobs:

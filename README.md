@@ -14,6 +14,7 @@
 
 <p align="center">
   <b><a href="https://github.com/optibooth/optibooth/releases/latest">Download</a></b> ·
+  <a href="https://optibooth.github.io/optibooth/">Website</a> ·
   <a href="docs/guide.md">Set up your booth</a> ·
   <a href="docs/cameras.md">Cameras</a> ·
   <a href="docs/development.md">Development</a>
