@@ -104,24 +104,7 @@ internal fun CollageStyleChoice(
 internal fun CollageColorChoice(look: CollageLook, onSelect: (CollageColor?) -> Unit, modifier: Modifier = Modifier, dotSize: Dp = 28.dp) {
     Row(modifier.selectableGroup()) {
         for (color in CollageColor.entries) {
-            val isSelected = color == look.shownColor
-            val name = stringResource(color.labelRes)
-            Box(
-                Modifier
-                    .size(dotSize + 12.dp)
-                    .selectable(
-                        selected = isSelected, role = Role.RadioButton, onClick = { onSelect(look.colorFor(color)) },
-                        interactionSource = remember { MutableInteractionSource() }, indication = ripple(bounded = false, radius = dotSize * 0.7f)
-                    )
-                    .semantics { contentDescription = name }
-                    .border(2.dp, if (isSelected) AccentChampagne else Color.Transparent, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    Modifier.size(dotSize).clip(CircleShape).background(Color(CollageStyles.palette(color).paper))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                )
-            }
+            ColorDot(Color(CollageStyles.palette(color).paper), stringResource(color.labelRes), color == look.shownColor, dotSize, onClick = { onSelect(look.colorFor(color)) })
         }
     }
 }

@@ -224,6 +224,8 @@ data class OptiboothSettings(
     val occasion: Occasion = Occasion.PARTY,
     /** null: the color the style brings along. */
     val collageColor: CollageColor? = null,
+    /** What the frames wear that can change color; null: as they were drawn. */
+    val frameColor: CollageColor? = null,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizePreset: MaxFileSizePreset = MaxFileSizePreset.UNLIMITED,
     val interShotSec: Int = 2,
@@ -306,7 +308,8 @@ data class BoothStyle(
     val framesOnCollages: Boolean? = null,
     /** null: stored before there were styles. */
     val collageStyle: CollageStyle? = null,
-    val collageColor: CollageColor? = null
+    val collageColor: CollageColor? = null,
+    val frameColor: CollageColor? = null
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
@@ -318,13 +321,14 @@ data class BoothStyle(
         skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF },
         framesOnCollages = framesOnCollages ?: s.framesOnCollages,
         collageStyle = collageStyle ?: s.collageStyle,
-        collageColor = if (collageStyle == null) s.collageColor else collageColor
+        collageColor = if (collageStyle == null) s.collageColor else collageColor,
+        frameColor = frameColor
     )
 
     companion object {
         fun of(s: OptiboothSettings) = BoothStyle(
             s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,
-            s.framesOnCollages, s.collageStyle, s.collageColor
+            s.framesOnCollages, s.collageStyle, s.collageColor, s.frameColor
         )
     }
 }

@@ -2,7 +2,9 @@ package de.optibooth.ui.components
 
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -95,6 +98,8 @@ import de.optibooth.render.CollageFont
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.render.area
+import de.optibooth.render.frame.FrameOption
+import de.optibooth.render.frame.TemplateFrames
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageChoice
 import de.optibooth.settings.CollageColor
@@ -106,6 +111,7 @@ import de.optibooth.settings.isMosaic
 import de.optibooth.settings.isSingleFrame
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.BoothMotion
+import de.optibooth.ui.OptionSegments
 import de.optibooth.ui.SurfaceDark
 import de.optibooth.ui.SurfaceElevated
 import de.optibooth.ui.isAvailable
@@ -117,23 +123,38 @@ import kotlin.math.roundToInt
 /** Picture of a template in a look, with a title. */
 typealias TemplateLoader = suspend (mode: CaptureMode, look: CollageLook, title: String) -> Bitmap?
 
+/** The same with the frames of the next photo. */
+typealias FramedTemplateLoader = suspend (mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames) -> Bitmap?
+
+/** Template with holes for the live image. */
+typealias TemplateStageLoader = suspend (mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames) -> CollagePreviewResult?
+
+/** What of a template is being changed. */
+private enum class PickerTab(@param:StringRes val label: Int) { STYLE(R.string.style_title), FRAME(R.string.common_frame) }
+
 /**
- * What the guests choose before a photo: the collage, large and with themselves in it, and its style.
- * Swiping or a thumbnail changes the template, a sample the style; both show at once.
+ * What the guests choose before a photo: the template, large and with themselves in it, its style and its frame.
+ * Swiping or a thumbnail changes the template, a sample the style or the frame; all of it shows at once.
  */
 @Composable
 internal fun CollagePicker(
     settings: OptiboothSettings,
+    availableFrames: List<FrameOption>,
+    frameSeed: Long,
+    frameRevision: Int,
+    liveFrames: LiveFrames,
+    onLoadFramePreview: FramePreviewLoader,
     hasLiveView: Boolean,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     isMirrored: Boolean,
-    /** Template with holes for the live image. */
-    onLoadStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult?,
-    onLoadPrint: TemplateLoader,
-    onLoadThumbnail: TemplateLoader,
+    onLoadStage: TemplateStageLoader,
+    onLoadPrint: FramedTemplateLoader,
+    onLoadThumbnail: FramedTemplateLoader,
     onSelectMode: (CaptureMode) -> Unit,
     onSelectStyle: (CollageStyle) -> Unit,
     onSelectColor: (CollageColor?) -> Unit,
+    onSelectFrame: (String) -> Unit,
+    onSelectFrameColor: (CollageColor?) -> Unit,
     onSelectColumns: (Int) -> Unit,
     onShoot: () -> Unit,
     onDismiss: () -> Unit
@@ -156,6 +177,14 @@ internal fun CollagePicker(
     val title = settings.collageTitle
     val look = settings.collageLook
     val shown = modes.getOrElse(pager.targetPage) { settings.captureMode }
+    val frames = remember(settings, availableFrames, frameSeed, frameRevision) { TemplateFrames.of(settings, availableFrames, frameSeed, frameRevision) }
+    // Paper and style belong to a collage; a single photo has its frame, a motif has no place for one.
+    var wantedTab by rememberSaveable { mutableStateOf(PickerTab.STYLE) }
+    val tab = when {
+        shown.isSingleFrame -> PickerTab.FRAME
+        !FrameChoice.isPossible(shown) -> PickerTab.STYLE
+        else -> wantedTab
+    }
 
     Box(
         Modifier
@@ -170,20 +199,60 @@ internal fun CollagePicker(
             val sideways = maxWidth > maxHeight
             val side = maxWidth * 0.46f
             val pages: @Composable (Modifier) -> Unit = { modifier ->
-                TemplatePages(pager, modes, look, title, settings.photoLook, hasLiveView, liveViewBitmapFlow, isMirrored, onLoadStage, onLoadPrint, onSelectColumns, modifier) { page ->
+                TemplatePages(
+                    pager, modes, look, title, frames, settings.photoLook, hasLiveView, liveViewBitmapFlow, isMirrored, onLoadStage, onLoadPrint, onSelectColumns, modifier,
+                    single = { mode ->
+                        val frameId = nextFrameId(settings, availableFrames, mode, frameSeed, 0)
+                        LiveSingle(mode, liveViewBitmapFlow, isMirrored, settings.photoLook, frameId, settings.frameText, frameRevision, liveFrames)
+                    }
+                ) { page ->
                     scope.launch { pager.animateScrollToPage(page) }
                 }
             }
             val choice: @Composable () -> Unit = {
-                Thumbnails(modes, pager.targetPage, look, title, if (low) 58.dp else 88.dp, onLoadThumbnail) { page -> scope.launch { pager.animateScrollToPage(page) } }
-                // A single photo has no paper: nothing to choose there, but nothing jumps either.
-                val hasLook = !shown.isSingleFrame
-                Column(
-                    Modifier.fillMaxWidth().graphicsLayer { alpha = if (hasLook) 1f else 0.25f },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 2.dp else 8.dp)
-                ) {
-                    CollageStyleChoice(look, { if (hasLook) onSelectStyle(it) }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), dotSize = if (low) 40.dp else 60.dp)
-                    CollageColorChoice(look, { if (hasLook) onSelectColor(it) }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), dotSize = if (low) 22.dp else 28.dp)
+                Thumbnails(
+                    modes, pager.targetPage, look, title, frames, if (low) 58.dp else 88.dp, onLoadThumbnail,
+                    // Low and wide: the row starts at the top, next to the close button.
+                    Modifier.padding(end = if (low && sideways) 56.dp else 0.dp)
+                ) { page -> scope.launch { pager.animateScrollToPage(page) } }
+                // A swipe that has not settled yet counts: the choice is for the template in front.
+                val onShown: (() -> Unit) -> Unit = { change ->
+                    if (shown != latestMode) onSelectMode(shown)
+                    change()
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 10.dp), modifier = Modifier.fillMaxWidth()) {
+                    OptionSegments(
+                        options = PickerTab.entries, selected = tab, optionLabel = { stringResource(it.label) }, onSelect = { wantedTab = it },
+                        optionEnabled = { if (it == PickerTab.STYLE) !shown.isSingleFrame else FrameChoice.isPossible(shown) },
+                        maxWidth = 280.dp
+                    )
+                    // As high as the taller one: nothing jumps between them.
+                    Box(Modifier.fillMaxWidth().height(if (low) 92.dp else 116.dp), contentAlignment = Alignment.Center) {
+                        when (tab) {
+                            PickerTab.STYLE -> CollageStyleChoice(
+                                look, { onShown { onSelectStyle(it) } }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), dotSize = if (low) 48.dp else 64.dp
+                            )
+                            PickerTab.FRAME -> FrameRow(
+                                frames = LookQuickControlState.quickControlFrames(availableFrames, settings, stringResource(R.string.common_none), stringResource(R.string.common_random)),
+                                selectedId = FrameChoice.shown(settings.copy(captureMode = shown)),
+                                color = settings.frameColor,
+                                frameText = settings.frameText,
+                                tileWidth = if (low) 96.dp else 128.dp,
+                                onLoadPreview = onLoadFramePreview,
+                                onSelect = { onShown { onSelectFrame(it) } },
+                                contentPadding = PaddingValues(horizontal = 24.dp),
+                                backdrop = if (hasLiveView) { { LiveViewBackground(liveViewBitmapFlow, isMirrored, settings.photoLook) } } else null
+                            )
+                        }
+                    }
+                    val dots = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)
+                    val dotSize = if (low) 22.dp else 28.dp
+                    when (tab) {
+                        PickerTab.STYLE -> CollageColorChoice(look, { onShown { onSelectColor(it) } }, dots, dotSize)
+                        PickerTab.FRAME -> FrameColorChoice(
+                            FrameChoice.shown(settings.copy(captureMode = shown)), availableFrames, settings.frameColor, { onShown { onSelectFrameColor(it) } }, dots, dotSize
+                        )
+                    }
                 }
                 ShootButton(shown, low) {
                     // A swipe that has not settled yet counts too.
@@ -198,7 +267,7 @@ internal fun CollagePicker(
                         Modifier.width(side), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 24.dp)
                     ) {
-                        if (!low) Text(stringResource(R.string.picker_title), color = Color.White, fontFamily = displayFont(), fontSize = 36.sp)
+                        if (!low) Text(stringResource(if (shown.isSingleFrame) R.string.picker_title_single else R.string.picker_title), color = Color.White, fontFamily = displayFont(), fontSize = 36.sp)
                         choice()
                     }
                 }
@@ -208,7 +277,7 @@ internal fun CollagePicker(
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        stringResource(R.string.picker_title), color = Color.White, fontFamily = displayFont(), fontSize = 32.sp,
+                        stringResource(if (shown.isSingleFrame) R.string.picker_title_single else R.string.picker_title), color = Color.White, fontFamily = displayFont(), fontSize = 32.sp,
                         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, top = 18.dp)
                     )
                     pages(Modifier.weight(1f).fillMaxWidth())
@@ -236,14 +305,16 @@ private fun TemplatePages(
     modes: List<CaptureMode>,
     look: CollageLook,
     title: String,
+    frames: TemplateFrames,
     photoLook: PhotoLook,
     hasLiveView: Boolean,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     isMirrored: Boolean,
-    onLoadStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult?,
-    onLoadPrint: TemplateLoader,
+    onLoadStage: TemplateStageLoader,
+    onLoadPrint: FramedTemplateLoader,
     onSelectColumns: (Int) -> Unit,
     modifier: Modifier,
+    single: @Composable (CaptureMode) -> Unit,
     onTapPage: (Int) -> Unit
 ) {
     BoxWithConstraints(modifier) {
@@ -276,10 +347,10 @@ private fun TemplatePages(
                 val tiles: @Composable (Modifier) -> Unit = { MosaicTilesChoice(look.mosaicColumns, onSelectColumns, it, TILES_BAR) }
                 val belowPicture = tiles.takeIf { mode.isMosaic && page == pager.currentPage }
                 if (hasLiveView) {
-                    if (mode.isSingleFrame) LiveSingle(mode, liveViewBitmapFlow, isMirrored, photoLook)
-                    else LiveCollage(mode, shownLook, title, liveViewBitmapFlow, isMirrored, photoLook, onLoadStage, belowPicture)
+                    if (mode.isSingleFrame) single(mode)
+                    else LiveCollage(mode, shownLook, title, frames, liveViewBitmapFlow, isMirrored, photoLook, onLoadStage, belowPicture)
                 } else {
-                    PrintedTemplate(mode, shownLook, title, onLoadPrint, belowPicture)
+                    PrintedTemplate(mode, shownLook, title, frames, onLoadPrint, belowPicture)
                 }
             }
         }
@@ -302,15 +373,16 @@ private fun LiveCollage(
     mode: CaptureMode,
     look: CollageLook,
     title: String,
+    frames: TemplateFrames,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     isMirrored: Boolean,
     photoLook: PhotoLook,
-    onLoadStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult?,
+    onLoadStage: TemplateStageLoader,
     bar: (@Composable (Modifier) -> Unit)?
 ) {
     // The old style stays until the new one is there.
     var stage by remember(mode) { mutableStateOf<CollagePreviewResult?>(null) }
-    LaunchedEffect(mode, look, title) { onLoadStage(mode, look, title)?.let { stage = it } }
+    LaunchedEffect(mode, look, title, frames) { onLoadStage(mode, look, title, frames)?.let { stage = it } }
     val first = stage ?: return
     PictureBox(first.canvasWidth / first.canvasHeight.toFloat(), mode.isMosaic, bar) {
         Crossfade(first, animationSpec = BoothMotion.standard(), label = "collageStyle") { shown ->
@@ -347,21 +419,44 @@ private fun LiveUnder(stage: CollagePreviewResult, liveViewBitmapFlow: StateFlow
 }
 
 @Composable
-private fun LiveSingle(mode: CaptureMode, liveViewBitmapFlow: StateFlow<Bitmap?>, isMirrored: Boolean, photoLook: PhotoLook) {
+private fun LiveSingle(
+    mode: CaptureMode,
+    liveViewBitmapFlow: StateFlow<Bitmap?>,
+    isMirrored: Boolean,
+    photoLook: PhotoLook,
+    frameId: String?,
+    frameText: String,
+    frameRevision: Int,
+    frames: LiveFrames
+) {
     val live = liveViewBitmapFlow.collectAsStateWithLifecycle()
-    val aspect by remember { derivedStateOf { live.value?.let { it.width / it.height.coerceAtLeast(1).toFloat() } ?: 1.5f } }
-    PictureBox(aspect) {
-        Box(Modifier.fillMaxSize().background(EMPTY), contentAlignment = Alignment.Center) {
-            LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook)
-            if (mode == CaptureMode.BOOMERANG) LoopBadge(64.dp)
+    val liveAspect by remember { derivedStateOf { live.value?.let { it.width / it.height.coerceAtLeast(1).toFloat() } ?: 1.5f } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val place = constraints
+        val request = frameId?.let { FrameRequest(it, liveAspect, frameText, frameRevision, day = rememberToday()) }
+        val frame = rememberDissolve(
+            rememberFramePicture(frames, request, place) { f ->
+                val w = minOf(place.maxWidth.toFloat(), place.maxHeight * f.plan.aspect)
+                w to w / f.plan.aspect
+            }
+        )
+        val aspect by animateFloatAsState(frame.shown?.plan?.aspect ?: liveAspect, BoothMotion.standard(), label = "framedAspect")
+        PictureBox(aspect) {
+            Box(Modifier.fillMaxSize().background(EMPTY), contentAlignment = Alignment.Center) {
+                LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook, frame) { it?.plan?.photoRect(0f, 0f, width, height) }
+                FrameOverlay(frame) { floatArrayOf(0f, 0f, width, height) }
+                if (mode == CaptureMode.BOOMERANG) LoopBadge(64.dp)
+            }
         }
     }
 }
 
 @Composable
-private fun PrintedTemplate(mode: CaptureMode, look: CollageLook, title: String, onLoadPrint: TemplateLoader, bar: (@Composable (Modifier) -> Unit)?) {
+private fun PrintedTemplate(
+    mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames, onLoadPrint: FramedTemplateLoader, bar: (@Composable (Modifier) -> Unit)?
+) {
     var picture by remember(mode) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(mode, look, title) { onLoadPrint(mode, look, title)?.let { picture = it } }
+    LaunchedEffect(mode, look, title, frames) { onLoadPrint(mode, look, title, frames)?.let { picture = it } }
     val shown = picture ?: return
     PictureBox(shown.width / shown.height.toFloat(), mode.isMosaic, bar) {
         Crossfade(shown, animationSpec = BoothMotion.standard(), label = "collagePrint") {
@@ -383,8 +478,10 @@ private fun Thumbnails(
     selected: Int,
     look: CollageLook,
     title: String,
+    frames: TemplateFrames,
     height: Dp,
-    onLoadThumbnail: TemplateLoader,
+    onLoadThumbnail: FramedTemplateLoader,
+    modifier: Modifier = Modifier,
     onSelect: (Int) -> Unit
 ) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 1).coerceAtLeast(0))
@@ -393,13 +490,15 @@ private fun Thumbnails(
         state = list,
         contentPadding = PaddingValues(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().selectableGroup()
+        modifier = modifier.fillMaxWidth().selectableGroup()
     ) {
         itemsIndexed(modes, key = { _, mode -> mode }) { i, mode ->
             val isSelected = i == selected
             var picture by remember { mutableStateOf<Bitmap?>(null) }
             val shownLook = look.on(mode)
-            LaunchedEffect(shownLook, title) { onLoadThumbnail(mode, shownLook, title)?.let { picture = it } }
+            // Small collages show their arrangement; the frame would only be noise.
+            val shownFrames = if (mode.isSingleFrame) frames else TemplateFrames.NONE
+            LaunchedEffect(shownLook, title, shownFrames) { onLoadThumbnail(mode, shownLook, title, shownFrames)?.let { picture = it } }
             val photos = pluralStringResource(R.plurals.settings_photo_count, mode.photoCount, mode.photoCount)
             val description = stringResource(R.string.cd_settings_template, stringResource(mode.labelRes), photos)
             Column(

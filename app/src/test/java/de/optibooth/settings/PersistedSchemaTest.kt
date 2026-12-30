@@ -34,7 +34,7 @@ class PersistedSchemaTest {
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
             "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang", "mirrorPhotos",
             "resetGuestStyle", "operatorStyle",
-            "remoteStyleEnabled", "setupPending", "collageStyle", "occasion", "collageColor", "collageReviewSec"
+            "remoteStyleEnabled", "setupPending", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
         // decode, the values are ignored (EventProfilesTest.profilesNeverSwitchOnGuestGalleryOrPhotoWall).
@@ -42,9 +42,9 @@ class PersistedSchemaTest {
             "captureMode", "mosaicGrid", "selectedFrameId", "collageFramePool", "framesOnCollages", "frameText",
             "collageShowFooter", "photoLook", "smartCropEnabled", "countdownSec", "reviewSec", "interShotSec",
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
-            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing", "collageStyle", "occasion", "collageColor", "collageReviewSec"
+            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor"
         ),
-        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "collageStyle", "collageColor"),
+        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "collageStyle", "collageColor", "frameColor"),
         ShareKeys.serializer() to listOf(
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),

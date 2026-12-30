@@ -1709,7 +1709,7 @@ class OptiboothViewModelTest {
             override fun importCustomOverlayBytes(bytes: ByteArray, label: String?): FrameOption? = null
             override fun deleteCustomOverlay(frameId: String) {}
             override fun getFrameBitmap(frameId: String, maxDim: Int, frameText: String): Bitmap? = null
-            override fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap?): Bitmap = throw UnsupportedOperationException()
+            override fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap?, frames: de.optibooth.render.frame.TemplateFrames): Bitmap = throw UnsupportedOperationException()
             override fun importCustomOverlay(uri: Uri): FrameOption? = null
             override fun buildCollageBase(
                 shots: List<ByteArray>,

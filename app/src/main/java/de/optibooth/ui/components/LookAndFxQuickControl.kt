@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -100,6 +101,7 @@ import de.optibooth.ui.GlassBg
 import de.optibooth.ui.SHUTTER_SIZE
 import de.optibooth.ui.SettingsTransform
 import de.optibooth.ui.SurfaceCard
+import de.optibooth.ui.TextSecondary
 import de.optibooth.ui.glassBorderBrush
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -388,27 +390,25 @@ private fun FrameChoices(
         noneLabel = stringResource(R.string.common_none),
         randomLabel = stringResource(R.string.common_random)
     )
-    PreviewTiles(frames, frames.firstOrNull { it.id == settings.selectedFrameId }, sideways) { frame, modifier ->
+    val shown = FrameChoice.shown(settings)
+    val possible = FrameChoice.isPossible(settings.captureMode)
+    // Motifs have no place for a frame: say so where it is picked.
+    if (!possible) {
+        Text(stringResource(R.string.look_frame_not_on_motif), color = TextSecondary, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+    FrameColorChoice(shown, availableFrames, settings.frameColor, { c -> onUpdateSettings { s -> s.copy(frameColor = c) } }, Modifier.horizontalScroll(rememberScrollState()))
+    Spacer(modifier = Modifier.height(10.dp))
+    PreviewTiles(frames, frames.firstOrNull { it.id == shown }, sideways) { frame, modifier ->
         FramePreviewTile(
             frame = frame,
-            selected = settings.selectedFrameId == frame.id,
+            selected = shown == frame.id,
+            color = settings.frameColor,
             frameText = settings.frameText,
             onLoadPreview = onLoadFramePreview,
-            onClick = { onUpdateSettings { s -> s.copy(selectedFrameId = frame.id) } },
+            onClick = { onUpdateSettings { s -> FrameChoice.select(s, frame.id) } },
             modifier = modifier,
             backdrop = livePreview?.let { live -> { live(settings.photoLook) } }
-        )
-    }
-    // A collage may ignore the frame: say so where it is picked.
-    if (settings.captureMode.isComposite) {
-        Spacer(modifier = Modifier.height(8.dp))
-        val canHaveFrames = CollageTemplates.framesApply(settings.captureMode, framesOnCollages = true)
-        SettingsSwitchRow(
-            title = stringResource(R.string.settings_frames_on_collages),
-            subtitle = stringResource(R.string.settings_frames_on_collages_hint),
-            checked = settings.framesOnCollages && canHaveFrames,
-            enabled = canHaveFrames,
-            onCheckedChange = { onUpdateSettings { s -> s.copy(framesOnCollages = it) } }
         )
     }
 }

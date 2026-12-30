@@ -1,5 +1,7 @@
 package de.optibooth.ui
 
+import kotlinx.collections.immutable.persistentListOf
+import de.optibooth.render.frame.FrameOption
 import de.optibooth.camera.CameraLooks
 import de.optibooth.camera.CameraState
 import de.optibooth.core.DispatcherProvider
@@ -92,6 +94,22 @@ class RemoteControlTest {
         assertEquals(4, screen.settings.mosaicGrid)
         assertTrue(select(RemoteStyleKind.FRAME, "random"))
         assertEquals("random", screen.settings.selectedFrameId)
+    }
+
+    @Test
+    fun aPhoneChoosesTheFrameOfTheTemplateAtHandAndItsColor() {
+        screen = screen.copy(availableFrames = persistentListOf(FrameOption("none", "", null), FrameOption("design_a", "A", null, paper = 1), FrameOption("design_b", "B", null)))
+        assertFalse("no frame, no color", select(RemoteStyleKind.FRAME_COLOR, CollageColor.NIGHT.name))
+        assertTrue(select(RemoteStyleKind.FRAME, "design_a"))
+        assertTrue(select(RemoteStyleKind.FRAME_COLOR, CollageColor.NIGHT.name))
+        assertEquals(CollageColor.NIGHT, screen.settings.frameColor)
+        assertTrue(select(RemoteStyleKind.FRAME_COLOR, "own"))
+        assertNull(screen.settings.frameColor)
+        assertTrue(select(RemoteStyleKind.FRAME, "design_b"))
+        assertFalse("this one keeps its colors", select(RemoteStyleKind.FRAME_COLOR, CollageColor.NIGHT.name))
+        assertTrue(select(RemoteStyleKind.TEMPLATE, CaptureMode.STORY_3.name))
+        assertTrue(select(RemoteStyleKind.FRAME, "design_a"))
+        assertTrue("chosen for a collage, seen on the collage", screen.settings.framesOnCollages)
     }
 
     @Test

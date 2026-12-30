@@ -22,6 +22,7 @@ import de.optibooth.share.RemoteStyle
 import de.optibooth.share.RemoteStyleKind
 import de.optibooth.share.RemoteStyleOption
 import de.optibooth.share.RemoteStyleSection
+import de.optibooth.ui.components.FrameChoice
 import de.optibooth.ui.components.LookQuickControlState
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -99,6 +100,7 @@ internal class RemoteControl(
 internal object RemoteStyles {
     private const val APP_LOOK = "app:"
     private const val CAMERA_LOOK = "camera:"
+    private const val OWN_COLORS = "own"
 
     fun of(s: OptiboothUiState): RemoteStyle = RemoteStyle(
         listOfNotNull(
@@ -107,6 +109,7 @@ internal object RemoteStyles {
             RemoteStyleSection(RemoteStyleKind.COLLAGE_COLOR, collageColors(s)).takeIf { s.boothSettings.captureMode.isComposite },
             RemoteStyleSection(RemoteStyleKind.MOSAIC_TILES, mosaicTiles(s)).takeIf { s.boothSettings.captureMode.isMosaic },
             RemoteStyleSection(RemoteStyleKind.FRAME, frames(s)),
+            RemoteStyleSection(RemoteStyleKind.FRAME_COLOR, frameColors(s)).takeIf { FrameChoice.wearsColor(FrameChoice.shown(s.boothSettings), s.availableFrames) },
             RemoteStyleSection(RemoteStyleKind.LOOK, looks(s)),
             RemoteStyleSection(RemoteStyleKind.SKIN, skin(s)).takeIf { s.cameraLooks.skin.isNotEmpty() }
         )
@@ -118,7 +121,8 @@ internal object RemoteStyles {
         RemoteStyleKind.COLLAGE_STYLE -> { s -> s.copy(collageStyle = CollageStyle.valueOf(id)) }
         RemoteStyleKind.COLLAGE_COLOR -> { s -> s.copy(collageColor = s.collageLook.colorFor(CollageColor.valueOf(id))) }
         RemoteStyleKind.MOSAIC_TILES -> { s -> s.copy(mosaicGrid = id.toInt()) }
-        RemoteStyleKind.FRAME -> { s -> s.copy(selectedFrameId = id) }
+        RemoteStyleKind.FRAME -> { s -> FrameChoice.select(s, id) }
+        RemoteStyleKind.FRAME_COLOR -> { s -> s.copy(frameColor = CollageColor.entries.firstOrNull { it.name == id }) }
         RemoteStyleKind.LOOK -> { s ->
             if (id.startsWith(CAMERA_LOOK)) {
                 LookQuickControlState.withCameraLook(s, CameraLook.valueOf(id.removePrefix(CAMERA_LOOK)))
@@ -157,16 +161,20 @@ internal object RemoteStyles {
         LookQuickControlState.quickControlFrames(s.availableFrames, s.settings, noneLabel = "", randomLabel = "").map { frame ->
             RemoteStyleOption(
                 id = frame.id,
-                selected = frame.id == s.settings.selectedFrameId,
+                selected = frame.id == FrameChoice.shown(s.settings),
                 labelRes = when (frame.id) {
                     LookQuickControlState.NO_FRAME_ID -> R.string.common_none
                     LookQuickControlState.RANDOM_FRAME_ID -> R.string.common_random
                     else -> null
                 },
                 name = frame.label,
-                previewVersion = if (frame.isFrame) version("${s.settings.frameText}|${s.frameRevision}") else null
+                previewVersion = if (frame.isFrame) version("${s.settings.frameText}|${s.frameRevision}|${s.settings.frameColor.takeIf { frame.paper != null }}") else null
             )
         }
+
+    private fun frameColors(s: OptiboothUiState): List<RemoteStyleOption> =
+        listOf(RemoteStyleOption(OWN_COLORS, selected = s.settings.frameColor == null, labelRes = R.string.color_original)) +
+            CollageColor.entries.map { RemoteStyleOption(id = it.name, selected = it == s.settings.frameColor, labelRes = it.labelRes) }
 
     private fun looks(s: OptiboothUiState): List<RemoteStyleOption> {
         val cameraLook = LookQuickControlState.activeCameraLook(s.settings, s.cameraLooks)

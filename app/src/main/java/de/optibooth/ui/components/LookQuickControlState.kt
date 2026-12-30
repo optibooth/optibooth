@@ -32,13 +32,13 @@ internal object LookQuickControlState {
     ): PillSummary {
         val lookLabel = settings.photoLook.takeIf { it != PhotoLook.NONE }?.labelRes ?: activeCameraLook(settings, cameraLooks)?.labelRes
         val skinActive = cameraLooks.skin.isNotEmpty() && (settings.skinSmoothing ?: SkinSmoothing.OFF) != SkinSmoothing.OFF
-        val frameLabel = when (settings.selectedFrameId) {
+        val shownFrame = FrameChoice.shown(settings)
+        val frameLabel = when (shownFrame) {
             NO_FRAME_ID, "" -> null
             RANDOM_FRAME_ID -> randomLabel
-            else -> availableFrames.firstOrNull { it.id == settings.selectedFrameId }?.label
+            else -> availableFrames.firstOrNull { it.id == shownFrame }?.label
         }
-        val frameSelected = settings.selectedFrameId.isNotEmpty() &&
-            settings.selectedFrameId != NO_FRAME_ID
+        val frameSelected = shownFrame.isNotEmpty() && shownFrame != NO_FRAME_ID
         val hasActive = lookLabel != null || skinActive || frameSelected
         return PillSummary(
             lookLabel = lookLabel,
@@ -103,6 +103,7 @@ internal object LookQuickControlState {
 
     fun resetSettings(settings: OptiboothSettings): OptiboothSettings = withPhotoLook(settings, PhotoLook.NONE).copy(
         skinSmoothing = settings.skinSmoothing?.let { SkinSmoothing.OFF },
-        selectedFrameId = NO_FRAME_ID
+        selectedFrameId = NO_FRAME_ID,
+        frameColor = null
     )
 }

@@ -39,7 +39,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.Role
 import de.optibooth.R
+import de.optibooth.render.frame.randomPool
+import de.optibooth.ui.OptionSegments
+import de.optibooth.ui.components.FrameColorChoice
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.EventTexts
 import de.optibooth.settings.Occasion
@@ -55,7 +62,6 @@ import de.optibooth.ui.FRAME_TILE_MIN_WIDTH
 import de.optibooth.ui.FramePreviewTile
 import de.optibooth.ui.GlassBorder
 import de.optibooth.ui.SettingsSectionCard
-import de.optibooth.ui.SettingsSubLabel
 import de.optibooth.ui.SettingsSwitchRow
 import de.optibooth.ui.SettingsTransform
 import de.optibooth.ui.StatusRed
@@ -63,6 +69,27 @@ import de.optibooth.ui.components.ConfirmDeleteDialog
 import de.optibooth.ui.components.icon
 import de.optibooth.ui.text
 import kotlinx.coroutines.flow.filter
+
+private enum class FrameMode(@param:StringRes val label: Int) {
+    NONE(R.string.frame_none), ONE(R.string.settings_frames_one), RANDOM(R.string.common_random);
+
+    companion object {
+        fun of(frameId: String): FrameMode = when (frameId) {
+            "none", "" -> NONE
+            FrameStore.RANDOM_FRAME_ID -> RANDOM
+            else -> ONE
+        }
+    }
+}
+
+/** What "random" picks from; stored empty when it is just what suits the event, so that it follows the event. */
+internal object FrameMix {
+    /** The last frame stays: a mix of none would mean all. */
+    fun toggled(mix: Set<String>, id: String, ofEvent: Set<String>): Set<String> {
+        val next = if (id in mix) (mix - id).ifEmpty { mix } else mix + id
+        return if (next == ofEvent) emptySet() else next
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,63 +116,68 @@ internal fun FramesSettingsTab(
         )
     }
     SettingsSectionCard(icon = Icons.Rounded.FilterFrames, title = stringResource(R.string.settings_frames_section_overlay)) {
-        // The frames of the event at hand; those of other events are one tap away.
-        var shown by remember(settings.occasion) { mutableStateOf(settings.occasion) }
-        val events = EventTexts.of(LocalConfiguration.current.locales[0])
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf(settings.occasion) + Occasion.entries).distinct().forEach { occasion ->
-                FilterChip(selected = shown == occasion, onClick = { shown = occasion }, label = { Text(events.of(occasion).name) }, colors = chipColors)
+        val mode = FrameMode.of(settings.selectedFrameId)
+        // Back from "none" or "random" to the frame that was there.
+        var lastFrame by remember { mutableStateOf<String?>(null) }
+        if (mode == FrameMode.ONE) lastFrame = settings.selectedFrameId
+        val ofEvent = availableFrames.filter { it.isFrame && it.suits(settings.occasion) }
+        OptionSegments(
+            options = FrameMode.entries,
+            selected = mode,
+            optionLabel = { stringResource(it.label) },
+            onSelect = { chosen ->
+                val id = when (chosen) {
+                    FrameMode.NONE -> "none"
+                    FrameMode.ONE -> availableFrames.firstOrNull { it.id == lastFrame }?.id ?: ofEvent.firstOrNull()?.id
+                    FrameMode.RANDOM -> FrameStore.RANDOM_FRAME_ID
+                }
+                if (id != null) onUpdate { s -> s.copy(selectedFrameId = id) }
             }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        val choices = availableFrames.filter { it.suits(shown) || it.id == settings.selectedFrameId }
-        val sample = rememberSamplePhoto()
-        AdaptiveTileGrid(items = choices, minTileWidth = FRAME_TILE_MIN_WIDTH) { frame, tileModifier ->
-            FramePreviewTile(
-                frame = frame,
-                selected = settings.selectedFrameId == frame.id,
-                frameText = settings.frameText,
-                onLoadPreview = onLoadFramePreview,
-                onClick = { onUpdate { s -> s.copy(selectedFrameId = frame.id) } },
-                modifier = tileModifier,
-                backdrop = sample?.takeIf { frame.isFrame }?.let { { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
+        )
+        if (mode != FrameMode.NONE) {
+            Spacer(modifier = Modifier.height(10.dp))
+            FrameColorChoice(
+                settings.selectedFrameId, availableFrames, settings.frameColor, { onUpdate { s -> s.copy(frameColor = it) } }, Modifier.horizontalScroll(rememberScrollState())
             )
-        }
-        // What "random" picks from; nothing marked = every frame that suits the event.
-        val userFrames = availableFrames.filter { it.isFrame && (it.suits(shown) || it.id in settings.collageFramePool) }
-        if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID && userFrames.size >= 2) {
-            Spacer(modifier = Modifier.height(12.dp))
-            SettingsSubLabel(stringResource(R.string.settings_frames_mix_label))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                userFrames.forEach { frame ->
-                    val inPool = frame.id in settings.collageFramePool
-                    FilterChip(
-                        selected = inPool,
-                        onClick = {
-                            onUpdate { s ->
-                                val pool = s.collageFramePool
-                                s.copy(collageFramePool = if (frame.id in pool) pool - frame.id else pool + frame.id)
-                            }
-                        },
-                        label = { Text(frame.label) },
-                        colors = chipColors
-                    )
+            Spacer(modifier = Modifier.height(10.dp))
+            // The frames of the event at hand; those of other events are one tap away.
+            var shown by remember(settings.occasion) { mutableStateOf(settings.occasion) }
+            val events = EventTexts.of(LocalConfiguration.current.locales[0])
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf(settings.occasion) + Occasion.entries).distinct().forEach { occasion ->
+                    FilterChip(selected = shown == occasion, onClick = { shown = occasion }, label = { Text(events.of(occasion).name) }, colors = chipColors)
                 }
             }
-            val activeInPool = availableFrames.count { it.id in settings.collageFramePool }
-            Text(
-                text = if (activeInPool > 0) {
-                    pluralStringResource(R.plurals.settings_frames_mix_count, activeInPool, activeInPool)
-                } else {
-                    stringResource(R.string.settings_frames_mix_event)
-                },
-                color = TextSecondary,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            Spacer(modifier = Modifier.height(8.dp))
+            val mix = availableFrames.randomPool(settings.collageFramePool, settings.occasion).mapTo(linkedSetOf()) { it.id }
+            val chosen = if (mode == FrameMode.RANDOM) mix else setOf(settings.selectedFrameId)
+            val sample = rememberSamplePhoto()
+            AdaptiveTileGrid(items = availableFrames.filter { it.isFrame && (it.suits(shown) || it.id in chosen) }, minTileWidth = FRAME_TILE_MIN_WIDTH) { frame, tileModifier ->
+                FramePreviewTile(
+                    frame = frame,
+                    selected = frame.id in chosen,
+                    color = settings.frameColor,
+                    role = if (mode == FrameMode.RANDOM) Role.Checkbox else Role.RadioButton,
+                    frameText = settings.frameText,
+                    onLoadPreview = onLoadFramePreview,
+                    onClick = {
+                        onUpdate { s ->
+                            if (mode == FrameMode.RANDOM) s.copy(collageFramePool = FrameMix.toggled(mix, frame.id, ofEvent.map { it.id }.toSet()))
+                            else s.copy(selectedFrameId = frame.id)
+                        }
+                    },
+                    modifier = tileModifier,
+                    backdrop = sample?.let { { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
+                )
+            }
+            if (mode == FrameMode.RANDOM) {
+                Text(
+                    text = if (settings.collageFramePool.isEmpty()) stringResource(R.string.settings_frames_mix_event) else pluralStringResource(R.plurals.settings_frames_mix_count, mix.size, mix.size),
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.height(12.dp))
         FlowRow(
@@ -175,6 +207,7 @@ internal fun FramesSettingsTab(
         EventTextField(settings, textFieldColors, onUpdate)
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         SettingsSwitchRow(
+            enabled = mode != FrameMode.NONE,
             title = stringResource(R.string.settings_frames_on_collages),
             subtitle = stringResource(R.string.settings_frames_on_collages_hint),
             checked = settings.framesOnCollages,

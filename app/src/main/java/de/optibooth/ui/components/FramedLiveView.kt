@@ -46,9 +46,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.render.CollageTemplates
 import de.optibooth.render.ViewfinderCrop
+import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.FrameStore
-import de.optibooth.render.frame.randomPool
+import de.optibooth.render.frame.wornPool
+import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
 import de.optibooth.ui.AccentChampagne
@@ -174,7 +176,7 @@ private fun StandInPicture() {
  */
 @Composable
 internal fun rememberFrameOnShow(settings: OptiboothSettings, available: List<FrameOption>): String? {
-    val frames = remember(settings.selectedFrameId, settings.collageFramePool, settings.captureMode, settings.framesOnCollages, available) {
+    val frames = remember(settings.selectedFrameId, settings.frameColor, settings.collageFramePool, settings.occasion, settings.captureMode, settings.framesOnCollages, available) {
         framesOnShow(settings, available)
     }
     var turn by remember(frames) { mutableIntStateOf(0) }
@@ -191,10 +193,21 @@ internal fun framesOnShow(settings: OptiboothSettings, available: List<FrameOpti
     if (!CollageTemplates.framesApply(settings.captureMode, settings.framesOnCollages)) return emptyList()
     return when (val id = settings.selectedFrameId) {
         "none" -> emptyList()
-        FrameStore.RANDOM_FRAME_ID -> available.randomPool(settings.collageFramePool, settings.occasion).map { it.id }
-        else -> available.filter { it.isFrame && it.id == id }.map { it.id }
+        FrameStore.RANDOM_FRAME_ID -> available.wornPool(settings).toList()
+        else -> available.filter { it.isFrame && it.id == id }.map { FrameDesigns.wear(it.id, settings.frameColor) }
     }
 }
+
+/** The frame the photo with index [photo] of [mode] gets, if any. */
+internal fun nextFrameId(settings: OptiboothSettings, available: List<FrameOption>, mode: CaptureMode, seed: Long, photo: Int): String? = CollageTemplates.liveFrameId(
+    mode = mode,
+    selectedFrameId = FrameDesigns.wear(settings.selectedFrameId, settings.frameColor),
+    framesOnCollages = settings.framesOnCollages,
+    availableFrameIds = available.filter { it.isFrame }.map { FrameDesigns.wear(it.id, settings.frameColor) }.toSet(),
+    randomPool = available.wornPool(settings),
+    seed = seed,
+    photo = photo
+)
 
 private fun FloatArray.toRect() = Rect(this[0], this[1], this[2], this[3])
 

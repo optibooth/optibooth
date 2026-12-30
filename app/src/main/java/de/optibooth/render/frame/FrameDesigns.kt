@@ -10,7 +10,11 @@ import com.caverock.androidsvg.PreserveAspectRatio
 import com.caverock.androidsvg.SVG
 import de.optibooth.render.CollageFont
 import de.optibooth.render.CollageLettering
+import de.optibooth.render.CollageStyles
+import de.optibooth.render.ColorMath
 import de.optibooth.render.DateLine
+import de.optibooth.render.Palette
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.Occasion
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,10 +32,31 @@ internal data class FrameDesign(
     val labels: Map<String, String>,
     /** Events it suits, the one it was made for first. */
     val occasions: List<Occasion>,
-    val layouts: Map<FrameFormat, FrameArtwork>
+    val layouts: Map<FrameFormat, FrameArtwork>,
+    /** Colors of the drawing that change with the palette it wears; empty: it lives from its own colors. */
+    val tint: Map<String, ColorRole> = emptyMap()
 ) {
+    /** Its own paper, if it can wear other colors. */
+    val paper: Int? get() = tint.entries.firstOrNull { it.value == ColorRole.PAPER }?.key?.toArgb()
+
+    /** [svg], a drawing of this frame, in the colors of [palette]. */
+    fun dye(svg: String, palette: Palette): String =
+        if (tint.isEmpty()) svg else HEX.replace(svg) { m -> tint[m.value.uppercase()]?.of(palette)?.toHex() ?: m.value }
+
     fun label(locale: Locale): String = labels[locale.language] ?: labels.getValue("en")
     fun file(format: FrameFormat): String = "${FrameDesigns.DIR}/${id.removePrefix(FrameDesigns.PREFIX)}_${format.name.lowercase()}.svg"
+}
+
+/** Part of a [Palette] that a color of a frame stands for. */
+@Serializable
+internal enum class ColorRole(private val pick: (Palette) -> Int) {
+    PAPER({ it.paper }), INK({ it.ink }), DATE({ it.date }),
+
+    /** The paper in the shade. */
+    SHADE({ ColorMath.withLightness(it.paper, ColorMath.lightness(it.paper) * 0.72f, 1f) }),
+    A0({ it.accents[0] }), A1({ it.accents[1] }), A2({ it.accents[2] }), A3({ it.accents[3] });
+
+    fun of(palette: Palette): Int = pick(palette)
 }
 
 /** The formats every design is drawn in, in units of its drawing. */
@@ -73,7 +98,9 @@ internal data class FrameText(
     val rotate: Float = 0f,
     val caps: Boolean = false,
     val glow: String? = null,
-    val format: DateLine.Format? = null
+    val format: DateLine.Format? = null,
+    /** Of a text that lies on paper which can change its color. */
+    val role: ColorRole? = null
 ) {
     enum class Kind { TITLE, GREETING, YEAR, DATE }
 
@@ -103,28 +130,38 @@ internal class FrameDesigns(private val assets: () -> AssetManager, private val 
     /** Parsed drawings; only used under the lock of the entry, AndroidSVG keeps state while it renders. */
     private val drawings = object : LruCache<String, SVG>(DRAWINGS) {}
 
-    fun find(id: String): FrameDesign? = byId[id]
+    /** [id] with or without a color, see [wear]. */
+    fun find(id: String): FrameDesign? = byId[plain(id)]
 
-    /** Draws paper, decoration and text of [design] into [dst]; the opening stays untouched. Blank [title]: no text at all. */
-    fun draw(canvas: Canvas, design: FrameDesign, dst: RectF, title: String, date: LocalDate, locale: Locale = Locale.getDefault()) {
+    /**
+     * Draws paper, decoration and text of the frame [id] into [dst]; the opening stays untouched. Blank [title]: no text at all.
+     * False: there is no such frame.
+     */
+    fun draw(canvas: Canvas, id: String, dst: RectF, title: String, date: LocalDate, locale: Locale = Locale.getDefault()): Boolean {
+        val design = find(id) ?: return false
+        val palette = colorOf(id)?.takeIf { design.tint.isNotEmpty() }?.let(CollageStyles::palette)
         val format = FrameFormat.closest(dst.width() / dst.height())
-        val svg = drawing(design.file(format))
+        val svg = drawing(design, format, palette)
         canvas.save()
         canvas.clipRect(dst) // the drawings run over their edge
         synchronized(svg) { svg.renderToCanvas(canvas, dst) }
-        if (title.isBlank()) return canvas.restore()
+        if (title.isBlank()) {
+            canvas.restore()
+            return true
+        }
         canvas.translate(dst.left, dst.top)
         canvas.scale(dst.width() / format.width, dst.height() / format.height)
-        for (t in design.layouts.getValue(format).texts) drawText(canvas, t, t.content(title, date, locale))
+        for (t in design.layouts.getValue(format).texts) drawText(canvas, t, t.content(title, date, locale), palette?.let { p -> t.role?.of(p) } ?: t.color.toArgb())
         canvas.restore()
+        return true
     }
 
-    private fun drawText(canvas: Canvas, t: FrameText, text: String) {
+    private fun drawText(canvas: Canvas, t: FrameText, text: String, ink: Int) {
         if (text.isEmpty()) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = typeface(t.font.asset)
             textSize = t.size
-            color = t.color.toArgb()
+            color = ink
             letterSpacing = t.tracking
             textAlign = when (t.anchor) {
                 FrameText.Anchor.start -> Paint.Align.LEFT
@@ -141,12 +178,20 @@ internal class FrameDesigns(private val assets: () -> AssetManager, private val 
         canvas.restore()
     }
 
-    private fun drawing(file: String): SVG = drawings.get(file) ?: assets().open(file).use(SVG::getFromInputStream).apply {
+    private fun drawing(design: FrameDesign, format: FrameFormat, palette: Palette?): SVG {
+        val file = design.file(format)
+        val key = "$file|${palette?.paper}"
+        return drawings.get(key) ?: load(file, design, palette).also { drawings.put(key, it) }
+    }
+
+    private fun load(file: String, design: FrameDesign, palette: Palette?): SVG = assets().open(file).use { stream ->
+        if (palette == null) SVG.getFromInputStream(stream) else SVG.getFromString(design.dye(stream.reader().readText(), palette))
+    }.apply {
         setDocumentWidth("100%")
         setDocumentHeight("100%")
         // Slots and screens round to whole pixels: without this a hairline of the photo shows at the edge.
         setDocumentPreserveAspectRatio(PreserveAspectRatio.STRETCH)
-    }.also { drawings.put(file, it) }
+    }
 
     companion object {
         const val DIR = "frames"
@@ -159,6 +204,21 @@ internal class FrameDesigns(private val assets: () -> AssetManager, private val 
 
         fun parse(json: String): List<FrameDesign> = Json.decodeFromString(json)
 
-        private fun String.toArgb(): Int = (0xFF shl 24) or removePrefix("#").toInt(16)
+        /** Between a frame and the color it wears. Stored in recipes: never change it. */
+        private const val WEARS = '@'
+
+        /** Id of the frame [id] in [color]: every surface that gets it draws the same. Uploads and "random" stay as they are. */
+        fun wear(id: String, color: CollageColor?): String =
+            if (color == null || !id.startsWith(PREFIX)) plain(id) else "${plain(id)}$WEARS${color.name}"
+
+        /** The frame without its color. */
+        fun plain(id: String): String = if (id.startsWith(PREFIX)) id.substringBefore(WEARS) else id
+
+        fun colorOf(id: String): CollageColor? =
+            if (id.startsWith(PREFIX)) CollageColor.entries.firstOrNull { it.name == id.substringAfter(WEARS, "") } else null
     }
 }
+
+private val HEX = Regex("#[0-9A-Fa-f]{6}")
+private fun String.toArgb(): Int = (0xFF shl 24) or removePrefix("#").toInt(16)
+private fun Int.toHex(): String = "#%06X".format(Locale.ROOT, this and 0xFFFFFF)

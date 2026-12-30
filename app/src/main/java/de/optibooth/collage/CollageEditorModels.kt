@@ -10,6 +10,7 @@ import de.optibooth.settings.Occasion
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.FrameAssignment
 import de.optibooth.render.OverlayRenderer
+import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.PhotoLook
@@ -71,7 +72,7 @@ data class CollageEditorConfig(
             return CollageEditorConfig(
                 mode = initialMode,
                 // random picks happen only while capturing; the editor starts from a fixed frame
-                frameId = FrameAssignment.fixed(settings.selectedFrameId),
+                frameId = FrameDesigns.wear(FrameAssignment.fixed(settings.selectedFrameId), settings.frameColor),
                 frameText = settings.frameText,
                 showFooter = settings.collageShowFooter,
                 framesOnCollages = settings.framesOnCollages,

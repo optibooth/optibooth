@@ -60,7 +60,7 @@ internal class FrameStore(private val context: Context) {
             FrameOption("none", context.getString(R.string.frame_none), null),
             FrameOption(RANDOM_FRAME_ID, context.getString(R.string.common_random), null)
         )
-        designs.all.mapTo(list) { FrameOption(it.id, it.label(Locale.getDefault()), null, it.occasions) }
+        designs.all.mapTo(list) { FrameOption(it.id, it.label(Locale.getDefault()), null, it.occasions, it.paper) }
         val labels = loadCustomLabels()
         val customs = overlaysDir.listFiles { f ->
             f.name.startsWith(CUSTOM_PREFIX) &&
