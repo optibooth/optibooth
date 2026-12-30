@@ -252,7 +252,7 @@ jobs:
           access_token_lifetime: 1200s
           create_credentials_file: false
 
-      # PLAY_CLOSED_TRACK: ID of the closed test (`alpha` is the one Google creates). Empty = internal test only.
+      # PLAY_CLOSED_TRACK: name of the closed test (`alpha` is the one Google creates). Empty = internal test only.
       - name: Upload to the internal and the closed test
         env:
           CLOSED_TRACK: ${{ vars.PLAY_CLOSED_TRACK }}
