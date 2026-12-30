@@ -162,7 +162,7 @@ class CameraRepositoryTest {
         val events = repo.capturePhoto(
             frameId = "none",
             mirrorPhoto = false,
-            mode = CaptureMode.COLLAGE_3,
+            mode = CaptureMode.POLAROID_FAN_3,
             quality = PhotoQuality.LOW,
             interShotSec = 1
         ).toList()
@@ -195,7 +195,7 @@ class CameraRepositoryTest {
         repo.start("sony_ptp")
         advanceUntilIdle()
 
-        val events = repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).toList()
+        val events = repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).toList()
 
         assertEquals("only the failed photo is taken again", listOf(1, 2, 2, 3), events.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
         assertEquals(listOf(CaptureEvent.ShotFailed(2)), events.filterIsInstance<CaptureEvent.ShotFailed>())
@@ -213,7 +213,7 @@ class CameraRepositoryTest {
         repo.start("sony_ptp")
         advanceUntilIdle()
 
-        suspend fun collage() = repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).toList()
+        suspend fun collage() = repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).toList()
         val keepsFailing = collage()
         assertEquals("two more tries", listOf(1, 2, 2, 2), keepsFailing.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
         assertEquals(broken, (keepsFailing.last() as CaptureEvent.Completed).result.exceptionOrNull())
@@ -237,7 +237,7 @@ class CameraRepositoryTest {
 
         suspend fun breakOffAtTheSecondPhoto(keep: Boolean) {
             val job = launch {
-                repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
+                repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
                     if (it is CaptureEvent.InterShotCountdown && it.seconds != null) {
                         if (keep) repo.keepShotsWhenCancelled()
                         throw kotlinx.coroutines.CancellationException("left")
@@ -266,7 +266,7 @@ class CameraRepositoryTest {
         advanceUntilIdle()
 
         val events = mutableListOf<CaptureEvent>()
-        repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
+        repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
             events += it
             if (it is CaptureEvent.ShotFailed) repo.setProvider(secondaryProvider.info.id)
         }
@@ -277,7 +277,7 @@ class CameraRepositoryTest {
         primaryProvider.failAttempts[4] = lost
         repo.setProvider(primaryProvider.info.id)
         events.clear()
-        repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
+        repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
             events += it
             if (it is CaptureEvent.InterShotCountdown && it.seconds == 2) repo.setProvider(secondaryProvider.info.id)
         }
@@ -293,7 +293,7 @@ class CameraRepositoryTest {
         repo.start("sony_ptp")
         advanceUntilIdle()
 
-        repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 2).toList()
+        repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 2).toList()
         assertEquals("once per photo, in the last second only", listOf(1, 2), primaryProvider.announcedAfterShots)
         repo.stop()
     }
@@ -310,7 +310,7 @@ class CameraRepositoryTest {
         repo.capturePhoto(
             frameId = "none",
             mirrorPhoto = false,
-            mode = CaptureMode.COLLAGE_3,
+            mode = CaptureMode.POLAROID_FAN_3,
             quality = PhotoQuality.LOW,
             interShotSec = 3
         ).test {
@@ -361,7 +361,7 @@ class CameraRepositoryTest {
         repo.start("sony_ptp")
         advanceUntilIdle()
 
-        repo.capturePhoto(frameId = "none", mirrorPhoto = false, mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).test {
+        repo.capturePhoto(frameId = "none", mirrorPhoto = false, mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).test {
             while (true) { val ev = awaitItem(); if (ev is CaptureEvent.InterShotCountdown && ev.seconds == 1) break }
             testScheduler.advanceTimeBy(850) // a countdown second lasts 900 ms
             repo.setCapturePaused(true)
@@ -385,7 +385,7 @@ class CameraRepositoryTest {
         repo.capturePhoto(
             frameId = "none",
             mirrorPhoto = false,
-            mode = CaptureMode.COLLAGE_3,
+            mode = CaptureMode.POLAROID_FAN_3,
             quality = PhotoQuality.LOW,
             interShotSec = 3
         ).test {
@@ -600,7 +600,7 @@ class CameraRepositoryTest {
         repo.start("sony_ptp")
         advanceUntilIdle()
 
-        val session = launch { repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 2).collect {} }
+        val session = launch { repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 2).collect {} }
         runCurrent()
         repo.setInForeground(false)
         assertTrue("not in the middle of a photo", primaryProvider.started)
@@ -724,7 +724,7 @@ class CameraRepositoryTest {
 
         val events = mutableListOf<CaptureEvent>()
         val session = launch {
-            repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect { events += it }
+            repo.capturePhoto(frameId = "none", mode = CaptureMode.POLAROID_FAN_3, quality = PhotoQuality.LOW, interShotSec = 1).collect { events += it }
         }
         while (events.none { it is CaptureEvent.InterShotCountdown && it.seconds == 1 }) testScheduler.advanceTimeBy(1)
         testScheduler.advanceTimeBy(850) // a countdown second lasts 900 ms

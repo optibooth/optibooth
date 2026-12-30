@@ -17,7 +17,6 @@ import de.optibooth.settings.CollageLook
 import de.optibooth.settings.EventDate
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.PhotoQuality
-import de.optibooth.settings.RetiredFrames
 import de.optibooth.settings.isSingleFrame
 import java.time.LocalDate
 import java.util.Locale
@@ -339,7 +338,7 @@ internal class CollageRenderer(
             val prints = slots.map { framed(it, shotFrames.getOrElse(it.shotIndex) { "none" }, frameText) }
             for (p in prints) {
                 // The collage prints the title itself: once is enough.
-                val text = if (title.isNotEmpty() && RetiredFrames.current(p.frameId).startsWith(FrameDesigns.PREFIX)) "" else frameText
+                val text = if (title.isNotEmpty() && p.frameId.startsWith(FrameDesigns.PREFIX)) "" else frameText
                 drawSlot(scene, p, opts, shots, text, date)
                 motifs.drawOnPhoto(scene, p.slot)
             }

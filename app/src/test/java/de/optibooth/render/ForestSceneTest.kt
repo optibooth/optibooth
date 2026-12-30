@@ -13,7 +13,7 @@ class ForestSceneTest {
     /** One that did would silently be left out, and the scene would look bare. */
     @Test
     fun treesInFrontNeverHideAPhoto() {
-        for (mode in CaptureMode.entries.filter { it.isComposite && !it.isRetired }) {
+        for (mode in CaptureMode.entries.filter { it.isComposite }) {
             val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
             val slots = CollageLayout.slots(mode, CollageStyle.FOREST, w, h, hasTitle = true)
             for (tree in CollageTemplates.of(mode).trees) {

@@ -517,11 +517,9 @@
     <string name="mode_shape_rings">Rings</string>
     <string name="mode_shape_balloons">Balloons</string>
     <string name="mode_countdown_3">3 – 2 – 1</string>
-    <string name="mode_tiles">Photo grid</string>
     <string name="mode_mosaic_heart">Heart mosaic</string>
     <string name="mode_mosaic_tree">Tree mosaic</string>
     <string name="mode_mosaic_bauble">Bauble mosaic</string>
-    <string name="mode_mosaic_star">Star mosaic</string>
     <string name="tiles_title">Tiles</string>
     <plurals name="cd_mosaic_tiles">
         <item quantity="one">%d tile across</item>

@@ -97,7 +97,7 @@ class RemoteControlTest {
     @Test
     fun onlyOfferedChoicesAreAccepted() {
         assertFalse(select(RemoteStyleKind.TEMPLATE, "NO_SUCH_TEMPLATE"))
-        assertFalse("retired", select(RemoteStyleKind.TEMPLATE, CaptureMode.RECAP_GRID_9.name))
+        assertFalse("a template of another event", select(RemoteStyleKind.TEMPLATE, CaptureMode.SHAPE_RINGS.name))
         assertFalse("a single photo has no style", select(RemoteStyleKind.COLLAGE_STYLE, CollageStyle.ANALOG.name))
         assertFalse(select(RemoteStyleKind.FRAME, "../secret"))
         val look = CameraLook.entries.first { it != CameraLook.STANDARD }

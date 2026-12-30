@@ -51,10 +51,10 @@ class FramePreviewsTest {
     fun aTemplateOnShowIsDrawnAgainAfterMidnight() = runTest {
         val previews = coordinator()
         EventDate.today = { LocalDate.of(2026, 12, 31) }
-        repeat(2) { previews.loadTemplateStage(CaptureMode.COLLAGE_3, CollageLook(), "Party") }
+        repeat(2) { previews.loadTemplateStage(CaptureMode.POLAROID_FAN_3, CollageLook(), "Party") }
         assertEquals("cached", 1, calls.count { it == "buildCollageBase" })
         EventDate.today = { LocalDate.of(2027, 1, 1) }
-        previews.loadTemplateStage(CaptureMode.COLLAGE_3, CollageLook(), "Party")
+        previews.loadTemplateStage(CaptureMode.POLAROID_FAN_3, CollageLook(), "Party")
         assertEquals("it prints the day", 2, calls.count { it == "buildCollageBase" })
     }
 

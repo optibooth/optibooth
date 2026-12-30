@@ -6,7 +6,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
-import de.optibooth.settings.RetiredFrames
 import de.optibooth.settings.LoadedProfiles
 import android.net.Uri
 import de.optibooth.core.Log
@@ -185,7 +184,7 @@ internal class EventProfileController(
                     val existing = frames.listFrames()
                         .mapNotNull { opt -> opt.file?.takeIf { it.isFile }?.let { sha256(it.readBytes()) to opt.id } }
                         .toMap()
-                    for (f in parsed.frames.filterNot { it.id in RetiredFrames.ids }) {
+                    for (f in parsed.frames) {
                         val known = existing[sha256(f.bytes)]
                         val id = known ?: frames.importCustomOverlayBytes(f.bytes, f.label)?.id
                         if (id != null) ids[f.id] = id

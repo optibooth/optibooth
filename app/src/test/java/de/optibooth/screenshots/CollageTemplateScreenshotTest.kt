@@ -39,7 +39,7 @@ class CollageTemplateScreenshotTest {
 
     @Test
     fun allTemplates() {
-        CaptureMode.entries.filter { it.isComposite && !it.isRetired }.forEachIndexed { i, mode ->
+        CaptureMode.entries.filter { it.isComposite }.forEachIndexed { i, mode ->
             val occasion = Occasion.entries.firstOrNull { mode in it.motifs } ?: Occasion.PARTY
             capture(mode, CollageLook(CollageStyle.entries[i % CollageStyle.entries.size], occasion), "template_${mode.name.lowercase()}")
         }

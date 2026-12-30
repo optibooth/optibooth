@@ -514,11 +514,9 @@
     <string name="mode_shape_rings">Ringe</string>
     <string name="mode_shape_balloons">Ballons</string>
     <string name="mode_countdown_3">3 – 2 – 1</string>
-    <string name="mode_tiles">Fotoraster</string>
     <string name="mode_mosaic_heart">Herz-Mosaik</string>
     <string name="mode_mosaic_tree">Baum-Mosaik</string>
     <string name="mode_mosaic_bauble">Kugel-Mosaik</string>
-    <string name="mode_mosaic_star">Stern-Mosaik</string>
     <string name="tiles_title">Kacheln</string>
     <plurals name="cd_mosaic_tiles">
         <item quantity="one">%d Kachel nebeneinander</item>

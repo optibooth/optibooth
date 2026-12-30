@@ -25,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 import de.optibooth.io.AtomicFiles
-import de.optibooth.settings.RetiredFrames
 
 internal class FrameStore(private val context: Context) {
 
@@ -41,17 +40,12 @@ internal class FrameStore(private val context: Context) {
 
     /**
      * Frames are user uploads (all named `custom_*`, plus `custom_labels.json`). Any other file in
-     * [overlaysDir] is not a frame and is removed, and so are the copies of the frames that shipped up to
-     * version 1.13: [RetiredFrames] names their successors.
+     * [overlaysDir] is not a frame and is removed.
      */
     private fun purgeNonUserOverlays() {
         // also removes leftovers of interrupted atomic writes (".custom_*.tmp-*")
         val stale = overlaysDir.listFiles { f -> f.isFile && !f.name.startsWith(CUSTOM_PREFIX) }
             ?: return
-        overlaysDir.listFiles { f -> f.name.startsWith(RetiredFrames.FILE_PREFIX) }?.forEach { f ->
-            f.deleteRecursively()
-            if (f.isFile || !f.name.endsWith(ADAPTIVE_SUFFIX)) removeCustomLabel(f.name)
-        }
         stale.forEach { f ->
             if (f.delete()) {
                 Log.i(LogTags.APP, "OVERLAY_PURGE ${f.name}")
@@ -327,12 +321,11 @@ internal class FrameStore(private val context: Context) {
      * one format only: for photos that would lose too much in it, it adapts like any other upload, if it can.
      */
     fun plan(frameId: String, photoAspect: Float, frameText: String): FramePlan {
-        val id = RetiredFrames.current(frameId)
-        designs.find(id)?.let { design ->
+        designs.find(frameId)?.let { design ->
             val format = FrameFormat.closest(photoAspect)
             return design.layouts.getValue(format).plan(format)
         }
-        val frame = loadAdaptiveFrame(id, frameText)
+        val frame = loadAdaptiveFrame(frameId, frameText)
         val opening = frame?.opening ?: return FramePlan.over(photoAspect)
         val plan = FramePlan(frame.sourceW / frame.sourceH.toFloat(), opening)
         val kept = min(plan.photoAspect / photoAspect, photoAspect / plan.photoAspect)

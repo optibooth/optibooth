@@ -58,7 +58,7 @@ class CollageEditorControllerTest {
         )
 
         controller.openFromGallery(
-            settings = OptiboothSettings(captureMode = CaptureMode.COLLAGE_4),
+            settings = OptiboothSettings(captureMode = CaptureMode.POLAROID_4),
             galleryFiles = listOf(f1, f2, f3, f4)
         )
         advanceUntilIdle()
@@ -67,13 +67,13 @@ class CollageEditorControllerTest {
         assertEquals(f1, controller.state.value.slots[0].file)
         assertFalse(controller.state.value.canUndo)
 
-        // Change to SINGLE then back to COLLAGE_4 preserves slots 2..4 via buffer
+        // Change to SINGLE then back to POLAROID_4 preserves slots 2..4 via buffer
         controller.onAction(CollageEditorAction.ChangeMode(CaptureMode.SINGLE))
         advanceUntilIdle()
         assertEquals(CaptureMode.SINGLE, controller.state.value.config.mode)
         assertEquals(1, controller.state.value.slots.size)
 
-        controller.onAction(CollageEditorAction.ChangeMode(CaptureMode.COLLAGE_4))
+        controller.onAction(CollageEditorAction.ChangeMode(CaptureMode.POLAROID_4))
         advanceUntilIdle()
         assertEquals(4, controller.state.value.slots.size)
         assertEquals(f3, controller.state.value.slots[2].file)
@@ -102,7 +102,7 @@ class CollageEditorControllerTest {
         )
 
         controller.openFromGallery(
-            settings = OptiboothSettings(captureMode = CaptureMode.COLLAGE_2),
+            settings = OptiboothSettings(captureMode = CaptureMode.SHAPE_RINGS),
             galleryFiles = listOf(f1, f2)
         )
         advanceUntilIdle()
@@ -136,7 +136,7 @@ class CollageEditorControllerTest {
         )
 
         controller.openFromGallery(
-            settings = OptiboothSettings(captureMode = CaptureMode.COLLAGE_2),
+            settings = OptiboothSettings(captureMode = CaptureMode.SHAPE_RINGS),
             galleryFiles = listOf(f1)
         )
         advanceUntilIdle()

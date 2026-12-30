@@ -106,23 +106,13 @@ class CollageTemplatesTest {
     }
 
     @Test
-    fun onlyCurrentTemplatesAreOffered() {
+    fun everyTemplateIsOffered() {
         for (occasion in Occasion.entries) {
             val guests = CollageChoice.forGuests(occasion)
             assertEquals("$occasion: a template twice", guests.size, guests.toSet().size)
-            assertTrue("$occasion offers ${guests.filter { it.isRetired }}", guests.none { it.isRetired })
             assertTrue("$occasion has no motif", occasion.motifs.isNotEmpty())
         }
-        assertTrue("a template no guest can reach", CaptureMode.entries.filterNot { it.isRetired }.all { mode -> Occasion.entries.any { mode in CollageChoice.forGuests(it) } })
+        assertTrue("a template no guest can reach", CaptureMode.entries.all { mode -> Occasion.entries.any { mode in CollageChoice.forGuests(it) } })
         assertTrue("what is chosen stays visible", CaptureMode.SHAPE_TREE in CollageChoice.forGuests(Occasion.WEDDING, CaptureMode.SHAPE_TREE))
-        assertTrue(CaptureMode.RECAP_GRID_9 in CollageChoice.forEditor(Occasion.PARTY, CaptureMode.RECAP_GRID_9))
-    }
-
-    @Test
-    fun retiredTemplatesHaveACurrentSuccessor() {
-        for (mode in CaptureMode.entries) {
-            assertTrue("$mode → ${mode.offered}", !mode.offered.isRetired)
-            assertEquals("$mode must stay a collage", mode.isComposite, mode.offered.isComposite)
-        }
     }
 }

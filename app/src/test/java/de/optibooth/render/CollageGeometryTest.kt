@@ -81,7 +81,7 @@ class CollageGeometryTest {
 
     @Test
     fun paperShowsBetweenTheEdgesOfThePhotos() {
-        for (mode in collages.filterNot { it.isRetired }) for (style in CollageStyle.entries) for (title in listOf(true, false)) {
+        for (mode in collages) for (style in CollageStyle.entries) for (title in listOf(true, false)) {
             val lying = CollageTemplates.of(mode).photosIn(style).filter { it.kind == Place.Kind.PRINT }.map { it.shot }
             val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
             val slots = CollageLayout.slots(mode, style, w, h, title).filter { it.shotIndex in lying }
@@ -115,7 +115,7 @@ class CollageGeometryTest {
 
     // ---------------------------------------------------------------- mosaics
 
-    private val mosaics = listOf(CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE, CaptureMode.MOSAIC_STAR)
+    private val mosaics = listOf(CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE)
 
     @Test
     fun mosaicTilesFillTheWholeShape() {

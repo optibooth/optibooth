@@ -180,18 +180,6 @@ class EventProfilesTest {
     }
 
     @Test
-    fun framesOfOlderVersionsAreReplacedByTheirSuccessors() {
-        val old = EventSettings(selectedFrameId = "custom_bundled_leaves.png", collageFramePool = setOf("custom_bundled_santa.png", "custom_1.png"))
-        val new = EventSettings(selectedFrameId = "design_hochzeit", collageFramePool = setOf("design_weihnacht", "custom_1.png"))
-        assertEquals(new, old.withCurrentFrames())
-        assertEquals("a profile file of an older version", new.copy(collageFramePool = setOf("design_weihnacht")), old.remapFrames(emptyMap()))
-        val stored = SettingsStore.json.encodeToString(EventProfilesState(custom = listOf(EventProfile(name = "Party", settings = old))))
-        assertEquals(new, EventProfileStore.decode(stored).state.custom.single().settings)
-        val settings = OptiboothSettings(selectedFrameId = "custom_bundled_santa.png")
-        assertEquals("design_weihnacht", SettingsCodec.decode(SettingsCodec.encode(settings)).settings.selectedFrameId)
-    }
-
-    @Test
     fun frameReferencesAndRemapping() {
         val s = EventSettings(selectedFrameId = "custom_a.png", collageFramePool = setOf("custom_a.png", "custom_b.svg", "random"))
         assertEquals(setOf("custom_a.png", "custom_b.svg"), s.referencedFrameIds())
