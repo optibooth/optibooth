@@ -1,5 +1,9 @@
 package de.optibooth.ui
 
+import kotlinx.coroutines.test.runCurrent
+import org.junit.Assert.assertFalse
+import de.optibooth.settings.BoothStyle
+import de.optibooth.settings.EventDate
 import de.optibooth.R
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.render.frame.FrameOption
@@ -89,5 +93,31 @@ class EventProfileControllerTest {
         controller.saveCurrentAs("New")
         advanceTimeBy(5_000)
         assertEquals(listOf(R.string.banner_profiles_not_saved), banners)
+    }
+
+    @Test
+    fun anUntouchedEventIsNotChangedInTheNewYear() = runTest {
+        val year = EventDate.today().year
+        settings = OptiboothSettings(frameText = "Our party ${year - 1}")
+        val store = Store().apply { stored = EventProfilesState() }
+        controller(store).load()
+        runCurrent()
+        assertEquals("Our party $year", settings.frameText)
+
+        settings = OptiboothSettings(frameText = "Our party ${year - 1}")
+        controller(Store()).load()
+        runCurrent()
+        assertEquals("an event saved by the operator keeps its title", "Our party ${year - 1}", settings.frameText)
+    }
+
+    @Test
+    fun anEventAppliedAfterTheSettingsClosedIsWhatTheBoothStartsWith() = runTest {
+        settings = OptiboothSettings().let { it.copy(operatorStyle = BoothStyle.of(it)) }
+        val controller = controller(Store())
+        controller.load()
+        runCurrent()
+        controller.apply(BuiltInProfiles.CHRISTMAS_ID)
+        assertEquals("the idle booth would go back to the look of the old event", BoothStyle.of(settings), settings.operatorStyle)
+        assertFalse(settings.hasGuestStyle)
     }
 }

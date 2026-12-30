@@ -13,16 +13,20 @@ import kotlin.math.min
  * 2. long components touching an edge → bands; protruding motifs on a band (e.g. a figure on a
  *    paper strip) are split off as fixed parts and the band is tiled from its clean segment
  * 3. ≥3 separate motifs along the same edge → one distributable row
- * 4. everything else → fixed motif anchored to its nearest corner / edge / center
+ * 4. a frame closed all around → four fixed corners and four sides between them
+ * 5. everything else → fixed motif anchored to its nearest corner / edge / center
  */
 object FrameDecomposer {
 
     /** Bump when detection rules change → existing frames are re-decomposed on next use. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     private const val ALPHA_THRESHOLD = 24
     private const val BAND_MIN_SPAN = 0.6f
     private const val ROW_MIN_ITEMS = 3
+
+    /** Both corners of a side together, as a share of the short side of the frame: they must not meet. */
+    private const val MAX_CORNERS = 0.8f
 
     private class Comp(var x0: Int, var y0: Int, var x1: Int, var y1: Int, var count: Int, val label: Int) {
         val w get() = x1 - x0 + 1
@@ -59,7 +63,27 @@ object FrameDecomposer {
         fun part(label: String, anchor: FrameAnchor, fit: FrameFit, bounds: FramePiece, pieces: List<FramePiece>) =
             FramePart("part${parts.size}", label, anchor, fit, bounds.srcL, bounds.srcT, bounds.srcR, bounds.srcB, pieces)
 
-        for (c in merged) {
+        val ring = merged.firstOrNull { it.x0 <= edgeTol && it.y0 <= edgeTol && it.x1 >= gw - 1 - edgeTol && it.y1 >= gh - 1 - edgeTol }
+        // The rectangles of the split take everything along that lies in them: nothing else is left to place.
+        val sides = ring?.let { split(alpha, gw, gh) }
+        if (sides != null) {
+            val (x0, y0, x1, y1) = sides.clear
+            val (l, t, r, b) = sides.hole
+            fun side(edge: FrameAnchor, bounds: FramePiece) {
+                parts += part("Band ${edge.slug}", edge, FrameFit.STRETCH, bounds, listOf(bounds)).copy(betweenCorners = true)
+            }
+            side(FrameAnchor.TOP, crop(x0, 0, x1, t))
+            side(FrameAnchor.BOTTOM, crop(x0, b, x1, gh - 1))
+            side(FrameAnchor.LEFT, crop(0, y0, l, y1))
+            side(FrameAnchor.RIGHT, crop(r, y0, gw - 1, y1))
+            fun corner(anchor: FrameAnchor, bounds: FramePiece) {
+                parts += part("Motif ${anchor.slug}", anchor, FrameFit.FIXED, bounds, listOf(bounds))
+            }
+            corner(FrameAnchor.TOP_LEFT, crop(0, 0, x0 - 1, y0 - 1))
+            corner(FrameAnchor.TOP_RIGHT, crop(x1 + 1, 0, gw - 1, y0 - 1))
+            corner(FrameAnchor.BOTTOM_LEFT, crop(0, y1 + 1, x0 - 1, gh - 1))
+            corner(FrameAnchor.BOTTOM_RIGHT, crop(x1 + 1, y1 + 1, gw - 1, gh - 1))
+        } else for (c in merged) {
             val touchL = c.x0 <= edgeTol
             val touchR = c.x1 >= gw - 1 - edgeTol
             val touchT = c.y0 <= edgeTol
@@ -124,6 +148,23 @@ object FrameDecomposer {
         // bands first, then rows, then motifs on top
         val ordered = parts.sortedBy { order(it) }.mapIndexed { i, p -> p.copy(id = "part$i") }
         return AdaptiveFrame(sourceW = sourceW, sourceH = sourceH, parts = ordered, sourceKey = sourceKey, opening = OpeningFinder.find(alpha, gw, gh))
+    }
+
+    /** [hole]: the opening; [clear]: its columns and rows without any drawing, so that all of it belongs to a corner. */
+    private class Sides(val hole: IntArray, val clear: IntArray)
+
+    /** null: not closed, or a drawing in the middle of a side leaves no corners that fit into every format. */
+    private fun split(alpha: IntArray, gw: Int, gh: Int): Sides? {
+        val hole = OpeningFinder.hole(alpha, gw, gh) ?: return null
+        val (l, t, r, b) = hole
+        fun clear(x: Int, y: Int) = alpha[y * gw + x] <= ALPHA_THRESHOLD
+        fun longest(flags: BooleanArray) = runs(flags, gap = 0).maxByOrNull { (s, e) -> e - s }
+        val (cs, ce) = longest(BooleanArray(r - l + 1) { i -> (t..b).all { y -> clear(l + i, y) } }) ?: return null
+        val (rs, re) = longest(BooleanArray(b - t + 1) { i -> (l..r).all { x -> clear(x, t + i) } }) ?: return null
+        val clear = intArrayOf(l + cs, t + rs, l + ce, t + re)
+        val room = min(gw, gh) * MAX_CORNERS
+        val fits = gw - (clear[2] - clear[0] + 1) <= room && gh - (clear[3] - clear[1] + 1) <= room
+        return if (fits) Sides(hole, clear) else null
     }
 
     private fun order(p: FramePart): Int = when (p.fit) {

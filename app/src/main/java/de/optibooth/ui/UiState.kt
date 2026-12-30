@@ -342,6 +342,8 @@ sealed interface OptiboothEvent {
     data class SharePhoto(val file: File) : OptiboothEvent
     /** Android's permission to be reached by phones in the network (Android 17 and later). */
     data object RequestLocalNetworkPermission : OptiboothEvent
+    /** Android's page of the app, to allow what was denied for good. */
+    data object OpenAppSettings : OptiboothEvent
     /** The operator's guide in the browser. */
     data object OpenGuide : OptiboothEvent
     /** A mail to the developer in the mail app; [camera]: the connected model, [crash]: report to add. */

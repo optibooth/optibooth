@@ -1,5 +1,7 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.EventTexts
+import de.optibooth.settings.BoothStyle
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.delay
@@ -56,9 +58,11 @@ internal class EventProfileController(
                 onBanner(UiText.Res(R.string.banner_profiles_load_failed), true)
                 return@launch
             }
-            val kept = loaded.state
+            val kept = loaded.state.withCurrentYear()
             state.update { kept }
             canSave = true
+            // Only a title of the app itself: what somebody typed or saved as an event of their own stays.
+            if (kept.active?.builtIn == true) updateSettings { s -> EventTexts.renewed(s.frameText).let { if (it == s.frameText) s else s.copy(frameText = it) } }
             if (takeStyleOfEvent) kept.active?.takeIf { it.builtIn }?.settings?.let { event ->
                 updateSettings { it.copy(collageStyle = event.collageStyle, occasion = event.occasion) }
             }
@@ -88,7 +92,8 @@ internal class EventProfileController(
         val current = EventSettings.of(settings())
         val left = before.active?.takeIf { before.isModified(it, current) }
         val next = before.settingsOf(profile, current)
-        updateSettings { next.applyTo(it) }
+        // Events are the choice of the operator, also when the settings closed by themselves meanwhile.
+        updateSettings { s -> next.applyTo(s).let { it.copy(operatorStyle = it.operatorStyle?.let { _ -> BoothStyle.of(it) }) } }
         persist(
             before.switchTo(id, current),
             if (left != null) UiText.Res(R.string.banner_profile_applied_kept, profile.name, left.name)
@@ -142,7 +147,11 @@ internal class EventProfileController(
     }
 
     fun exportTo(uri: Uri) {
-        val id = pendingExportId ?: return
+        val id = pendingExportId ?: run {
+            // Android ended the app while the file was chosen: an empty file is all there is.
+            onBanner(UiText.Res(R.string.banner_profile_export_failed), true)
+            return
+        }
         pendingExportId = null
         // as listed, unsaved changes included
         val profile = state.value.all.firstOrNull { it.id == id }

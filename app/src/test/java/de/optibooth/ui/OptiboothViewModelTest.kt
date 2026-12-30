@@ -109,7 +109,7 @@ class OptiboothViewModelTest {
     }
 
     /** What the frames page of the web server reports. */
-    private var framesPage: (String?) -> Unit = {}
+    private var framesPage: suspend (String?) -> Unit = {}
 
     private fun newViewModel(lanNetwork: LanNetworkMonitor = NoLanNetworkMonitor) = OptiboothViewModel(
             diagnostics = fakeDiagnostics,
@@ -430,6 +430,7 @@ class OptiboothViewModelTest {
                 OptiboothAction.PickCustomOverlay,
                 OptiboothAction.SelectCamera("fake"),
                 OptiboothAction.ForceReconnect,
+                OptiboothAction.OpenAppSettings,
                 OptiboothAction.CollageEditor(CollageEditorAction.SaveCollage(overwrite = true))
             ).forEach { action ->
                 viewModel.onAction(action)
@@ -683,12 +684,12 @@ class OptiboothViewModelTest {
         viewModel.updateSettings { it.copy(selectedFrameId = "custom_b.png") }
         advanceUntilIdle()
         offer("custom_a.png")
-        framesPage("none")
+        launch { framesPage("none") }
         advanceUntilIdle()
         assertEquals("custom_a.png", start())
 
         offer("custom_a.png", "custom_c.png")
-        framesPage("custom_c.png")
+        launch { framesPage("custom_c.png") }
         advanceUntilIdle()
         assertEquals("a frame activated there is the choice of the operator", "custom_c.png", start())
     }
@@ -724,6 +725,24 @@ class OptiboothViewModelTest {
         viewModel.deleteCustomOverlay("custom_1.png")
         advanceUntilIdle()
         assertEquals("a deleted frame would come back at every idle reset", "none", viewModel.uiState.value.settings.operatorStyle?.selectedFrameId)
+    }
+
+    @Test
+    fun aSessionEndsWhenSomebodyOpensTheGallery() = runTest {
+        fakeRepo.useCaptureEventFlow = true
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_3, httpShareEnabled = false) }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_100)
+        fakeRepo.captureEventFlow.emit(CaptureEvent.AfState(null))
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(AfStatus.FOCUSING, viewModel.uiState.value.capture.afStatus)
+        viewModel.onAction(OptiboothAction.OpenGallery)
+        testDispatcher.scheduler.runCurrent()
+        assertFalse("the camera would photograph whoever looks at the gallery", viewModel.uiState.value.isCaptureActive)
+        assertNull("no result will come any more", viewModel.uiState.value.capture.afStatus)
     }
 
     @Test

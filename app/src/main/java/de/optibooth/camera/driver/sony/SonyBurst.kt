@@ -101,14 +101,32 @@ internal class SonyBurst(private val ptp: PtpSession, private val sony: SonyPtp,
         return done
     }
 
-    /** Sets [target] and waits until the body shows it. */
+    /**
+     * After a [restore] that ran out of time: forgets what the body no longer offers (the mode dial
+     * was turned, the card is gone). Waiting for it would block every further photo.
+     * @return true if nothing is left to put back
+     */
+    fun forgetRefused(): Boolean {
+        val (possible, refused) = memory.load(model).entries.partition { (code, value) ->
+            val offered = sony.props[code]?.values.orEmpty()
+            offered.isEmpty() || value in offered
+        }
+        if (refused.isEmpty()) return isRestored
+        Log.w(TAG, "BURST_RESTORE refused=${refused.joinToString { "0x${it.key.toString(16)}=${it.value}" }}")
+        memory.save(model, possible.associate { it.toPair() })
+        return isRestored
+    }
+
+    /** Sets [target] and waits until the body shows it; asks at least once, however short the time. */
     private fun bring(target: Map<Int, Long>, timeoutMs: Long): Boolean {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        var asked = false
         while (true) {
             val props = sony.readAllExtProps().orEmpty()
             val open = target.filter { (code, value) -> props[code]?.let { it.current != value } == true }
             if (props.isNotEmpty() && open.isEmpty()) return true
-            if (System.nanoTime() > deadline) return false
+            if (asked && System.nanoTime() > deadline) return false
+            asked = true
             for ((code, value) in open) sony.setExtProperty(code, props.getValue(code).dataType, value)
             Thread.sleep(STEP_MS)
         }

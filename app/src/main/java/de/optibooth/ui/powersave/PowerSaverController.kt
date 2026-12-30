@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class PowerSaveState { AWAKE, BLACKOUT }
 
 class PowerSaverController(
-    private val clock: () -> Long = { System.currentTimeMillis() }
+    /** Not the time of day: that jumps when the tablet sets its clock. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }
 ) {
     private val _state = MutableStateFlow(PowerSaveState.AWAKE)
     val state: StateFlow<PowerSaveState> = _state.asStateFlow()

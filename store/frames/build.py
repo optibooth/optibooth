@@ -15,6 +15,11 @@ import birthday, christmas, neutral, newyear, party, wedding  # noqa: F401  they
 OUT = ASSETS / 'frames'
 short = lambda s: re.sub(r'(?<![#\w])-?\d+\.\d{2,}(?!\w)', lambda m: ('%.2f' % float(m[0])).rstrip('0').rstrip('.'), re.sub(r'\s{2,}', ' ', s))
 
+def inside(window, w, h):
+    """A photo that reaches beyond the picture would stick out of its print in a collage."""
+    x, y, a, b = window; l, t = max(x, 0), max(y, 0)
+    return [round(v, 1) for v in (l, t, min(x + a, w) - l, min(y + b, h) - t)]
+
 def main():
     sheet = sys.argv[sys.argv.index('--sheet') + 1:] if '--sheet' in sys.argv else []
     events = json.loads((HERE / 'collection.json').read_text())
@@ -25,7 +30,7 @@ def main():
         for name, (w, h) in FORMATS.items():
             f = REG[id](w, h)
             (OUT / f'{id}_{name}.svg').write_text(short(overlay(f, w, h)))
-            layouts[name.upper()] = {k: v for k, v in dict(window=[round(v, 1) for v in f.window] if f.window else None, texts=f.texts).items() if v}
+            layouts[name.upper()] = {k: v for k, v in dict(window=inside(f.window, w, h) if f.window else None, texts=f.texts).items() if v}
         designs.append(dict(id=f'design_{id}', labels=REG[id].meta['labels'], occasions=[e for e, ids in events.items() if id in ids], layouts=layouts))
         if sheet and (len(sheet) == 1 or id in sheet[1:]): preview(id, sheet[0])
     (OUT / 'designs.json').write_text('[\n' + ',\n'.join('  ' + json.dumps(d, ensure_ascii=False) for d in designs) + '\n]\n')

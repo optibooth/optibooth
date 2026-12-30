@@ -255,7 +255,7 @@ object BuiltInProfiles {
     private fun profile(id: String, texts: EventTexts.Event, settings: EventSettings) = EventProfile(id, texts.name, settings, builtIn = true)
 
     /** The year a New Year's party welcomes: set up in December for the next one, after midnight it is the current one. */
-    private fun comingYear(today: LocalDate): Int = if (today.monthValue >= 7) today.year + 1 else today.year
+    internal fun comingYear(today: LocalDate): Int = if (today.monthValue >= 7) today.year + 1 else today.year
 }
 
 @Serializable
@@ -276,6 +276,11 @@ data class EventProfilesState(
     fun withCurrentFrames() = copy(
         custom = custom.map { it.copy(settings = it.settings.withCurrentFrames()) },
         edited = edited.mapValues { (_, s) -> s.withCurrentFrames() }
+    )
+
+    /** Titles of the app in unsaved changes follow the calendar; otherwise every event would count as changed from January on. */
+    fun withCurrentYear() = copy(
+        edited = edited.mapValues { (id, s) -> if (custom.any { it.id == id }) s else s.copy(frameText = EventTexts.renewed(s.frameText)) }
     )
 
     /** [profile] as the booth would run it, unsaved changes included; [current]: the settings in use. */
@@ -361,6 +366,8 @@ object EventProfileArchive {
     const val MAX_ARCHIVE_BYTES = 60 * 1024 * 1024
     private const val MAX_ENTRY_BYTES = 25 * 1024 * 1024
     private const val MAX_FRAMES = 40
+    /** Room for `profile.json`. */
+    private const val MAX_PROFILE_BYTES = 1024 * 1024
 
     @Serializable
     internal data class Manifest(
@@ -376,6 +383,9 @@ object EventProfileArchive {
     class Parsed(val name: String, val settings: EventSettings, val frames: List<ArchiveFrame>)
 
     fun write(out: OutputStream, profile: EventProfile, frames: List<ArchiveFrame>) {
+        // The limits of [read]: better no file than one that cannot be opened at the party.
+        require(frames.size <= MAX_FRAMES) { "too many frames: ${frames.size}" }
+        require(frames.sumOf { it.bytes.size.toLong() } < MAX_ARCHIVE_BYTES - MAX_PROFILE_BYTES) { "frames too large" }
         ZipOutputStream(out).use { zip ->
             val refs = frames.mapIndexed { i, f -> FrameRef(f.id, f.label, "${FRAME_DIR}frame_$i.${safeExt(f.extension)}") }
             val manifest = Manifest(name = profile.name, settings = profile.settings, frames = refs)

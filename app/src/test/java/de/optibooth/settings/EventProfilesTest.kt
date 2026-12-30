@@ -227,4 +227,34 @@ class EventProfilesTest {
         assertTrue(failed.isFailure)
         assertFalse(runCatching { EventProfileArchive.read(ByteArrayInputStream(byteArrayOf(1, 2, 3))) }.isSuccess)
     }
+
+    @Test
+    fun titlesOfTheAppFollowTheYearOthersStay() {
+        val january = LocalDate.of(2027, 1, 1)
+        fun renewed(title: String) = EventTexts.renewed(title, january)
+        assertEquals("Unsere Feier 2027", renewed("Unsere Feier 2026"))
+        assertEquals("the language of the first start stays", "Our party 2027", renewed("Our party 2026"))
+        assertEquals("the New Year's party already named the new year", "Happy New Year 2027", renewed("Happy New Year 2027"))
+        assertEquals("Happy New Year 2028", EventTexts.renewed("Happy New Year 2027", LocalDate.of(2027, 12, 1)))
+        for (own in listOf("Anna turns 30", "Class of 2026", "Happy Birthday 2026", "Our party 2028", "Our party", "")) assertEquals(own, renewed(own))
+    }
+
+    @Test
+    fun changesOfOtherEventsKeepUpWithTheYear() {
+        val own = EventProfile(id = "own", name = "Reunion", settings = EventSettings(frameText = "Our party 2026"))
+        val state = EventProfilesState(
+            custom = listOf(own), activeId = null,
+            edited = mapOf(BuiltInProfiles.PARTY_ID to EventSettings(frameText = "Our party 2020"), "own" to EventSettings(frameText = "Our party 2020"))
+        ).withCurrentYear()
+        assertEquals("Our party ${EventDate.today().year}", state.edited.getValue(BuiltInProfiles.PARTY_ID).frameText)
+        assertEquals("a saved event belongs to the operator", "Our party 2020", state.edited.getValue("own").frameText)
+    }
+
+    @Test
+    fun anArchiveThatCouldNotBeReadIsNotWritten() {
+        val profile = EventProfile(id = "p", name = "Party", settings = EventSettings())
+        val frames = List(41) { ArchiveFrame("custom_$it.png", "F$it", "png", byteArrayOf(1)) }
+        assertTrue(runCatching { EventProfileArchive.write(ByteArrayOutputStream(), profile, frames) }.isFailure)
+        EventProfileArchive.write(ByteArrayOutputStream(), profile, frames.take(40))
+    }
 }

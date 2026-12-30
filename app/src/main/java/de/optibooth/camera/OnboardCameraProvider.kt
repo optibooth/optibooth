@@ -338,7 +338,8 @@ class OnboardCameraProvider(
         hasFrame = true
         val state = _cameraState.value
         if (isOpen && trouble == null && (state is CameraState.Connecting || state is CameraState.Error)) {
-            _cameraState.compareAndSet(state, readyState())
+            // It came back by itself: the scheduled attempt would interrupt a working camera.
+            if (_cameraState.compareAndSet(state, readyState())) mainHandler.removeCallbacks(retryBind)
         }
     }
 

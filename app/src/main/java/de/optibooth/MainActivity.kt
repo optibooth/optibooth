@@ -1,5 +1,7 @@
 package de.optibooth
 
+import de.optibooth.ui.OptiboothAction
+import de.optibooth.ui.LocalFrameRevision
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.geometry.Offset
 import de.optibooth.ui.components.EventTitle
@@ -339,6 +341,7 @@ class MainActivity : ComponentActivity() {
                                     is OptiboothEvent.SharePhoto -> sharePhoto(event.file)
                                     OptiboothEvent.RequestWifiPermission -> ensureWifiPermission()
                                     OptiboothEvent.RequestLocalNetworkPermission -> ensureLocalNetworkPermission()
+                                    OptiboothEvent.OpenAppSettings -> openAppSettings()
                                     OptiboothEvent.OpenGuide -> openGuide()
                                     is OptiboothEvent.SendFeedback -> sendFeedback(event.camera, event.crash)
                                     is OptiboothEvent.ShareText -> shareText(event.subject.asString(this@MainActivity), event.text)
@@ -365,7 +368,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenSettings = {
                                 blockedPermission = null
-                                openAppSettings()
+                                viewModel.onAction(OptiboothAction.OpenAppSettings)
                             },
                             onDismiss = { blockedPermission = null }
                         )
@@ -384,7 +387,12 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    CompositionLocalProvider(LocalTouchReport provides { interactionBus.tryEmit(Unit) }) {
+                    val isBlackout = powerSaver.state.collectAsStateWithLifecycle().value == PowerSaveState.BLACKOUT
+                    val isAttracting = attract.state.collectAsStateWithLifecycle().value == PowerSaveState.BLACKOUT
+                    CompositionLocalProvider(
+                        LocalTouchReport provides { interactionBus.tryEmit(Unit) },
+                        LocalFrameRevision provides uiState.frameRevision
+                    ) {
                         Box {
                             PowerSaverHost(
                                 controller = powerSaver,
@@ -421,10 +429,12 @@ class MainActivity : ComponentActivity() {
                                     },
                                     interactionSignals = interactionSignals,
                                     loadPhotos = { viewModel.recentPhotos() },
+                                    isHidden = isBlackout,
                                     onStart = { viewModel.onAction(de.optibooth.ui.OptiboothAction.ShutterClick) }
                                 ) {
                                     OptiboothScreen(
                                         state = uiState,
+                                        isResting = isBlackout || isAttracting,
                                         liveViewBitmapFlow = viewModel.liveViewBitmap,
                                         facesFlow = viewModel.faces,
                                         onAction = viewModel::onAction,

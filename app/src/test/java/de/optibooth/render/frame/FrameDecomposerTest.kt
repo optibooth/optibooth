@@ -93,4 +93,48 @@ class FrameDecomposerTest {
         assertTrue(parts.none { it.fit == FrameFit.DISTRIBUTE })
         assertEquals(setOf(FrameAnchor.TOP_LEFT, FrameAnchor.TOP_RIGHT), parts.map { it.anchor }.toSet())
     }
+
+    /** A border all around, thicker in the corners. */
+    private fun ring() = grid().apply {
+        fill(0, 0, 299, 9); fill(0, 185, 299, 199); fill(0, 0, 9, 199); fill(290, 0, 299, 199)
+        fill(0, 0, 29, 24); fill(270, 175, 299, 199)
+    }
+
+    @Test
+    fun aClosedFrameIsTakenApartIntoCornersAndSides() {
+        val frame = decompose(ring())
+        assertTrue(frame.adapts)
+        assertEquals(FrameAnchor.entries.toSet() - FrameAnchor.CENTER, frame.parts.map { it.anchor }.toSet())
+        assertEquals(8, frame.parts.size)
+        assertTrue("corners lie on top", frame.parts.take(4).all { it.betweenCorners })
+    }
+
+    @Test
+    fun aClosedFrameStaysClosedInEveryFormat() {
+        val frame = decompose(ring())
+        for ((w, h) in listOf(1500f to 1000f, 1000f to 1000f, 750f to 1000f, 1000f to 1500f, 562f to 1000f, 1000f to 562f)) {
+            val ops = FrameLayout.layout(frame, w, h)
+            fun covered(x: Float, y: Float) = ops.any { x >= it.dstL - 0.5f && x <= it.dstR + 0.5f && y >= it.dstT - 0.5f && y <= it.dstB + 0.5f }
+            for (i in 0..200) {
+                val x = w * i / 200
+                val y = h * i / 200
+                assertTrue("${w}x$h: gap in the border at $x/$y", covered(x, 1f) && covered(x, h - 1f) && covered(1f, y) && covered(w - 1f, y))
+            }
+            assertTrue("${w}x$h: the frame lies on the photo", ops.none { w / 2 in it.dstL..it.dstR && h / 2 in it.dstT..it.dstB })
+            assertTrue("${w}x$h: distorted", ops.all { kotlin.math.abs(it.scaleX / it.scaleY - 1f) < 0.16f })
+        }
+    }
+
+    @Test
+    fun aTitleInTheMiddleOfTheBorderStaysWhole() {
+        val bottom = FrameLayout.layout(decompose(ring()), 750f, 1000f).single { it.dstB > 999f && it.dstL > 60f && it.dstR < 690f }
+        assertEquals("shortened at both ends alike", 375f, (bottom.dstL + bottom.dstR) / 2f, 8f)
+        assertEquals(bottom.scaleX, bottom.scaleY, 0.01f)
+    }
+
+    @Test
+    fun aClosedFrameWithAMotifInTheWayKeepsItsFormat() {
+        val a = ring().apply { fill(120, 0, 180, 60) }
+        assertTrue("it can only be shown as a whole", !decompose(a).adapts)
+    }
 }

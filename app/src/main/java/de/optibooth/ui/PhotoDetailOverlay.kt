@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import androidx.compose.runtime.SideEffect
 import de.optibooth.ui.components.reportsTouches
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.DisposableEffect
@@ -128,10 +129,12 @@ internal fun PhotoDetailOverlay(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var currentZoom by remember { mutableFloatStateOf(1f) }
 
+    // On a wide screen the code stands beside the photo, there is no sheet to close.
+    var isSheetOnShow by remember { mutableStateOf(false) }
     BackHandler {
         when {
             showDeleteConfirm -> showDeleteConfirm = false
-            showQrSheet -> showQrSheet = false
+            isSheetOnShow -> showQrSheet = false
             else -> onDismiss()
         }
     }
@@ -452,7 +455,9 @@ internal fun PhotoDetailOverlay(
             }
         }
 
-        if (!isWideLandscape && showQrSheet && (qrBitmap != null || isOffline)) {
+        val showsSheet = !isWideLandscape && showQrSheet && (qrBitmap != null || isOffline)
+        SideEffect { isSheetOnShow = showsSheet }
+        if (showsSheet) {
             val qrSheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
             ModalBottomSheet(
                 onDismissRequest = { showQrSheet = false },
@@ -639,6 +644,9 @@ internal fun QrShareCard(
                     ) {
                         Text(stringResource(R.string.detail_qr_next), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
+                    // Phones warn about a network without internet, and guests then leave it.
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(stringResource(R.string.detail_qr_stay_connected), color = Color.DarkGray, fontSize = 12.sp, lineHeight = 15.sp, modifier = width)
                 } else if (!hasWifi) {
                     // A phone on mobile data opens a page that never loads.
                     Spacer(modifier = Modifier.height(4.dp))

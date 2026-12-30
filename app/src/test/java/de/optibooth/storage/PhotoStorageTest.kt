@@ -243,4 +243,14 @@ class PhotoStorageTest {
 
         assertFalse("nothing derived may outlive the photo", ofSource.exists())
     }
+
+    @Test
+    fun aDeletedPhotoDoesNotComeBackWithANewLook() {
+        val photo = capture("COLLAGE_1.jpg", byteArrayOf(1, 2, 3))
+        assertTrue(storage.delete(photo)) // while the new look was being drawn
+        val saved = runCatching { storage.publish(photo, byteArrayOf(8, 8), "image/jpeg", replaces = photo) }
+        assertTrue(saved.exceptionOrNull() is java.io.IOException)
+        assertFalse(photo.exists())
+        assertFalse("nor its public copy", photo.name in gallery.exported)
+    }
 }

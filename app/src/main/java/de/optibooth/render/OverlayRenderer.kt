@@ -105,11 +105,14 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         highlightPartId: String?
     ): Bitmap? {
         val frame = frameStore.loadAdaptiveFrame(frameId, frameText) ?: return null
-        val w = if (aspect >= 1f) maxDim else (maxDim * aspect).toInt().coerceAtLeast(1)
-        val h = if (aspect >= 1f) (maxDim / aspect).toInt().coerceAtLeast(1) else maxDim
+        // As the result will be: a frame with an opening may keep its own format.
+        val plan = frameStore.plan(frameId, aspect, frameText)
+        val w = if (plan.aspect >= 1f) maxDim else (maxDim * plan.aspect).toInt().coerceAtLeast(1)
+        val h = if (plan.aspect >= 1f) (maxDim / plan.aspect).toInt().coerceAtLeast(1) else maxDim
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+        val (left, top, right, bottom) = plan.photoRect(0f, 0f, w.toFloat(), h.toFloat())
+        c.drawRect(left, top, right, bottom, Paint().apply {
             shader = LinearGradient(0f, 0f, 0f, h.toFloat(), Color.rgb(120, 146, 170), Color.rgb(64, 82, 104), Shader.TileMode.CLAMP)
         })
         drawAdaptiveFrame(c, frameId, frame, RectF(0f, 0f, w.toFloat(), h.toFloat()))

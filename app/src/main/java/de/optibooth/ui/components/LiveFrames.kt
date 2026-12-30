@@ -15,10 +15,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.render.frame.FramePlan
+import de.optibooth.settings.EventDate
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.isComposite
 import de.optibooth.ui.BoothMotion
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** The frames as the live image needs them, made by the renderer of the result. */
@@ -40,7 +42,30 @@ internal fun OptiboothSettings.textOnFrame(frameId: String?): String =
 
 /** What a frame is asked for: the photo has [photoAspect]; [single]: it is the whole result, not one photo of a collage. */
 @Immutable
-internal data class FrameRequest(val frameId: String, val photoAspect: Float, val text: String, val revision: Int, val single: Boolean = true)
+internal data class FrameRequest(
+    val frameId: String,
+    val photoAspect: Float,
+    val text: String,
+    val revision: Int,
+    val single: Boolean = true,
+    /** Frames may print it. */
+    val day: LocalDate = EventDate.today()
+)
+
+/** The day, also for a booth that runs past midnight. */
+@Composable
+internal fun rememberToday(): LocalDate {
+    var today by remember { mutableStateOf(EventDate.today()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(DAY_CHECK_MS)
+            today = EventDate.today()
+        }
+    }
+    return today
+}
+
+private const val DAY_CHECK_MS = 20_000L
 
 /** A frame that is ready to be shown. Where the photo goes and what is drawn over it change only together. */
 @Immutable

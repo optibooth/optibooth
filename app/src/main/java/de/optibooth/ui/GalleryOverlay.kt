@@ -63,17 +63,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val galleryTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
-private val galleryDayTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(ZoneId.systemDefault())
-
 /** "HH:mm" for today's photos, otherwise with the day – a multi-day event stays unambiguous. */
-private fun galleryTimeLabel(epochMs: Long): String {
+private fun galleryTimeLabel(epochMs: Long, dayPattern: String): String {
     val instant = Instant.ofEpochMilli(epochMs)
     val zone = ZoneId.systemDefault()
     val sameDay = instant.atZone(zone).toLocalDate() == java.time.LocalDate.now(zone)
-    return (if (sameDay) galleryTimeFormatter else galleryDayTimeFormatter).format(instant)
+    return DateTimeFormatter.ofPattern(if (sameDay) "HH:mm" else dayPattern).withZone(zone).format(instant)
 }
 
 @Composable
@@ -257,15 +252,17 @@ private fun GalleryThumbItem(
     val context = LocalPlatformContext.current
     var timeLabel by remember(file.absolutePath) { mutableStateOf("") }
     val io = LocalDispatchers.current.io
-    LaunchedEffect(file.absolutePath) {
+    val dayPattern = stringResource(R.string.gallery_day_time_pattern)
+    LaunchedEffect(file.absolutePath, dayPattern) {
         timeLabel = withContext(io) {
-            galleryTimeLabel(file.lastModified())
+            galleryTimeLabel(file.lastModified(), dayPattern)
         }
     }
     val imageRequest = remember(file.absolutePath, version) {
         ImageRequest.Builder(context)
             .data(file)
             .size(420)
+            .memoryCacheKeyExtra("version", version.toString()) // else the request equals the last one and nothing is loaded
             .crossfade(220)
             .build()
     }
@@ -281,7 +278,7 @@ private fun GalleryThumbItem(
     ) {
         SubcomposeAsyncImage(
             model = imageRequest,
-            contentDescription = file.name,
+            contentDescription = null, // the time below says which photo it is
             contentScale = ContentScale.Crop,
             loading = {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

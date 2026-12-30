@@ -30,7 +30,7 @@ class FrameDesignsTest {
                 assertTrue("${file.name}: AndroidSVG cannot draw ${undrawable.find(file.readText())?.value}", undrawable.find(file.readText()) == null)
                 assertTrue("${file.name}: a frame without a title place", art.texts.any { it.kind == FrameText.Kind.TITLE || it.kind == FrameText.Kind.GREETING })
                 val w = art.plan(format).window
-                assertTrue("${file.name}: opening outside of the picture: $w", w.left >= 0f && w.top >= 0f && w.right <= 1.01f && w.bottom <= 1.01f)
+                assertTrue("${file.name}: opening outside of the picture: $w", w.left >= 0f && w.top >= 0f && w.right <= 1.0001f && w.bottom <= 1.0001f)
                 assertTrue("${file.name}: the photo is what matters, give it at least half of the picture", w.width * w.height >= 0.5f)
             }
         }

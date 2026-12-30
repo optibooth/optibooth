@@ -1,5 +1,8 @@
 package de.optibooth.ui
 
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.activity.compose.BackHandler
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
@@ -113,6 +116,7 @@ fun FrameAdjustOverlay(
             shape = RoundedCornerShape(24.dp),
             color = SurfaceCard,
             modifier = Modifier
+                .safeDrawingPadding()
                 .widthIn(max = 1100.dp)
                 .fillMaxWidth(0.94f)
                 .padding(vertical = 24.dp)
@@ -132,10 +136,15 @@ fun FrameAdjustOverlay(
                         Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text(state.label ?: stringResource(R.string.common_frame), color = TextSecondary, fontSize = 13.sp)
                     }
-                    OutlinedButton(onClick = onRedetect, enabled = !state.isBusy) {
+                    val redetect = stringResource(R.string.frame_adjust_redetect)
+                    if (LocalConfiguration.current.screenWidthDp < 600) {
+                        IconButton(onClick = onRedetect, enabled = !state.isBusy) {
+                            Icon(Icons.Rounded.AutoFixHigh, contentDescription = redetect, tint = AccentChampagne)
+                        }
+                    } else OutlinedButton(onClick = onRedetect, enabled = !state.isBusy) {
                         Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = AccentChampagne, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.frame_adjust_redetect), color = AccentChampagne)
+                        Text(redetect, color = AccentChampagne)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(

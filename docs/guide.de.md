@@ -29,7 +29,9 @@ Für die eingebaute Kamera ist nichts zu tun. Für eine Sony Alpha hilft [Set up
 
 Unter *Einstellungen → Event* gibt es fertige Profile: **Feier**, **Weihnachten**, **Silvester**, **Hochzeit** und **Geburtstag**. Trag deinen Titel ein („Anna & Ben“), wähle die Vorlage, mit der Gäste beginnen, und speichere alles auf Wunsch als eigenes Profil. Profile lassen sich samt Rahmen exportieren und importieren.
 
-Eigene Rahmen (PNG oder SVG mit Transparenz) kommen unter *Einstellungen → Rahmen* dazu. Die App passt sie an jedes Format an.
+*Einstellungen → Rahmen* zeigt die Rahmen, die zum Anlass passen; sie drucken deinen Titel und das Datum.
+
+Eigene Rahmen (PNG oder SVG mit Transparenz) kommen dort dazu. Lass den Platz für das Foto durchsichtig. Umschließt der Rahmen ihn ganz, wird das Foto in diese Öffnung eingepasst; das Livebild zeigt denselben Ausschnitt. Bei Fotos in einem ganz anderen Format bleiben die Ecken, wie sie sind, und die Seiten werden kürzer oder länger. Alles andere, etwa Motive in den Ecken, liegt auf dem Foto und wird an jedes Format angepasst; *An Formate anpassen* korrigiert, was die App falsch erkannt hat.
 
 ## 5. Gäste laden ihre Fotos
 

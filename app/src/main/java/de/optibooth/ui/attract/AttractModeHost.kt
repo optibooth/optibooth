@@ -76,6 +76,7 @@ private const val SLIDE_MS = 6_000
 private const val SLIDE_FADE_MS = 1_400
 private const val AURORA_MS = 14_000
 private const val RELOAD_EVERY_SLIDES = 5
+private const val HIDE_AFTER_MS = 1_000L
 
 /**
  * Attract mode: after [idleSec] without a touch the live view turns into a slideshow of recent
@@ -98,6 +99,8 @@ fun AttractModeHost(
     interactionSignals: Flow<Unit>,
     loadPhotos: suspend () -> List<File>,
     onStart: () -> Unit,
+    /** Below the blackout: nothing moves, nothing is loaded, for hours. */
+    isHidden: Boolean = false,
     content: @Composable () -> Unit
 ) {
     LaunchedEffect(enabled, idleSec) {
@@ -125,6 +128,7 @@ fun AttractModeHost(
         AnimatedVisibility(visible = active, enter = fadeIn(BoothMotion.grand()), exit = fadeOut(BoothMotion.standard())) {
             AttractOverlay(
                 showPhotos = showPhotos,
+                isHidden = isHidden,
                 title = title,
                 backdrop = backdrop,
                 loadPhotos = loadPhotos,
@@ -141,6 +145,7 @@ fun AttractModeHost(
 @Composable
 private fun AttractOverlay(
     showPhotos: Boolean,
+    isHidden: Boolean,
     title: @Composable (fontSize: TextUnit) -> Unit,
     backdrop: @Composable () -> Unit,
     loadPhotos: suspend () -> List<File>,
@@ -151,7 +156,13 @@ private fun AttractOverlay(
     val bag = remember { ShuffleBag<File>() }
     var hasPhotos by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf<File?>(null) }
-    LaunchedEffect(showPhotos) {
+    var isResting by remember { mutableStateOf(false) }
+    LaunchedEffect(isHidden) {
+        if (isHidden) delay(HIDE_AFTER_MS) // the blackout fades in over the running slideshow
+        isResting = isHidden
+    }
+    LaunchedEffect(showPhotos, isResting) {
+        if (isResting) return@LaunchedEffect
         if (!showPhotos) {
             bag.update(emptyList())
             hasPhotos = false
@@ -181,6 +192,7 @@ private fun AttractOverlay(
                 onClick = onDismiss
             )
     ) {
+        if (isResting) return@Box
         val shown = current
         if (shown != null) {
             Crossfade(targetState = shown, animationSpec = tween(SLIDE_FADE_MS), label = "attractSlide") { file ->

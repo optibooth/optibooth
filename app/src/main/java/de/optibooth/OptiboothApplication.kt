@@ -1,5 +1,6 @@
 package de.optibooth
 
+import coil3.request.addLastModifiedToFileCacheKey
 import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -19,5 +20,7 @@ class OptiboothApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components { add(VideoFrameDecoder.Factory()) }
+            // A photo may be saved again under its name (new look, edited).
+            .addLastModifiedToFileCacheKey(true)
             .build()
 }

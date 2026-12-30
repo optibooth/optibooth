@@ -120,6 +120,7 @@ class FrameDesignRenderTest {
         Canvas(png).apply {
             drawColor(Color.rgb(30, 80, 60))
             drawRect(150f, 100f, 1350f, 760f, Paint().apply { blendMode = android.graphics.BlendMode.CLEAR })
+            drawText("Our party", 750f, 920f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 110f; textAlign = Paint.Align.CENTER })
         }
         val id = renderer.importCustomOverlayBytes(ByteArrayOutputStream().also { png.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray(), "Karte")!!.id
         try {
@@ -129,8 +130,26 @@ class FrameDesignRenderTest {
             val out = framed(id, jpeg(1500, 1000), "")
             File(outDir, "custom_opening.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             assertTrue("paper stays", Color.green(out.getPixel(out.width / 2, out.height - 20)) in 60..100)
+
+            val tall = framed(id, jpeg(1000, 1500), "")
+            File(outDir, "custom_opening_tall.jpg").outputStream().use { tall.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            fun isPaper(x: Int, y: Int) = tall.getPixel(x, y).let { Color.green(it) in 60..100 && Color.red(it) < 60 }
+            for (i in 1..19) {
+                val x = tall.width * i / 20
+                val y = tall.height * i / 20
+                assertTrue("closed all around at $i/20", isPaper(x, 12) && isPaper(x, tall.height - 12) && isPaper(12, y) && isPaper(tall.width - 12, y))
+            }
+            assertTrue("the photo is seen, not the border", !isPaper(tall.width / 2, tall.height / 2))
         } finally {
             renderer.deleteCustomOverlay(id)
+        }
+    }
+
+    @Test
+    fun aPictureThatWouldHideEveryPhotoIsNoFrame() {
+        val opaque = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        for (format in listOf(Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG)) {
+            assertEquals(null, renderer.importCustomOverlayBytes(ByteArrayOutputStream().also { opaque.compress(format, 100, it) }.toByteArray(), "Opaque"))
         }
     }
 

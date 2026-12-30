@@ -210,7 +210,7 @@
   });
 
   function renderResult(r) {
-    var key = r ? r.state + '|' + (r.thumb || '') : '';
+    var key = r ? r.state + '|' + (r.share || '') : ''; // not the thumb: a new look of the same photo is no new photo
     if (key === lastResult) return;
     lastResult = key;
     var box = el('result'), link = el('resultLink'), photo = el('resultPhoto'), img = el('resultImg');

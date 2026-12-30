@@ -327,6 +327,8 @@ private fun CountdownOverlay(
     }
 
     val remainingDescription = stringResource(R.string.cd_countdown_remaining, sec)
+    // On a phone held sideways the ring would reach into the buttons below it.
+    val size = if (LocalConfiguration.current.screenHeightDp < 480) 0.6f else 1f
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -341,12 +343,12 @@ private fun CountdownOverlay(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(260.dp),
+                modifier = Modifier.size(260.dp * size),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(240.dp)
+                        .size(240.dp * size)
                         .background(
                             Brush.radialGradient(
                                 listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
@@ -354,7 +356,7 @@ private fun CountdownOverlay(
                             CircleShape
                         )
                 )
-                Canvas(modifier = Modifier.size(236.dp)) {
+                Canvas(modifier = Modifier.size(236.dp * size)) {
                     val stroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                     drawCircle(
                         color = Color.White.copy(alpha = 0.14f),
@@ -381,7 +383,7 @@ private fun CountdownOverlay(
                     Text(
                         text = count.toString(),
                         color = Color.White,
-                        fontSize = 148.sp,
+                        fontSize = 148.sp * size,
                         fontWeight = FontWeight.Light,
                         style = TextStyle(
                             fontFeatureSettings = "tnum",

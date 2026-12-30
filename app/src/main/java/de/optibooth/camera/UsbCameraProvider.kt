@@ -276,6 +276,7 @@ class UsbCameraProvider internal constructor(
         }
         _liveViewBitmap.value = null
         _faces.value = emptyList()
+        _exposureSummary.value = null
         _exposureControls.value = null
         _focusProblems.value = emptySet()
         _health.value = CameraHealth.UNKNOWN
@@ -509,6 +510,11 @@ class UsbCameraProvider internal constructor(
     private suspend fun capture(request: CaptureRequest, timeoutMs: Long): ByteArray {
         pendingCapture.getAndSet(request)?.deferred?.cancel()
         try {
+            // Without a session the request would wait and fire on its own once the camera is back.
+            val state = _cameraState.value
+            if (state !is CameraState.Ready && state !is CameraState.Capturing) {
+                throw LocalizedException(R.string.capture_error_disconnected, "no camera session")
+            }
             return withTimeout(timeoutMs) { request.deferred.await() }
         } catch (e: TimeoutCancellationException) {
             throw LocalizedException(R.string.capture_error_timeout, "timed out while taking the photo", e)
@@ -614,6 +620,7 @@ class UsbCameraProvider internal constructor(
             Log.e(TAG, "CAM_SESSION_ERR: ${failure?.message}", failure)
             _liveViewBitmap.value = null
             _faces.value = emptyList()
+            _exposureSummary.value = null
             _exposureControls.value = null
             _focusProblems.value = emptySet()
             _health.value = CameraHealth.UNKNOWN

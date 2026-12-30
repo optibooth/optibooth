@@ -179,11 +179,10 @@
     <string name="banner_image_imported">Bild in Galerie gespeichert</string>
     <string name="banner_admin_pin_removed">Admin-PIN entfernt</string>
     <string name="banner_admin_pin_saved">Admin-PIN gespeichert</string>
-    <string name="banner_frame_import_failed">Rahmen (PNG/SVG) konnte nicht geladen werden</string>
+    <string name="banner_frame_import_failed">Rahmen konnte nicht geladen werden. Nötig ist ein PNG oder SVG mit durchsichtiger Fläche für das Foto.</string>
 
     <!-- Shared labels -->
     <string name="common_collage_studio">Collage Studio</string>
-    <string name="common_connected_cameras">Verbundene Kameras</string>
     <string name="common_gallery_count">Galerie (%1$d)</string>
     <string name="common_photo_look">Foto-Look</string>
     <string name="common_provider_disconnected">%1$s • getrennt</string>
@@ -262,6 +261,8 @@
     <string name="cd_gallery_open_collage_studio">Collage Studio öffnen</string>
     <string name="gallery_empty_title">Noch keine Fotos</string>
     <string name="gallery_empty_body">Mach ein Foto oder importiere ein Bild von diesem Gerät.</string>
+    <string name="gallery_day_time_pattern">dd.MM. HH:mm</string>
+    <string name="detail_qr_stay_connected">Verbunden bleiben, auch ohne Internet.</string>
     <string name="detail_date_pattern">dd.MM.yyyy • HH:mm \'Uhr\'</string>
     <string name="detail_page_counter">%1$d / %2$d</string>
     <string name="preview_get_photo">Foto holen</string>

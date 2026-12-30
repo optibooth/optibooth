@@ -380,7 +380,7 @@ class LocalPhotoServerTest {
             val html = gallery.bodyText()
             for (name in listOf(PHOTO_A, PHOTO_B)) {
                 assertTrue(html.contains("href='/share/$name?t=${env.t(name)}'"))
-                assertTrue(html.contains("src='/thumb/$name?t=${env.t(name)}'"))
+                assertTrue(html.contains("src='/thumb/$name?t=${env.t(name)}&amp;v="))
             }
             assertTrue(html.contains("id='p-IMG_20261212_0001_jpg'"))
             assertFalse("guest gallery must not leak the admin token", html.contains(env.admin))
@@ -410,6 +410,31 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun aPhotoSavedAgainGetsNewPictureLinksButKeepsItsPage() {
+        withServer(guestGallery = true) { env ->
+            fun feed() = open(env.port, "/gallery/feed?g=${env.guest}").bodyText()
+            fun link(json: String, key: String) = Regex("\"$key\":\"([^\"]+)\"").find(json)!!.groupValues[1]
+            val photo = File(env.photosDir, PHOTO_A).apply { setLastModified(1_700_000_000_000) }
+            val before = feed()
+            photo.setLastModified(1_700_000_060_000)
+            val after = feed()
+            for (key in listOf("thumb", "view", "full", "dl")) {
+                assertNotEquals("phones keep '$key' for an hour, the old look with it", link(before, key), link(after, key))
+                assertEquals(200, open(env.port, link(after, key)).responseCode)
+            }
+            assertEquals("the QR code stays valid", link(before, "share"), link(after, "share"))
+        }
+    }
+
+    @Test
+    fun theOperatorSeesHowManyPhotosThereAreInAll() {
+        withServer(galleryIndex = true, files = List(301) { "IMG_20261212_%04d.jpg".format(it) }) { env ->
+            val html = open(env.port, "/?token=${env.admin}").bodyText()
+            assertTrue("the page lists only the newest ones", html.contains("class=\"count\">301</span>"))
+        }
+    }
+
+    @Test
     fun guestGalleryFeedListsPerPhotoLinksAndSharesTheGalleryGate() {
         withServer(guestGallery = true, files = listOf(PHOTO_A, PHOTO_B)) { env ->
             val html = open(env.port, "/gallery?g=${env.guest}").bodyText()
@@ -422,8 +447,8 @@ class LocalPhotoServerTest {
             for (name in listOf(PHOTO_A, PHOTO_B)) {
                 val t = env.t(name)
                 assertTrue(json, json.contains("\"share\":\"/share/$name?t=$t\""))
-                assertTrue(json, json.contains("\"thumb\":\"/thumb/$name?t=$t\""))
-                assertTrue(json, json.contains("\"dl\":\"/photo/$name?t=$t&download=1\""))
+                assertTrue(json, json.contains("\"thumb\":\"/thumb/$name?t=$t&v="))
+                assertTrue(json, Regex("\"dl\":\"/photo/$name\\?t=$t&v=\\d+&download=1\"").containsMatchIn(json))
             }
             assertTrue(json.contains("\"id\":\"p-IMG_20261212_0001_jpg\""))
             assertFalse(json.contains(env.admin))
@@ -528,8 +553,8 @@ class LocalPhotoServerTest {
             assertEquals(200, conn.responseCode)
             assertNull("guest share page must not set cookies", conn.getHeaderField("Set-Cookie"))
             val html = conn.bodyText()
-            assertTrue(html.contains("src=\"/view/$PHOTO_A?t=$t\""))
-            assertTrue(html.contains("href=\"/photo/$PHOTO_A?t=$t&amp;download=1\""))
+            assertTrue(html.contains("src=\"/view/$PHOTO_A?t=$t&amp;v="))
+            assertTrue(Regex("href=\"/photo/$PHOTO_A\\?t=$t&amp;v=\\d+&amp;download=1\"").containsMatchIn(html))
             assertTrue(html.contains("id=\"downloadBtn\" class=\"btn btn-primary\""))
             assertTrue("share button hidden until capability-checked", html.contains("type=\"button\" hidden"))
             val full = withAssets(env.port, html)

@@ -31,7 +31,7 @@
   var qrBtn = document.getElementById('qrBtn'), qrSheet = document.getElementById('qrSheet');
   if (qrBtn && !qrSheet.showModal) qrBtn.hidden = true;
   else if (qrBtn) qrBtn.addEventListener('click', PB.sheet(qrSheet, document.getElementById('qrClose')).open);
-  downloadBtn.addEventListener('click', function () { PB.buzz(25); PB.done(downloadBtn, PB.t('js.share.download_started')); });
+  downloadBtn.addEventListener('click', function () { PB.downloading(downloadBtn); });
 
   // The booth serves plain HTTP on the LAN, so there is no secure context and therefore no Web
   // Share. Android saves downloads straight into the gallery's Downloads album; iOS Safari would

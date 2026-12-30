@@ -145,6 +145,10 @@ internal class FrameStore(private val context: Context) {
                     Log.w(LogTags.APP, "OVERLAY_IMPORT_REJECT ${opts.outWidth}x${opts.outHeight}: $reject")
                     return null
                 }
+                if (!hasClearArea(bytes, opts.outWidth, opts.outHeight)) {
+                    Log.w(LogTags.APP, "OVERLAY_IMPORT_REJECT opaque: it would hide every photo")
+                    return null
+                }
                 file = File(overlaysDir, "$base.png")
                 val isPng = bytes.size >= 8 &&
                     bytes[0] == 0x89.toByte() &&
@@ -179,6 +183,23 @@ internal class FrameStore(private val context: Context) {
         }.getOrElse {
             Log.w(LogTags.APP, "OVERLAY_IMPORT_BYTES_FAIL: ${it.message}")
             null
+        }
+    }
+
+    /** Whether anything of a photo could be seen through this picture. */
+    private fun hasClearArea(bytes: ByteArray, w: Int, h: Int): Boolean {
+        var sample = 1
+        while (max(w, h) / (sample * 2) >= 256) sample *= 2
+        val small = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return false
+        try {
+            if (!small.hasAlpha()) return false
+            val row = IntArray(small.width)
+            return (0 until small.height).any { y ->
+                small.getPixels(row, 0, small.width, 0, y, small.width, 1)
+                row.any { it ushr 24 < 0x80 }
+            }
+        } finally {
+            small.recycle()
         }
     }
 
@@ -303,7 +324,7 @@ internal class FrameStore(private val context: Context) {
 
     /**
      * How a photo of [photoAspect] and the frame become one picture. An uploaded frame with an opening has
-     * one format only: for photos that would lose too much in it, it adapts like any other upload.
+     * one format only: for photos that would lose too much in it, it adapts like any other upload, if it can.
      */
     fun plan(frameId: String, photoAspect: Float, frameText: String): FramePlan {
         val id = RetiredFrames.current(frameId)
@@ -315,7 +336,7 @@ internal class FrameStore(private val context: Context) {
         val opening = frame?.opening ?: return FramePlan.over(photoAspect)
         val plan = FramePlan(frame.sourceW / frame.sourceH.toFloat(), opening)
         val kept = min(plan.photoAspect / photoAspect, photoAspect / plan.photoAspect)
-        return if (kept >= MIN_KEPT) plan else FramePlan.over(photoAspect)
+        return if (kept >= MIN_KEPT || !frame.adapts) plan else FramePlan.over(photoAspect)
     }
 
     /** Persists manual corrections (anchor / fit). Piece images are unchanged. */

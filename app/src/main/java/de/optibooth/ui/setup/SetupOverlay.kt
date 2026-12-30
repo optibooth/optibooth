@@ -171,16 +171,19 @@ internal fun SetupOverlay(
             .modalSurface(stringResource(R.string.setup_title))
     ) {
         val isWide = maxWidth > maxHeight && maxWidth >= WIDE_MIN
+        val panelWidth = min(PANEL_WIDTH, maxWidth * 0.46f)
         var panelHeight by remember { mutableIntStateOf(0) }
+        // The code needs room to be scanned: above a tall panel it would shrink to a stamp.
+        val codeInPanel = !isWide && panelHeight > 0 && maxHeight - TOP_BAR - with(density) { panelHeight.toDp() } < CODE_MIN_HEIGHT
         val clear = if (isWide) {
-            PaddingValues(start = 24.dp, top = 52.dp, bottom = 24.dp, end = PANEL_WIDTH + 48.dp)
+            PaddingValues(start = 24.dp, top = 52.dp, bottom = 24.dp, end = panelWidth + 48.dp)
         } else {
             PaddingValues(start = 16.dp, end = 16.dp, top = TOP_BAR, bottom = with(density) { panelHeight.toDp() } + 24.dp)
         }
         Stage(state, liveViewBitmapFlow, clear, liveFrames, onLoadTemplatePrint)
 
         AnimatedVisibility(
-            visible = step == SetupStep.GUESTS && state.setup.photo != null,
+            visible = step == SetupStep.GUESTS && state.setup.photo != null && !codeInPanel,
             enter = fadeIn(BoothMotion.standard()),
             exit = fadeOut(BoothMotion.quick())
         ) {
@@ -190,7 +193,7 @@ internal fun SetupOverlay(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(start = 20.dp, end = if (isWide) PANEL_WIDTH + 32.dp else 20.dp, top = 8.dp).heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(start = 20.dp, end = if (isWide) panelWidth + 32.dp else 20.dp, top = 8.dp).heightIn(min = 48.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -207,7 +210,7 @@ internal fun SetupOverlay(
         ) {
             Column(
                 modifier = Modifier
-                    .then(if (isWide) Modifier.width(PANEL_WIDTH) else Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                    .then(if (isWide) Modifier.width(panelWidth) else Modifier.widthIn(max = 640.dp).fillMaxWidth())
                     .onSizeChanged { panelHeight = it.height }
                     .clip(PanelShape)
                     .background(PanelColor)
@@ -233,7 +236,10 @@ internal fun SetupOverlay(
                             SetupStep.CAMERA -> CameraStep(state)
                             SetupStep.EVENT -> EventStep(state, onAction)
                             SetupStep.PHOTO -> StepTexts(R.string.setup_photo_title, R.string.setup_photo_text)
-                            SetupStep.GUESTS -> GuestsStep(state, onAction)
+                            SetupStep.GUESTS -> {
+                                if (codeInPanel && state.setup.photo != null) FirstPhotoCode(state, 180.dp, onAction)
+                                GuestsStep(state, onAction)
+                            }
                         }
                     }
                 }
@@ -612,6 +618,7 @@ private val PANEL_WIDTH = 400.dp
 private val PANEL_PADDING = 24.dp
 private val TOP_BAR = 72.dp
 private val TITLE_HEIGHT = 64.dp
+private val CODE_MIN_HEIGHT = 300.dp
 
 /** From here on the panel stands beside the picture instead of below it. */
-private val WIDE_MIN = 840.dp
+private val WIDE_MIN = 600.dp

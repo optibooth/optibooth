@@ -178,6 +178,7 @@ internal fun ZoomablePhotoPage(
             ImageRequest.Builder(context)
                 .data(file)
                 .size(2048)
+                .memoryCacheKeyExtra("version", version.toString()) // else the request equals the last one and nothing is loaded
                 .build()
         }
         SubcomposeAsyncImage(
@@ -241,6 +242,9 @@ private fun LoopingVideoPage(file: File, version: Long, playing: Boolean, onSing
             factory = { ctx ->
                 android.widget.VideoView(ctx).apply {
                     contentDescription = label
+                    // Silent: the music of the party goes on.
+                    setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                    setOnErrorListener { _, _, _ -> true } // else a system dialog in front of the guests
                     setOnPreparedListener { mp ->
                         mp.isLooping = true
                         mp.setVolume(0f, 0f)

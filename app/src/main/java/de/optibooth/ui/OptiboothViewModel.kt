@@ -129,8 +129,8 @@ class OptiboothViewModel @Inject constructor(
                     val start = if (activateId == "none") it.operatorStyle else it.operatorStyle?.copy(selectedFrameId = activateId)
                     it.copy(selectedFrameId = activateId, operatorStyle = start)
                 }
-                refreshFramesAndLiveOverlay(settings.value)
-            }
+                viewModelScope.launch { refreshFramesAndLiveOverlay(settings.value) }
+            }.join() // the page asks for the active frame as soon as it has its answer
         },
         getActiveFrameId = { _uiState.value.settings.selectedFrameId },
         dispatchers = dispatchers
@@ -376,6 +376,8 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.TakeSetupPhoto -> setup.shoot()
             OptiboothAction.SendCrashReport -> operatorOnly(::sendCrashReport)
             OptiboothAction.AllowNetwork -> _events.trySend(OptiboothEvent.RequestLocalNetworkPermission)
+            // Force stop, clear storage: with a PIN set not for guests.
+            OptiboothAction.OpenAppSettings -> operatorOnly { _events.trySend(OptiboothEvent.OpenAppSettings) }
             OptiboothAction.OpenGuide -> _events.trySend(OptiboothEvent.OpenGuide)
             OptiboothAction.SendFeedback ->
                 _events.trySend(OptiboothEvent.SendFeedback((_uiState.value.cameraState as? CameraState.Ready)?.model))
@@ -554,13 +556,12 @@ class OptiboothViewModel @Inject constructor(
     }
 
     /**
-     * A collage waiting for its lost camera would go on behind the gallery or the settings and take
-     * pictures of whoever stands there. One that is only being rendered needs no camera any more.
+     * A session would go on behind the gallery or the settings and take pictures of whoever stands
+     * there. One that is only being rendered needs no camera any more.
      */
     private fun endWaitingSession() {
         val s = _uiState.value
-        val cameraLost = s.cameraState !is CameraState.Ready && s.cameraState !is CameraState.Capturing
-        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangRecorded) capture.cancel(keepShots = true)
+        if (s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangRecorded) capture.cancel(keepShots = true)
     }
 
     /** After every photo and deletion, and when space may have been freed elsewhere: the operator learns of a full tablet before the guests do. */
@@ -743,7 +744,8 @@ class OptiboothViewModel @Inject constructor(
         viewModelScope.launch {
             val imported = frameCoordinator.importCustomOverlay(uri)
             if (imported != null) {
-                settings.mutate { it.copy(selectedFrameId = imported.id) }
+                // The choice of the operator, even if the booth went back to its start while they looked for the file.
+                settings.mutate { it.copy(selectedFrameId = imported.id, operatorStyle = it.operatorStyle?.copy(selectedFrameId = imported.id)) }
                 refreshFramesAndLiveOverlay(settings.value)
                 // import preview: automatic decomposition shown in all formats, tap to correct
                 // (not over the live view if the operator left in the meantime)

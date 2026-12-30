@@ -105,6 +105,16 @@
       }
     });
   }
+  /** Same photo in a new look: its links have a new version. */
+  function refresh(t, p) {
+    var img = t.querySelector('img');
+    if (img.getAttribute('src') === p.thumb) return;
+    t.dataset.view = p.view;
+    t.dataset.full = p.full;
+    t.dataset.dl = p.dl;
+    img.src = p.thumb;
+    if (t.classList.contains('backdrop')) t.style.setProperty('--bg', 'url("' + p.thumb + '")');
+  }
   function sync(list) {
     var ids = {};
     list.forEach(function (p) { ids[p.id] = true; });
@@ -113,7 +123,8 @@
       t.classList.add('leaving');
       setTimeout(function () { glide(function () { t.remove(); }); }, 300);
     });
-    var prev = null, added = 0;
+    var isKnown = function (p) { var t = document.getElementById(p.id); return t && !t.classList.contains('leaving'); };
+    var added = PB.added(list, isKnown).length, prev = null;
     glide(function () { list.forEach(function (p) {
       var t = document.getElementById(p.id);
       if (!t || t.classList.contains('leaving')) {
@@ -121,8 +132,7 @@
         if (prev) prev.after(t); else grid.prepend(t);
         t.classList.add('in', 'fresh');
         wire(t);
-        added++;
-      }
+      } else refresh(t, p);
       prev = t;
     }); });
     setCount(list.length);
