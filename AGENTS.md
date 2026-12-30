@@ -3,7 +3,7 @@
 Offline photo booth `de.optibooth`: Sony PTP/USB · CameraX · Ktor LAN share. Repo language EN (code, docs, commits, PRs).
 
 ## Languages
-- App texts: `res/values` (EN, default) + `res/values-de`. Guest web pages: `assets/web/i18n/{en,de}.json`. Website: `docs/site/i18n/{en,de}.json`. Always add both; no texts in Kotlin/JS (`SourceLanguageTest`, `WebTextsTest`, lint).
+- App texts: `res/values` (EN, default) + `res/values-de`. Guest web pages: `assets/web/i18n/{en,de}.json`. Always add both; no texts in Kotlin/JS (`SourceLanguageTest`, `WebTextsTest`, lint).
 - Errors the operator reads: `LocalizedException` (EN message for logs, string resource for the UI).
 
 ## Invariants
