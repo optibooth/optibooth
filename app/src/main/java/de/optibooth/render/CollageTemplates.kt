@@ -3,6 +3,8 @@ package de.optibooth.render
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.isSingleFrame
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
 
 /** Every template as an [Arrangement]. Looks are in [CollageStyles]. */
 internal object CollageTemplates {
@@ -122,6 +124,45 @@ internal object CollageTemplates {
         motifBox = Box(42f, 80f, 1558f, 670f)
     )
 
+    /**
+     * [shape] made of square tiles, [columns] across. Four photos take turns so that the same one never
+     * stands next to itself.
+     */
+    private fun mosaic(shape: PhotoShape, box: Box, title: TitlePlace, trees: List<ForestScene.Tree>, columns: Int): Arrangement {
+        val outline = ShapeOutline.of(shape, box.left, box.top, box.right, box.bottom)
+        val cell = (box.right - box.left) / columns
+        val gap = 7f
+        val tiles = List(ceil((box.bottom - box.top) / cell).toInt() * columns) { i ->
+            val column = i % columns
+            val row = i / columns
+            Place(
+                (column + 2 * row) % 4, box.left + (column + 0.5f) * cell, box.top + (row + 0.5f) * cell, cell - gap, cell - gap,
+                kind = Place.Kind.MOTIF, shape = shape, mosaic = box
+            )
+        }.filter { p ->
+            // A sliver at the edge is no picture.
+            val visible = ShapeOutline.clip(outline, p.x - p.w / 2f, p.y - p.h / 2f, p.x + p.w / 2f, p.y + p.h / 2f)
+            ShapeOutline.area(visible) > cell * cell * 0.015f
+        }
+        return Arrangement(1200f, 1200f, SQUARE, title, tiles, Motif.MOSAIC, trees = trees)
+    }
+
+    private val MOSAIC_TREES = listOf(
+        tree(GOLD, 0.05f, 0.36f), tree(GREEN, 0.96f, 0.40f), tree(CREAM, 0.17f, 0.15f), tree(DARK, 0.28f, 0.09f),
+        tree(DARK, 0.72f, 0.09f), tree(CREAM, 0.83f, 0.15f)
+    )
+    private val ABOVE = TitlePlace(600f, 125f, 96f, 1040f)
+    private val mosaics = ConcurrentHashMap<Pair<CaptureMode, Int>, Arrangement>()
+
+    private fun mosaicOf(mode: CaptureMode, columns: Int): Arrangement = mosaics.getOrPut(mode to columns) {
+        when (mode) {
+            CaptureMode.MOSAIC_HEART -> mosaic(PhotoShape.HEART, Box(150f, 220f, 1050f, 1080f), ABOVE, MOSAIC_TREES, columns)
+            CaptureMode.MOSAIC_TREE -> mosaic(PhotoShape.TREE, Box(170f, 255f, 1030f, 1125f), ABOVE, MOSAIC_TREES, columns)
+            CaptureMode.MOSAIC_STAR -> mosaic(PhotoShape.STAR, Box(130f, 210f, 1070f, 1150f), ABOVE, emptyList(), columns)
+            else -> mosaic(PhotoShape.CIRCLE, Box(210f, 130f, 990f, 910f), TitlePlace(600f, 1030f, 88f, 1040f), emptyList(), columns)
+        }
+    }
+
     /** Rows of equal height, for collages of older versions: every photo keeps a place when they are edited. */
     private fun tiles(vararg rows: Int): Arrangement {
         val left = 100f
@@ -153,7 +194,8 @@ internal object CollageTemplates {
         listOf(Place.print(0, 0f, 0f, 1500f, 1000f))
     )
 
-    fun of(mode: CaptureMode): Arrangement = when (mode) {
+    fun of(mode: CaptureMode, mosaicColumns: Int = MOSAIC_COLUMNS): Arrangement = when (mode) {
+        CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE, CaptureMode.MOSAIC_STAR -> mosaicOf(mode, mosaicColumns.coerceIn(1, 5))
         CaptureMode.SINGLE, CaptureMode.BOOMERANG -> FULL
         CaptureMode.POLAROID_FAN_3 -> FAN
         CaptureMode.STRIP_3, CaptureMode.FILMSTRIP_3, CaptureMode.STRIP_DOUBLE -> STRIP

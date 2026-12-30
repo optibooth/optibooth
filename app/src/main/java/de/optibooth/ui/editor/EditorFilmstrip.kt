@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -50,6 +52,7 @@ import de.optibooth.collage.CollageSlotState
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.GlassBorder
 import de.optibooth.ui.StatusGreen
+import de.optibooth.ui.StatusRed
 import de.optibooth.ui.SurfaceCard
 import de.optibooth.ui.SurfaceElevated
 import de.optibooth.ui.glassBorderBrush
@@ -71,70 +74,69 @@ internal fun SlotFilmstripBar(
             .fillMaxWidth()
             .border(1.dp, glassBorderBrush(), RoundedCornerShape(16.dp))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                slots.forEach { slot ->
-                    val isSelected = slot.index == selectedIndex
-                    val isSwap = slot.index == swapSourceIndex
-                    SlotThumbChip(
-                        slot = slot,
-                        isSelected = isSelected,
-                        isSwapSource = isSwap,
-                        onClick = { onAction(CollageEditorAction.SelectSlot(slot.index)) }
-                    )
-                }
-            }
-
-            if (selectedSlot != null) {
-                Spacer(modifier = Modifier.width(8.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            val photos: @Composable (Modifier) -> Unit = { modifier ->
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SlotActionPill(
-                        icon = Icons.Rounded.PhotoLibrary,
-                        label = stringResource(R.string.editor_slot_photo),
-                        highlighted = true,
-                        onClick = { onAction(CollageEditorAction.OpenPhotoPicker(selectedSlot.index)) }
-                    )
-                    if (slots.size > 1 && selectedSlot.file != null) {
-                        SlotActionPill(
-                            icon = Icons.Rounded.SwapHoriz,
-                            label = stringResource(R.string.editor_slot_swap),
-                            highlighted = swapSourceIndex == selectedSlot.index,
-                            onClick = { onAction(CollageEditorAction.StartSwapSlot(selectedSlot.index)) }
-                        )
-                    }
-                    if (selectedSlot.file != null) {
-                        SlotActionPill(
-                            icon = Icons.Rounded.Flip,
-                            label = null,
-                            contentDescription = stringResource(R.string.common_mirror),
-                            highlighted = selectedSlot.mirrored,
-                            onClick = { onAction(CollageEditorAction.ToggleSlotMirror(selectedSlot.index)) }
-                        )
-                        SlotActionPill(
-                            icon = Icons.Rounded.Clear,
-                            label = null,
-                            contentDescription = stringResource(R.string.cd_editor_remove_photo),
-                            highlighted = false,
-                            onClick = { onAction(CollageEditorAction.ClearSlot(selectedSlot.index)) }
+                    slots.forEach { slot ->
+                        SlotThumbChip(
+                            slot = slot,
+                            isSelected = slot.index == selectedIndex,
+                            isSwapSource = slot.index == swapSourceIndex,
+                            onClick = { onAction(CollageEditorAction.SelectSlot(slot.index)) }
                         )
                     }
                 }
             }
+            val actions: @Composable (Modifier) -> Unit = { modifier ->
+                if (selectedSlot != null) SlotActions(selectedSlot, slots.size > 1, swapSourceIndex, onAction, modifier)
+            }
+            if (maxWidth < 560.dp) {
+                // A phone: the photos keep the full width, what can be done with one stands below.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    photos(Modifier.fillMaxWidth())
+                    actions(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    photos(Modifier.weight(1f))
+                    actions(Modifier)
+                }
+            }
+        }
+    }
+}
+
+/** What can be done with the selected photo, in the middle of the bar. */
+@Composable
+private fun SlotActions(slot: CollageSlotState, canSwap: Boolean, swapSourceIndex: Int?, onAction: (CollageEditorAction) -> Unit, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        SlotActionPill(
+            icon = Icons.Rounded.PhotoLibrary,
+            label = stringResource(if (slot.file == null) R.string.editor_slot_choose else R.string.editor_slot_photo),
+            highlighted = true,
+            onClick = { onAction(CollageEditorAction.OpenPhotoPicker(slot.index)) }
+        )
+        if (slot.file != null) {
+            if (canSwap) {
+                SlotActionPill(
+                    icon = Icons.Rounded.SwapHoriz,
+                    label = stringResource(R.string.editor_slot_swap),
+                    highlighted = swapSourceIndex == slot.index,
+                    onClick = { onAction(CollageEditorAction.StartSwapSlot(slot.index)) }
+                )
+            }
+            SlotActionPill(
+                icon = Icons.Rounded.DeleteOutline,
+                label = stringResource(R.string.editor_slot_remove),
+                contentDescription = stringResource(R.string.cd_editor_remove_photo),
+                highlighted = false,
+                isDestructive = true,
+                onClick = { onAction(CollageEditorAction.ClearSlot(slot.index)) }
+            )
         }
     }
 }
@@ -222,17 +224,19 @@ private fun SlotActionPill(
     label: String?,
     highlighted: Boolean,
     contentDescription: String? = label,
+    isDestructive: Boolean = false,
     onClick: () -> Unit
 ) {
+    val color = if (isDestructive) StatusRed else if (highlighted) AccentChampagne else Color.White
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (highlighted) AccentChampagne.copy(alpha = 0.20f) else SurfaceElevated,
+        color = if (isDestructive) StatusRed.copy(alpha = 0.14f) else if (highlighted) AccentChampagne.copy(alpha = 0.20f) else SurfaceElevated,
         modifier = Modifier
             .heightIn(min = 48.dp)
             .widthIn(min = 48.dp)
             .border(
                 1.dp,
-                if (highlighted) AccentChampagne.copy(alpha = 0.65f) else GlassBorder,
+                if (isDestructive || highlighted) color.copy(alpha = 0.65f) else GlassBorder,
                 RoundedCornerShape(14.dp)
             )
             .clip(RoundedCornerShape(14.dp))
@@ -247,15 +251,16 @@ private fun SlotActionPill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (highlighted) AccentChampagne else Color.White,
+                tint = color,
                 modifier = Modifier.size(18.dp)
             )
             if (label != null) {
                 Text(
                     text = label,
-                    color = if (highlighted) AccentChampagne else Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    color = color,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
                 )
             }
         }

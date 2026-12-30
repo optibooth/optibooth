@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.optibooth.R
+import de.optibooth.settings.COLLAGE_REVIEW_RANGE_SEC
 import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import de.optibooth.settings.MaxFileSizePreset
 import de.optibooth.settings.OptiboothSettings
@@ -55,6 +56,15 @@ internal fun CaptureSettingsTab(
             range = 2..30,
             onValueChange = { onUpdate { s -> s.copy(reviewSec = it) } }
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        TimeStepperSlider(
+            label = stringResource(R.string.settings_capture_collage_review),
+            value = settings.collageReviewSec.coerceIn(COLLAGE_REVIEW_RANGE_SEC),
+            range = COLLAGE_REVIEW_RANGE_SEC,
+            zeroLabel = stringResource(R.string.common_off),
+            onValueChange = { onUpdate { s -> s.copy(collageReviewSec = it) } }
+        )
+        Text(stringResource(R.string.settings_capture_collage_review_hint), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
         Spacer(modifier = Modifier.height(8.dp))
         TimeStepperSlider(
             label = stringResource(R.string.settings_capture_inter_shot),

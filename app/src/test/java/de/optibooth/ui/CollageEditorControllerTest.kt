@@ -172,8 +172,8 @@ class CollageEditorControllerTest {
             canvasHeight = maxH,
             slotRects = listOf(OverlayRenderer.SlotRect(0, 0, maxW / 2, maxH, 0))
         )
-        override fun previewInStyle(photoFile: File, style: de.optibooth.settings.CollageStyle, maxPx: Int): android.graphics.Bitmap? = null
-        override fun saveInStyle(photoFile: File, style: de.optibooth.settings.CollageStyle): Result<File> = Result.success(photoFile)
+        override fun previewInLook(photoFile: File, look: de.optibooth.settings.CollageLook, maxPx: Int): android.graphics.Bitmap? = null
+        override fun saveInLook(photoFile: File, look: de.optibooth.settings.CollageLook): Result<File> = Result.success(photoFile)
         override fun saveEditedCollage(
             slots: List<CollageSlotData?>,
             slotStates: List<CollageSlotState>,

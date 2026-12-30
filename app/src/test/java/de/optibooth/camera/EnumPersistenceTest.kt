@@ -1,6 +1,7 @@
 package de.optibooth.camera
 
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.Occasion
 import de.optibooth.settings.GuestWifiMode
@@ -38,7 +39,7 @@ class EnumPersistenceTest {
             "SHAPE_HEART", "SHAPE_TREE", "SHAPE_BAUBLE", "SHAPE_STAR", "COLLAGE_4", "POLAROID_4",
             "STRIP_3", "COLLAGE_2", "STORY_3", "COLLAGE_3", "STRIP_DOUBLE", "COLLAGE_5",
             "NEW_YEAR_4", "RECAP_HERO_4", "RECAP_YEAR_6", "RECAP_GRID_9", "BOOMERANG",
-            "SHAPE_RINGS", "SHAPE_BALLOONS", "COUNTDOWN_3"
+            "SHAPE_RINGS", "SHAPE_BALLOONS", "COUNTDOWN_3", "MOSAIC_HEART", "MOSAIC_TREE", "MOSAIC_BAUBLE", "MOSAIC_STAR"
         )
         assertTrue("CaptureMode entries renamed/removed", names(CaptureMode.values()).containsAll(pinned))
     }
@@ -46,6 +47,10 @@ class EnumPersistenceTest {
     @Test
     fun collageStyleAndOccasionNamesArePinned() {
         assertTrue("CollageStyle entries renamed/removed", names(CollageStyle.values()).containsAll(listOf("MAGAZINE", "ANALOG", "FESTIVE", "FOREST")))
+        assertTrue(
+            "CollageColor entries renamed/removed",
+            names(CollageColor.values()).containsAll(listOf("CREAM", "SAND", "BLUSH", "RED", "PLUM", "NIGHT", "PETROL", "GREEN", "BLACK"))
+        )
         assertTrue("Occasion entries renamed/removed", names(Occasion.values()).containsAll(listOf("PARTY", "CHRISTMAS", "NEW_YEAR", "WEDDING", "BIRTHDAY")))
     }
 
@@ -112,7 +117,7 @@ class EnumPersistenceTest {
         val pinnedEnums = setOf(
             "CaptureMode", "PhotoLook", "OutputFormat", "MaxFileSizePreset", "PhotoQuality", "LiveViewQuality",
             "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit",
-            "CameraLook", "SkinSmoothing", "CollageStyle", "Occasion"
+            "CameraLook", "SkinSmoothing", "CollageStyle", "CollageColor", "Occasion"
         )
         val unpinned = reachable - pinnedEnums
         assertTrue("persisted enums $unpinned are not pinned in EnumPersistenceTest – add their entry names", unpinned.isEmpty())

@@ -32,6 +32,44 @@ internal object ForestScene {
         FESTIVE(argb(62, 142, 107), argb(53, 127, 95), argb(44, 112, 83), argb(36, 97, 71), argb(138, 106, 76))
     }
 
+    /** Colors of the whole scene; [of] a kind of tree: four tiers from top to bottom and the trunk. */
+    class Colors(val skyEdge: Int, val sky: Int, val ground: Int, private val tint: ((Palette) -> IntArray?)? = null) {
+        fun of(p: Palette): IntArray = tint?.invoke(p) ?: intArrayOf(p.top, p.upper, p.lower, p.bottom, p.trunk)
+    }
+
+    val GREEN_FOREST = Colors(argb(20, 54, 40), argb(36, 82, 60), argb(214, 226, 217))
+
+    /** The same forest in another light: the trees keep their distances in brightness from [paper]. */
+    fun forestOf(paper: Int): Colors {
+        val isDark = ColorMath.lightness(paper) < 0.5f
+        // Distant trees get no trunk of their own color: it would stand out behind the text.
+        fun tiers(vararg shift: Float, trunk: Float = if (isDark) -0.04f else shift.last()) =
+            IntArray(5) { i -> ColorMath.shifted(paper, if (i < 4) shift[i] else trunk) }
+        return if (isDark) {
+            Colors(ColorMath.shifted(paper, -0.05f), ColorMath.shifted(paper, 0.04f), ColorMath.withLightness(paper, 0.88f, 0.35f)) { p ->
+                when (p) {
+                    Palette.FAR -> tiers(0.04f, 0.02f, 0f, -0.02f)
+                    Palette.MID -> tiers(0.12f, 0.09f, 0.06f, 0.03f)
+                    Palette.GREEN -> tiers(0.24f, 0.19f, 0.14f, 0.09f)
+                    Palette.DARK -> tiers(0.02f, 0f, -0.03f, -0.05f)
+                    Palette.LIGHT -> tiers(0.46f, 0.40f, 0.34f, 0.28f)
+                    else -> null
+                }
+            }
+        } else {
+            Colors(ColorMath.shifted(paper, -0.03f), paper, argb(253, 252, 249)) { p ->
+                when (p) {
+                    Palette.FAR -> tiers(-0.05f, -0.06f, -0.07f, -0.08f)
+                    Palette.MID -> tiers(-0.11f, -0.13f, -0.15f, -0.17f)
+                    Palette.GREEN -> tiers(-0.28f, -0.33f, -0.38f, -0.43f, trunk = -0.5f)
+                    Palette.DARK -> tiers(-0.48f, -0.52f, -0.56f, -0.60f)
+                    Palette.LIGHT -> tiers(-0.16f, -0.20f, -0.24f, -0.28f, trunk = -0.5f)
+                    else -> null
+                }
+            }
+        }
+    }
+
     /** [x] center and [base] ground line as canvas fractions; [height] as fraction of the canvas height. */
     data class Tree(val palette: Palette, val x: Float, val base: Float, val height: Float, val slim: Float = 0.72f)
 
@@ -56,7 +94,6 @@ internal object ForestScene {
     private const val HEM_DROP = 0.0425f
 
     private val SNOW = argb(250, 250, 246)
-    private val SNOW_GROUND = argb(214, 226, 217)
 
     /**
      * Whether canvas point ([px], [py]) may be covered by [tree] on an [outW]x[outH] canvas. Uses the
@@ -71,24 +108,24 @@ internal object ForestScene {
         }
     }
 
-    fun drawBack(canvas: Canvas, w: Float, h: Float) {
+    fun drawBack(canvas: Canvas, w: Float, h: Float, colors: Colors = GREEN_FOREST) {
         canvas.drawRect(0f, 0f, w, h, Paint(Paint.DITHER_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(argb(20, 54, 40), argb(36, 82, 60), argb(20, 54, 40)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(colors.skyEdge, colors.sky, colors.skyEdge), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         })
-        distant(w, h).forEach { drawTree(canvas, w, h, it, shadowAlpha = 0) }
+        distant(w, h).forEach { drawTree(canvas, w, h, it, shadowAlpha = 0, colors = colors) }
         canvas.drawPath(Path().apply {
             val snow = ground(w, h)
             moveTo(0f, h * (1f - snow))
             cubicTo(w * 0.26f, h * (1f - snow * 1.35f), w * 0.52f, h * (1f - snow * 0.76f), w, h * (1f - snow * 1.18f))
             lineTo(w, h); lineTo(0f, h); close()
-        }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SNOW_GROUND })
+        }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.ground })
         drawSnow(canvas, w, h)
     }
 
     /** Trees in front of the photos; one that would cover a photo is left out. */
-    fun drawFront(canvas: Canvas, w: Int, h: Int, trees: List<Tree>, slots: List<OverlayRenderer.SlotRect>) =
+    fun drawFront(canvas: Canvas, w: Int, h: Int, trees: List<Tree>, slots: List<OverlayRenderer.SlotRect>, colors: Colors = GREEN_FOREST) =
         trees.filterNot { tree -> slots.any { hides(tree, w, h, it) } }
-            .forEach { drawTree(canvas, w.toFloat(), h.toFloat(), it, shadowAlpha = 90) }
+            .forEach { drawTree(canvas, w.toFloat(), h.toFloat(), it, shadowAlpha = 90, colors = colors) }
 
     /** Whether [tree] covers a part of the photo in [slot] (its card does not count). */
     fun hides(tree: Tree, w: Int, h: Int, slot: OverlayRenderer.SlotRect): Boolean {
@@ -109,7 +146,7 @@ internal object ForestScene {
 
     private const val GRID = 40
 
-    fun drawTree(canvas: Canvas, w: Float, h: Float, tree: Tree, shadowAlpha: Int, snow: Boolean = shadowAlpha > 0) {
+    fun drawTree(canvas: Canvas, w: Float, h: Float, tree: Tree, shadowAlpha: Int, snow: Boolean = shadowAlpha > 0, colors: Colors = GREEN_FOREST) {
         val th = tree.height * h
         val tw = th * tree.slim
         val cx = tree.x * w
@@ -139,13 +176,12 @@ internal object ForestScene {
             canvas.restore()
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        val p = tree.palette
-        fill.color = p.trunk
+        val tiersOf = colors.of(tree.palette)
+        fill.color = tiersOf[4]
         canvas.drawRect(RectF(cx - 0.055f * tw, top + 0.8f * th, cx + 0.055f * tw, top + th), fill)
         // lowest tier first: every tier overlaps the one below
-        val colors = intArrayOf(p.top, p.upper, p.lower, p.bottom)
         for (i in tiers.indices.reversed()) {
-            fill.color = colors[i]
+            fill.color = tiersOf[i]
             canvas.drawPath(tiers[i], fill)
             if (snow) { // distant trees stay plain: detail there would compete with the photos
                 fill.color = SNOW

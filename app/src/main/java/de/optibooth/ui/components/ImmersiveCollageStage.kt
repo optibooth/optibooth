@@ -92,6 +92,7 @@ import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.render.PhotoShape
 import de.optibooth.render.area
+import de.optibooth.render.mainSlot
 import de.optibooth.render.ViewfinderCrop
 import de.optibooth.settings.PhotoLook
 import de.optibooth.ui.AccentChampagne
@@ -184,7 +185,7 @@ private fun ImmersiveCollageStage(
             }
         }
         /** Slot the spotlight and ring single out for [shot] (-1 = none). */
-        fun spotSlots(shot: Int): List<OverlayRenderer.SlotRect> = slots.filter { it.shotIndex == shot }
+        fun spotSlots(shot: Int): List<OverlayRenderer.SlotRect> = listOfNotNull(slots.mainSlot(shot))
         val cutouts = remember(slots) { HashMap<OverlayRenderer.SlotRect, android.graphics.Path>() }
         fun cutoutOf(s: OverlayRenderer.SlotRect) = cutouts.getOrPut(s) { s.area(card = true) }
         // one spotlight mask per shot: a fresh complex path every frame would be re-tessellated
@@ -440,7 +441,7 @@ private fun ImmersiveCollageStage(
             // numbers of the slots still to come (fixed size, upright)
             if (!immersive.isRevealed) {
                 val r = 22.dp.toPx()
-                for (s in slots) {
+                for (s in slots.map { it.shotIndex }.distinct().mapNotNull(slots::mainSlot)) {
                     val k = s.shotIndex
                     if (k <= immersive.focusShot || k < shownFilled || immersive.frozen.containsKey(k)) continue
                     val (x, y) = ImmersiveCamera.toView(pose, (s.left + s.right) / 2f, (s.top + s.bottom) / 2f, size.width, size.height)

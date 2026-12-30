@@ -33,7 +33,7 @@ class PersistedSchemaTest {
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
             "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang", "mirrorPhotos",
             "resetGuestStyle", "operatorStyle",
-            "remoteStyleEnabled", "setupPending", "collageStyle", "occasion"
+            "remoteStyleEnabled", "setupPending", "collageStyle", "occasion", "collageColor", "collageReviewSec"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
         // decode, the values are ignored (EventProfilesTest.profilesNeverSwitchOnGuestGalleryOrPhotoWall).
@@ -41,9 +41,9 @@ class PersistedSchemaTest {
             "captureMode", "mosaicGrid", "selectedFrameId", "collageFramePool", "framesOnCollages", "frameText",
             "collageShowFooter", "photoLook", "smartCropEnabled", "countdownSec", "reviewSec", "interShotSec",
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
-            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing", "collageStyle", "occasion"
+            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing", "collageStyle", "occasion", "collageColor", "collageReviewSec"
         ),
-        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "collageStyle"),
+        BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "collageStyle", "collageColor"),
         ShareKeys.serializer() to listOf(
             "secret", "framesGeneration", "guestGalleryGeneration", "guestRemoteGeneration", "remoteGeneration", "wallGeneration"
         ),
@@ -54,7 +54,7 @@ class PersistedSchemaTest {
         PhotoRecipe.serializer() to listOf(
             "mode", "frameId", "frameText", "showFooter", "framesOnCollages", "mosaicGrid", "photoLook",
             "smartCropEnabled", "framePool", "quality", "outputFormat", "slots", "slotCount", "frameSeed",
-            "captureYear", "slotFrames", "collageStyle", "occasion", "captureDate"
+            "captureYear", "slotFrames", "collageStyle", "occasion", "captureDate", "collageColor"
         ),
         PhotoRecipeSlot.serializer() to listOf("sourceId", "mirrored", "index"),
         AdaptiveFrame.serializer() to listOf("version", "sourceW", "sourceH", "parts", "sourceKey"),

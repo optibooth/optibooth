@@ -15,8 +15,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import de.optibooth.settings.CollageChoice
 import de.optibooth.settings.CollageLook
-import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.isSingleFrame
+import de.optibooth.ui.components.CollageColorChoice
 import de.optibooth.ui.components.CollageStyleChoice
 import de.optibooth.ui.components.TemplateLoader
 import androidx.compose.animation.AnimatedVisibility
@@ -270,6 +270,8 @@ internal fun TimeStepperSlider(
     value: Int,
     range: IntRange,
     unit: String = "s",
+    /** Shown instead of 0, if 0 switches something off. */
+    zeroLabel: String? = null,
     onValueChange: (Int) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -285,7 +287,7 @@ internal fun TimeStepperSlider(
                 modifier = Modifier.border(1.dp, AccentChampagne.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
             ) {
                 Text(
-                    text = "$value$unit",
+                    text = if (value == 0 && zeroLabel != null) zeroLabel else "$value$unit",
                     color = AccentChampagne,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -551,11 +553,12 @@ internal fun TemplatePicker(
     frameText: String,
     onLoadPreview: TemplateLoader,
     onSelect: (CaptureMode) -> Unit,
-    onSelectStyle: (CollageStyle) -> Unit,
+    onSelectLook: (CollageLook) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (!selected.isSingleFrame) {
-        CollageStyleChoice(look.style, look.occasion, onSelectStyle, Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp)
+        CollageStyleChoice(look, { onSelectLook(look.copy(style = it)) }, Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp)
+        CollageColorChoice(look, { onSelectLook(look.copy(color = it)) }, Modifier.horizontalScroll(rememberScrollState()))
         Spacer(modifier = Modifier.height(10.dp))
     }
     AdaptiveTileGrid(

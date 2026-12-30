@@ -60,10 +60,25 @@ enum class CaptureMode(
     BOOMERANG(R.string.mode_boomerang, 1),
     SHAPE_RINGS(R.string.mode_shape_rings, 2),
     SHAPE_BALLOONS(R.string.mode_shape_balloons, 3),
-    COUNTDOWN_3(R.string.mode_countdown_3, 3);
+    COUNTDOWN_3(R.string.mode_countdown_3, 3),
+    /** One shape made of tiles that repeat the photos. Up to version 1.11 these were called SHAPE_…, see [asMosaic]. */
+    MOSAIC_HEART(R.string.mode_mosaic_heart, 4),
+    MOSAIC_TREE(R.string.mode_mosaic_tree, 4),
+    MOSAIC_BAUBLE(R.string.mode_mosaic_bauble, 4),
+    MOSAIC_STAR(R.string.mode_mosaic_star, 4, "SHAPE_STAR");
 
     /** No longer offered. Collages made with it still open in the editor, with all their photos. */
     val isRetired: Boolean get() = successor != null
+
+    /** What this name meant up to version 1.11. */
+    val asMosaic: CaptureMode
+        get() = when (this) {
+            SHAPE_HEART -> MOSAIC_HEART
+            SHAPE_TREE -> MOSAIC_TREE
+            SHAPE_BAUBLE -> MOSAIC_BAUBLE
+            SHAPE_STAR -> MOSAIC_STAR
+            else -> this
+        }
 
     /** The template to shoot with: itself, or what replaced it. */
     val offered: CaptureMode get() = successor?.let { valueOf(it) } ?: this
@@ -71,6 +86,9 @@ enum class CaptureMode(
 
 /** Pause between the photos of a collage: time to change places or props. */
 val INTER_SHOT_RANGE_SEC = 1..20
+
+const val COLLAGE_REVIEW_DEFAULT_SEC = 10
+val COLLAGE_REVIEW_RANGE_SEC = 0..60
 
 const val ATTRACT_IDLE_MIN_SEC = 10
 const val ATTRACT_IDLE_MAX_SEC = 300
@@ -205,6 +223,8 @@ fun defaultFrameText(year: Int = EventDate.today().year, locale: Locale = Locale
 data class OptiboothSettings(
     val countdownSec: Int = 3,
     val reviewSec: Int = 5,
+    /** How long a finished collage fills the screen; 0 = small in the corner like a single photo. A touch stops the time. */
+    val collageReviewSec: Int = COLLAGE_REVIEW_DEFAULT_SEC,
     val selectedFrameId: String = "none",
     val frameText: String = defaultFrameText(),
     val httpShareEnabled: Boolean = true,
@@ -229,6 +249,8 @@ data class OptiboothSettings(
     val mosaicGrid: Int = 3,
     val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
     val occasion: Occasion = Occasion.PARTY,
+    /** null: the color the style brings along. */
+    val collageColor: CollageColor? = null,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizePreset: MaxFileSizePreset = MaxFileSizePreset.UNLIMITED,
     val interShotSec: Int = 2,
@@ -288,7 +310,7 @@ data class OptiboothSettings(
     /** Printed on collages; empty = none. */
     val collageTitle: String get() = if (collageShowFooter) frameText.trim() else ""
 
-    val collageLook: CollageLook get() = CollageLook(collageStyle, occasion)
+    val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor)
 
     /** Templates of older versions are replaced where settings come in. */
     fun withOfferedTemplates(): OptiboothSettings = copy(
@@ -317,7 +339,8 @@ data class BoothStyle(
     /** null: stored before this belonged to the style. */
     val framesOnCollages: Boolean? = null,
     /** null: stored before there were styles. */
-    val collageStyle: CollageStyle? = null
+    val collageStyle: CollageStyle? = null,
+    val collageColor: CollageColor? = null
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
@@ -327,13 +350,14 @@ data class BoothStyle(
         cameraLook = cameraLook ?: s.cameraLook?.let { CameraLook.STANDARD },
         skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF },
         framesOnCollages = framesOnCollages ?: s.framesOnCollages,
-        collageStyle = collageStyle ?: s.collageStyle
+        collageStyle = collageStyle ?: s.collageStyle,
+        collageColor = if (collageStyle == null) s.collageColor else collageColor
     )
 
     companion object {
         fun of(s: OptiboothSettings) = BoothStyle(
             s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,
-            s.framesOnCollages, s.collageStyle
+            s.framesOnCollages, s.collageStyle, s.collageColor
         )
     }
 }

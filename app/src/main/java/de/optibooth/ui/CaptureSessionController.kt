@@ -13,7 +13,7 @@ import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
-import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.COLLAGE_REVIEW_RANGE_SEC
 import de.optibooth.collage.CollageService
 import de.optibooth.share.PhotoShareInfo
 import de.optibooth.settings.INTER_SHOT_RANGE_SEC
@@ -379,13 +379,20 @@ internal class CaptureSessionController(
         reviewJob?.cancel()
         val reviewSec = screen().settings.reviewSec.coerceIn(2, 30)
         val look = reviewLook
-        if (look != null) {
-            showCollageReview(bitmap, file, look, maxOf(reviewSec, COLLAGE_REVIEW_SEC))
+        val collageSec = screen().settings.collageReviewSec.coerceIn(COLLAGE_REVIEW_RANGE_SEC)
+        if (look != null && collageSec > 0) {
+            showCollageReview(bitmap, file, look, collageSec)
             return
         }
         reviewJob = scope.launch {
-            // The immersive collage is large already; every other photo starts large, see MiniPreviewAndFlyOverlay.
-            var momentMs = if (state.value.immersive == null) PHOTO_MOMENT_MS else 0L
+            if (state.value.immersive != null) {
+                // Pulls back to the whole collage and ends; then like every other photo.
+                delay(IMMERSIVE_REVEAL_MS)
+                resetImmersive()
+                state.update { it.copy(immersive = null) }
+            }
+            // Every photo starts large, see MiniPreviewAndFlyOverlay.
+            var momentMs = PHOTO_MOMENT_MS
             for (sec in reviewSec downTo 1) {
                 state.update {
                     it.copy(
@@ -432,29 +439,41 @@ internal class CaptureSessionController(
         while (left > 0) {
             state.update { it.copy(miniPreviewRemainingSec = left) }
             delay(1000)
-            if (state.value.collageReview?.isRendering != true) left--
+            left--
         }
         dismissReview()
     }
 
-    /** The collage just taken in another style: on the screen at once, the file follows. */
-    fun restyle(style: CollageStyle) {
+    /**
+     * Somebody touched the finished collage: it stays until they are done. Only a booth left alone
+     * goes on by itself, or it would never be ready for the next guests.
+     */
+    fun holdReview() {
+        if (state.value.collageReview == null) return
+        reviewJob?.cancel()
+        state.update { it.copy(collageReview = it.collageReview?.copy(isHeld = true)) }
+        reviewJob = scope.launch {
+            delay(HELD_REVIEW_MS)
+            dismissReview()
+        }
+    }
+
+    /** The collage just taken in another look: on the screen at once, the file follows. */
+    fun restyle(look: CollageLook) {
         val review = state.value.collageReview ?: return
         val file = state.value.miniPreviewFile ?: return
         val service = collages ?: return
-        // A touch starts the time again.
-        reviewJob?.cancel()
-        reviewJob = scope.launch { countReviewDown(review.totalSec) }
-        if (review.look.style == style) return
-        state.update { it.copy(collageReview = review.copy(look = review.look.copy(style = style), isRendering = true)) }
+        holdReview()
+        if (review.look == look) return
+        state.update { it.copy(collageReview = it.collageReview?.copy(look = look, isRendering = true)) }
         restyleJob?.cancel()
         restyleJob = scope.launch {
             val saved = restyleMutex.withLock {
-                val picture = withContext(dispatchers.io) { runCatching { service.previewInStyle(file, style, REVIEW_PX) }.getOrNull() }
-                ensureActive() // another style was tapped meanwhile
+                val picture = withContext(dispatchers.io) { runCatching { service.previewInLook(file, look, REVIEW_PX) }.getOrNull() }
+                ensureActive() // another one was tapped meanwhile
                 if (picture != null) state.update { if (it.miniPreviewFile == file) it.copy(miniPreviewBitmap = picture) else it }
                 // What is on the screen has to be what the guest downloads, even if the review ends now.
-                withContext(NonCancellable + dispatchers.io) { service.saveInStyle(file, style) }
+                withContext(NonCancellable + dispatchers.io) { service.saveInLook(file, look) }
             }
             ensureActive()
             state.update { it.copy(collageReview = it.collageReview?.copy(isRendering = false)) }
@@ -649,8 +668,8 @@ internal class CaptureSessionController(
         /** Long side of a collage that fills the screen. */
         internal const val REVIEW_PX = 2048
 
-        /** A collage stays at least this long: there is a code to scan and there are styles to try. */
-        internal const val COLLAGE_REVIEW_SEC = 15
+        /** A touched collage goes away after this long without another touch. */
+        internal const val HELD_REVIEW_MS = 60_000L
 
         /** The view pulls back and the finished collage fades in, see ImmersiveCollageStage. */
         internal const val IMMERSIVE_REVEAL_MS = 1_600L

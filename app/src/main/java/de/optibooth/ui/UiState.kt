@@ -94,6 +94,8 @@ data class CollageReview(
     val qr: Bitmap? = null,
     /** Sharing is on, but the booth has no network: there is no link to show. */
     val isOffline: Boolean = false,
+    /** Somebody touched the screen: the time stands still. */
+    val isHeld: Boolean = false,
     /** Another style is being made. */
     val isRendering: Boolean = false
 )

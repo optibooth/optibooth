@@ -10,7 +10,7 @@ import kotlin.math.sin
 
 /** Outline of a photo inside its slot. Outlines are polygons, so that they can be tested without a device. */
 enum class PhotoShape {
-    RECT, CIRCLE, STAR, HEART, BALLOON
+    RECT, CIRCLE, STAR, HEART, BALLOON, TREE
 }
 
 /** Outlines as x,y pairs in pixels of the canvas, before the rotation of the slot. */
@@ -20,6 +20,13 @@ internal object ShapeOutline {
     /** Depth between the tips of a star: shallow, so that a couple fits in. */
     private const val STAR_WAIST = 0.64f
     private const val STAR_ROUNDING = 0.10f
+
+    /** Three tiers and a trunk in the unit box. */
+    private val TREE = floatArrayOf(
+        0.50f, 0.00f, 0.68f, 0.20f, 0.61f, 0.20f, 0.79f, 0.42f, 0.70f, 0.42f, 0.90f, 0.66f, 0.80f, 0.66f,
+        1.00f, 0.90f, 0.58f, 0.90f, 0.58f, 1.00f, 0.42f, 1.00f, 0.42f, 0.90f, 0.00f, 0.90f, 0.20f, 0.66f,
+        0.10f, 0.66f, 0.30f, 0.42f, 0.21f, 0.42f, 0.39f, 0.20f, 0.32f, 0.20f
+    )
 
     fun of(shape: PhotoShape, l: Float, t: Float, r: Float, b: Float, tiltDeg: Float = 0f): FloatArray {
         val cx = (l + r) / 2f
@@ -32,6 +39,7 @@ internal object ShapeOutline {
             }
             PhotoShape.STAR -> star(cx, cy, (r - l) / 2f, tiltDeg)
             PhotoShape.HEART -> tilted(heart(l, t, r - l, b - t), cx, cy, tiltDeg)
+            PhotoShape.TREE -> FloatArray(TREE.size) { i -> if (i % 2 == 0) l + TREE[i] * (r - l) else t + TREE[i] * (b - t) }
             PhotoShape.BALLOON -> balloon(cx, cy, (r - l) / 2f, (b - t) / 2f)
         }
     }
@@ -56,6 +64,38 @@ internal object ShapeOutline {
             val dy = poly[i / 2 * 2 + 1] - cy
             if (i % 2 == 0) cx + dx * c - dy * s else cy + dx * s + dy * c
         }
+    }
+
+    /** The part of [poly] inside a rectangle (Sutherland-Hodgman). */
+    fun clip(poly: FloatArray, l: Float, t: Float, r: Float, b: Float): FloatArray =
+        clipEdge(clipEdge(clipEdge(clipEdge(poly, 0, l, 1f), 0, r, -1f), 1, t, 1f), 1, b, -1f)
+
+    /** Keeps what lies on the [side] (1 = above, -1 = below) of [limit] on [axis] (0 = x, 1 = y). */
+    private fun clipEdge(poly: FloatArray, axis: Int, limit: Float, side: Float): FloatArray {
+        val out = ArrayList<Float>(poly.size + 8)
+        val n = poly.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val a = (poly[2 * i + axis] - limit) * side
+            val b = (poly[2 * j + axis] - limit) * side
+            if (a >= 0) { out += poly[2 * i]; out += poly[2 * i + 1] }
+            if ((a >= 0) != (b >= 0)) {
+                val k = a / (a - b)
+                out += poly[2 * i] + (poly[2 * j] - poly[2 * i]) * k
+                out += poly[2 * i + 1] + (poly[2 * j + 1] - poly[2 * i + 1]) * k
+            }
+        }
+        return out.toFloatArray()
+    }
+
+    fun area(poly: FloatArray): Float {
+        var sum = 0.0
+        val n = poly.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            sum += poly[2 * i].toDouble() * poly[2 * j + 1] - poly[2 * j].toDouble() * poly[2 * i + 1]
+        }
+        return kotlin.math.abs(sum / 2).toFloat()
     }
 
     private fun star(cx: Float, cy: Float, radius: Float, tiltDeg: Float): FloatArray {
@@ -132,8 +172,25 @@ internal object ShapeOutline {
 }
 
 /** Outline of the photo in this slot, not rotated. */
-internal fun OverlayRenderer.SlotRect.outline(): FloatArray =
-    ShapeOutline.of(shape, left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), tilt)
+internal fun OverlayRenderer.SlotRect.outline(): FloatArray {
+    val m = mosaic ?: return ShapeOutline.of(shape, left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), tilt)
+    val whole = ShapeOutline.of(shape, m[0].toFloat(), m[1].toFloat(), m[2].toFloat(), m[3].toFloat())
+    return ShapeOutline.clip(whole, left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
+}
+
+/**
+ * The slot that stands for photo [shot]. A mosaic repeats photos: the most complete tile counts, among equal
+ * ones the most central, so that a camera moving from photo to photo stays calm.
+ */
+internal fun List<OverlayRenderer.SlotRect>.mainSlot(shot: Int): OverlayRenderer.SlotRect? {
+    val own = filter { it.shotIndex == shot }
+    if (own.size <= 1) return own.firstOrNull()
+    val cx = (minOf { it.left } + maxOf { it.right }) / 2f
+    val cy = (minOf { it.top } + maxOf { it.bottom }) / 2f
+    val areas = own.associateWith { ShapeOutline.area(it.outline()) }
+    val largest = areas.values.max()
+    return own.filter { areas.getValue(it) >= largest * 0.95f }.minBy { hypot((it.left + it.right) / 2f - cx, (it.top + it.bottom) / 2f - cy) }
+}
 
 /** The photo (or with [card] its card) as it lies on the canvas. */
 internal fun OverlayRenderer.SlotRect.area(card: Boolean = false): Path {

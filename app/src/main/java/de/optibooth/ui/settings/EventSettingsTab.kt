@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import de.optibooth.settings.CollageChoice
 import de.optibooth.ui.SettingsSubLabel
+import de.optibooth.ui.components.CollageColorChoice
 import de.optibooth.ui.components.CollageStyleChoice
 import de.optibooth.settings.CaptureMode
 import androidx.compose.material.icons.rounded.Groups
@@ -375,9 +376,10 @@ internal fun GuestStartSection(
         )
         SettingsSubLabel(stringResource(R.string.style_title))
         CollageStyleChoice(
-            settings.collageStyle, settings.occasion, { onUpdate { s -> s.copy(collageStyle = it) } },
+            settings.collageLook, { onUpdate { s -> s.copy(collageStyle = it) } },
             Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp
         )
+        CollageColorChoice(settings.collageLook, { onUpdate { s -> s.copy(collageColor = it) } }, Modifier.horizontalScroll(rememberScrollState()))
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         SettingsSwitchRow(
             title = stringResource(R.string.settings_guest_reset),

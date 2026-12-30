@@ -7,7 +7,7 @@ AUFNAHME
 • Kamera des Tablets oder eine Sony-Systemkamera der Alpha-Serie über USB (Live-Bild, Fokus per Tippen, Auslösen und Übertragen)
 • Andere USB-Kameras mit Fernauslösung: Fotos ohne Live-Bild (experimentell)
 • Belichtung steuern: Blende, Verschlusszeit, ISO, Belichtungskorrektur, Weißabgleich, Blitz
-• Collagen in vier Stilen: Fotostreifen, Polaroids, Sterne, Ringe, Ballons und mehr
+• Collagen in vier Stilen und neun Farben: Fotostreifen, Polaroids, Sterne, Ringe, Ballons und mehr
 • Rahmen, die sich jedem Format anpassen, Foto-Looks und auf Wunsch ein Bildausschnitt anhand der Gesichter
 • Boomerang: kurze Clips, die vor- und zurücklaufen
 • Countdown mit Pause und Wiederholen, Auslösen per Bluetooth-Fernbedienung, Lautstärketaste oder Smartphone

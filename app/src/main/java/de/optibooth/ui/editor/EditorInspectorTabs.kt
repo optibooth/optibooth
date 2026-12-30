@@ -82,7 +82,7 @@ internal fun LayoutTabContent(
         frameText = if (state.config.showFooter) state.config.frameText else "",
         onLoadPreview = onLoadTemplatePreview,
         onSelect = { onAction(CollageEditorAction.ChangeMode(it)) },
-        onSelectStyle = { style -> onAction(CollageEditorAction.UpdateConfig { it.copy(look = it.look.copy(style = style)) }) }
+        onSelectLook = { look -> onAction(CollageEditorAction.UpdateConfig { it.copy(look = look) }) }
     )
 
     if (isCompact) {

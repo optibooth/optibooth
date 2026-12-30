@@ -39,7 +39,7 @@ class CollageGeometryTest {
 
     @Test
     fun everyPhotoHasOnePlaceOnTheCanvas() = forEveryCollage { label, slots, w, h ->
-        val shots = slots.map { it.shotIndex }
+        val shots = slots.map { it.shotIndex }.let { all -> if (slots.any { it.mosaic != null }) all.distinct() else all }
         val mode = CaptureMode.valueOf(label.substringBefore('/'))
         assertEquals("$label: Arrangement.photos and CaptureMode.photoCount must match", (0 until mode.photoCount).toList(), shots.sorted())
         for (s in slots) for ((x, y) in corners(s)) {
@@ -91,6 +91,45 @@ class CollageGeometryTest {
         }
     }
 
+    // ---------------------------------------------------------------- mosaics
+
+    private val mosaics = listOf(CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE, CaptureMode.MOSAIC_STAR)
+
+    @Test
+    fun mosaicTilesFillTheWholeShape() {
+        for (mode in mosaics) for (columns in 1..5) {
+            val slots = CollageLayout.slots(mode, CollageStyle.MAGAZINE, 2400, 2400, hasTitle = true, mosaicColumns = columns)
+            val m = slots.first().mosaic!!.map(Int::toFloat)
+            val whole = ShapeOutline.area(ShapeOutline.of(slots.first().shape, m[0], m[1], m[2], m[3]))
+            val tiles = slots.sumOf { ShapeOutline.area(it.outline()).toDouble() }
+            assertTrue("$mode with $columns columns: tiles cover ${(tiles / whole * 100).toInt()} % of the shape", tiles / whole > 0.90) // the rest are the joints
+        }
+    }
+
+    @Test
+    fun theSamePhotoNeverStandsNextToItself() {
+        for (mode in mosaics) for (columns in 2..5) {
+            val slots = CollageLayout.slots(mode, CollageStyle.MAGAZINE, 2400, 2400, hasTitle = true, mosaicColumns = columns)
+            for (a in slots) for (b in slots) {
+                val beside = a.top == b.top && b.left > a.left && b.left - a.right < a.width / 2
+                val below = a.left == b.left && b.top > a.top && b.top - a.bottom < a.height / 2
+                if (beside || below) assertTrue("$mode/$columns: photo ${a.shotIndex} twice side by side", a.shotIndex != b.shotIndex)
+            }
+        }
+    }
+
+    @Test
+    fun theMainTileOfAPhotoShowsMostOfIt() {
+        for (mode in mosaics) {
+            val slots = CollageLayout.slots(mode, CollageStyle.MAGAZINE, 2400, 2400, hasTitle = true)
+            for (shot in 0 until mode.photoCount) {
+                val main = slots.mainSlot(shot)!!
+                val share = ShapeOutline.area(main.outline()) / (main.width * main.height)
+                assertTrue("$mode: the best tile of photo $shot shows only ${(share * 100).toInt()} %", share > 0.45f)
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- hit-testing
 
     @Test
@@ -130,7 +169,8 @@ class CollageGeometryTest {
 
     @Test
     fun outlinesStayInsideTheirSlotAndHoldTheFaces() {
-        for (shape in PhotoShape.entries) for (tilt in listOf(0f, 10f)) {
+        // A tree holds no photo of its own, only tiles.
+        for (shape in PhotoShape.entries - PhotoShape.TREE) for (tilt in listOf(0f, 10f)) {
             val poly = ShapeOutline.of(shape, 100f, 100f, 300f, 300f, tilt)
             for (i in poly.indices) assertTrue("$shape tilt=$tilt leaves its slot: ${poly[i]}", poly[i] in 90f..310f)
             // Two heads next to each other, a little above the middle.

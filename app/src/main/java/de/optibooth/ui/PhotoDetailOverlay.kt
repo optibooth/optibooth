@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -474,7 +475,7 @@ internal fun PhotoDetailOverlay(
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 200, isOffline = isOffline, onAllowNetwork = onAllowNetwork, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
+                    QrShareCard(qrBitmap = qrBitmap, qrSizeDp = 240, isOffline = isOffline, onAllowNetwork = onAllowNetwork, wifiQr = wifiQr, wifiSsid = wifiSsid, photoKey = currentFile.absolutePath)
                 }
             }
         }
@@ -534,7 +535,9 @@ internal fun QrShareCard(
     onAllowNetwork: (() -> Unit)?,
     wifiQr: Bitmap? = null,
     wifiSsid: String? = null,
-    photoKey: String = ""
+    photoKey: String = "",
+    /** The text stands next to the code instead of below it. */
+    isWide: Boolean = false
 ) {
     if (isOffline) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -569,7 +572,7 @@ internal fun QrShareCard(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(14.dp)
+            modifier = Modifier.padding(if (isWide) 12.dp else 14.dp)
         ) {
             if (hasWifi) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
@@ -589,59 +592,73 @@ internal fun QrShareCard(
                     )
                 }
             }
-            val shown = if (hasWifi && wifiStep) wifiQr else qrBitmap
-            val qrImg = remember(shown) { shown.asImageBitmap() }
-            AnimatedContent(targetState = qrImg, transitionSpec = { fadeIn(BoothMotion.quick()) togetherWith fadeOut(BoothMotion.quick()) }, label = "qrStep") { img ->
-                Image(
-                    bitmap = img,
-                    filterQuality = FilterQuality.None,
-                    contentDescription = if (hasWifi && wifiStep) {
-                        stringResource(R.string.cd_wifi_qr, wifiSsid.orEmpty())
-                    } else {
-                        stringResource(R.string.cd_detail_qr_download)
-                    },
-                    modifier = Modifier.size(qrSizeDp.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = if (hasWifi && wifiStep) Icons.Rounded.Wifi else Icons.Rounded.QrCode2,
-                    contentDescription = null,
-                    tint = Color.Black,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (hasWifi && wifiStep) {
-                        stringResource(R.string.detail_qr_wifi_caption, wifiSsid.orEmpty())
-                    } else {
-                        stringResource(R.string.detail_qr_share_and_load)
-                    },
-                    color = Color.Black,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (hasWifi && wifiStep) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = { wifiStep = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
-                    modifier = Modifier.width(qrSizeDp.dp).heightIn(min = 48.dp)
-                ) {
-                    Text(stringResource(R.string.detail_qr_next), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            val picture: @Composable () -> Unit = {
+                val shown = if (hasWifi && wifiStep) wifiQr else qrBitmap
+                val qrImg = remember(shown) { shown.asImageBitmap() }
+                AnimatedContent(targetState = qrImg, transitionSpec = { fadeIn(BoothMotion.quick()) togetherWith fadeOut(BoothMotion.quick()) }, label = "qrStep") { img ->
+                    Image(
+                        bitmap = img,
+                        filterQuality = FilterQuality.None,
+                        contentDescription = if (hasWifi && wifiStep) {
+                            stringResource(R.string.cd_wifi_qr, wifiSsid.orEmpty())
+                        } else {
+                            stringResource(R.string.cd_detail_qr_download)
+                        },
+                        modifier = Modifier.size(qrSizeDp.dp)
+                    )
                 }
-            } else if (!hasWifi) {
-                // A phone on mobile data opens a page that never loads.
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.width(qrSizeDp.dp)) {
-                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = Color.DarkGray, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.detail_qr_same_wifi), color = Color.DarkGray, fontSize = 12.sp, lineHeight = 15.sp)
+            }
+            val texts: @Composable (Modifier) -> Unit = { width ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (hasWifi && wifiStep) Icons.Rounded.Wifi else Icons.Rounded.QrCode2,
+                        contentDescription = null,
+                        tint = Color.Black,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (hasWifi && wifiStep) {
+                            stringResource(R.string.detail_qr_wifi_caption, wifiSsid.orEmpty())
+                        } else {
+                            stringResource(R.string.detail_qr_share_and_load)
+                        },
+                        color = Color.Black,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+                if (hasWifi && wifiStep) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { wifiStep = false },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
+                        modifier = width.heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.detail_qr_next), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    }
+                } else if (!hasWifi) {
+                    // A phone on mobile data opens a page that never loads.
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = width) {
+                        Icon(Icons.Rounded.Wifi, contentDescription = null, tint = Color.DarkGray, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.detail_qr_same_wifi), color = Color.DarkGray, fontSize = 12.sp, lineHeight = 15.sp)
+                    }
+                }
+            }
+            if (isWide) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    picture()
+                    Column(Modifier.weight(1f)) { texts(Modifier.fillMaxWidth()) }
+                }
+            } else {
+                picture()
+                Spacer(modifier = Modifier.height(6.dp))
+                // Wider than the code: the note then takes two lines instead of five.
+                texts(Modifier.widthIn(min = qrSizeDp.dp, max = maxOf(qrSizeDp, 230).dp))
             }
         }
     }

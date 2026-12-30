@@ -5,6 +5,7 @@ import de.optibooth.R
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CameraLook
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.isComposite
 import de.optibooth.settings.PhotoLook
@@ -101,6 +102,7 @@ internal object RemoteStyles {
         listOfNotNull(
             RemoteStyleSection(RemoteStyleKind.TEMPLATE, templates(s)),
             RemoteStyleSection(RemoteStyleKind.COLLAGE_STYLE, collageStyles(s)).takeIf { s.boothSettings.captureMode.isComposite },
+            RemoteStyleSection(RemoteStyleKind.COLLAGE_COLOR, collageColors(s)).takeIf { s.boothSettings.captureMode.isComposite },
             RemoteStyleSection(RemoteStyleKind.FRAME, frames(s)),
             RemoteStyleSection(RemoteStyleKind.LOOK, looks(s)),
             RemoteStyleSection(RemoteStyleKind.SKIN, skin(s)).takeIf { s.cameraLooks.skin.isNotEmpty() }
@@ -111,6 +113,7 @@ internal object RemoteStyles {
     fun transform(kind: RemoteStyleKind, id: String): SettingsTransform = when (kind) {
         RemoteStyleKind.TEMPLATE -> { s -> s.copy(captureMode = CaptureMode.valueOf(id)) }
         RemoteStyleKind.COLLAGE_STYLE -> { s -> s.copy(collageStyle = CollageStyle.valueOf(id)) }
+        RemoteStyleKind.COLLAGE_COLOR -> { s -> s.copy(collageColor = s.collageLook.colorFor(CollageColor.valueOf(id))) }
         RemoteStyleKind.FRAME -> { s -> s.copy(selectedFrameId = id) }
         RemoteStyleKind.LOOK -> { s ->
             if (id.startsWith(CAMERA_LOOK)) {
@@ -139,6 +142,9 @@ internal object RemoteStyles {
 
     private fun collageStyles(s: OptiboothUiState): List<RemoteStyleOption> =
         CollageStyle.entries.map { RemoteStyleOption(id = it.name, selected = it == s.settings.collageStyle, labelRes = it.labelRes) }
+
+    private fun collageColors(s: OptiboothUiState): List<RemoteStyleOption> =
+        CollageColor.entries.map { RemoteStyleOption(id = it.name, selected = it == s.settings.collageLook.shownColor, labelRes = it.labelRes) }
 
     private fun frames(s: OptiboothUiState): List<RemoteStyleOption> =
         LookQuickControlState.quickControlFrames(s.availableFrames, noneLabel = "", randomLabel = "").map { frame ->

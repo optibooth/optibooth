@@ -2,6 +2,7 @@ package de.optibooth.render
 
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.Occasion
@@ -9,7 +10,6 @@ import de.optibooth.settings.isComposite
 import java.io.File
 import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -41,30 +41,35 @@ class CollageTemplatesTest {
         for (i in 1..SamplePhotos.COUNT) assertTrue("sample photo $i is missing", File(assets, "samples/pose_$i.webp").isFile)
     }
 
-    private fun luminance(color: Int): Double {
-        fun channel(shift: Int) = ((color shr shift and 0xFF) / 255.0).let { if (it <= 0.04045) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
-        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-    }
+    private val everyLook = CollageStyle.entries.flatMap { style -> CollageColor.entries.map { CollageLook(style, color = it) } } + Occasion.entries.map { CollageLook(CollageStyle.FESTIVE, it) }
 
-    private fun contrast(a: Int, b: Int): Double {
-        val (dark, light) = listOf(luminance(a), luminance(b)).sorted()
-        return (light + 0.05) / (dark + 0.05)
+    @Test
+    fun textIsReadableInEveryStyleAndColor() {
+        for (look in everyLook) for ((label, spec) in listOf("" to CollageStyles.of(look), " film" to CollageStyles.of(CollageTemplates.of(CaptureMode.STRIP_3), look))) {
+            val title = ColorMath.contrast(spec.title.color, spec.paper)
+            assertTrue("$look$label: title contrast $title. Change the ink of the palette in CollageStyles.", title >= 4.5f)
+            spec.date?.let { assertTrue("$look$label: date contrast ${ColorMath.contrast(it.color, spec.paper)}", ColorMath.contrast(it.color, spec.paper) >= 3.5f) }
+            assertTrue("$look$label: the photo tree vanishes in the paper", ColorMath.contrast(spec.forest.of(spec.tree)[1], spec.paper) >= 1.3f)
+        }
     }
 
     @Test
-    fun textIsReadableOnItsPaper() {
-        val specs = CollageStyle.entries.flatMap { style -> Occasion.entries.map { "$style/$it" to CollageStyles.of(style, it) } } + ("film" to CollageStyles.FILM)
-        for ((label, spec) in specs) {
-            assertTrue("$label: title contrast ${contrast(spec.title.color, spec.paper)}", contrast(spec.title.color, spec.paper) >= 4.5)
-            spec.date?.let { assertTrue("$label: date contrast ${contrast(it.color, spec.paper)}", contrast(it.color, spec.paper) >= 3.5) }
-        }
+    fun aStyleBringsItsOwnColorUnlessOneIsChosen() {
+        val festive = CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING)
+        assertEquals(CollageColor.BLUSH, festive.shownColor)
+        assertEquals("nothing chosen: the next style brings its own", CollageColor.SAND, festive.copy(style = CollageStyle.ANALOG).shownColor)
+        val chosen = festive.copy(color = festive.colorFor(CollageColor.NIGHT))
+        assertEquals("chosen: stays with every style", CollageColor.NIGHT, chosen.copy(style = CollageStyle.FOREST).shownColor)
+        assertNull("the own color of a style is no choice", festive.colorFor(CollageColor.BLUSH))
     }
 
     @Test
     fun theFilmStripIsAnAnalogLook() {
         val strip = CollageTemplates.of(CaptureMode.STRIP_3)
-        assertEquals(CollageStyles.FILM, CollageStyles.of(strip, CollageLook(CollageStyle.ANALOG)))
-        assertEquals(CollageStyles.of(CollageStyle.MAGAZINE, Occasion.PARTY), CollageStyles.of(strip, CollageLook(CollageStyle.MAGAZINE)))
+        val film = CollageStyles.of(strip, CollageLook(CollageStyle.ANALOG))
+        assertEquals(DateLine.Format.STAMP, film.date?.format)
+        assertTrue("a film is dark", ColorMath.lightness(film.paper) < 0.15f)
+        assertEquals(DateLine.Format.NUMBERS, CollageStyles.of(strip, CollageLook(CollageStyle.MAGAZINE)).date?.format)
     }
 
     @Test

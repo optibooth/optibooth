@@ -2,7 +2,9 @@ package de.optibooth.collage
 
 import de.optibooth.settings.isSingleFrame
 
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
+import de.optibooth.render.MOSAIC_COLUMNS
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.Occasion
 import de.optibooth.render.CollageConfig
@@ -40,6 +42,8 @@ data class CollageEditorConfig(
     val quality: PhotoQuality = PhotoQuality.MEDIUM,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizeBytes: Int = 0,
+    /** Tiles across a mosaic; other templates ignore it. */
+    val mosaicColumns: Int = MOSAIC_COLUMNS,
     /** Day of the photos, printed under the title; null = today. */
     val date: LocalDate? = null
 ) {
@@ -56,7 +60,8 @@ data class CollageEditorConfig(
         smartCropEnabled = smartCropEnabled,
         photoLook = photoLook,
         shotFrames = slotFrames,
-        date = date
+        date = date,
+        mosaicColumns = mosaicColumns
     )
 
     companion object {
@@ -99,8 +104,8 @@ data class PhotoRecipe(
     val frameText: String,
     val showFooter: Boolean = true,
     val framesOnCollages: Boolean = true,
-    /** Unused since the photo mosaics are gone; the name is persisted. */
-    val mosaicGrid: Int = 3,
+    /** Tiles across a mosaic. */
+    val mosaicGrid: Int = MOSAIC_COLUMNS,
     val photoLook: PhotoLook = PhotoLook.NONE,
     /** On for recipes without the field: their collages were made with it. */
     val smartCropEnabled: Boolean = true,
@@ -120,7 +125,8 @@ data class PhotoRecipe(
     val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
     val occasion: Occasion = Occasion.PARTY,
     /** ISO day of the photos; null in recipes of older versions. */
-    val captureDate: String? = null
+    val captureDate: String? = null,
+    val collageColor: CollageColor? = null
 )
 
 data class ResolvedSource(

@@ -41,7 +41,7 @@ Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and
 
 **📸 Capture**
 - Sony Alpha over USB with live view, tap to focus, exposure control and the looks of the camera, or the built-in camera in full resolution with Ultra HDR where the device offers it
-- Collages, single photos and **boomerangs**, with photo looks and, if you like, crops centered on faces
+- Collages in four styles and nine colors, single photos and **boomerangs**, with photo looks and, if you like, crops centered on faces
 - Ten frames for Christmas, New Year's Eve, weddings and birthdays; your own PNG or SVG frames adapt to every format
 - Shutter on the screen, by Bluetooth remote, volume key or phone
 

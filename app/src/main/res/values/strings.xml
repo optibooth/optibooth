@@ -5,7 +5,7 @@
     <!-- Common actions / labels shared across screens -->
     <string name="common_retry">Try again</string>
     <!-- System status -->
-    <string name="banner_storage_full">Storage almost full – please back up and delete photos</string>
+    <string name="banner_storage_full">Storage almost full: please save and delete photos</string>
     <string name="banner_shot_retry">Photo %1$d did not work – once more, please</string>
     <string name="banner_restarted_after_crash">The photo booth was restarted after an error</string>
     <string name="settings_status_section">System status</string>
@@ -127,7 +127,7 @@
     <string name="detail_qr_step_wifi">Wi-Fi</string>
     <string name="detail_qr_step_photo">Photo</string>
     <string name="detail_qr_next">Connected? Next: photo</string>
-    <string name="detail_qr_same_wifi">Your phone must be in the same Wi-Fi as the photo booth</string>
+    <string name="detail_qr_same_wifi">Your phone has to be in the same Wi-Fi as the photo booth</string>
     <string name="detail_offline">No Wi-Fi: downloading is not possible right now. Your photo is saved.</string>
     <string name="detail_qr_wifi_caption">Scan to join “%1$s”</string>
     <!-- Photo wall -->
@@ -168,7 +168,7 @@
     <string name="capture_shot_progress">Photo %1$d / %2$d</string>
 
     <!-- Banner messages (controllers / ViewModel) -->
-    <string name="banner_photo_decode_failed">Could not decode the photo</string>
+    <string name="banner_photo_decode_failed">The photo cannot be opened</string>
     <string name="banner_capture_connection_lost">Lost connection to the camera – please try again</string>
     <string name="banner_capture_failed">Capture failed</string>
     <string name="banner_shots_kept">%1$s. The photos taken so far are in the gallery.</string>
@@ -190,7 +190,7 @@
     <string name="common_photo_look">Photo look</string>
     <string name="common_provider_disconnected">%1$s • disconnected</string>
     <string name="common_show_footer_text">Show title / event text</string>
-    <string name="common_smart_crop">Smart crop (face detection)</string>
+    <string name="common_smart_crop">Crop to faces</string>
     <string name="common_template">Template</string>
 
     <!-- MainActivity, shutter, AF, power saver -->
@@ -236,11 +236,11 @@
     <string name="booth_usb_wrong_mode_hint">Camera menu › Network › USB connection › PC Remote</string>
     <string name="booth_usb_mode_hint">Set the USB mode of the camera to PTP or remote control</string>
     <string name="booth_connecting_to">Connecting to %1$s…</string>
-    <string name="booth_disconnected_usb">Camera disconnected – waiting for USB-C connection…</string>
+    <string name="booth_disconnected_usb">Camera disconnected: check the USB cable</string>
     <string name="booth_provider_disconnected">%1$s disconnected</string>
     <string name="booth_available_cameras">Available cameras</string>
     <string name="booth_allow_usb_access">Allow USB access</string>
-    <string name="booth_grant_camera_permission">Grant camera permission</string>
+    <string name="booth_grant_camera_permission">Allow the camera</string>
     <string name="booth_pin_prompt_title">Enter admin PIN</string>
     <string name="booth_pin_unlock">Unlock</string>
     <string name="capture_shot_of_total">Photo %1$d of %2$d</string>
@@ -264,7 +264,7 @@
     <string name="gallery_collage_short">Collage</string>
     <string name="cd_gallery_open_collage_studio">Open Collage Studio</string>
     <string name="gallery_empty_title">No photos yet</string>
-    <string name="gallery_empty_body">Take a photo or import a picture from the device.</string>
+    <string name="gallery_empty_body">Take a photo or import a picture from this device.</string>
     <string name="detail_date_pattern">MMM d, yyyy • HH:mm</string>
     <string name="detail_page_counter">%1$d / %2$d</string>
     <string name="preview_get_photo">Get photo</string>
@@ -277,11 +277,11 @@
     <string name="detail_collage">Collage</string>
     <string name="detail_edit_in_collage">Edit in collage</string>
     <string name="detail_delete_photo">Delete photo</string>
-    <string name="detail_qr_sheet_title">Share or download photo</string>
+    <string name="detail_qr_sheet_title">Take the photo with you</string>
     <string name="detail_delete_confirm_title">Delete this photo?</string>
     <string name="detail_delete_confirm_body">The picture is permanently removed from the device.</string>
     <string name="cd_detail_qr_download">Download QR code</string>
-    <string name="detail_qr_share_and_load">Share &amp; download</string>
+    <string name="detail_qr_share_and_load">Scan and keep</string>
     <string name="frame_adjust_title">Adapt frame to all formats</string>
     <string name="frame_adjust_redetect">Detect again</string>
     <string name="cd_frame_adjust_preview">Preview %1$s</string>
@@ -320,43 +320,43 @@
         <item quantity="other">%1$d/%2$d photos placed</item>
     </plurals>
     <string name="editor_auto_fill">Auto-fill</string>
-    <string name="cd_editor_auto_fill">Fill empty slots automatically</string>
+    <string name="cd_editor_auto_fill">Fill the empty places with photos</string>
     <string name="cd_editor_shuffle">Shuffle pictures</string>
     <string name="editor_undo">Undo</string>
     <string name="cd_editor_undo">Undo</string>
     <string name="editor_saving">Saving…</string>
     <string name="editor_discard_title">Discard changes?</string>
-    <string name="editor_discard_message">You have unsaved changes in Collage Studio.</string>
+    <string name="editor_discard_message">Your changes to this collage are not saved yet.</string>
     <string name="editor_keep_editing">Keep editing</string>
     <string name="editor_save_title">Save collage</string>
-    <string name="editor_save_message">Update the original or save a new copy to the gallery?</string>
-    <string name="editor_save_overwrite">Update original</string>
-    <string name="editor_save_copy">Save as copy</string>
-    <string name="cd_editor_preview">Collage preview</string>
-    <string name="editor_empty_hint">Tap a slot to choose a photo</string>
-    <string name="editor_swap_hint">Tap another picture to swap</string>
-    <string name="editor_slot_photo">Picture</string>
+    <string name="editor_save_message">Replace the collage or keep both?</string>
+    <string name="editor_save_overwrite">Replace</string>
+    <string name="editor_save_copy">Keep both</string>
+    <string name="cd_editor_preview">Preview of the collage</string>
+    <string name="editor_empty_hint">Tap a free place to choose a photo</string>
+    <string name="editor_swap_hint">Tap the photo to swap it with</string>
+    <string name="editor_slot_photo">Replace</string>
     <string name="editor_slot_swap">Swap</string>
     <string name="cd_editor_remove_photo">Remove photo</string>
-    <string name="cd_editor_slot">Slot %1$d</string>
+    <string name="cd_editor_slot">Photo %1$d</string>
     <string name="cd_editor_add_photo">Add picture</string>
     <string name="cd_editor_mirrored">Mirrored</string>
     <string name="editor_import_frame">Import PNG / SVG frame</string>
-    <string name="editor_export_quality">Export quality</string>
+    <string name="editor_export_quality">Quality</string>
     <string name="editor_file_format">File format</string>
-    <string name="editor_frame_overlay">Frame (overlay)</string>
+    <string name="editor_frame_overlay">Frame</string>
     <string name="editor_frames_on_collages">Frames on collage photos</string>
     <string name="editor_frames_on_collages_desc">One frame per photo, adapts to every format (motifs stay frameless)</string>
     <string name="editor_show_footer_desc">The template sets the text in its own style</string>
     <string name="editor_frame_text">Title / event text</string>
-    <string name="editor_frame_target_slot">Picture %1$d</string>
-    <string name="editor_frame_target_all">All pictures</string>
+    <string name="editor_frame_target_slot">Photo %1$d</string>
+    <string name="editor_frame_target_all">All photos</string>
     <string name="editor_look_filter">Color look &amp; filter</string>
-    <string name="editor_smart_crop_desc">Centers faces in the slot automatically</string>
-    <string name="editor_picker_title">Choose picture for slot %1$d</string>
+    <string name="editor_smart_crop_desc">Moves faces to the middle of their picture</string>
+    <string name="editor_picker_title">Choose photo %1$d</string>
     <string name="editor_picker_import">Import</string>
     <string name="editor_picker_sources">Originals (%1$d)</string>
-    <string name="editor_picker_empty">No photos yet.</string>
+    <string name="editor_picker_empty">No photos yet</string>
 
     <!-- Settings -->
     <string name="settings_tab_capture">Capture</string>
@@ -382,17 +382,17 @@
     <string name="cd_diagnostics_share">Share diagnostics</string>
     <string name="settings_capture_section_timing">Timing</string>
     <string name="settings_capture_countdown">Countdown before capture</string>
-    <string name="settings_capture_review">Preview time after capture</string>
+    <string name="settings_capture_review">Show a photo after it was taken</string>
     <string name="settings_capture_inter_shot">Pause between collage photos</string>
     <string name="settings_capture_section_trigger">Shutter &amp; feedback</string>
     <string name="settings_capture_immersive">Immersive collage (experimental)</string>
     <string name="settings_capture_immersive_hint">Live view right inside the collage frame, camera move to the next photo</string>
     <string name="settings_capture_af">Autofocus before shutter</string>
-    <string name="settings_capture_af_hint">Off = instant release (tripod / MF)</string>
+    <string name="settings_capture_af_hint">Off: goes off at once, for a fixed focus</string>
     <string name="settings_capture_burst">Sharp boomerang</string>
     <string name="settings_capture_burst_hint">Made of burst photos instead of the live view – the shutter rattles, a flash cannot keep up</string>
     <string name="settings_capture_sound">Countdown &amp; shutter sound</string>
-    <string name="settings_capture_sound_hint">Audible signal while counting down and on release</string>
+    <string name="settings_capture_sound_hint">While counting down and for the shutter</string>
     <string name="settings_capture_section_power">Power saving (OLED blackout)</string>
     <string name="settings_capture_blackout">Automatic blackout</string>
     <string name="settings_capture_blackout_hint">Turns the display black after inactivity – tap to wake it</string>
@@ -418,7 +418,7 @@
     <string name="settings_capture_pin_remove_title">Remove the admin PIN?</string>
     <string name="settings_capture_pin_remove_hint">Guests can then delete, share and import photos and open the settings.</string>
     <string name="settings_frames_delete_title">Delete frame?</string>
-    <string name="settings_frames_section_overlay">Photo frame (overlay)</string>
+    <string name="settings_frames_section_overlay">Photo frame</string>
     <string name="settings_frames_import">Import PNG / SVG</string>
     <string name="settings_frames_adjust">Adapt to formats</string>
     <string name="cd_settings_frame_remove">Remove frame</string>
@@ -435,7 +435,7 @@
     </plurals>
     <string name="settings_frames_section_collage">Collage text &amp; cropping</string>
     <string name="settings_frames_show_text_hint">Every template sets the text in its own style (font, position, color)</string>
-    <string name="settings_frames_smart_crop_hint">Centers collage crops on faces automatically</string>
+    <string name="settings_frames_smart_crop_hint">Moves faces to the middle of every collage photo</string>
     <string name="settings_share_section_wifi">Wi-Fi &amp; QR download</string>
     <string name="settings_share_qr_download">QR download over Wi-Fi</string>
     <string name="settings_share_active_in_network">Active on the network: %1$s</string>
@@ -497,8 +497,8 @@
     <string name="devices_status_connected">Connected</string>
     <string name="devices_status_disconnected">Not connected</string>
     <string name="devices_help_usb">Connect via USB-C, turn the camera on, USB mode “PC Remote”</string>
-    <string name="devices_help_camera_permission">Camera permission required</string>
-    <string name="devices_help_not_detected">Hardware not detected.</string>
+    <string name="devices_help_camera_permission">Needs access to the camera</string>
+    <string name="devices_help_not_detected">Not found</string>
     <!-- Debug automation indicator (scripts/pad-*.sh). %1$s = session label, e.g. "UI tests". -->
     <string name="automation_banner">Automated test running · %1$s · please do not touch</string>
 
@@ -518,6 +518,24 @@
     <string name="mode_shape_balloons">Balloons</string>
     <string name="mode_countdown_3">3 – 2 – 1</string>
     <string name="mode_tiles">Photo grid</string>
+    <string name="mode_mosaic_heart">Heart mosaic</string>
+    <string name="mode_mosaic_tree">Tree mosaic</string>
+    <string name="mode_mosaic_bauble">Bauble mosaic</string>
+    <string name="mode_mosaic_star">Star mosaic</string>
+    <string name="color_title">Color</string>
+    <string name="color_cream">Cream</string>
+    <string name="color_sand">Sand</string>
+    <string name="color_blush">Blush</string>
+    <string name="color_red">Red</string>
+    <string name="color_plum">Plum</string>
+    <string name="color_night">Midnight blue</string>
+    <string name="color_petrol">Petrol</string>
+    <string name="color_green">Fir green</string>
+    <string name="color_black">Black</string>
+    <string name="editor_slot_choose">Choose photo</string>
+    <string name="editor_slot_remove">Remove</string>
+    <string name="settings_capture_collage_review">Show a finished collage in full</string>
+    <string name="settings_capture_collage_review_hint">With QR code and other styles. The time stops as soon as somebody touches the screen. Off: small in the corner like a photo</string>
     <string name="style_title">Style</string>
     <string name="style_magazine">Magazine</string>
     <string name="style_analog">Analog</string>
@@ -527,7 +545,7 @@
     <string name="picker_shoot_one">Take photo</string>
     <string name="picker_shoot_clip">Record clip</string>
     <string name="review_title">Done!</string>
-    <string name="review_other_style">Another style?</string>
+    <string name="review_other_style">Another look?</string>
     <string name="review_again">Again</string>
     <plurals name="picker_shoot">
         <item quantity="one">Take %d photo</item>
@@ -640,7 +658,7 @@
 
     <!-- Collage editor messages -->
     <string name="editor_error_gallery_empty">No pictures in the gallery</string>
-    <string name="editor_error_no_picture">Add at least one picture to the collage</string>
+    <string name="editor_error_no_picture">The collage needs at least one photo</string>
     <string name="editor_error_save">Could not save the collage</string>
     <string name="editor_tab_layout">Layout</string>
     <string name="editor_tab_frame">Frame</string>
@@ -654,14 +672,14 @@
     <string name="setup_start">Let\'s go</string>
     <string name="cd_setup_progress">Step %1$d of %2$d</string>
     <string name="setup_camera_title">Welcome to your photo booth</string>
-    <string name="setup_camera_text">It needs a camera. The photos stay on this device.</string>
+    <string name="setup_camera_text">The camera in this device is all it takes. Your photos stay here.</string>
     <string name="setup_camera_text_ready">All photos stay on this device.</string>
     <string name="setup_camera_ready">%1$s is ready</string>
-    <string name="setup_camera_usb">Got a Sony Alpha? Connect it by USB, now or later.</string>
+    <string name="setup_camera_usb">Even better pictures with a Sony Alpha: connect it by USB, now or later.</string>
     <string name="setup_event_title">What are you celebrating?</string>
     <string name="setup_camera_start">Start camera</string>
     <string name="setup_photo_title">Now your first photo</string>
-    <string name="setup_photo_text">Get in front of the camera. After the countdown it goes off, just like for your guests.</string>
+    <string name="setup_photo_text">Step in front of the camera. It takes the photo after the countdown, just like later for your guests.</string>
     <string name="setup_photo_take">Take photo</string>
     <string name="setup_photo_later">Later</string>
     <string name="setup_photo_again">New photo</string>
@@ -674,12 +692,12 @@
     <string name="setup_wifi_other">Another one, with a code to join</string>
     <string name="setup_wifi_none">There is none: open one here</string>
     <string name="setup_guests_title">How do guests get their photos?</string>
-    <string name="setup_guests_text">They scan a QR code and load the photo straight from this device over Wi-Fi.</string>
+    <string name="setup_guests_text">They scan a QR code and load the photo over Wi-Fi, straight from this device.</string>
     <string name="setup_guests_permission">Android will ask in a moment whether phones may reach this device.</string>
     <!-- Help -->
     <string name="settings_help_section">Help &amp; feedback</string>
     <string name="settings_help_feedback">Send feedback</string>
-    <string name="settings_help_feedback_hint">Opens your mail app, with app version, device and camera filled in</string>
+    <string name="settings_help_feedback_hint">Opens your mail app. App version, device and camera are already filled in.</string>
     <string name="settings_help_guide">Guide</string>
     <string name="guide_url">https://github.com/optibooth/optibooth/blob/main/docs/guide.md#2-first-start</string>
     <string name="feedback_address" translatable="false">optibooth.app@gmail.com</string>
