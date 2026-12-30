@@ -13,13 +13,11 @@ import androidx.compose.ui.unit.IntSize
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
@@ -56,7 +55,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +62,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
@@ -71,7 +70,6 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -94,12 +92,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 @Composable
-fun LiveViewBackground(
+internal fun LiveViewBackground(
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     isMirrored: Boolean,
     photoLook: PhotoLook = PhotoLook.NONE,
-    /** Part of the stage the image fills (left, top, right, bottom in px), e.g. the opening of a frame; null: all of it. */
-    area: FloatArray? = null
+    /** The frame around the image, if it has one. */
+    frame: Dissolve<FramePicture?>? = null,
+    /** Part of the stage the image fills with that frame (left, top, right, bottom in px); null: all of it. */
+    area: Size.(FramePicture?) -> FloatArray? = { null }
 ) {
     // The frame is read only inside the draw lambda: a new live-view frame invalidates drawing,
     // not composition (~25 fps of recomposition otherwise).
@@ -122,27 +122,54 @@ fun LiveViewBackground(
             .graphicsLayer {
                 scaleX = if (isMirrored) -1f else 1f
                 renderEffect = lookEffect
+                if (frame != null) compositingStrategy = frame.compositing
             }
     ) {
         val bmp = lvState.value ?: return@Canvas
         if (bmp.isRecycled) return@Canvas
-        // The layer is mirrored as a whole, the opening must not move with it.
-        val (left, top, right, bottom) = when {
-            area == null -> floatArrayOf(0f, 0f, size.width, size.height)
-            isMirrored -> floatArrayOf(size.width - area[2], area[1], size.width - area[0], area[3])
-            else -> area
-        }
-        val scale = maxOf((right - left) / bmp.width, (bottom - top) / bmp.height)
-        val dstW = (bmp.width * scale).roundToInt()
-        val dstH = (bmp.height * scale).roundToInt()
-        clipRect(left, top, right, bottom) {
+        if (frame == null) drawLiveImage(bmp, null, isMirrored)
+        else frame.each { picture, alpha, blend -> drawLiveImage(bmp, size.area(picture), isMirrored, alpha, blend) }
+    }
+}
+
+/** [bmp] fills [area], or all there is. */
+private fun DrawScope.drawLiveImage(bmp: Bitmap, area: FloatArray?, isMirrored: Boolean, alpha: Float = 1f, blend: BlendMode = BlendMode.SrcOver) {
+    // The layer is mirrored as a whole, the opening must not move with it.
+    val (left, top, right, bottom) = when {
+        area == null -> floatArrayOf(0f, 0f, size.width, size.height)
+        isMirrored -> floatArrayOf(size.width - area[2], area[1], size.width - area[0], area[3])
+        else -> area
+    }
+    val scale = maxOf((right - left) / bmp.width, (bottom - top) / bmp.height)
+    val dstW = (bmp.width * scale).roundToInt()
+    val dstH = (bmp.height * scale).roundToInt()
+    clipRect(left, top, right, bottom) {
+        drawImage(
+            image = bmp.asImageBitmap(),
+            srcOffset = IntOffset.Zero,
+            srcSize = IntSize(bmp.width, bmp.height),
+            dstOffset = IntOffset(((left + right - dstW) / 2f).roundToInt(), ((top + bottom - dstH) / 2f).roundToInt()),
+            dstSize = IntSize(dstW, dstH),
+            alpha = alpha,
+            blendMode = blend,
+            filterQuality = FilterQuality.Low
+        )
+    }
+}
+
+/** Draws a frame over the live image, each at its place. */
+@Composable
+internal fun FrameOverlay(frame: Dissolve<FramePicture?>, place: Size.(FramePicture) -> FloatArray) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = frame.compositing }) {
+        frame.each { picture, alpha, blend ->
+            val overlay = picture?.overlay ?: return@each
+            val (left, top, right, bottom) = size.place(picture)
             drawImage(
-                image = bmp.asImageBitmap(),
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(bmp.width, bmp.height),
-                dstOffset = IntOffset(((left + right - dstW) / 2f).roundToInt(), ((top + bottom - dstH) / 2f).roundToInt()),
-                dstSize = IntSize(dstW, dstH),
-                filterQuality = FilterQuality.Low
+                image = overlay.asImageBitmap(),
+                dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                dstSize = IntSize((right - left).roundToInt(), (bottom - top).roundToInt()),
+                alpha = alpha,
+                blendMode = blend
             )
         }
     }
@@ -190,18 +217,19 @@ fun BoxScope.LiveViewStage(
     }
     val shotIdx = (collageShotIndex - 1).coerceAtLeast(0)
     val slotAspect = remember(captureMode, shotIdx, collageStyle) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, collageStyle) }
-    // A frame with a format of its own: the whole picture is on the stage, the camera image in its opening.
-    val plan = rememberFramePlan(frames, liveFrameId, slotAspect ?: liveAspect, frameRevision)
-    val picture = remember(stageW, stageH, liveAspect, liveFrameId, captureMode, plan) {
-        when {
-            plan != null -> ViewfinderCrop.fitRect(stageW, stageH, plan.aspect)
-            // A single photo with a frame is letterboxed so the whole frame (= the whole result) is visible.
-            liveFrameId != null && captureMode.isSingleFrame -> ViewfinderCrop.fitRect(stageW, stageH, liveAspect)
-            else -> null
-        }
-    }
+    // Seen as a picture of its own on the stage, or on the part of the live image that the slot takes.
+    fun Size.frameRect(f: FramePicture): FloatArray =
+        if (f.whole) ViewfinderCrop.fitRect(width, height, f.plan.aspect) else ViewfinderCrop.slotRect(width, height, liveAspect, f.request.photoAspect)
+    fun Size.openingOf(f: FramePicture?): FloatArray? =
+        f?.takeIf { it.whole }?.let { p -> frameRect(p).let { p.plan.photoRect(it[0], it[1], it[2], it[3]) } }
+    val stage = Size(stageW, stageH)
+    val request = liveFrameId?.let { FrameRequest(it, slotAspect ?: liveAspect, frameText, frameRevision, captureMode.isSingleFrame) }
+    val frame = rememberDissolve(
+        rememberFramePicture(frames, request, stage) { f -> stage.frameRect(f).let { (it[2] - it[0]) to (it[3] - it[1]) } }
+    )
+    val framed = frame.shown
     /** What is seen of the camera image, if not all that fits on the stage. */
-    val opening = remember(picture, plan) { picture?.let { plan?.photoRect(it[0], it[1], it[2], it[3]) ?: it } }
+    val opening = remember(stage, framed) { stage.openingOf(framed) }
     val displayRect = remember(stageW, stageH, liveAspect, opening) {
         opening?.let { ViewfinderCrop.coverRect(it, liveAspect) } ?: ViewfinderCrop.imageRect(stageW, stageH, liveAspect)
     }
@@ -216,7 +244,8 @@ fun BoxScope.LiveViewStage(
             liveViewBitmapFlow = liveViewBitmapFlow,
             isMirrored = isMirrored,
             photoLook = photoLook,
-            area = opening
+            frame = frame,
+            area = { openingOf(it) }
         )
     } else {
         NoLiveViewPlaceholder(contentVisible = !countdownRunning)
@@ -282,8 +311,8 @@ fun BoxScope.LiveViewStage(
         val imageAspect by remember {
             derivedStateOf { lvState.value?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (3f / 2f) }
         }
-        val keep = remember(stageW, stageH, imageAspect, slotAspect, plan) {
-            slotAspect?.takeIf { plan == null }?.let { ViewfinderCrop.keepRect(stageW, stageH, imageAspect, it) }
+        val keep = remember(stageW, stageH, imageAspect, slotAspect, framed) {
+            slotAspect?.takeIf { framed?.whole != true }?.let { ViewfinderCrop.keepRect(stageW, stageH, imageAspect, it) }
         }
         if (keep != null && slotAspect != null) {
             CropGuide(
@@ -296,46 +325,8 @@ fun BoxScope.LiveViewStage(
                 )
             )
         }
-        // Frame: composed by the same FrameLayout as the result, for exactly the photo area that is
-        // captured (single: whole camera image; collage: the slot crop) → viewfinder == result.
-        val frameRect = remember(stageW, stageH, imageAspect, slotAspect, captureMode, liveFrameId, displayRect, picture) {
-            when {
-                liveFrameId == null -> null
-                picture != null -> picture
-                captureMode.isSingleFrame || slotAspect == null -> displayRect
-                else -> ViewfinderCrop.slotRect(stageW, stageH, imageAspect, slotAspect)
-            }
-        }
-        var frameBitmap by remember { mutableStateOf<Bitmap?>(null) }
-        val frameW = frameRect?.let { (it[2] - it[0]) } ?: 0f
-        val frameH = frameRect?.let { (it[3] - it[1]) } ?: 0f
-        // render at ≤ 1600 px long side with the exact aspect of the target rect
-        val renderScale = if (frameW > 0f && frameH > 0f) minOf(1f, 1600f / maxOf(frameW, frameH)) else 0f
-        val renderW = (frameW * renderScale).roundToInt()
-        val renderH = (frameH * renderScale).roundToInt()
-        LaunchedEffect(liveFrameId, frameText, frameRevision, renderW, renderH) {
-            frameBitmap = if (liveFrameId != null && renderW > 8 && renderH > 8) frames.overlay(liveFrameId, renderW, renderH) else null
-        }
-        Crossfade(
-            targetState = frameBitmap.takeIf { liveFrameId != null && frameRect != null },
-            animationSpec = BoothMotion.standard(),
-            label = "liveOverlayCrossfade"
-        ) { overlay ->
-            val rect = frameRect
-            if (overlay != null && rect != null) {
-                val overlayImg = remember(overlay) { overlay.asImageBitmap() }
-                with(density) {
-                    Image(
-                        bitmap = overlayImg,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds, // bitmap already has the rect's aspect
-                        modifier = Modifier
-                            .offset { IntOffset(rect[0].roundToInt(), rect[1].roundToInt()) }
-                            .size((rect[2] - rect[0]).toDp(), (rect[3] - rect[1]).toDp())
-                    )
-                }
-            }
-        }
+        // Composed like the result, for exactly the part of the photo that is taken → viewfinder == result.
+        FrameOverlay(frame) { frameRect(it) }
     }
 
     // Marks on the face the camera follows and where it focuses, if it tells; else the bracket in the middle.

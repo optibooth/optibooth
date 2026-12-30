@@ -8,7 +8,6 @@ import de.optibooth.render.SamplePhotos
 import de.optibooth.ui.LocalDispatchers
 import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -42,6 +41,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.render.CollageTemplates
 import de.optibooth.render.ViewfinderCrop
@@ -84,38 +85,16 @@ internal fun FramedLiveView(
         val stageH = constraints.maxHeight.toFloat()
         if (stageW < 1f || stageH < 1f) return@BoxWithConstraints
         val photoAspect = liveAspect ?: if (stageH > stageW) 3f / 4f else 3f / 2f
-        val plan = rememberFramePlan(frames, frameId, photoAspect, frameRevision)
-        val aspect = plan?.aspect ?: photoAspect
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
-        val target = remember(stageW, stageH, aspect, frameId != null, clear, density, direction) {
-            if (frameId == null) {
-                // A panel on one side: the middle of the picture moves to the middle of what stays free.
-                val covered = with(density) { (clear.calculateEndPadding(direction) - clear.calculateStartPadding(direction)).toPx() }.coerceAtLeast(0f)
-                ViewfinderCrop.imageRect(stageW + covered, stageH, aspect).toRect().translate(-covered, 0f)
-            } else {
-                with(density) {
-                    val left = clear.calculateStartPadding(direction).toPx()
-                    val top = clear.calculateTopPadding().toPx()
-                    val freeW = (stageW - left - clear.calculateEndPadding(direction).toPx()).coerceAtLeast(stageW * 0.2f)
-                    val freeH = (stageH - top - clear.calculateBottomPadding().toPx()).coerceAtLeast(stageH * 0.2f)
-                    ViewfinderCrop.fitRect(freeW, freeH, aspect).toRect().translate(left, top)
-                }
-            }
-        }
+        val layout = remember(stageW, stageH, clear, density, direction) { StageLayout(stageW, stageH, clear, density, direction) }
+        val request = frameId?.let { FrameRequest(it, photoAspect, frameText, frameRevision) }
+        val frame = rememberDissolve(
+            rememberFramePicture(frames, request, layout) { f -> layout.withFrame(f.plan.aspect).let { it.width to it.height } }
+        )
+        val framed = frame.shown
+        val target = remember(layout, framed, photoAspect) { framed?.let { layout.withFrame(it.plan.aspect) } ?: layout.filled(photoAspect) }
         val shown by animateRectAsState(target, BoothMotion.scene(), label = "framedLiveView")
-
-        // Rendered like the photo, at most 1600 px on the long side.
-        var overlay by remember { mutableStateOf<Bitmap?>(null) }
-        var textSeen by remember { mutableStateOf(frameText) }
-        val scale = minOf(1f, 1600f / maxOf(target.width, target.height))
-        val renderW = (target.width * scale).roundToInt()
-        val renderH = (target.height * scale).roundToInt()
-        LaunchedEffect(frameId, frameText, frameRevision, renderW, renderH) {
-            if (textSeen != frameText) delay(TYPING_MS)
-            textSeen = frameText
-            overlay = if (frameId != null) frames.overlay(frameId, renderW, renderH) else null
-        }
 
         Box(
             Modifier
@@ -134,13 +113,31 @@ internal fun FramedLiveView(
                     }
                 }
         ) {
-            if (standIn) StandInPicture() else LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook, plan?.photoRect(0f, 0f, target.width, target.height))
-            Crossfade(overlay, animationSpec = BoothMotion.standard(), label = "framedOverlay") { bmp ->
-                if (bmp != null) {
-                    Image(remember(bmp) { bmp.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
-                }
-            }
+            if (standIn) StandInPicture()
+            else LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook, frame) { it?.plan?.photoRect(0f, 0f, width, height) }
+            FrameOverlay(frame) { floatArrayOf(0f, 0f, width, height) }
         }
+    }
+}
+
+/** Where the picture goes on a stage of which [clear] is covered. */
+private class StageLayout(private val stageW: Float, private val stageH: Float, clear: PaddingValues, density: Density, direction: LayoutDirection) {
+    private val left = with(density) { clear.calculateStartPadding(direction).toPx() }
+    private val top = with(density) { clear.calculateTopPadding().toPx() }
+    private val right = with(density) { clear.calculateEndPadding(direction).toPx() }
+    private val bottom = with(density) { clear.calculateBottomPadding().toPx() }
+
+    /** All of the picture in the part that is free. */
+    fun withFrame(aspect: Float): Rect {
+        val freeW = (stageW - left - right).coerceAtLeast(stageW * 0.2f)
+        val freeH = (stageH - top - bottom).coerceAtLeast(stageH * 0.2f)
+        return ViewfinderCrop.fitRect(freeW, freeH, aspect).toRect().translate(left, top)
+    }
+
+    /** All over the stage. A panel on one side: the middle of the picture moves to the middle of what stays free. */
+    fun filled(aspect: Float): Rect {
+        val covered = (right - left).coerceAtLeast(0f)
+        return ViewfinderCrop.imageRect(stageW + covered, stageH, aspect).toRect().translate(-covered, 0f)
     }
 }
 
@@ -203,4 +200,3 @@ private fun FloatArray.toRect() = Rect(this[0], this[1], this[2], this[3])
 private const val STAND_IN_PX = 1400
 private const val SAMPLE_TILE_PX = 360
 private const val FRAME_TURN_MS = 2_600L
-private const val TYPING_MS = 300L
