@@ -1,6 +1,6 @@
-• Erste Schritte: Kamera, Anlass und Gäste-WLAN auf drei kurzen Seiten
-• Fotos sind nicht mehr gespiegelt, Schrift bleibt lesbar. Das Live-Bild bleibt wie im Spiegel
-• Klare Hinweise, wenn eine andere App die Kamera nutzt oder Handys die Fotobox nicht erreichen
-• Feedback und Absturzberichte direkt aus der App senden
-• Mehr Geräte, aufgeräumter auf dem Handy
-• Der App-Hotspot braucht Android 13; keine Standort-Berechtigung mehr
+• Neue Collagen: vier Stile und neun Farben, frei kombinierbar mit jeder Vorlage
+• Motive je Anlass: Ringe, Herzen, Ballons, Sterne, Kugeln, Baum und 3-2-1
+• Auswahl mit Live-Bild; Stil und Farbe lassen sich auch nach dem Foto noch wechseln
+• Einstellbar, wie lange die fertige Collage groß zu sehen ist. Eine Berührung stoppt die Zeit
+• Größerer QR-Code und aufgeräumter Collage-Editor auf dem Handy
+• Verständlichere Texte
