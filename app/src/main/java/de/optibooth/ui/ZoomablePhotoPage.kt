@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -22,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -62,17 +62,17 @@ internal fun ZoomablePhotoPage(
 
     val renderedScale by animateFloatAsState(
         targetValue = scale,
-        animationSpec = if (animateTransform) spring(stiffness = Spring.StiffnessMediumLow) else tween(0),
+        animationSpec = if (animateTransform) spring(stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "zoomScale"
     )
     val renderedOffsetX by animateFloatAsState(
         targetValue = offsetX,
-        animationSpec = if (animateTransform) spring(stiffness = Spring.StiffnessMediumLow) else tween(0),
+        animationSpec = if (animateTransform) spring(stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "zoomX"
     )
     val renderedOffsetY by animateFloatAsState(
         targetValue = offsetY,
-        animationSpec = if (animateTransform) spring(stiffness = Spring.StiffnessMediumLow) else tween(0),
+        animationSpec = if (animateTransform) spring(stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "zoomY"
     )
 

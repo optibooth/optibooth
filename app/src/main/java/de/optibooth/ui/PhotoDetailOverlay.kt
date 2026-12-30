@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
@@ -234,8 +233,8 @@ internal fun PhotoDetailOverlay(
                 // Top HUD bar
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showControls,
-                    enter = fadeIn(tween(150)),
-                    exit = fadeOut(tween(150)),
+                    enter = fadeIn(BoothMotion.quick()),
+                    exit = fadeOut(BoothMotion.quick()),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
@@ -360,8 +359,8 @@ internal fun PhotoDetailOverlay(
                 // Compact Bottom Action Bar (hidden when side panel is visible)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showControls && !showSidePanel,
-                    enter = fadeIn(tween(150)),
-                    exit = fadeOut(tween(150)),
+                    enter = fadeIn(BoothMotion.quick()),
+                    exit = fadeOut(BoothMotion.quick()),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -528,7 +527,7 @@ private fun HdrScreenEffect() {
  * ② load the photo; each photo starts at step ①, guests switch with the step chips.
  */
 @Composable
-private fun QrShareCard(
+internal fun QrShareCard(
     qrBitmap: Bitmap?,
     qrSizeDp: Int,
     isOffline: Boolean,
@@ -592,7 +591,7 @@ private fun QrShareCard(
             }
             val shown = if (hasWifi && wifiStep) wifiQr else qrBitmap
             val qrImg = remember(shown) { shown.asImageBitmap() }
-            AnimatedContent(targetState = qrImg, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "qrStep") { img ->
+            AnimatedContent(targetState = qrImg, transitionSpec = { fadeIn(BoothMotion.quick()) togetherWith fadeOut(BoothMotion.quick()) }, label = "qrStep") { img ->
                 Image(
                     bitmap = img,
                     filterQuality = FilterQuality.None,

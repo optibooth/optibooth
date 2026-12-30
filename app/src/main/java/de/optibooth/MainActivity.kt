@@ -1,6 +1,13 @@
 package de.optibooth
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.geometry.Offset
+import de.optibooth.ui.components.EventTitle
+import de.optibooth.ui.components.FramedLiveView
 import de.optibooth.ui.components.LocalTouchReport
+import de.optibooth.ui.components.rememberFrameOnShow
+import de.optibooth.ui.launch.LaunchHandover
+import de.optibooth.ui.launch.LaunchOpening
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
@@ -248,7 +255,23 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { !viewModel.hasStarted }
+        val launch = LaunchHandover()
+        val isFreshStart = savedInstanceState == null
+        installSplashScreen().apply {
+            setKeepOnScreenCondition { !viewModel.hasStarted }
+            setOnExitAnimationListener { screen ->
+                // Some systems start without an icon: then the middle has to do.
+                runCatching {
+                    val icon = screen.iconView
+                    if (icon.width > 0) {
+                        val at = IntArray(2).also(icon::getLocationInWindow)
+                        launch.iconCenter = Offset(at[0] + icon.width / 2f, at[1] + icon.height / 2f)
+                    }
+                }
+                screen.remove()
+                launch.isDone = true
+            }
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         enableImmersiveFullscreen()
@@ -261,7 +284,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 // No one watches the live view behind a blackout or an opaque photo slideshow.
-                kotlinx.coroutines.flow.combine(powerSaver.state, attract.state, viewModel.uiState.map { it.settings.attractShowPhotos }) { ps, at, photos ->
+                kotlinx.coroutines.flow.combine(powerSaver.state, attract.state, viewModel.uiState.map { it.settings.attractShowPhotos && it.savedCount > 0 }) { ps, at, photos ->
                     ps == PowerSaveState.BLACKOUT || (at == PowerSaveState.BLACKOUT && photos && attract.isEnabled && !attract.isHeld)
                 }.distinctUntilChanged().collect { viewModel.setLiveViewPaused(it) }
             }
@@ -380,7 +403,20 @@ class MainActivity : ComponentActivity() {
                                     allowed = uiState.isAttractAllowed && blockedPermission == null && automationLabel == null,
                                     idleSec = uiState.settings.attractIdleSec,
                                     showPhotos = uiState.settings.attractShowPhotos,
-                                    title = uiState.settings.frameText,
+                                    title = { size -> EventTitle(uiState.settings.frameText, uiState.profiles.activeId, size) },
+                                    backdrop = {
+                                        if (uiState.cameraTraits.hasLiveView) {
+                                            FramedLiveView(
+                                                liveViewBitmapFlow = viewModel.liveViewBitmap,
+                                                isMirrored = uiState.isMirrored,
+                                                photoLook = uiState.settings.photoLook,
+                                                frameId = rememberFrameOnShow(uiState.settings, uiState.availableFrames),
+                                                frameText = uiState.settings.frameText,
+                                                frameRevision = uiState.frameRevision,
+                                                onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) }
+                                            )
+                                        }
+                                    },
                                     interactionSignals = interactionSignals,
                                     loadPhotos = { viewModel.recentPhotos() },
                                     onStart = { viewModel.onAction(de.optibooth.ui.OptiboothAction.ShutterClick) }
@@ -392,9 +428,18 @@ class MainActivity : ComponentActivity() {
                                         onAction = viewModel::onAction,
                                         onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
                                         onLoadTemplatePreview = { mode, mosaicCount, text -> viewModel.loadTemplatePreview(mode, mosaicCount, text) },
-                                        onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) }
+                                        onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) },
+                                        onLoadLiveTemplatePreview = viewModel::loadLiveTemplatePreview,
+                                        onLoadTemplatePrint = viewModel::loadTemplatePrint,
+                                        onTemplatePicker = viewModel::setTemplatePickerOpen
                                     )
                                 }
+                            }
+                            var isOpening by remember { mutableStateOf(isFreshStart) }
+                            if (isOpening) {
+                                val live = viewModel.liveViewBitmap.collectAsStateWithLifecycle()
+                                val hasPicture by remember { derivedStateOf { live.value != null } }
+                                LaunchOpening(launch, isReady = uiState.hasSomethingToShow(hasPicture), onOpened = { isOpening = false })
                             }
                             AutomationBanner(label = automationLabel)
                         }

@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -167,7 +166,7 @@ fun FrameAdjustOverlay(
                                     .background(SurfaceElevated)
                                     .semantics { contentDescription = previewDescription }
                             ) {
-                                Crossfade(targetState = bmp, animationSpec = tween(180), label = "framePreview$label") { b ->
+                                Crossfade(targetState = bmp, animationSpec = BoothMotion.quick(), label = "framePreview$label") { b ->
                                     if (b != null) {
                                         val img = remember(b) { b.asImageBitmap() }
                                         Image(img, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())

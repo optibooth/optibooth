@@ -1,6 +1,7 @@
 package de.optibooth.ui.components
 
 
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.StatusRed
 import de.optibooth.ui.asString
 import de.optibooth.ui.UiText
@@ -15,7 +16,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -175,8 +175,8 @@ fun BoxScope.TopStatusAndQuickMenu(
 
     AnimatedVisibility(
         visible = statusMenuExpanded && quickMenuAllowed,
-        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.94f, animationSpec = tween(170)),
-        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.94f),
+        enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.94f, animationSpec = BoothMotion.quick()),
+        exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.94f),
         modifier = Modifier
             .align(Alignment.TopStart)
             .safeDrawingPadding()

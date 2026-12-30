@@ -1,5 +1,10 @@
 package de.optibooth.ui
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import de.optibooth.render.GpuEffectsRenderer
+import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.isMosaic
 import android.graphics.Bitmap
 import android.net.Uri
@@ -94,6 +99,48 @@ class FramePreviewCoordinator @Inject constructor(
             }
         }
 
+    /** A template large enough to be looked at, with placeholders. Not cached: only the setup shows them. */
+    suspend fun renderTemplatePrint(mode: CaptureMode, footerText: String): Bitmap? = withContext(dispatchers.default) {
+        runCatching { store.buildTemplatePreview(mode, footerText, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX) }.getOrNull()
+    }
+
+    /** Newest live picture for the thumbnails and what was rendered with it. */
+    private val liveMutex = Mutex()
+    private var livePhoto: Bitmap? = null
+    private val liveCache = HashMap<String, Bitmap>()
+
+    /** [frame] fills the template thumbnails from now on, seen through [look]; null: placeholders again. */
+    suspend fun setTemplatePhoto(frame: Bitmap?, look: PhotoLook) = withContext(dispatchers.default) {
+        val photo = frame?.let { runCatching { stillOf(it, look) }.getOrNull() }
+        liveMutex.withLock {
+            liveCache.clear() // may still be on screen: dropped, not recycled
+            livePhoto = photo
+        }
+    }
+
+    /** The provider reuses its bitmaps: a small copy, as the photos will look. */
+    private fun stillOf(frame: Bitmap, look: PhotoLook): Bitmap? {
+        if (frame.isRecycled) return null
+        val scale = minOf(1f, LIVE_PHOTO_MAX / maxOf(frame.width, frame.height).toFloat())
+        val small = Bitmap.createBitmap((frame.width * scale).toInt().coerceAtLeast(1), (frame.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        Canvas(small).drawBitmap(frame, null, Rect(0, 0, small.width, small.height), Paint(Paint.FILTER_BITMAP_FLAG))
+        return GpuEffectsRenderer.applyPhotoLook(small, look)
+    }
+
+    /** Like [loadTemplatePreview], with the people in front of the camera. */
+    suspend fun loadLiveTemplatePreview(mode: CaptureMode, footerText: String, mosaicGrid: Int): Bitmap? {
+        val live = withContext(dispatchers.default) {
+            liveMutex.withLock {
+                val photo = livePhoto ?: return@withLock null
+                val key = "${mode.name}|${if (mode.isMosaic) mosaicGrid else 0}|$footerText"
+                liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, footerText, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, mosaicGrid, photo) }
+                    .getOrNull()
+                    ?.also { liveCache[key] = it }
+            }
+        }
+        return live ?: loadTemplatePreview(mode, footerText, mosaicGrid)
+    }
+
     // ------------------------------------------------------------------ adaptive frames
 
     private val overlayMutex = Mutex()
@@ -151,6 +198,8 @@ class FramePreviewCoordinator @Inject constructor(
         const val PREVIEW_DIM = 420
         val PREVIEW_RATIOS = listOf("3:2" to 1.5f, "1:1" to 1f, "3:4" to 0.75f, "9:16" to 9f / 16f)
 
+        const val LIVE_PHOTO_MAX = 480
+        const val TEMPLATE_PRINT_PX = 1000
         const val TEMPLATE_THUMB_W = 360
         const val TEMPLATE_THUMB_H = 270
 

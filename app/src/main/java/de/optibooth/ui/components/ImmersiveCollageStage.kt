@@ -1,12 +1,12 @@
 package de.optibooth.ui.components
 
+import androidx.compose.animation.core.snap
 import androidx.compose.material.icons.rounded.ZoomIn
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -97,6 +97,7 @@ import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.isMosaic
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.AfStatus
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.CameraPose
 import de.optibooth.ui.ImmersiveCamera
 import de.optibooth.ui.ImmersiveCaptureState
@@ -107,8 +108,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Quick start, long soft landing: the "camera move" between slots. */
-private val TravelEasing = CubicBezierEasing(0.62f, 0f, 0.18f, 1f)
 private const val INTRO_MS = 900
 private const val REVEAL_MS = 950
 private const val BASE_FADE_MS = 340
@@ -141,8 +140,8 @@ fun ImmersiveCollageLayer(
     if (immersive?.base != null) last = immersive
     AnimatedVisibility(
         visible = immersive?.base != null,
-        enter = fadeIn(tween(1)),
-        exit = fadeOut(tween(280))
+        enter = fadeIn(snap()),
+        exit = fadeOut(BoothMotion.standard())
     ) {
         last?.let {
             ImmersiveCollageStage(
@@ -254,7 +253,7 @@ private fun ImmersiveCollageStage(
         val reveal = remember { Animatable(0f) }
         fun currentPose(): CameraPose = ImmersiveCamera.lerp(from, to, progress.value, dip)
 
-        LaunchedEffect(Unit) { reveal.animateTo(1f, tween(INTRO_MS, easing = TravelEasing)) }
+        LaunchedEffect(Unit) { reveal.animateTo(1f, tween(INTRO_MS, easing = BoothMotion.Travel)) }
         LaunchedEffect(target) {
             val start = currentPose()
             val intro = reveal.value < 1f && progress.value >= 1f && from == to
@@ -269,7 +268,7 @@ private fun ImmersiveCollageStage(
                 immersive.isRevealed -> REVEAL_MS
                 else -> immersive.timing.travelMs
             }
-            progress.animateTo(1f, tween(ms, easing = TravelEasing))
+            progress.animateTo(1f, tween(ms, easing = BoothMotion.Travel))
         }
 
         // ---- base crossfade (new photo baked in) ----
@@ -301,7 +300,7 @@ private fun ImmersiveCollageStage(
             if (added == null) return@LaunchedEffect // a retake only removes one
             snapShot = added
             snap.snapTo(1f)
-            snap.animateTo(0f, tween(immersive.timing.snapMs, easing = TravelEasing))
+            snap.animateTo(0f, tween(immersive.timing.snapMs, easing = BoothMotion.Travel))
         }
 
         // ---- result (review) ----
@@ -315,7 +314,7 @@ private fun ImmersiveCollageStage(
         val pulseAlpha by pulse.animateFloat(
             initialValue = 0.45f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(BoothMotion.GRAND_MS, easing = LinearEasing), RepeatMode.Reverse),
             label = "immersivePulseAlpha"
         )
 
@@ -323,7 +322,7 @@ private fun ImmersiveCollageStage(
         val focusMarks = rememberFocusMarks(afStatus, focusAreas, facesFlow)
         val ringColor by animateColorAsState(
             targetValue = if (afStatus == AfStatus.SUCCESS) StatusGreen else AccentChampagne,
-            animationSpec = tween(180),
+            animationSpec = BoothMotion.quick(),
             label = "immersiveRing"
         )
 
@@ -514,7 +513,7 @@ private fun ImmersiveCollageStage(
 private fun ReviewHint(canDownload: Boolean, remainingSec: Int, totalSec: Int, onClick: () -> Unit) {
     val progress by animateFloatAsState(
         targetValue = (remainingSec / totalSec.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
-        animationSpec = tween(900, easing = LinearEasing),
+        animationSpec = tween(BoothMotion.SECOND_BAR_MS, easing = LinearEasing),
         label = "immersiveReviewBar"
     )
     Box(

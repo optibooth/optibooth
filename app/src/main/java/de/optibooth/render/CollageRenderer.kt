@@ -230,16 +230,17 @@ internal class CollageRenderer(
         }
     }
 
-    /** Mini thumbnail of [mode] rendered by the real template renderer with placeholder photos. */
-    fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int): Bitmap {
+    /** Mini thumbnail of [mode] rendered by the real template renderer with [photo], or placeholders, in its slots. */
+    fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int, photo: Bitmap? = null): Bitmap {
+        fun picture(index: Int, w: Int, h: Int) = if (photo == null) placeholderPhoto(index, w, h) else centerCrop(photo, w, h)
         val (w, h) = previewSize(mode, maxW, maxH, minDim = 64)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val source = ShotSource { index, sw, sh -> PreparedShot(placeholderPhoto(index, sw, sh), emptyList()) }
+        val source = ShotSource { index, sw, sh -> PreparedShot(picture(index, sw, sh), emptyList()) }
         if (mode.isSingleFrame) {
-            val photo = placeholderPhoto(0, w, h)
-            canvas.drawBitmap(photo, 0f, 0f, null)
-            photo.recycle()
+            val single = picture(0, w, h)
+            canvas.drawBitmap(single, 0f, 0f, null)
+            single.recycle()
             return bmp
         }
         renderInto(
@@ -521,6 +522,18 @@ internal class CollageRenderer(
     }
 
     private fun holeBitmap(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
+
+    /** A copy: the caller recycles it. */
+    private fun centerCrop(photo: Bitmap, w: Int, h: Int): Bitmap {
+        val out = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val scale = max(out.width / photo.width.toFloat(), out.height / photo.height.toFloat())
+        val dw = photo.width * scale
+        val dh = photo.height * scale
+        val left = (out.width - dw) / 2f
+        val top = (out.height - dh) / 2f
+        Canvas(out).drawBitmap(photo, null, RectF(left, top, left + dw, top + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
 
     /** Neutral stand-in "photo" (gradient + two silhouettes) for template thumbnails. */
     private fun placeholderPhoto(index: Int, w: Int, h: Int): Bitmap {

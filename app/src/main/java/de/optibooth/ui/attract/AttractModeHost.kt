@@ -3,7 +3,6 @@ package de.optibooth.ui.attract
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -55,7 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +62,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import de.optibooth.R
 import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.BoothMotion
+import de.optibooth.ui.SurfaceDark
 import de.optibooth.ui.powersave.PowerSaveState
 import de.optibooth.ui.powersave.PowerSaverController
 import kotlinx.coroutines.delay
@@ -72,11 +73,13 @@ import kotlin.random.Random
 
 private const val TICK_MS = 500L
 private const val SLIDE_MS = 6_000
+private const val SLIDE_FADE_MS = 1_400
+private const val AURORA_MS = 14_000
 private const val RELOAD_EVERY_SLIDES = 5
 
 /**
  * Attract mode: after [idleSec] without a touch the live view turns into a slideshow of recent
- * photos (or an animated call to action) with "Tap for your photo". The big button starts a
+ * photos (or the live picture in the frame of the event) with "Tap for your photo". The big button starts a
  * session right away; a tap anywhere else just returns to the live view. Never shown while
  * [allowed] is false (dialogs, editors, a running session).
  *
@@ -89,7 +92,9 @@ fun AttractModeHost(
     allowed: Boolean,
     idleSec: Int,
     showPhotos: Boolean,
-    title: String,
+    title: @Composable (fontSize: TextUnit) -> Unit,
+    /** Without photos: the live picture of the event, without controls. Empty if the camera has none. */
+    backdrop: @Composable () -> Unit,
     interactionSignals: Flow<Unit>,
     loadPhotos: suspend () -> List<File>,
     onStart: () -> Unit,
@@ -117,10 +122,11 @@ fun AttractModeHost(
 
     Box(modifier = Modifier.fillMaxSize()) {
         content()
-        AnimatedVisibility(visible = active, enter = fadeIn(tween(900)), exit = fadeOut(tween(260))) {
+        AnimatedVisibility(visible = active, enter = fadeIn(BoothMotion.grand()), exit = fadeOut(BoothMotion.standard())) {
             AttractOverlay(
                 showPhotos = showPhotos,
                 title = title,
+                backdrop = backdrop,
                 loadPhotos = loadPhotos,
                 onDismiss = { controller.wake() },
                 onStart = {
@@ -135,7 +141,8 @@ fun AttractModeHost(
 @Composable
 private fun AttractOverlay(
     showPhotos: Boolean,
-    title: String,
+    title: @Composable (fontSize: TextUnit) -> Unit,
+    backdrop: @Composable () -> Unit,
     loadPhotos: suspend () -> List<File>,
     onDismiss: () -> Unit,
     onStart: () -> Unit
@@ -166,7 +173,7 @@ private fun AttractOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (!hasPhotos) Color.Black.copy(alpha = 0.72f) else Color.Black)
+            .background(SurfaceDark)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -176,11 +183,12 @@ private fun AttractOverlay(
     ) {
         val shown = current
         if (shown != null) {
-            Crossfade(targetState = shown, animationSpec = tween(1400), label = "attractSlide") { file ->
+            Crossfade(targetState = shown, animationSpec = tween(SLIDE_FADE_MS), label = "attractSlide") { file ->
                 KenBurnsPhoto(file)
             }
         } else {
             AuroraBackdrop()
+            backdrop()
         }
         Box(
             modifier = Modifier
@@ -204,18 +212,7 @@ private fun AttractOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = if (isCompact) 34.sp else 44.sp,
-                lineHeight = if (isCompact) 40.sp else 50.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                letterSpacing = (-0.5).sp,
-                style = androidx.compose.ui.text.TextStyle(
-                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 18f)
-                )
-            )
+            title(if (isCompact) 40.sp else 60.sp)
             StartButton(isCompact, onStart)
         }
     }
@@ -231,7 +228,7 @@ private fun KenBurnsPhoto(file: File) {
     val zoom = rememberInfiniteTransition(label = "kenBurns").animateFloat(
         initialValue = 1f,
         targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(tween(SLIDE_MS + 1400, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(SLIDE_MS + SLIDE_FADE_MS, easing = LinearEasing), RepeatMode.Reverse),
         label = "kenBurnsZoom"
     )
     Box(modifier = Modifier.fillMaxSize()) {
@@ -264,7 +261,7 @@ private fun KenBurnsPhoto(file: File) {
 @Composable
 private fun AuroraBackdrop() {
     val t = rememberInfiniteTransition(label = "aurora")
-    val shift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "auroraShift")
+    val shift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(AURORA_MS, easing = LinearEasing), RepeatMode.Reverse), label = "auroraShift")
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -283,7 +280,7 @@ private fun StartButton(isCompact: Boolean, onStart: () -> Unit) {
     val pulse = rememberInfiniteTransition(label = "attractCta").animateFloat(
         initialValue = 1f,
         targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = BoothMotion.breath(),
         label = "attractCtaPulse"
     )
     val label = stringResource(R.string.attract_cta)

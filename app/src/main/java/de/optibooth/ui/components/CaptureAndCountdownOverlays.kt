@@ -1,5 +1,7 @@
 package de.optibooth.ui.components
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
@@ -83,6 +85,7 @@ import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.AnimatedShutterControl
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.GlassBg
 import de.optibooth.ui.GlassIconPill
 import de.optibooth.ui.BannerMessage
@@ -213,8 +216,8 @@ private fun BoxScope.ShutterOverlay(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.85f),
-        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f),
+        enter = fadeIn(BoothMotion.standard()) + scaleIn(initialScale = 0.85f),
+        exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.85f),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .safeDrawingPadding()
@@ -242,8 +245,8 @@ private fun BoxScope.ShutterOverlay(
 private fun BoxScope.BoomerangIndicator(recording: Float?, processing: Boolean) {
     AnimatedVisibility(
         visible = recording != null || processing,
-        enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.9f),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.9f),
+        exit = fadeOut(BoothMotion.standard()),
         modifier = Modifier
             .align(Alignment.TopCenter)
             .safeDrawingPadding()
@@ -253,7 +256,7 @@ private fun BoxScope.BoomerangIndicator(recording: Float?, processing: Boolean) 
             initialValue = 1f,
             targetValue = 0.35f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                tween(600),
+                tween(BoothMotion.SCENE_MS),
                 androidx.compose.animation.core.RepeatMode.Reverse
             ),
             label = "recPulse"
@@ -301,8 +304,8 @@ private fun BoxScope.BoomerangIndicator(recording: Float?, processing: Boolean) 
 private fun BoxScope.CapturingIndicator(visible: Boolean, text: String) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.9f),
-        exit = fadeOut(tween(160)),
+        enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.9f),
+        exit = fadeOut(BoothMotion.quick()),
         modifier = Modifier
             .align(Alignment.TopCenter)
             .safeDrawingPadding()
@@ -349,12 +352,14 @@ private fun CountdownOverlay(
     onRetakeLastShot: () -> Unit
 ) {
     val ringProgress = remember(sec) { Animatable(1f) }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(sec) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     LaunchedEffect(sec, isCapturePaused) {
         if (isCapturePaused) return@LaunchedEffect
         if (ringProgress.value == 1f) {
-            ringProgress.animateTo(0f, animationSpec = tween(960, easing = LinearEasing))
+            ringProgress.animateTo(0f, animationSpec = tween(BoothMotion.SECOND_BAR_MS, easing = LinearEasing))
         } else {
-            val remainingMs = (ringProgress.value * 960).toInt().coerceAtLeast(1)
+            val remainingMs = (ringProgress.value * BoothMotion.SECOND_BAR_MS).toInt().coerceAtLeast(1)
             ringProgress.animateTo(0f, animationSpec = tween(remainingMs, easing = LinearEasing))
         }
     }
@@ -407,7 +412,7 @@ private fun CountdownOverlay(
                         (scaleIn(
                             initialScale = 1.45f,
                             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)
-                        ) + fadeIn(tween(180))) togetherWith (scaleOut(targetScale = 0.7f) + fadeOut(tween(140)))
+                        ) + fadeIn(BoothMotion.quick())) togetherWith (scaleOut(targetScale = 0.7f) + fadeOut(BoothMotion.quick()))
                     },
                     label = "countdown"
                 ) { count ->
@@ -513,8 +518,8 @@ private fun CountdownOverlay(
 private fun FlashOverlay(visible: Boolean) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(60)),
-        exit = fadeOut(tween(220))
+        enter = fadeIn(tween(BoothMotion.FLASH_MS)),
+        exit = fadeOut(BoothMotion.standard())
     ) {
         Box(
             modifier = Modifier
@@ -537,8 +542,8 @@ internal fun BoxScope.StatusBannerOverlay(
     if (bannerMessage != null) lastBanner = bannerMessage
     AnimatedVisibility(
         visible = bannerMessage != null,
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(BoothMotion.quick()),
+        exit = fadeOut(BoothMotion.standard()),
         modifier = Modifier
             .align(Alignment.TopCenter)
             .safeDrawingPadding()

@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.camera.FocusArea
 import de.optibooth.render.ViewfinderCrop
 import de.optibooth.ui.AfStatus
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.StatusGreen
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +73,7 @@ internal fun rememberFocusMarks(status: AfStatus?, areas: ImmutableList<FocusAre
         shown.value = areas
         sharp = status == AfStatus.SUCCESS
     }
-    val color = animateColorAsState(if (sharp) StatusGreen else NotSharp, tween(120), label = "focusMarkColor")
+    val color = animateColorAsState(if (sharp) StatusGreen else NotSharp, BoothMotion.quick(), label = "focusMarkColor")
     val alpha = animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 120 else 220), label = "focusMarkAlpha")
     // read while drawing only: faces move with every live frame
     val faces = facesFlow.collectAsStateWithLifecycle()

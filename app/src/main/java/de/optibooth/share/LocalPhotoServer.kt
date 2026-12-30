@@ -177,6 +177,13 @@ class LocalPhotoServer(
         remoteShutter = shutter
     }
 
+    fun onPhotoOpened(listener: (fileName: String) -> Unit) {
+        photoOpened = listener
+    }
+
+    @Volatile
+    private var photoOpened: (fileName: String) -> Unit = {}
+
     fun listeningPort(): Int = boundPort
     internal fun currentAdminToken(): String = tokens.adminToken
     internal fun currentFramesToken(): String = tokens.framesToken
@@ -448,6 +455,7 @@ class LocalPhotoServer(
                 get("/share/{name...}") {
                     val file = authorizedPhoto(call, "/share/", html = true) ?: return@get
                     respondHtml(call, buildSharePageHtml(textsFor(call), file, call.request.local.localAddress, nameOffer(call)))
+                    photoOpened(file.name)
                 }
                 get("/gallery") {
                     if (!authorizeGuestGallery(call, json = false)) return@get

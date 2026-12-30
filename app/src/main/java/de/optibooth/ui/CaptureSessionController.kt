@@ -14,6 +14,7 @@ import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import de.optibooth.settings.isComposite
+import de.optibooth.ui.components.PHOTO_MOMENT_MS
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
@@ -72,6 +73,9 @@ internal class CaptureSessionController(
     private val immersiveBases = HashMap<Int, CollagePreviewResult>()
     private var shotsTaken = 0
 
+    /** Photos saved from a collage that could not be finished. */
+    private var shotsKept = 0
+
     init {
         scope.launch {
             camera.capturePaused.collect { paused -> state.update { it.copy(isCapturePaused = paused) } }
@@ -125,6 +129,7 @@ internal class CaptureSessionController(
 
         reviewJob?.cancel()
         resetImmersive()
+        shotsKept = 0
         state.update {
             it.copy(
                 miniPreviewBitmap = null,
@@ -293,6 +298,7 @@ internal class CaptureSessionController(
                     miniPreviewRemainingSec = 0
                 )
             }
+            is CaptureEvent.ShotsKept -> shotsKept = event.count
             is CaptureEvent.Recording -> {
                 if (event.progress == 0f && screen().settings.soundEnabled) sound.playShutterBeep()
                 state.update {
@@ -332,7 +338,8 @@ internal class CaptureSessionController(
                     onFailure = { err ->
                         Log.w(TAG, "capture_failed", err)
                         state.update { it.copy(immersive = null) }
-                        onBanner(captureErrorMessage(err), true)
+                        val cause = captureErrorMessage(err)
+                        onBanner(if (shotsKept > 0) UiText.Res(R.string.banner_shots_kept, cause) else cause, true)
                     }
                 )
             }
@@ -351,6 +358,8 @@ internal class CaptureSessionController(
         reviewJob?.cancel()
         val reviewSec = screen().settings.reviewSec.coerceIn(2, 30)
         reviewJob = scope.launch {
+            // The immersive collage is large already; every other photo starts large, see MiniPreviewAndFlyOverlay.
+            var momentMs = if (state.value.immersive == null) PHOTO_MOMENT_MS else 0L
             for (sec in reviewSec downTo 1) {
                 state.update {
                     it.copy(
@@ -360,7 +369,8 @@ internal class CaptureSessionController(
                         miniPreviewRemainingSec = sec
                     )
                 }
-                delay(1000)
+                delay(1000 + momentMs)
+                momentMs = 0L
             }
             dismissReview()
         }
@@ -370,12 +380,17 @@ internal class CaptureSessionController(
         val current = state.value
         if (!current.miniPreviewInteractive) return
         val file = current.miniPreviewFile ?: return
+        endReview()
+        onOpenInGallery(file)
+    }
+
+    /** The photo leaves the screen without flying anywhere: something else shows it next. */
+    fun endReview() {
         reviewJob?.cancel()
         resetImmersive()
         state.update {
-            it.copy(miniPreviewBitmap = null, miniPreviewFile = null, miniPreviewInteractive = false, miniPreviewRemainingSec = 0, immersive = null)
+            it.copy(miniPreviewBitmap = null, miniPreviewFile = null, miniPreviewInteractive = false, miniPreviewRemainingSec = 0, flyingPhotoBitmap = null, immersive = null)
         }
-        onOpenInGallery(file)
     }
 
     fun dismissReview() {
@@ -412,7 +427,9 @@ internal class CaptureSessionController(
         camera.setCapturePaused(false)
     }
 
-    fun cancel() {
+    /** @param keepShots nobody chose to cancel: the photos a collage already has are kept as single ones. */
+    fun cancel(keepShots: Boolean = false) {
+        if (keepShots) camera.keepShotsWhenCancelled()
         sessionJob?.cancel()
         sessionJob = null
         camera.setCapturePaused(false)

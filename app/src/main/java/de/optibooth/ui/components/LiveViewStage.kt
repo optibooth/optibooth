@@ -16,7 +16,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -86,6 +85,7 @@ import de.optibooth.settings.PhotoLook
 import de.optibooth.ui.AfBracket
 import de.optibooth.ui.AfIndicatorState
 import de.optibooth.ui.AfStatus
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.SurfaceDark
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.StateFlow
@@ -257,7 +257,8 @@ fun BoxScope.LiveViewStage(
     )
 
     // Crop guide and frame are drawn onto the live image; the focus brackets below as well.
-    if (cameraState is CameraState.Ready && hasLiveView) {
+    // Also while it exposes: the frame must not vanish in the moment of the photo.
+    if ((cameraState is CameraState.Ready || cameraState is CameraState.Capturing) && hasLiveView) {
         val shotIdx = (collageShotIndex - 1).coerceAtLeast(0)
         val slotAspect = remember(captureMode, shotIdx, mosaicGrid) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, mosaicGrid) }
         val lvState = liveViewBitmapFlow.collectAsStateWithLifecycle()
@@ -299,7 +300,7 @@ fun BoxScope.LiveViewStage(
         }
         Crossfade(
             targetState = frameBitmap.takeIf { liveFrameId != null && frameRect != null },
-            animationSpec = tween(260),
+            animationSpec = BoothMotion.standard(),
             label = "liveOverlayCrossfade"
         ) { overlay ->
             val rect = frameRect
@@ -333,16 +334,16 @@ fun BoxScope.LiveViewStage(
 
     AnimatedVisibility(
         visible = hasLiveView && afStatus != null && afIndicator == null && !marksFocus,
-        enter = fadeIn(tween(150)) + scaleIn(initialScale = 1.18f, animationSpec = tween(220)),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 1.18f, animationSpec = BoothMotion.standard()),
+        exit = fadeOut(BoothMotion.standard()),
         modifier = Modifier.align(Alignment.Center)
     ) {
         AfBracket(status = afStatus ?: AfStatus.IDLE)
     }
     AnimatedVisibility(
         visible = hasLiveView && afIndicator != null && cameraState is CameraState.Ready,
-        enter = fadeIn(tween(140)) + scaleIn(initialScale = 1.25f, animationSpec = spring(stiffness = Spring.StiffnessMedium)),
-        exit = fadeOut(tween(180))
+        enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 1.25f, animationSpec = spring(stiffness = Spring.StiffnessMedium)),
+        exit = fadeOut(BoothMotion.quick())
     ) {
         afIndicator?.let { tap ->
             val boxPx = with(density) { 116.dp.toPx() }
@@ -368,7 +369,7 @@ private fun NoLiveViewPlaceholder(contentVisible: Boolean) {
         modifier = Modifier.fillMaxSize().background(SurfaceDark),
         contentAlignment = Alignment.Center
     ) {
-        AnimatedVisibility(visible = contentVisible, enter = fadeIn(tween(260)), exit = fadeOut(tween(160))) {
+        AnimatedVisibility(visible = contentVisible, enter = fadeIn(BoothMotion.standard()), exit = fadeOut(BoothMotion.quick())) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     Icons.Rounded.PhotoCamera,

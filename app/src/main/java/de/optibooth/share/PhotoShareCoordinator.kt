@@ -59,6 +59,9 @@ class PhotoShareCoordinator(
 
     fun registerRemoteShutter(shutter: RemoteShutter?) = server.registerRemoteShutter(shutter)
 
+    /** [listener] hears the file name whenever a phone opens the page of a photo; on any thread. */
+    fun onPhotoOpened(listener: (fileName: String) -> Unit) = server.onPhotoOpened(listener)
+
     fun getLocalIpAddress(): String? = server.getLocalIpAddress()
 
     /** "ip:port" guests reach the share server at (the port may differ from 8080 after a bind fallback). */

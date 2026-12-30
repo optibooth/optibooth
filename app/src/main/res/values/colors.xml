@@ -2,4 +2,5 @@
 <resources>
     <!-- Launcher icon background, splash and window background share one brand tone. -->
     <color name="brand_background">#121419</color>
+    <color name="brand_gold">#E8CFA0</color>
 </resources>

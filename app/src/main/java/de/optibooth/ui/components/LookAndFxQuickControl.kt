@@ -1,5 +1,6 @@
 package de.optibooth.ui.components
 
+import de.optibooth.ui.BoothMotion
 import kotlinx.coroutines.flow.StateFlow
 import de.optibooth.ui.SettingsSwitchRow
 import de.optibooth.ui.SettingsSubLabel
@@ -36,7 +37,6 @@ import androidx.compose.foundation.background
 import androidx.annotation.StringRes
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -165,8 +165,8 @@ fun BoxScope.LookAndFxQuickControl(
     val startPadding = if (isCompactWidth) 12.dp else 24.dp
     AnimatedVisibility(
         visible = canShow,
-        enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.85f),
-        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f),
+        enter = fadeIn(BoothMotion.standard()) + scaleIn(initialScale = 0.85f),
+        exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.85f),
         modifier = Modifier
             .align(Alignment.BottomStart)
             .safeDrawingPadding()
@@ -179,8 +179,8 @@ fun BoxScope.LookAndFxQuickControl(
             AnimatedVisibility(
                 visible = !asSheet && fxExpanded,
                 modifier = Modifier.weight(1f, fill = false),
-                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.92f),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f)
+                enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.92f),
+                exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.92f)
             ) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),

@@ -1,12 +1,17 @@
 package de.optibooth.ui.components
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.foundation.layout.Arrangement
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,13 +60,17 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.SurfaceCard
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun BoxScope.MiniPreviewAndFlyOverlay(
@@ -99,13 +108,32 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
             .padding(end = 24.dp, bottom = 24.dp)
     }
 
+    // A finished photo first fills the screen like a print held up for everybody, then takes its place in the corner.
+    val held = miniPreviewBitmap.takeIf { miniPreviewInteractive }
+    val moment = remember(held) { Animatable(if (held == null) 0f else 1f) }
+    val develop = remember(held) { Animatable(if (held == null) 1f else 0f) }
+    LaunchedEffect(held) {
+        if (held == null) return@LaunchedEffect
+        launch { develop.animateTo(1f, tween(BoothMotion.GRAND_MS, easing = LinearOutSlowInEasing)) }
+        delay(PHOTO_MOMENT_MS)
+        moment.animateTo(0f, tween(BoothMotion.SCENE_MS, easing = BoothMotion.Travel))
+    }
+    if (miniPreviewBitmap != null) {
+        Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = 0.62f * moment.value * develop.value) }
+    }
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
+    var cardCenter by remember { mutableStateOf(Offset.Zero) }
+
     AnimatedVisibility(
         visible = miniPreviewBitmap != null,
-        enter = fadeIn(tween(180)) + scaleIn(initialScale = 1.25f, animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)),
-        exit = fadeOut(tween(120)),
+        // A fade would cut the large photo off at its place in the corner.
+        enter = if (miniPreviewInteractive) EnterTransition.None else fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 1.25f, animationSpec = BoothMotion.drop()),
+        exit = fadeOut(BoothMotion.quick()),
         modifier = previewModifier
             .onGloballyPositioned { coords ->
                 val pos = coords.positionInRoot()
+                cardSize = coords.size
+                cardCenter = Offset(pos.x + coords.size.width / 2f, pos.y + coords.size.height / 2f)
                 onMiniPreviewPositioned(
                     pos.x + coords.size.width / 2f,
                     pos.y + coords.size.height / 2f
@@ -122,7 +150,7 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
             } else 0f
             val animatedProgress by animateFloatAsState(
                 targetValue = progressTarget,
-                animationSpec = tween(900, easing = LinearEasing),
+                animationSpec = tween(BoothMotion.SECOND_BAR_MS, easing = LinearEasing),
                 label = "reviewBar"
             )
 
@@ -131,6 +159,22 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
                 color = SurfaceCard,
                 shadowElevation = 12.dp,
                 modifier = Modifier
+                    .graphicsLayer {
+                        val m = moment.value
+                        if (m <= 0f) return@graphicsLayer
+                        if (cardSize == IntSize.Zero) {
+                            alpha = 0f // not measured yet
+                            return@graphicsLayer
+                        }
+                        val large = minOf(rootW * MOMENT_FILL / cardSize.width, rootH * MOMENT_FILL / cardSize.height)
+                        val arriving = 1f + (1f - develop.value) * 0.06f
+                        val s = (1f + (large - 1f) * m) * arriving
+                        scaleX = s
+                        scaleY = s
+                        translationX = (rootW / 2f - cardCenter.x) * m
+                        translationY = (rootH / 2f - cardCenter.y) * m
+                        rotationZ = MOMENT_TILT * m
+                    }
                     .widthIn(max = maxBoxW)
                     .heightIn(max = maxBoxH)
                     .aspectRatio(bmpRatio)
@@ -149,12 +193,15 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Comes out of the flash like a print that develops.
+                    Canvas(Modifier.fillMaxSize()) { if (develop.value < 1f) drawRect(Color.White, alpha = 1f - develop.value) }
                     if (miniPreviewInteractive) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
+                                .graphicsLayer { alpha = 1f - moment.value }
                                 .fillMaxWidth()
                                 .background(AccentChampagne)
                                 .heightIn(min = 48.dp)
@@ -179,6 +226,7 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
+                                .graphicsLayer { alpha = 1f - moment.value }
                                 .fillMaxWidth()
                                 .height(4.dp)
                                 .background(Color.Black.copy(alpha = 0.25f))
@@ -200,7 +248,7 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
     if (flyingBmp != null) {
         val anim = remember(flyingBmp) { Animatable(0f) }
         LaunchedEffect(flyingBmp) {
-            anim.animateTo(1f, animationSpec = tween(560, easing = FastOutSlowInEasing))
+            anim.animateTo(1f, animationSpec = tween(BoothMotion.SCENE_MS, easing = BoothMotion.Travel))
         }
         val flyingImg = remember(flyingBmp) { flyingBmp.asImageBitmap() }
         Image(
@@ -232,3 +280,8 @@ fun BoxScope.MiniPreviewAndFlyOverlay(
 
 /** The immersive review shows the collage at the overview fill ([de.optibooth.ui.ImmersiveCamera.OVERVIEW_FILL]). */
 private const val FULLSCREEN_FLY_START_SCALE = de.optibooth.ui.ImmersiveCamera.OVERVIEW_FILL
+
+/** How long the photo stays large; its seconds in the corner count from then on. */
+internal const val PHOTO_MOMENT_MS = 1_500L
+private const val MOMENT_FILL = 0.8f
+private const val MOMENT_TILT = -1.5f

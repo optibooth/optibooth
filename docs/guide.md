@@ -17,7 +17,7 @@ Uninstalling removes the photos inside the app; the copies in *Pictures/Optiboot
 
 ## 2. First start
 
-Three short steps: allow the camera, pick the event, choose how guests get their photos. You can skip them and change everything later; *Settings → System → Help & feedback → First steps* opens them again.
+Four short steps on the live picture: start the camera, pick the event, take the first photo, load it onto your phone. That way you see what your guests will see. You can skip them and change everything later; *Settings → System → Help & feedback → First steps* opens them again.
 
 Android 17 and later also ask about devices nearby. That is the way phones reach the tablet for the download: allow it. If you skip the steps, the question comes with the first QR code.
 
