@@ -32,7 +32,7 @@ class PhotoSourceStoreRecipeTest {
         val c = File(base, "sources").let { File(it, store.saveRawSource(byteArrayOf(3, 3, 3))) }
         val out = File(base, "EDIT_1.jpg")
         val config = CollageEditorConfig(
-            mode = CaptureMode.COLLAGE_4, look = CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING, CollageColor.BLACK), date = LocalDate.of(2025, 6, 14)
+            mode = CaptureMode.POLAROID_4, look = CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING, CollageColor.BLACK), date = LocalDate.of(2025, 6, 14)
         )
 
         store.saveEditorRecipe(
@@ -66,7 +66,7 @@ class PhotoSourceStoreRecipeTest {
         val out = File(base, "IMG_old.jpg")
         File(base, "recipes").apply { mkdirs() }
         File(base, "recipes/IMG_old.json").writeText(
-            """{"mode":"COLLAGE_2","frameId":"none","frameText":"x","slots":[{"sourceId":"$id","mirrored":true},{"sourceId":"$id"}],"unknownFutureField":1}"""
+            """{"mode":"SHAPE_RINGS","frameId":"none","frameText":"x","slots":[{"sourceId":"$id","mirrored":true},{"sourceId":"$id"}],"unknownFutureField":1}"""
         )
         val session = store.loadSession(out)!!
         assertEquals(2, session.slots.size)
@@ -82,31 +82,13 @@ class PhotoSourceStoreRecipeTest {
         val id = store.saveRawSource(byteArrayOf(7, 7, 7))
         File(base, "recipes").apply { mkdirs() }
         File(base, "recipes/IMG_pool.json").writeText(
-            """{"mode":"COLLAGE_4","frameId":"custom_a","frameText":"x","framePool":["custom_a","custom_b","custom_c"],
+            """{"mode":"POLAROID_4","frameId":"custom_a","frameText":"x","framePool":["custom_a","custom_b","custom_c"],
                "slots":[{"sourceId":"$id","index":0}],"slotCount":4}"""
         )
         val session = store.loadSession(File(base, "IMG_pool.jpg"))!!
         // no stored seed → derived from the first source, exactly like the original capture render
         val expected = FrameAssignment.assign(4, "custom_a", listOf("custom_a", "custom_b", "custom_c"), ImageMath.fingerprint(byteArrayOf(7, 7, 7)))
         assertEquals(expected, session.slots.map { it.frameId })
-    }
-
-    @Test
-    fun `mosaics of older versions stay mosaics`() {
-        val base = tempFolder.newFolder("mosaic")
-        val store = PhotoSourceStore(base)
-        val id = store.saveRawSource(byteArrayOf(1, 2, 3))
-        val slots = (0..3).joinToString(",") { """{"sourceId":"$id","index":$it}""" }
-        fun load(name: String, extra: String): CollageEditorSnapshot {
-            File(base, "recipes").apply { mkdirs() }.let { File(it, "$name.json") }
-                .writeText("""{"mode":"SHAPE_HEART","frameId":"none","frameText":"x","mosaicGrid":4,"slots":[$slots],"slotCount":4$extra}""")
-            return store.loadSession(File(base, "$name.jpg"))!!
-        }
-        val old = load("OLD", "")
-        assertEquals("up to 1.11 the name meant the mosaic", CaptureMode.MOSAIC_HEART, old.config.mode)
-        assertEquals("as fine as it was made", 4, old.config.look.mosaicColumns)
-        assertEquals("every photo keeps its place", old.slots.size, old.config.photoCount)
-        assertEquals(CaptureMode.SHAPE_HEART, load("NEW", ""","captureDate":"2026-12-30"""").config.mode)
     }
 
     @Test
@@ -117,7 +99,7 @@ class PhotoSourceStoreRecipeTest {
         val out = File(base, "COLLAGE_3_x.jpg")
         val pool = setOf("custom_a", "custom_b", "custom_c")
         store.saveCaptureRecipe(
-            out, shots, mirror = false, mode = CaptureMode.FILMSTRIP_3, frameId = "custom_a", frameText = "t",
+            out, shots, mirror = false, mode = CaptureMode.STRIP_3, frameId = "custom_a", frameText = "t",
             config = CollageConfig(framePool = pool)
         )
         val session = store.loadSession(out)!!
@@ -165,7 +147,7 @@ class PhotoSourceStoreRecipeTest {
         val own = byteArrayOf(5, 5)
         val o1 = File(base, "IMG_1.jpg")
         val o2 = File(base, "IMG_2.jpg")
-        store.saveCaptureRecipe(o1, listOf(shared, own), false, CaptureMode.COLLAGE_2, "none", "", CollageConfig())
+        store.saveCaptureRecipe(o1, listOf(shared, own), false, CaptureMode.SHAPE_RINGS, "none", "", CollageConfig())
         store.saveCaptureRecipe(o2, listOf(shared), false, CaptureMode.SINGLE, "none", "", CollageConfig())
         val sharedFile = store.sourceFile(store.saveRawSource(shared))
         val ownFile = store.sourceFile(store.saveRawSource(own))

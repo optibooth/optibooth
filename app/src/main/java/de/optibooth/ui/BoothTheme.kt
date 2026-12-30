@@ -11,7 +11,6 @@ import androidx.compose.material.icons.rounded.CropLandscape
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GridOn
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lens
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Park
@@ -83,18 +82,16 @@ internal fun glassBorderBrush(highlighted: Boolean = false, accent: Color = Acce
 internal fun captureModeIcon(mode: CaptureMode): ImageVector = when (mode) {
     CaptureMode.SINGLE -> Icons.Rounded.CropLandscape
     CaptureMode.BOOMERANG -> Icons.Rounded.AllInclusive
-    CaptureMode.STRIP_3, CaptureMode.FILMSTRIP_3, CaptureMode.STRIP_DOUBLE -> Icons.Rounded.ViewStream
+    CaptureMode.STRIP_3 -> Icons.Rounded.ViewStream
     CaptureMode.POLAROID_4 -> Icons.Rounded.PhotoLibrary
     CaptureMode.STORY_3 -> Icons.Rounded.Smartphone
-    CaptureMode.HERO_POLAROIDS_4, CaptureMode.RECAP_HERO_4 -> Icons.AutoMirrored.Rounded.ViewQuilt
+    CaptureMode.HERO_POLAROIDS_4 -> Icons.AutoMirrored.Rounded.ViewQuilt
     CaptureMode.POLAROID_FAN_3 -> Icons.Rounded.Style
     CaptureMode.SHAPE_HEART, CaptureMode.MOSAIC_HEART -> Icons.Rounded.Favorite
     CaptureMode.SHAPE_TREE, CaptureMode.MOSAIC_TREE -> Icons.Rounded.Park
     CaptureMode.SHAPE_BAUBLE, CaptureMode.MOSAIC_BAUBLE -> Icons.Rounded.Lens
-    CaptureMode.SHAPE_STAR, CaptureMode.MOSAIC_STAR -> Icons.Rounded.Star
+    CaptureMode.SHAPE_STAR -> Icons.Rounded.Star
     CaptureMode.SHAPE_RINGS -> Icons.Rounded.JoinInner
     CaptureMode.SHAPE_BALLOONS -> Icons.Rounded.Celebration
     CaptureMode.COUNTDOWN_3 -> Icons.Rounded.Timer3
-    CaptureMode.COLLAGE_2, CaptureMode.COLLAGE_3, CaptureMode.COLLAGE_4, CaptureMode.COLLAGE_5, CaptureMode.GRID_4_GOLD,
-    CaptureMode.NEW_YEAR_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9 -> Icons.Rounded.GridView
 }

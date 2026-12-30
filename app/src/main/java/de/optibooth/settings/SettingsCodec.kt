@@ -29,7 +29,7 @@ internal object SettingsCodec {
 
     fun predatesStyles(raw: String): Boolean = "\"collageStyle\"" !in raw
 
-    fun decode(raw: String): Decoded = decodeStored(raw).let { Decoded(it.settings.withOfferedTemplates(), it.droppedFields, it.corrupt) }
+    fun decode(raw: String): Decoded = decodeStored(raw).let { Decoded(it.settings.withCurrentFrames(), it.droppedFields, it.corrupt) }
 
     private fun decodeStored(raw: String): Decoded {
         val json = SettingsStore.json

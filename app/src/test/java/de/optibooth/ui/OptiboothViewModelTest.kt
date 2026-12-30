@@ -496,7 +496,7 @@ class OptiboothViewModelTest {
         val christmas = de.optibooth.settings.BuiltInProfiles.CHRISTMAS_ID
         assertEquals(de.optibooth.settings.BuiltInProfiles.PARTY_ID, viewModel.uiState.value.profiles.activeId)
 
-        viewModel.updateSettings { it.copy(frameText = "Silvester", captureMode = CaptureMode.FILMSTRIP_3) }
+        viewModel.updateSettings { it.copy(frameText = "Silvester", captureMode = CaptureMode.STRIP_3) }
         viewModel.onAction(OptiboothAction.SaveProfileAs("Silvester"))
         advanceUntilIdle()
         val saved = viewModel.uiState.value.profiles.custom.single()
@@ -581,7 +581,7 @@ class OptiboothViewModelTest {
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
         fakeRepo.useCaptureEventFlow = true
-        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_3, httpShareEnabled = false) }
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.POLAROID_FAN_3, httpShareEnabled = false) }
         advanceUntilIdle()
         viewModel.startCountdownAndCapture()
         testDispatcher.scheduler.advanceTimeBy(1_500)
@@ -732,7 +732,7 @@ class OptiboothViewModelTest {
         fakeRepo.useCaptureEventFlow = true
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
-        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_3, httpShareEnabled = false) }
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.POLAROID_FAN_3, httpShareEnabled = false) }
         advanceUntilIdle()
         viewModel.startCountdownAndCapture()
         testDispatcher.scheduler.advanceTimeBy(1_100)
@@ -750,7 +750,7 @@ class OptiboothViewModelTest {
         fakeRepo.useCaptureEventFlow = true
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
-        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_3, httpShareEnabled = false) }
+        viewModel.updateSettings { it.copy(countdownSec = 1, captureMode = CaptureMode.POLAROID_FAN_3, httpShareEnabled = false) }
         advanceUntilIdle()
         viewModel.startCountdownAndCapture()
         testDispatcher.scheduler.advanceTimeBy(1_100)
@@ -895,7 +895,7 @@ class OptiboothViewModelTest {
         fakeRepo.useCaptureEventFlow = true
         viewModel.updateSettings { it.copy(
                 countdownSec = 1,
-                captureMode = CaptureMode.COLLAGE_3,
+                captureMode = CaptureMode.POLAROID_FAN_3,
                 httpShareEnabled = false
             ) }
         advanceUntilIdle()
@@ -951,7 +951,7 @@ class OptiboothViewModelTest {
         fakeRepo.useCaptureEventFlow = true
         viewModel.updateSettings { it.copy(
                 countdownSec = 1,
-                captureMode = CaptureMode.COLLAGE_3,
+                captureMode = CaptureMode.POLAROID_FAN_3,
                 immersiveCollage = true,
                 httpShareEnabled = false
             ) }
@@ -1004,7 +1004,7 @@ class OptiboothViewModelTest {
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
         fakeRepo.useCaptureEventFlow = true
         viewModel.updateSettings {
-            it.copy(countdownSec = 1, captureMode = CaptureMode.COLLAGE_2, immersiveCollage = true, interShotSec = 1, httpShareEnabled = false)
+            it.copy(countdownSec = 1, captureMode = CaptureMode.SHAPE_RINGS, immersiveCollage = true, interShotSec = 1, httpShareEnabled = false)
         }
         advanceUntilIdle()
         viewModel.startCountdownAndCapture()
@@ -1137,7 +1137,7 @@ class OptiboothViewModelTest {
         viewModel.cancelCountdown()
         advanceUntilIdle()
 
-        viewModel.updateSettings { it.copy(captureMode = CaptureMode.COLLAGE_3, immersiveCollage = false) }
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.POLAROID_FAN_3, immersiveCollage = false) }
         advanceUntilIdle()
         viewModel.startCountdownAndCapture()
         testDispatcher.scheduler.advanceTimeBy(1_500)
@@ -1160,12 +1160,12 @@ class OptiboothViewModelTest {
         viewModel.cancelCountdown()
         advanceUntilIdle()
 
-        viewModel.updateSettings { it.copy(captureMode = CaptureMode.COLLAGE_3) }
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.POLAROID_FAN_3) }
         advanceUntilIdle()
         viewModel.startCountdownAndCapture()
         testDispatcher.scheduler.advanceTimeBy(1_500)
         advanceUntilIdle()
-        assertEquals("collages stay available", CaptureMode.COLLAGE_3, fakeRepo.lastCaptureMode)
+        assertEquals("collages stay available", CaptureMode.POLAROID_FAN_3, fakeRepo.lastCaptureMode)
         assertNull("the immersive stage needs a live image: use the classic collage flow", viewModel.uiState.value.capture.immersive)
         assertEquals("the classic flow shows intermediate previews, not immersive bases", 0, fakeRepo.lastCollageBaseMaxPx)
     }

@@ -60,7 +60,7 @@ class PhotoStorageTest {
             outputFile = out,
             rawShots = shots.toList(),
             mirror = false,
-            mode = if (shots.size > 1) CaptureMode.COLLAGE_4 else CaptureMode.SINGLE,
+            mode = if (shots.size > 1) CaptureMode.POLAROID_4 else CaptureMode.SINGLE,
             frameId = "none",
             frameText = "",
             config = CollageConfig()

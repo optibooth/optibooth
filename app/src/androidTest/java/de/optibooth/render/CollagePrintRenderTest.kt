@@ -149,7 +149,6 @@ class CollagePrintRenderTest {
         val modes = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_RINGS, CaptureMode.SHAPE_BAUBLE, CaptureMode.STORY_3)
         sheet("title_none", looks, modes, "")
         sheet("title_long", looks, modes, "Goldene Hochzeit von Wilhelmine und Friedrich-Karl")
-        sheet("templates_of_older_versions", looks.take(3), listOf(CaptureMode.COLLAGE_2, CaptureMode.COLLAGE_3, CaptureMode.COLLAGE_4, CaptureMode.COLLAGE_5, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9), "Anna & Ben")
     }
 
     /** Letters like g, p and y must not reach into the date, and the date must not slip onto a photo. */

@@ -29,7 +29,7 @@ class OptiboothSettingsTest {
     fun settingsJsonRoundtripPreservesAllFields() {
         val original = OptiboothSettings(
             countdownSec = 5,
-            captureMode = CaptureMode.FILMSTRIP_3,
+            captureMode = CaptureMode.STRIP_3,
             framesOnCollages = false,
             collageFramePool = setOf("a", "b"),
             powerSavingEnabled = true,
@@ -89,14 +89,8 @@ class OptiboothSettingsTest {
     }
 
     @Test
-    fun templatesOfOlderVersionsAreReplacedOnLoad() {
-        val raw = """{"captureMode":"RECAP_GRID_9","framesOnCollages":true,"operatorStyle":{"captureMode":"FILMSTRIP_3"}}"""
-        val loaded = SettingsCodec.decode(raw)
-        assertFalse("nothing was lost", loaded.corrupt)
-        assertEquals(CaptureMode.POLAROID_4, loaded.settings.captureMode)
-        assertEquals(CaptureMode.STRIP_3, loaded.settings.operatorStyle?.captureMode)
-        assertTrue("a booth that frames its collages keeps doing so", loaded.settings.framesOnCollages)
-        assertTrue("the style comes from the active event", SettingsCodec.predatesStyles(raw))
+    fun settingsFromBeforeTheStylesAreRecognized() {
+        assertTrue("the style comes from the active event", SettingsCodec.predatesStyles("""{"captureMode":"STRIP_3"}"""))
         assertFalse(SettingsCodec.predatesStyles(SettingsCodec.encode(OptiboothSettings())))
     }
 

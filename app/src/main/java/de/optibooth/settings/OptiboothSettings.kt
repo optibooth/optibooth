@@ -31,57 +31,27 @@ internal val Context.optiboothDataStore: DataStore<Preferences> by preferencesDa
 enum class CaptureMode(
     @param:StringRes val labelRes: Int,
     /** Photos this template needs: capture flow, viewfinder counter, editor slots, thumbnails and renderer ask here. */
-    val photoCount: Int,
-    /** Name of the template offered instead; set for templates of older versions. */
-    private val successor: String? = null
+    val photoCount: Int
 ) {
     SINGLE(R.string.mode_single, 1),
-    FILMSTRIP_3(R.string.mode_strip_3, 3, "STRIP_3"),
-    GRID_4_GOLD(R.string.mode_tiles, 4, "POLAROID_4"),
     HERO_POLAROIDS_4(R.string.mode_hero_polaroids_4, 4),
     POLAROID_FAN_3(R.string.mode_polaroid_fan_3, 3),
     SHAPE_HEART(R.string.mode_shape_heart, 3),
     SHAPE_TREE(R.string.mode_shape_tree, 4),
     SHAPE_BAUBLE(R.string.mode_shape_bauble, 3),
     SHAPE_STAR(R.string.mode_shape_star, 3),
-    COLLAGE_4(R.string.mode_tiles, 4, "POLAROID_4"),
     POLAROID_4(R.string.mode_polaroid_4, 4),
     STRIP_3(R.string.mode_strip_3, 3),
-    COLLAGE_2(R.string.mode_tiles, 2, "POLAROID_FAN_3"),
     STORY_3(R.string.mode_story_3, 3),
-    COLLAGE_3(R.string.mode_tiles, 3, "POLAROID_FAN_3"),
-    STRIP_DOUBLE(R.string.mode_strip_3, 3, "STRIP_3"),
-    COLLAGE_5(R.string.mode_tiles, 5, "HERO_POLAROIDS_4"),
-    NEW_YEAR_4(R.string.mode_tiles, 4, "POLAROID_4"),
-    RECAP_HERO_4(R.string.mode_hero_polaroids_4, 4, "HERO_POLAROIDS_4"),
-    RECAP_YEAR_6(R.string.mode_tiles, 6, "HERO_POLAROIDS_4"),
-    RECAP_GRID_9(R.string.mode_tiles, 9, "POLAROID_4"),
     /** Short looping clip (forward + backward) from the live view, saved as MP4. */
     BOOMERANG(R.string.mode_boomerang, 1),
     SHAPE_RINGS(R.string.mode_shape_rings, 2),
     SHAPE_BALLOONS(R.string.mode_shape_balloons, 3),
     COUNTDOWN_3(R.string.mode_countdown_3, 3),
-    /** One shape made of tiles that repeat the photos. Up to version 1.11 these were called SHAPE_…, see [asMosaic]. */
+    /** One shape made of tiles that repeat the photos. */
     MOSAIC_HEART(R.string.mode_mosaic_heart, 4),
     MOSAIC_TREE(R.string.mode_mosaic_tree, 4),
-    MOSAIC_BAUBLE(R.string.mode_mosaic_bauble, 4),
-    MOSAIC_STAR(R.string.mode_mosaic_star, 4, "SHAPE_STAR");
-
-    /** No longer offered. Collages made with it still open in the editor, with all their photos. */
-    val isRetired: Boolean get() = successor != null
-
-    /** What this name meant up to version 1.11. */
-    val asMosaic: CaptureMode
-        get() = when (this) {
-            SHAPE_HEART -> MOSAIC_HEART
-            SHAPE_TREE -> MOSAIC_TREE
-            SHAPE_BAUBLE -> MOSAIC_BAUBLE
-            SHAPE_STAR -> MOSAIC_STAR
-            else -> this
-        }
-
-    /** The template to shoot with: itself, or what replaced it. */
-    val offered: CaptureMode get() = successor?.let { valueOf(it) } ?: this
+    MOSAIC_BAUBLE(R.string.mode_mosaic_bauble, 4)
 }
 
 /** Pause between the photos of a collage: time to change places or props. */
@@ -102,7 +72,7 @@ val CaptureMode.isComposite: Boolean
 
 /** One full-frame picture (photo or clip): live overlay, previews and frames behave like [CaptureMode.SINGLE]. */
 val CaptureMode.isMosaic: Boolean
-    get() = this == CaptureMode.MOSAIC_HEART || this == CaptureMode.MOSAIC_TREE || this == CaptureMode.MOSAIC_BAUBLE || this == CaptureMode.MOSAIC_STAR
+    get() = this == CaptureMode.MOSAIC_HEART || this == CaptureMode.MOSAIC_TREE || this == CaptureMode.MOSAIC_BAUBLE
 
 val CaptureMode.isSingleFrame: Boolean
     get() = this == CaptureMode.SINGLE || this == CaptureMode.BOOMERANG
@@ -315,12 +285,11 @@ data class OptiboothSettings(
 
     val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor, mosaicGrid.coerceIn(MOSAIC_COLUMNS_RANGE))
 
-    /** Templates and frames of older versions are replaced where settings come in. */
-    fun withOfferedTemplates(): OptiboothSettings = copy(
-        captureMode = captureMode.offered,
+    /** With the frames of this version, see [RetiredFrames]. */
+    fun withCurrentFrames(): OptiboothSettings = copy(
         selectedFrameId = RetiredFrames.current(selectedFrameId),
         collageFramePool = collageFramePool.mapTo(linkedSetOf(), RetiredFrames::current),
-        operatorStyle = operatorStyle?.let { it.copy(captureMode = it.captureMode.offered, selectedFrameId = RetiredFrames.current(it.selectedFrameId)) }
+        operatorStyle = operatorStyle?.let { it.copy(selectedFrameId = RetiredFrames.current(it.selectedFrameId)) }
     )
 
     /** Something else is chosen on the booth screen than the operator set up as the start. */

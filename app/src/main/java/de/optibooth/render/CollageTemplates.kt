@@ -169,35 +169,9 @@ internal object CollageTemplates {
         when (mode) {
             CaptureMode.MOSAIC_HEART -> mosaic(PhotoShape.HEART, Box(150f, 220f, 1050f, 1080f), ABOVE, MOSAIC_TREES, columns)
             CaptureMode.MOSAIC_TREE -> mosaic(PhotoShape.TREE, Box(170f, 255f, 1030f, 1125f), ABOVE, MOSAIC_TREES, columns)
-            CaptureMode.MOSAIC_STAR -> mosaic(PhotoShape.STAR, Box(130f, 210f, 1070f, 1150f), ABOVE, emptyList(), columns)
             else -> mosaic(PhotoShape.CIRCLE, Box(210f, 130f, 990f, 910f), TitlePlace(600f, 1030f, 88f, 1040f), emptyList(), columns)
         }
     }
-
-    /** Rows of equal height, for collages of older versions: every photo keeps a place when they are edited. */
-    private fun tiles(vararg rows: Int): Arrangement {
-        val left = 100f
-        val top = 225f
-        val width = 1400f
-        val height = 885f
-        val gap = 24f
-        val rowH = (height - gap * (rows.size - 1)) / rows.size
-        var shot = 0
-        val places = rows.flatMapIndexed { row, columns ->
-            val w = (width - gap * (columns - 1)) / columns
-            List(columns) { Place.print(shot++, left + it * (w + gap), top + row * (rowH + gap), w, rowH) }
-        }
-        return Arrangement(1600f, 1200f, CARD, TitlePlace(800f, 130f, 100f, 1360f), places, printEdge = 10f, trees = WIDE_TREES)
-    }
-
-    private val TILES_2 = tiles(2)
-    private val TILES_3 = tiles(3).copy(
-        photos = listOf(Place.print(0, 100f, 225f, 924f, 885f), Place.print(1, 1048f, 225f, 452f, 430.5f), Place.print(2, 1048f, 679.5f, 452f, 430.5f))
-    )
-    private val TILES_4 = tiles(2, 2)
-    private val TILES_5 = tiles(2, 3)
-    private val TILES_6 = tiles(3, 3)
-    private val TILES_9 = tiles(3, 3, 3)
 
     /** One photo on the whole canvas. */
     private val FULL = Arrangement(
@@ -206,11 +180,11 @@ internal object CollageTemplates {
     )
 
     fun of(mode: CaptureMode, mosaicColumns: Int = MOSAIC_COLUMNS): Arrangement = when (mode) {
-        CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE, CaptureMode.MOSAIC_STAR -> mosaicOf(mode, mosaicColumns.coerceIn(1, 5))
+        CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE -> mosaicOf(mode, mosaicColumns.coerceIn(1, 5))
         CaptureMode.SINGLE, CaptureMode.BOOMERANG -> FULL
         CaptureMode.POLAROID_FAN_3 -> FAN
-        CaptureMode.STRIP_3, CaptureMode.FILMSTRIP_3, CaptureMode.STRIP_DOUBLE -> STRIP
-        CaptureMode.HERO_POLAROIDS_4, CaptureMode.RECAP_HERO_4 -> HERO
+        CaptureMode.STRIP_3 -> STRIP
+        CaptureMode.HERO_POLAROIDS_4 -> HERO
         CaptureMode.POLAROID_4 -> MIX
         CaptureMode.STORY_3 -> STORY
         CaptureMode.SHAPE_HEART -> HEARTS
@@ -220,12 +194,6 @@ internal object CollageTemplates {
         CaptureMode.SHAPE_RINGS -> RINGS
         CaptureMode.SHAPE_BALLOONS -> BALLOONS
         CaptureMode.COUNTDOWN_3 -> COUNTDOWN
-        CaptureMode.COLLAGE_2 -> TILES_2
-        CaptureMode.COLLAGE_3 -> TILES_3
-        CaptureMode.COLLAGE_4, CaptureMode.GRID_4_GOLD, CaptureMode.NEW_YEAR_4 -> TILES_4
-        CaptureMode.COLLAGE_5 -> TILES_5
-        CaptureMode.RECAP_YEAR_6 -> TILES_6
-        CaptureMode.RECAP_GRID_9 -> TILES_9
     }
 
     /**

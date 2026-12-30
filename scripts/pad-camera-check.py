@@ -484,7 +484,7 @@ def _():
 
 @check("collage", "4-photo collage at FULL")
 def _():
-    button = want("FULL", "GRID_4_GOLD")
+    button = want("FULL", "POLAROID_4")
     return shoot(lambda: swipe(button.x, button.y), "FULL", shots=4, timeout=75)
 
 

@@ -63,7 +63,7 @@ data class EventSettings(
     val collageReviewSec: Int = COLLAGE_REVIEW_DEFAULT_SEC
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
-        captureMode = captureMode.offered,
+        captureMode = captureMode,
         mosaicGrid = mosaicGrid,
         selectedFrameId = selectedFrameId,
         collageFramePool = collageFramePool,
@@ -94,11 +94,11 @@ data class EventSettings(
 
     /**
      * Same event: a look the camera was never asked for equals its standard, which [applyTo] writes
-     * once the camera was changed from here; a template of an older version equals its successor.
+     * once the camera was changed from here.
      */
     fun sameAs(other: EventSettings): Boolean = normalized() == other.normalized()
 
-    private fun normalized() = copy(captureMode = captureMode.offered, cameraLook = cameraLook ?: CameraLook.STANDARD, skinSmoothing = skinSmoothing ?: SkinSmoothing.OFF)
+    private fun normalized() = copy(cameraLook = cameraLook ?: CameraLook.STANDARD, skinSmoothing = skinSmoothing ?: SkinSmoothing.OFF)
 
     /** Frame ids this event depends on (user uploads only; "none"/"random" are always there). */
     fun referencedFrameIds(): Set<String> =

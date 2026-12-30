@@ -49,13 +49,13 @@ class CollageEditorControllerExtraTest {
         val f = files(dir, 4)
         val repo = Repo(dir)
         val c = CollageEditorController(repo, dispatchers(d), TestScope(d), {}, { _, _ -> })
-        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.COLLAGE_4), f)
+        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.POLAROID_4), f)
         advanceUntilIdle()
         c.onAction(CollageEditorAction.ClearSlot(3))
         c.onAction(CollageEditorAction.ToggleSlotMirror(2))
-        c.onAction(CollageEditorAction.ChangeMode(CaptureMode.COLLAGE_2))
+        c.onAction(CollageEditorAction.ChangeMode(CaptureMode.SHAPE_RINGS))
         advanceUntilIdle()
-        c.onAction(CollageEditorAction.ChangeMode(CaptureMode.COLLAGE_4))
+        c.onAction(CollageEditorAction.ChangeMode(CaptureMode.POLAROID_4))
         advanceUntilIdle()
         assertNull("cleared photo must not come back", c.state.value.slots[3].file)
         assertTrue("mirror survives the round trip", c.state.value.slots[2].mirrored)
@@ -68,7 +68,7 @@ class CollageEditorControllerExtraTest {
         val opened = mutableListOf<File>()
         val messages = mutableListOf<Boolean>()
         val c = CollageEditorController(Repo(dir), dispatchers(d), TestScope(d), { opened += it }, { _, isError -> messages += isError })
-        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.COLLAGE_2), files(dir, 2))
+        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.SHAPE_RINGS), files(dir, 2))
         advanceUntilIdle()
         c.onAction(CollageEditorAction.SaveCollage())
         c.onAction(CollageEditorAction.Close)
@@ -83,7 +83,7 @@ class CollageEditorControllerExtraTest {
         val dir = tempFolder.newFolder("t")
         var now = 1_000L
         val c = CollageEditorController(Repo(dir), dispatchers(d), TestScope(d), {}, { _, _ -> }, clock = { now })
-        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.COLLAGE_2, frameText = "Start"), files(dir, 2))
+        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.SHAPE_RINGS, frameText = "Start"), files(dir, 2))
         advanceUntilIdle()
         for (t in listOf("S", "Sa", "Sal", "Salu", "Salut")) {
             c.onAction(CollageEditorAction.UpdateConfig { it.copy(frameText = t) })
@@ -109,13 +109,13 @@ class CollageEditorControllerExtraTest {
         val repo = Repo(dir)
         val c = CollageEditorController(repo, dispatchers(d), TestScope(d), {}, { _, _ -> })
         val settings = OptiboothSettings(
-            captureMode = CaptureMode.COLLAGE_2,
+            captureMode = CaptureMode.POLAROID_FAN_3,
             selectedFrameId = "random",
             collageFramePool = setOf("custom_a", "custom_b")
         )
-        c.openFromGallery(settings, files(dir, 2))
+        c.openFromGallery(settings, files(dir, 3))
         advanceUntilIdle()
-        assertEquals(listOf("none", "none"), repo.previewFrames.last())
+        assertEquals(listOf("none", "none", "none"), repo.previewFrames.last())
     }
 
     @Test
@@ -124,15 +124,15 @@ class CollageEditorControllerExtraTest {
         val dir = tempFolder.newFolder("pf")
         val repo = Repo(dir)
         val c = CollageEditorController(repo, dispatchers(d), TestScope(d), {}, { _, _ -> })
-        val photos = files(dir, 2)
-        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.COLLAGE_2, selectedFrameId = "custom_a", framesOnCollages = false), photos)
+        val photos = files(dir, 3)
+        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.POLAROID_FAN_3, selectedFrameId = "custom_a", framesOnCollages = false), photos)
         advanceUntilIdle()
-        assertEquals(listOf("custom_a", "custom_a"), repo.previewFrames.last())
+        assertEquals(listOf("custom_a", "custom_a", "custom_a"), repo.previewFrames.last())
 
         // one photo only; picking a frame switches collage frames back on
         c.onAction(CollageEditorAction.SetSlotFrame(1, "custom_b"))
         advanceUntilIdle()
-        assertEquals(listOf("custom_a", "custom_b"), repo.previewFrames.last())
+        assertEquals(listOf("custom_a", "custom_b", "custom_a"), repo.previewFrames.last())
         assertTrue(c.state.value.config.framesOnCollages)
 
         // swap: the frame stays with its photo
@@ -141,22 +141,22 @@ class CollageEditorControllerExtraTest {
         c.onAction(CollageEditorAction.SelectSlot(0))
         advanceUntilIdle()
         assertEquals(second, c.state.value.slots[0].file)
-        assertEquals(listOf("custom_b", "custom_a"), repo.previewFrames.last())
+        assertEquals(listOf("custom_b", "custom_a", "custom_a"), repo.previewFrames.last())
 
         // all slots, also the default for slots added later
         c.onAction(CollageEditorAction.SetSlotFrame(null, "none"))
-        c.onAction(CollageEditorAction.ChangeMode(CaptureMode.COLLAGE_4))
+        c.onAction(CollageEditorAction.ChangeMode(CaptureMode.POLAROID_4))
         advanceUntilIdle()
         assertEquals(listOf("none", "none", "none", "none"), repo.previewFrames.last())
 
         c.onAction(CollageEditorAction.Undo)
         c.onAction(CollageEditorAction.Undo)
         advanceUntilIdle()
-        assertEquals(listOf("custom_b", "custom_a"), repo.previewFrames.last())
+        assertEquals(listOf("custom_b", "custom_a", "custom_a"), repo.previewFrames.last())
 
         c.onAction(CollageEditorAction.SaveCollage())
         advanceUntilIdle()
-        assertEquals(listOf("custom_b", "custom_a"), repo.savedSlots?.map { it.frameId })
+        assertEquals(listOf("custom_b", "custom_a", "custom_a"), repo.savedSlots?.map { it.frameId })
     }
 
     @Test
@@ -165,11 +165,11 @@ class CollageEditorControllerExtraTest {
         val dir = tempFolder.newFolder("rf")
         val repo = Repo(dir)
         val c = CollageEditorController(repo, dispatchers(d), TestScope(d), {}, { _, _ -> })
-        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.COLLAGE_2, selectedFrameId = "custom_a"), files(dir, 2))
+        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.POLAROID_FAN_3, selectedFrameId = "custom_a"), files(dir, 3))
         advanceUntilIdle()
         c.onAction(CollageEditorAction.SetSlotFrame(0, "random"))
         advanceUntilIdle()
-        assertEquals(listOf("none", "custom_a"), repo.previewFrames.last())
+        assertEquals(listOf("none", "custom_a", "custom_a"), repo.previewFrames.last())
     }
 
     @Test
@@ -183,7 +183,7 @@ class CollageEditorControllerExtraTest {
             )
         }
         val c = CollageEditorController(repo, dispatchers(d), TestScope(d), {}, { _, _ -> })
-        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.COLLAGE_2), files(dir, 2))
+        c.openFromGallery(OptiboothSettings(captureMode = CaptureMode.SHAPE_RINGS), files(dir, 2))
         advanceUntilIdle()
         c.onAction(CollageEditorAction.TapCanvasNormalized(500f / 960f, 350f / 720f))
         assertEquals(1, c.state.value.selectedSlotIndex)

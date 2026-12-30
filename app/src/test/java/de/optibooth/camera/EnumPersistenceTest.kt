@@ -35,11 +35,9 @@ class EnumPersistenceTest {
     @Test
     fun captureModeNamesArePinned() {
         val pinned = listOf(
-            "SINGLE", "FILMSTRIP_3", "GRID_4_GOLD", "HERO_POLAROIDS_4", "POLAROID_FAN_3",
-            "SHAPE_HEART", "SHAPE_TREE", "SHAPE_BAUBLE", "SHAPE_STAR", "COLLAGE_4", "POLAROID_4",
-            "STRIP_3", "COLLAGE_2", "STORY_3", "COLLAGE_3", "STRIP_DOUBLE", "COLLAGE_5",
-            "NEW_YEAR_4", "RECAP_HERO_4", "RECAP_YEAR_6", "RECAP_GRID_9", "BOOMERANG",
-            "SHAPE_RINGS", "SHAPE_BALLOONS", "COUNTDOWN_3", "MOSAIC_HEART", "MOSAIC_TREE", "MOSAIC_BAUBLE", "MOSAIC_STAR"
+            "SINGLE", "HERO_POLAROIDS_4", "POLAROID_FAN_3", "SHAPE_HEART", "SHAPE_TREE", "SHAPE_BAUBLE", "SHAPE_STAR",
+            "POLAROID_4", "STRIP_3", "STORY_3", "BOOMERANG",
+            "SHAPE_RINGS", "SHAPE_BALLOONS", "COUNTDOWN_3", "MOSAIC_HEART", "MOSAIC_TREE", "MOSAIC_BAUBLE"
         )
         assertTrue("CaptureMode entries renamed/removed", names(CaptureMode.values()).containsAll(pinned))
     }

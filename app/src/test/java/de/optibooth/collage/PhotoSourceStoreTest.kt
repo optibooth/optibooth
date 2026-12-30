@@ -104,7 +104,7 @@ class PhotoSourceStoreTest {
         val store = PhotoSourceStore(baseDir) { gone += it }
         val collage = File(baseDir, "COLLAGE_1.jpg").apply { writeBytes(byteArrayOf(99)) }
         fun save(vararg shots: ByteArray) = store.saveCaptureRecipe(
-            outputFile = collage, rawShots = shots.toList(), mirror = false, mode = CaptureMode.COLLAGE_2,
+            outputFile = collage, rawShots = shots.toList(), mirror = false, mode = CaptureMode.SHAPE_RINGS,
             frameId = "none", frameText = "", config = CollageConfig()
         )
         val (a, b, c) = listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3))
