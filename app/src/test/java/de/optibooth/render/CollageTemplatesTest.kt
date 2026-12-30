@@ -92,13 +92,16 @@ class CollageTemplatesTest {
     @Test
     fun liveFrameMatchesWhatTheResultWillContain() {
         val ids = setOf("custom_a.png", "custom_b.png")
-        fun live(mode: CaptureMode, sel: String = "custom_a.png", on: Boolean = true) = CollageTemplates.liveFrameId(mode, sel, on, ids)
+        fun live(mode: CaptureMode, sel: String = "custom_a.png", on: Boolean = true, photo: Int = 0, pool: Collection<String> = ids) = CollageTemplates.liveFrameId(mode, sel, on, ids, pool, seed = 7L, photo)
         assertEquals("custom_a.png", live(CaptureMode.SINGLE, on = false))
         assertEquals("custom_a.png", live(CaptureMode.STORY_3))
         assertNull(live(CaptureMode.STORY_3, on = false))
         assertNull(live(CaptureMode.SHAPE_STAR))
-        assertNull(live(CaptureMode.STORY_3, sel = "random"))
-        assertNull(live(CaptureMode.SINGLE, sel = "random"))
+        assertEquals("the live image must show the frames the renderer draws with this seed",
+            FrameAssignment.assign(3, "none", ids, 7L), List(3) { live(CaptureMode.STORY_3, sel = "random", photo = it) })
+        assertEquals(FrameAssignment.assign(1, "none", ids, 7L).single(), live(CaptureMode.SINGLE, sel = "random"))
+        assertNull(live(CaptureMode.STORY_3, sel = "random", on = false))
+        assertNull("nothing to draw from", live(CaptureMode.SINGLE, sel = "random", pool = emptyList()))
         assertNull(live(CaptureMode.SINGLE, sel = "custom_gone.png"))
     }
 

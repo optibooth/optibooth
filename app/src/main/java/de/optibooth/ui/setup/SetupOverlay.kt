@@ -132,6 +132,7 @@ import de.optibooth.ui.components.EventTitle
 import de.optibooth.ui.components.FramedLiveView
 import de.optibooth.ui.components.modalSurface
 import de.optibooth.ui.components.rememberFrameOnShow
+import de.optibooth.ui.components.textOnFrame
 import de.optibooth.ui.glassBorderBrush
 import de.optibooth.ui.launch.opensLikeALens
 import de.optibooth.ui.settings.EventTextField
@@ -263,7 +264,7 @@ private fun Stage(
         isMirrored = state.isMirrored,
         photoLook = if (dressed) state.settings.photoLook else PhotoLook.NONE,
         frameId = frame.takeIf { dressed },
-        frameText = state.settings.frameText,
+        frameText = state.settings.textOnFrame(frame),
         frameRevision = state.frameRevision,
         frames = liveFrames,
         // The title stands above a picture whose frame does not print it, not on it.

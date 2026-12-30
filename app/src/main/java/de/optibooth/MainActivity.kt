@@ -6,6 +6,7 @@ import de.optibooth.ui.components.EventTitle
 import de.optibooth.ui.components.FramedLiveView
 import de.optibooth.ui.components.LocalTouchReport
 import de.optibooth.ui.components.rememberFrameOnShow
+import de.optibooth.ui.components.textOnFrame
 import de.optibooth.ui.launch.LaunchHandover
 import de.optibooth.ui.launch.LaunchOpening
 import kotlinx.coroutines.flow.onStart
@@ -406,12 +407,13 @@ class MainActivity : ComponentActivity() {
                                     title = { size -> EventTitle(uiState.settings.frameText, uiState.profiles.activeId, size) },
                                     backdrop = {
                                         if (uiState.cameraTraits.hasLiveView) {
+                                            val frame = rememberFrameOnShow(uiState.settings, uiState.availableFrames)
                                             FramedLiveView(
                                                 liveViewBitmapFlow = viewModel.liveViewBitmap,
                                                 isMirrored = uiState.isMirrored,
                                                 photoLook = uiState.settings.photoLook,
-                                                frameId = rememberFrameOnShow(uiState.settings, uiState.availableFrames),
-                                                frameText = uiState.settings.frameText,
+                                                frameId = frame,
+                                                frameText = uiState.settings.textOnFrame(frame),
                                                 frameRevision = uiState.frameRevision,
                                                 frames = viewModel.liveFrames
                                             )

@@ -17,6 +17,7 @@ import de.optibooth.camera.CameraTraits
 import de.optibooth.camera.CaptureEvent
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollageSlotData
+import de.optibooth.render.FrameAssignment
 import de.optibooth.camera.FocusArea
 import de.optibooth.camera.FocusResult
 import de.optibooth.render.frame.FrameOption
@@ -1506,6 +1507,56 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun randomFrameIsDrawnBeforeThePhotoAndUsedUpByIt() = runTest {
+        val pool = (1..9).map { "custom_$it.png" }
+        fakeRepo.listFramesOverride = listOf(FrameOption("none", "No frame", null), FrameOption("random", "Random", null)) + pool.map { FrameOption(it, it, null) }
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        viewModel.updateSettings { it.copy(selectedFrameId = "random", countdownSec = 1, httpShareEnabled = false, collageFramePool = emptySet()) }
+        advanceUntilIdle()
+        suspend fun take() {
+            viewModel.startCountdownAndCapture()
+            testDispatcher.scheduler.advanceTimeBy(1_500)
+            advanceUntilIdle()
+        }
+
+        val seen = viewModel.uiState.value.capture.frameSeed
+        fakeRepo.captureResult = Result.failure(IllegalStateException("no focus"))
+        take()
+        assertEquals("a failed photo must not change the frame the guests see", seen, viewModel.uiState.value.capture.frameSeed)
+
+        fakeRepo.captureResult = Result.success(File("captured.jpg"))
+        take()
+        assertEquals("the photo must get the frame of the live image", FrameAssignment.drawn("random", 0, pool, seen), fakeRepo.lastCaptureFrameId)
+        assertEquals("collages draw their frames with the same seed", seen, fakeRepo.lastCaptureFrameSeed)
+        assertTrue("the next guests get a new draw", seen != viewModel.uiState.value.capture.frameSeed)
+    }
+
+    @Test
+    fun theLiveImageIsReadyForTheNextPhotoOfACollageDuringThePause() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("TestCam")
+        fakeRepo.useCaptureEventFlow = true
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.STORY_3, countdownSec = 1, httpShareEnabled = false) }
+        advanceUntilIdle()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.advanceTimeBy(1_500)
+        fun next() = viewModel.uiState.value.capture.nextPhoto
+        suspend fun event(e: CaptureEvent) { fakeRepo.captureEventFlow.emit(e); testDispatcher.scheduler.runCurrent() }
+
+        event(CaptureEvent.ShotProgress(1, 3))
+        assertEquals(0, next())
+        event(CaptureEvent.IntermediateShot(Bitmap::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()))
+        assertEquals("frame and crop must not change only at the shutter", 1, next())
+        event(CaptureEvent.ShotRetaken(1))
+        assertEquals("a retake goes back to the photo it repeats", 0, next())
+        event(CaptureEvent.ShotProgress(3, 3))
+        assertEquals(2, next())
+        viewModel.cancelCountdown()
+        assertEquals(0, next())
+    }
+
+    @Test
     fun captureWithRandomFrame_respectsUserFramePool() = runTest {
         fakeRepo.listFramesOverride = listOf(
             FrameOption("none", "No frame", null),
@@ -1631,6 +1682,8 @@ class OptiboothViewModelTest {
         var listFramesOverride: List<FrameOption> = listOf(FrameOption("none", "No frame", null))
         var lastCaptureFrameId: String? = null
         var lastCaptureFramePool: Set<String>? = null
+        var lastCaptureFrameSeed: Long? = null
+        var captureResult: Result<File>? = null
 
         val overlayRenderer: FramePreviewStore = object : FramePreviewStore {
             override fun listFrames(): List<FrameOption> = listFramesOverride
@@ -1722,8 +1775,10 @@ class OptiboothViewModelTest {
             lastCaptureMode = mode
             lastCaptureFrameId = frameId
             lastCaptureFramePool = collageConfig.framePool
+            lastCaptureFrameSeed = collageConfig.frameSeed
             return when {
                 useCaptureEventFlow -> captureEventFlow
+                captureResult != null -> flowOf(CaptureEvent.Completed(captureResult!!))
                 emitCompletedOnCapture -> flowOf(CaptureEvent.Completed(Result.success(File(dir, "captured.jpg"))))
                 else -> emptyFlow()
             }
