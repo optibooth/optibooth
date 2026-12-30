@@ -35,15 +35,19 @@ internal object CollageTemplates {
         variants = mapOf(CollageStyle.MAGAZINE to Arrangement.Variant(List(3) { Place.print(it, 80f + it * 488f, 320f, 464f, 760f) }))
     )
 
+    /** Room for the white edges between the photos; without edges they are larger. */
     private val STRIP = Arrangement(
         620f, 1800f, CanvasShape(CanvasShape.Side.SHORT, CanvasShape.Ratio(31, 90), scale = 0.65f), TitlePlace(310f, 1630f, 92f, 530f),
-        List(3) { Place.print(it, 34f, 34f + it * 490f, 552f, 470f) },
+        List(3) { Place.print(it, 34f, 34f + it * 495f, 552f, 460f) },
         printEdge = 8f,
         trees = listOf(
             tree(GOLD, 0.07f, 0.085f), tree(GREEN, 0.94f, 0.095f), tree(CREAM, 0.22f, 0.055f), tree(DARK, 0.80f, 0.05f),
             tree(CREAM, 0.67f, 0.035f), tree(DARK, 0.36f, 0.04f)
         ),
-        variants = mapOf(CollageStyle.ANALOG to Arrangement.Variant(List(3) { Place.print(it, 74f, 40f + it * 496f, 472f, 470f) }, film = true, titleWidth = 440f))
+        variants = mapOf(
+            CollageStyle.MAGAZINE to Arrangement.Variant(List(3) { Place.print(it, 34f, 34f + it * 490f, 552f, 470f) }),
+            CollageStyle.ANALOG to Arrangement.Variant(List(3) { Place.print(it, 74f, 40f + it * 496f, 472f, 470f) }, film = true, titleWidth = 440f)
+        )
     )
 
     private val HERO = Arrangement(
@@ -68,11 +72,17 @@ internal object CollageTemplates {
         trees = listOf(tree(GREEN, 0.98f, 0.20f), tree(GOLD, 0.02f, 0.19f), tree(CREAM, 0.50f, 0.10f), tree(DARK, 0.455f, 0.07f))
     )
 
+    /** Room for the white edges between the photos; without edges they are larger. */
     private val STORY = Arrangement(
         1080f, 1920f, CanvasShape(CanvasShape.Side.SHORT, CanvasShape.Ratio(9, 16)), TitlePlace(540f, 1748f, 120f, 960f),
-        listOf(Place.print(0, 48f, 48f, 984f, 860f), Place.print(1, 48f, 932f, 480f, 660f), Place.print(2, 552f, 932f, 480f, 660f)),
+        listOf(Place.print(0, 48f, 48f, 984f, 844f), Place.print(1, 48f, 940f, 468f, 652f), Place.print(2, 564f, 940f, 468f, 652f)),
         printEdge = 12f,
-        trees = listOf(tree(GREEN, 0.97f, 0.085f), tree(GOLD, 0.03f, 0.08f), tree(CREAM, 0.14f, 0.05f), tree(DARK, 0.84f, 0.045f))
+        trees = listOf(tree(GREEN, 0.97f, 0.085f), tree(GOLD, 0.03f, 0.08f), tree(CREAM, 0.14f, 0.05f), tree(DARK, 0.84f, 0.045f)),
+        variants = mapOf(
+            CollageStyle.MAGAZINE to Arrangement.Variant(
+                listOf(Place.print(0, 48f, 48f, 984f, 860f), Place.print(1, 48f, 932f, 480f, 660f), Place.print(2, 552f, 932f, 480f, 660f))
+            )
+        )
     )
 
     private fun heart(shot: Int, x: Float, y: Float, w: Float, tilt: Float) = Place.motif(shot, x, y, w, w * 0.95f, PhotoShape.HEART, tilt)

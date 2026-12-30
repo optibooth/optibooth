@@ -80,6 +80,27 @@ class CollageGeometryTest {
     }
 
     @Test
+    fun paperShowsBetweenTheEdgesOfThePhotos() {
+        for (mode in collages.filterNot { it.isRetired }) for (style in CollageStyle.entries) for (title in listOf(true, false)) {
+            val lying = CollageTemplates.of(mode).photosIn(style).filter { it.kind == Place.Kind.PRINT }.map { it.shot }
+            val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
+            val slots = CollageLayout.slots(mode, style, w, h, title).filter { it.shotIndex in lying }
+            val needed = minOf(w, h) * 0.015f
+            for (a in slots) for (b in slots) {
+                if (a.shotIndex >= b.shotIndex) continue
+                val p = a.cardBounds()
+                val q = b.cardBounds()
+                val gap = maxOf(maxOf(p[0], q[0]) - minOf(p[2], q[2]), maxOf(p[1], q[1]) - minOf(p[3], q[3]))
+                assertTrue(
+                    "$mode/$style title=$title: only $gap px of paper between photos ${a.shotIndex} and ${b.shotIndex}, at least $needed expected. " +
+                        "The white edge (printEdge) lies outside the photo: leave room for two of them in CollageTemplates.",
+                    gap >= needed
+                )
+            }
+        }
+    }
+
+    @Test
     fun withoutATitleThePhotosFillItsPlace() {
         for (mode in listOf(CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_RINGS)) {
             val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
