@@ -12,6 +12,8 @@ import android.graphics.RectF
 import de.optibooth.render.OverlayRenderer.SlotRect
 import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.render.frame.FramePlan
+import de.optibooth.render.frame.FrameStore
+import de.optibooth.render.frame.TemplateFrames
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.EventDate
@@ -240,22 +242,45 @@ internal class CollageRenderer(
         }
     }
 
-    /** [mode] in [look] with [photo] in every slot, or with the sample photos. */
+    /** [mode] in [look] with [photo] in every slot, or with the sample photos, in the frames the next photo gets. */
     fun buildTemplatePreview(
-        mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap? = null
+        mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap? = null,
+        shown: TemplateFrames = TemplateFrames.NONE
     ): Bitmap {
         val (w, h) = previewSize(mode, maxW, maxH, minDim = 64)
         fun picture(index: Int, sw: Int, sh: Int) = photo?.let { centerCrop(it, sw, sh) } ?: samples.photo(index, sw, sh)
-        if (mode.isSingleFrame) return picture(0, w, h)
+        if (mode.isSingleFrame) {
+            val frameId = FrameAssignment.drawn(shown.frameId, 0, shown.pool, shown.seed)
+            if (frameId == "none") return picture(0, w, h)
+            return framedSample(frameId, shown.text, w, h) { sw, sh -> picture(0, sw, sh) }
+        }
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         renderInto(
-            Canvas(bmp), w, h, mode, "none", footerText,
-            CollageConfig(footerText = footerText, showFooter = footerText.isNotBlank(), look = look),
+            Canvas(bmp), w, h, mode, shown.frameId, shown.text,
+            CollageConfig(
+                footerText = footerText, showFooter = footerText.isNotBlank(), look = look, framesOnCollages = shown.onCollages,
+                framePool = if (shown.frameId == FrameStore.RANDOM_FRAME_ID) shown.pool else emptySet()
+            ),
             RenderOpts(final = false, nextShotIndex = -1),
             { index, sw, sh -> PreparedShot(picture(index, sw, sh), emptyList()) },
-            frameSeed = 0L
+            frameSeed = shown.seed
         )
         return bmp
+    }
+
+    /** A single photo of [w] x [h] in its frame, no larger than that. */
+    private fun framedSample(frameId: String, frameText: String, w: Int, h: Int, photo: (w: Int, h: Int) -> Bitmap): Bitmap {
+        val plan = frames.plan(frameId, w / h.toFloat(), frameText)
+        val (l, t, r, b) = FramePlan.fit(w.toFloat(), h.toFloat(), plan.aspect)
+        val out = Bitmap.createBitmap((r - l).roundToInt().coerceAtLeast(1), (b - t).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val (left, top, right, bottom) = plan.photoRect(0f, 0f, out.width.toFloat(), out.height.toFloat())
+        val seen = Rect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
+        val canvas = Canvas(out)
+        val picture = photo(seen.width().coerceAtLeast(1), seen.height().coerceAtLeast(1))
+        canvas.drawBitmap(picture, null, seen, Paint(Paint.FILTER_BITMAP_FLAG))
+        picture.recycle()
+        frames.draw(canvas, Rect(0, 0, out.width, out.height), frameId, frameText, EventDate.today())
+        return out
     }
 
     // ------------------------------------------------------------------

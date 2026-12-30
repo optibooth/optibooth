@@ -130,6 +130,8 @@ interface CameraController {
         /** > 0: immersive capture, emit [CaptureEvent.CollageProgress] bases of this long side instead of [CaptureEvent.IntermediateShot]. */
         collageBaseMaxPx: Int = 0,
         /** Boomerangs of photos in quick succession, where the camera can; otherwise of the live view. */
-        burstBoomerang: Boolean = true
+        burstBoomerang: Boolean = true,
+        /** How long a boomerang is recorded. */
+        boomerangMs: Long = 2_000L
     ): Flow<CaptureEvent>
 }

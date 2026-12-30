@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import de.optibooth.ui.components.BoomerangLengthChoice
 import de.optibooth.R
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.AccentChampagne
@@ -382,6 +383,10 @@ internal fun GuestStartSection(
             Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp
         )
         CollageColorChoice(settings.collageLook, { onUpdate { s -> s.copy(collageColor = it) } }, Modifier.horizontalScroll(rememberScrollState()))
+        if (settings.captureMode == CaptureMode.BOOMERANG) {
+            SettingsSubLabel(stringResource(R.string.boomerang_length_title))
+            BoomerangLengthChoice(settings.boomerangSec, { onUpdate { s -> s.copy(boomerangSec = it) } })
+        }
         if (settings.captureMode.isMosaic) MosaicTilesChoice(settings.collageLook.mosaicColumns, { onUpdate { s -> s.copy(mosaicGrid = it) } })
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         SettingsSwitchRow(

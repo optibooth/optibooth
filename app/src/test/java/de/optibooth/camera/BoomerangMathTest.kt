@@ -1,5 +1,7 @@
 package de.optibooth.camera
 
+import de.optibooth.camera.driver.sony.SonyBurst
+import de.optibooth.settings.BOOMERANG_SEC_RANGE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +21,12 @@ class BoomerangMathTest {
         assertEquals(23, BoomerangMath.playbackFps(30, 2000))
         assertEquals(15, BoomerangMath.playbackFps(10, 2000))
         assertEquals(30, BoomerangMath.playbackFps(60, 2000))
+    }
+
+    @Test
+    fun aBurstIsDenseEnoughWhateverItsLength() {
+        assertEquals(listOf(4, 8, 12), BOOMERANG_SEC_RANGE.map { BoomerangMath.minPhotos(it * 1000L) })
+        assertTrue("a camera with 10 photos a second reaches its limit of photos before the longest clip ends", BOOMERANG_SEC_RANGE.last * 10 <= SonyBurst.MAX_PHOTOS)
     }
 
     @Test

@@ -20,7 +20,10 @@ import de.optibooth.core.Clock
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
 import de.optibooth.storage.PhotoLibrary
+import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.render.frame.FramePreviewStore
+import de.optibooth.render.frame.TemplateFrames
+import de.optibooth.ui.components.FrameChoice
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
 import de.optibooth.render.CollagePreviewResult
@@ -238,7 +241,7 @@ class OptiboothViewModel @Inject constructor(
         updateSettings = settings::mutate,
         wakeScreen = { _events.trySend(OptiboothEvent.WakeScreen) },
         templatePreview = { mode -> _uiState.value.settings.let { loadTemplatePreview(mode, it.collageLook, it.collageTitle) } },
-        framePreview = { frameId -> loadFramePreview(frameId) }
+        framePreview = { frameId -> loadFramePreview(FrameDesigns.wear(frameId, _uiState.value.settings.frameColor)) }
     )
 
     init {
@@ -355,6 +358,9 @@ class OptiboothViewModel @Inject constructor(
                 settings.mutate { it.copy(collageStyle = action.look.style, collageColor = action.look.color, mosaicGrid = action.look.mosaicColumns) } // "again" keeps it
             }
             is OptiboothAction.SelectCollageColor -> settings.mutate { it.copy(collageColor = action.color) }
+            is OptiboothAction.SelectFrame -> settings.mutate { FrameChoice.select(it, action.frameId) }
+            is OptiboothAction.SelectFrameColor -> settings.mutate { it.copy(frameColor = action.color) }
+            is OptiboothAction.SelectBoomerangLength -> settings.mutate { it.copy(boomerangSec = action.seconds) }
             is OptiboothAction.SelectMosaicColumns -> settings.mutate { it.copy(mosaicGrid = action.columns) }
             OptiboothAction.HoldReview -> capture.holdReview()
             OptiboothAction.DismissReview -> capture.dismissReview()
@@ -775,16 +781,18 @@ class OptiboothViewModel @Inject constructor(
     suspend fun loadFramePreview(frameId: String, frameText: String? = null): Bitmap? =
         frameCoordinator.loadFramePreview(frameId, frameText ?: _uiState.value.settings.frameText)
 
-    suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? = frameCoordinator.loadTemplatePreview(mode, look, title)
+    suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames = TemplateFrames.NONE): Bitmap? =
+        frameCoordinator.loadTemplatePreview(mode, look, title, frames)
 
-    suspend fun loadTemplatePrint(mode: CaptureMode, look: CollageLook, title: String): Bitmap? = frameCoordinator.renderTemplatePrint(mode, look, title)
+    suspend fun loadTemplatePrint(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames): Bitmap? =
+        frameCoordinator.renderTemplatePrint(mode, look, title, frames)
 
-    suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String): CollagePreviewResult? =
-        frameCoordinator.loadTemplateStage(mode, look, title)
+    suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames): CollagePreviewResult? =
+        frameCoordinator.loadTemplateStage(mode, look, title, frames)
 
     /** Template thumbnails for the guests, showing themselves; the settings and phones get the sample photos. */
-    suspend fun loadLiveTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? =
-        frameCoordinator.loadLiveTemplatePreview(mode, look, title)
+    suspend fun loadLiveTemplatePreview(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames): Bitmap? =
+        frameCoordinator.loadLiveTemplatePreview(mode, look, title, frames)
 
     /** The template picker opened or closed; afterwards nobody's picture is kept. */
     suspend fun setTemplatePickerOpen(open: Boolean) =

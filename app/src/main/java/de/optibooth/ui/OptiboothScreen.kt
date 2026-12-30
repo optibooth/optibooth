@@ -9,7 +9,11 @@ import de.optibooth.settings.CollageStyle
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.ui.components.CollagePicker
 import de.optibooth.ui.components.CollageReviewOverlay
+import de.optibooth.ui.components.FrameChoice
+import de.optibooth.ui.components.FramedTemplateLoader
 import de.optibooth.ui.components.TemplateLoader
+import de.optibooth.ui.components.TemplateStageLoader
+import de.optibooth.ui.components.nextFrameId
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -52,7 +56,7 @@ import de.optibooth.ui.components.SupportedDevicesDialog
 import de.optibooth.ui.components.TopStatusAndQuickMenu
 import de.optibooth.ui.components.inertUnderModal
 import de.optibooth.ui.components.textOnFrame
-import de.optibooth.render.frame.randomPool
+import de.optibooth.render.frame.TemplateFrames
 import de.optibooth.ui.setup.SetupOverlay
 import java.io.File
 import kotlinx.collections.immutable.persistentListOf
@@ -68,6 +72,11 @@ sealed interface OptiboothAction {
     data class SelectCollageStyle(val style: CollageStyle) : OptiboothAction
 
     data class SelectCollageColor(val color: CollageColor?) : OptiboothAction
+
+    /** Of the template at hand, see [FrameChoice.select]. */
+    data class SelectFrame(val frameId: String) : OptiboothAction
+    data class SelectFrameColor(val color: CollageColor?) : OptiboothAction
+    data class SelectBoomerangLength(val seconds: Int) : OptiboothAction
     data class SelectMosaicColumns(val columns: Int) : OptiboothAction
 
     /** The collage on the review screen in another look. */
@@ -167,9 +176,9 @@ fun OptiboothScreen(
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onLoadTemplatePreview: TemplateLoader,
     liveFrames: LiveFrames = LiveFrames.None,
-    onLoadLiveTemplatePreview: TemplateLoader = onLoadTemplatePreview,
-    onLoadTemplatePrint: TemplateLoader = onLoadTemplatePreview,
-    onLoadTemplateStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult? = { _, _, _ -> null },
+    onLoadLiveTemplatePreview: FramedTemplateLoader = { mode, look, title, _ -> onLoadTemplatePreview(mode, look, title) },
+    onLoadTemplatePrint: FramedTemplateLoader = { mode, look, title, _ -> onLoadTemplatePreview(mode, look, title) },
+    onLoadTemplateStage: TemplateStageLoader = { _, _, _, _ -> null },
     onTemplatePicker: suspend (open: Boolean) -> Unit = {},
     /** Slideshow or blackout in front: nobody is there any more. */
     isResting: Boolean = false
@@ -246,15 +255,7 @@ fun OptiboothScreen(
             val hasLiveView = state.cameraTraits.hasLiveView
             val nextPhoto = state.capture.nextPhoto
             val liveFrameId = remember(settings, state.availableFrames, nextPhoto, state.capture.frameSeed) {
-                CollageTemplates.liveFrameId(
-                    mode = settings.captureMode,
-                    selectedFrameId = settings.selectedFrameId,
-                    framesOnCollages = settings.framesOnCollages,
-                    availableFrameIds = state.availableFrames.filter { it.isFrame }.map { it.id }.toSet(),
-                    randomPool = state.availableFrames.randomPool(settings.collageFramePool, settings.occasion).map { it.id },
-                    seed = state.capture.frameSeed,
-                    photo = nextPhoto
-                )
+                nextFrameId(settings, state.availableFrames, settings.captureMode, state.capture.frameSeed, nextPhoto)
             }
             LiveViewStage(
                 liveViewBitmapFlow = liveViewBitmapFlow,
@@ -429,18 +430,26 @@ fun OptiboothScreen(
         ) {
             CollagePicker(
                 settings = state.boothSettings,
+                availableFrames = state.availableFrames,
+                frameSeed = state.capture.frameSeed,
+                frameRevision = state.frameRevision,
+                liveFrames = liveFrames,
+                onLoadFramePreview = onLoadFramePreview,
                 hasLiveView = state.cameraTraits.hasLiveView,
                 liveViewBitmapFlow = liveViewBitmapFlow,
                 isMirrored = state.isMirrored,
                 onLoadStage = onLoadTemplateStage,
                 onLoadPrint = onLoadTemplatePrint,
-                onLoadThumbnail = { mode, look, title ->
+                onLoadThumbnail = { mode, look, title, frames ->
                     snapshotFlow { pickerReady }.first { it }
-                    onLoadLiveTemplatePreview(mode, look, title)
+                    onLoadLiveTemplatePreview(mode, look, title, frames)
                 },
                 onSelectMode = { onAction(OptiboothAction.SelectCaptureMode(it)) },
                 onSelectStyle = { onAction(OptiboothAction.SelectCollageStyle(it)) },
                 onSelectColor = { onAction(OptiboothAction.SelectCollageColor(it)) },
+                onSelectFrame = { onAction(OptiboothAction.SelectFrame(it)) },
+                onSelectFrameColor = { onAction(OptiboothAction.SelectFrameColor(it)) },
+                onSelectLength = { onAction(OptiboothAction.SelectBoomerangLength(it)) },
                 onSelectColumns = { onAction(OptiboothAction.SelectMosaicColumns(it)) },
                 onShoot = {
                     modeExpanded = false
@@ -502,7 +511,7 @@ fun OptiboothScreen(
                 liveViewBitmapFlow = liveViewBitmapFlow,
                 onAction = onAction,
                 liveFrames = liveFrames,
-                onLoadTemplatePrint = onLoadTemplatePrint
+                onLoadTemplatePrint = { mode, look, title -> onLoadTemplatePrint(mode, look, title, TemplateFrames.NONE) }
             )
         }
 

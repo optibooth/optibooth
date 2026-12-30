@@ -439,7 +439,7 @@ class MainActivity : ComponentActivity() {
                                         facesFlow = viewModel.faces,
                                         onAction = viewModel::onAction,
                                         onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
-                                        onLoadTemplatePreview = viewModel::loadTemplatePreview,
+                                        onLoadTemplatePreview = { mode, look, title -> viewModel.loadTemplatePreview(mode, look, title) },
                                         liveFrames = viewModel.liveFrames,
                                         onLoadLiveTemplatePreview = viewModel::loadLiveTemplatePreview,
                                         onLoadTemplatePrint = viewModel::loadTemplatePrint,

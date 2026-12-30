@@ -14,9 +14,12 @@ import de.optibooth.core.DefaultDispatcherProvider
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
+import de.optibooth.render.CollageTemplates
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
 import de.optibooth.render.frame.FramePlan
+import de.optibooth.render.frame.FrameStore
+import de.optibooth.render.frame.TemplateFrames
 import de.optibooth.settings.EventDate
 import de.optibooth.settings.OptiboothSettings
 import java.util.Locale
@@ -81,8 +84,9 @@ class FramePreviewCoordinator @Inject constructor(
     }
 
     /** Templates print the day in the language of the device. */
-    private fun templateKey(mode: CaptureMode, look: CollageLook, title: String) =
-        "$mode|${look.on(mode)}|$title|${EventDate.today()}|${Locale.getDefault()}"
+    private fun templateKey(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames) =
+        "$mode|${look.on(mode)}|$title|${EventDate.today()}|${Locale.getDefault()}|" +
+            frames.takeIf { CollageTemplates.framesApply(mode, it.onCollages) }
 
     private val templateMutex = Mutex()
     private val templateCache = object : LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
@@ -90,20 +94,22 @@ class FramePreviewCoordinator @Inject constructor(
     }
 
     /** Thumbnail of a template with the sample photos. Rendered sequentially off the main thread and cached. */
-    suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? =
+    suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames = TemplateFrames.NONE): Bitmap? =
         withContext(dispatchers.default) {
-            val key = templateKey(mode, look, title)
+            val key = templateKey(mode, look, title, frames)
             templateMutex.withLock {
                 templateCache[key]?.takeIf { !it.isRecycled }?.let { return@withLock it }
-                runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H) }
+                runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, null, frames) }
                     .getOrNull()
                     ?.also { templateCache[key] = it }
             }
         }
 
     /** A template large enough to be looked at, with the sample photos. Not cached. */
-    suspend fun renderTemplatePrint(mode: CaptureMode, look: CollageLook, title: String): Bitmap? = withContext(dispatchers.default) {
-        runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX) }.getOrNull()
+    suspend fun renderTemplatePrint(
+        mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames = TemplateFrames.NONE
+    ): Bitmap? = withContext(dispatchers.default) {
+        runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX, null, frames) }.getOrNull()
     }
 
     private val stageMutex = Mutex()
@@ -112,13 +118,18 @@ class FramePreviewCoordinator @Inject constructor(
     }
 
     /** A template with holes for the live image, for the choice of the guests. */
-    suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String): CollagePreviewResult? = withContext(dispatchers.default) {
-        val key = templateKey(mode, look, title)
+    suspend fun loadTemplateStage(
+        mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames = TemplateFrames.NONE
+    ): CollagePreviewResult? = withContext(dispatchers.default) {
+        val key = templateKey(mode, look, title, frames)
         stageMutex.withLock {
             stageCache[key] ?: runCatching {
                 store.buildCollageBase(
-                    emptyList(), mode, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX, false, "none", title,
-                    CollageConfig(footerText = title, showFooter = title.isNotBlank(), look = look)
+                    emptyList(), mode, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX, false, frames.frameId, frames.text,
+                    CollageConfig(
+                        footerText = title, showFooter = title.isNotBlank(), look = look, framesOnCollages = frames.onCollages,
+                        framePool = if (frames.frameId == FrameStore.RANDOM_FRAME_ID) frames.pool else emptySet(), frameSeed = frames.seed
+                    )
                 )
             }.getOrNull()?.also { stageCache[key] = it }
         }
@@ -148,17 +159,17 @@ class FramePreviewCoordinator @Inject constructor(
     }
 
     /** Like [loadTemplatePreview], with the people in front of the camera. */
-    suspend fun loadLiveTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? {
+    suspend fun loadLiveTemplatePreview(mode: CaptureMode, look: CollageLook, title: String, frames: TemplateFrames = TemplateFrames.NONE): Bitmap? {
         val live = withContext(dispatchers.default) {
             liveMutex.withLock {
                 val photo = livePhoto ?: return@withLock null
-                val key = templateKey(mode, look, title)
-                liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, photo) }
+                val key = templateKey(mode, look, title, frames)
+                liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, photo, frames) }
                     .getOrNull()
                     ?.also { liveCache[key] = it }
             }
         }
-        return live ?: loadTemplatePreview(mode, look, title)
+        return live ?: loadTemplatePreview(mode, look, title, frames)
     }
 
     // ------------------------------------------------------------------ adaptive frames

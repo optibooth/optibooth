@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -40,7 +41,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -53,6 +58,7 @@ import de.optibooth.R
 import de.optibooth.render.CollageFont
 import de.optibooth.render.CollageStyles
 import de.optibooth.render.ForestScene
+import de.optibooth.settings.BOOMERANG_SEC_RANGE
 import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.CollageLook
@@ -104,22 +110,47 @@ internal fun CollageStyleChoice(
 internal fun CollageColorChoice(look: CollageLook, onSelect: (CollageColor?) -> Unit, modifier: Modifier = Modifier, dotSize: Dp = 28.dp) {
     Row(modifier.selectableGroup()) {
         for (color in CollageColor.entries) {
-            val isSelected = color == look.shownColor
-            val name = stringResource(color.labelRes)
+            ColorDot(Color(CollageStyles.palette(color).paper), stringResource(color.labelRes), color == look.shownColor, dotSize, onClick = { onSelect(look.colorFor(color)) })
+        }
+    }
+}
+
+/** Choice that sits on the lower edge of a picture. */
+@Composable
+private fun PictureBar(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier
+        .background(SurfaceDark.copy(alpha = 0.88f), CircleShape)
+        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+        .padding(horizontal = 6.dp)
+        .selectableGroup(),
+    content = content
+)
+
+/** How long a boomerang is recorded. */
+@Composable
+internal fun BoomerangLengthChoice(seconds: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+    PictureBar(modifier) {
+        for (n in BOOMERANG_SEC_RANGE) {
+            val isSelected = n == seconds
+            val name = pluralStringResource(R.plurals.cd_boomerang_length, n, n)
             Box(
                 Modifier
-                    .size(dotSize + 12.dp)
+                    .size(size)
                     .selectable(
-                        selected = isSelected, role = Role.RadioButton, onClick = { onSelect(look.colorFor(color)) },
-                        interactionSource = remember { MutableInteractionSource() }, indication = ripple(bounded = false, radius = dotSize * 0.7f)
+                        selected = isSelected, role = Role.RadioButton, onClick = { onSelect(n) },
+                        interactionSource = remember { MutableInteractionSource() }, indication = ripple(bounded = false, radius = size * 0.5f)
                     )
-                    .semantics { contentDescription = name }
-                    .border(2.dp, if (isSelected) AccentChampagne else Color.Transparent, CircleShape),
+                    .clearAndSetSemantics {
+                        contentDescription = name
+                        selected = isSelected
+                        role = Role.RadioButton
+                        onClick { onSelect(n); true }
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    Modifier.size(dotSize).clip(CircleShape).background(Color(CollageStyles.palette(color).paper))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                Text(
+                    stringResource(R.string.boomerang_seconds, n), color = if (isSelected) AccentChampagne else Color.White.copy(alpha = 0.7f),
+                    fontSize = 15.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1
                 )
             }
         }
@@ -129,13 +160,7 @@ internal fun CollageColorChoice(look: CollageLook, onSelect: (CollageColor?) -> 
 /** How fine a mosaic is: one small grid for each number of tiles. */
 @Composable
 internal fun MosaicTilesChoice(columns: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp) {
-    Row(
-        modifier
-            .background(SurfaceDark.copy(alpha = 0.88f), CircleShape)
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .padding(horizontal = 6.dp)
-            .selectableGroup()
-    ) {
+    PictureBar(modifier) {
         for (n in MOSAIC_COLUMNS_RANGE) {
             val isSelected = n == columns
             val name = pluralStringResource(R.plurals.cd_mosaic_tiles, n, n)

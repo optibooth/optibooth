@@ -427,7 +427,7 @@
     <string name="settings_frames_text_label">Title / event text (empty = no text)</string>
     <string name="settings_frames_on_collages">Frames on collages</string>
     <string name="settings_frames_on_collages_hint">Every rectangular collage photo gets the frame</string>
-    <string name="settings_frames_mix_label">Random picks from</string>
+    <string name="settings_frames_one">One frame</string>
     <string name="settings_frames_mix_event">All frames that suit the event</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d frame in the random mix</item>
@@ -525,6 +525,15 @@
         <item quantity="one">%d tile across</item>
         <item quantity="other">%d tiles across</item>
     </plurals>
+    <string name="boomerang_length_title">Length</string>
+    <string name="boomerang_seconds">%1$d s</string>
+    <plurals name="cd_boomerang_length">
+        <item quantity="one">%d second of recording</item>
+        <item quantity="other">%d seconds of recording</item>
+    </plurals>
+    <string name="color_original">Original colors</string>
+    <string name="color_frame_title">Frame color</string>
+    <string name="look_frame_not_on_motif">Photos in a motif go without a frame</string>
     <string name="color_title">Color</string>
     <string name="color_cream">Cream</string>
     <string name="color_sand">Sand</string>
@@ -544,6 +553,8 @@
     <string name="style_analog">Analog</string>
     <string name="style_festive">Festive</string>
     <string name="style_forest">Winter forest</string>
+    <string name="picker_title_clip">Your clip</string>
+    <string name="picker_title_single">Your photo</string>
     <string name="picker_title">Your collage</string>
     <string name="picker_shoot_one">Take photo</string>
     <string name="picker_shoot_clip">Record clip</string>

@@ -47,6 +47,11 @@ import androidx.compose.runtime.setValue
 import de.optibooth.render.CollageTemplates
 import de.optibooth.render.frame.FrameStore
 import de.optibooth.ui.SurfaceElevated
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import de.optibooth.render.frame.FrameDesigns
+import de.optibooth.settings.CollageColor
+import de.optibooth.ui.components.FrameColorChoice
 import de.optibooth.R
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.ui.CollageEditorAction
@@ -176,18 +181,22 @@ internal fun FrameTabContent(
                 onTargetAll = { applyToAll = true }
             )
         }
+        val plainFrame = currentFrame?.let(FrameDesigns::plain)
         // the random pick belongs to the capture; an edited collage has fixed frames
-        val frames = availableFrames.filter { it.id != FrameStore.RANDOM_FRAME_ID && (it.suits(state.config.look.occasion) || it.id == currentFrame) }
+        val frames = availableFrames.filter { it.id != FrameStore.RANDOM_FRAME_ID && (it.suits(state.config.look.occasion) || it.id == plainFrame) }
+        val color = currentFrame?.let(FrameDesigns::colorOf)
+        fun setFrame(id: String, worn: CollageColor?) =
+            onAction(CollageEditorAction.SetSlotFrame(if (targetAll) null else targetIndex, FrameDesigns.wear(id, worn)))
+        FrameColorChoice(plainFrame.orEmpty(), availableFrames, color, { plainFrame?.let { id -> setFrame(id, it) } }, Modifier.horizontalScroll(rememberScrollState()))
         val sample = rememberSamplePhoto()
         AdaptiveTileGrid(items = frames, minTileWidth = FRAME_TILE_MIN_WIDTH) { frame, tileModifier ->
             FramePreviewTile(
                 frame = frame,
-                selected = currentFrame == frame.id,
+                selected = plainFrame == frame.id,
+                color = color,
                 frameText = state.config.frameText,
                 onLoadPreview = onLoadFramePreview,
-                onClick = {
-                    onAction(CollageEditorAction.SetSlotFrame(if (targetAll) null else targetIndex, frame.id))
-                },
+                onClick = { setFrame(frame.id, color) },
                 modifier = tileModifier,
                 backdrop = sample?.takeIf { frame.isFrame }?.let { { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
             )

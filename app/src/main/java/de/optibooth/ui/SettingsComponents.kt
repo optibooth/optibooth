@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.isMosaic
 import de.optibooth.settings.isSingleFrame
@@ -99,6 +100,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
+import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.CaptureMode
 import kotlinx.coroutines.delay
@@ -351,6 +353,10 @@ internal fun FramePreviewTile(
     frameText: String,
     onLoadPreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onClick: () -> Unit,
+    /** Worn by the frames that can. */
+    color: CollageColor? = null,
+    /** [Role.Checkbox] where several can be chosen. */
+    role: Role = Role.RadioButton,
     /** Width of the tile; grids pass their computed column width (see [AdaptiveTileGrid]). */
     modifier: Modifier = Modifier.width(FRAME_TILE_MIN_WIDTH),
     /** What the frame goes around, e.g. the live view. */
@@ -365,10 +371,11 @@ internal fun FramePreviewTile(
     }
     var previewBmp by remember(frame.id) { mutableStateOf<Bitmap?>(null) }
     val textKey = if (frame.isDesign || frame.id.endsWith(".svg", ignoreCase = true)) debouncedText else ""
-    LaunchedEffect(frame.id, textKey, LocalFrameRevision.current) {
-        previewBmp = if (frame.id == "none" || frame.id == "random") null else onLoadPreview(frame.id, debouncedText)
+    val worn = if (frame.paper != null) FrameDesigns.wear(frame.id, color) else frame.id
+    LaunchedEffect(worn, textKey, LocalFrameRevision.current) {
+        previewBmp = if (frame.id == "none" || frame.id == "random") null else onLoadPreview(worn, debouncedText)
     }
-    PreviewTile(label = frame.label, selected = selected, onClick = onClick, modifier = modifier) {
+    PreviewTile(label = frame.label, selected = selected, onClick = onClick, modifier = modifier, role = role) {
         val bmp = previewBmp
         backdrop?.invoke()
         if (frame.id == "none") {
@@ -395,6 +402,7 @@ internal fun PreviewTile(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    role: Role = Role.RadioButton,
     content: @Composable BoxScope.() -> Unit
 ) {
     Column(
@@ -407,7 +415,7 @@ internal fun PreviewTile(
                 color = if (selected) AccentChampagne else GlassBorder,
                 shape = RoundedCornerShape(12.dp)
             )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = role, onClick = onClick)
             .padding(8.dp)
     ) {
         Box(

@@ -220,10 +220,14 @@ data class OptiboothSettings(
     val framesOnCollages: Boolean = false,
     /** Tiles across a mosaic, see [CollageLook.mosaicColumns]. */
     val mosaicGrid: Int = MOSAIC_COLUMNS,
+    /** How long a boomerang is recorded, see [boomerangMs]. */
+    val boomerangSec: Int = BOOMERANG_SEC,
     val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
     val occasion: Occasion = Occasion.PARTY,
     /** null: the color the style brings along. */
     val collageColor: CollageColor? = null,
+    /** What the frames wear that can change color; null: as they were drawn. */
+    val frameColor: CollageColor? = null,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizePreset: MaxFileSizePreset = MaxFileSizePreset.UNLIMITED,
     val interShotSec: Int = 2,
@@ -285,6 +289,8 @@ data class OptiboothSettings(
 
     val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor, mosaicGrid.coerceIn(MOSAIC_COLUMNS_RANGE))
 
+    val boomerangMs: Long get() = boomerangSec.coerceIn(BOOMERANG_SEC_RANGE) * 1000L
+
     /** Something else is chosen on the booth screen than the operator set up as the start. */
     val hasGuestStyle: Boolean
         get() = resetGuestStyle && operatorStyle?.let { it.applyTo(this) != this } == true
@@ -292,6 +298,12 @@ data class OptiboothSettings(
     val powerSavingMinBrightness: Float
         get() = (powerSavingMinBrightnessPercent.coerceIn(0, 100)) / 100f
 }
+
+/** Seconds a boomerang is recorded unless somebody chooses. */
+const val BOOMERANG_SEC = 2
+
+/** On offer: a burst of a camera ends after 30 photos, which are 3 seconds. */
+val BOOMERANG_SEC_RANGE = 1..3
 
 /** What guests may change on the booth screen or their phone. */
 @Serializable
@@ -306,7 +318,9 @@ data class BoothStyle(
     val framesOnCollages: Boolean? = null,
     /** null: stored before there were styles. */
     val collageStyle: CollageStyle? = null,
-    val collageColor: CollageColor? = null
+    val collageColor: CollageColor? = null,
+    val frameColor: CollageColor? = null,
+    val boomerangSec: Int = BOOMERANG_SEC
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
@@ -318,13 +332,15 @@ data class BoothStyle(
         skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF },
         framesOnCollages = framesOnCollages ?: s.framesOnCollages,
         collageStyle = collageStyle ?: s.collageStyle,
-        collageColor = if (collageStyle == null) s.collageColor else collageColor
+        collageColor = if (collageStyle == null) s.collageColor else collageColor,
+        frameColor = frameColor,
+        boomerangSec = boomerangSec
     )
 
     companion object {
         fun of(s: OptiboothSettings) = BoothStyle(
             s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,
-            s.framesOnCollages, s.collageStyle, s.collageColor
+            s.framesOnCollages, s.collageStyle, s.collageColor, s.frameColor, s.boomerangSec
         )
     }
 }

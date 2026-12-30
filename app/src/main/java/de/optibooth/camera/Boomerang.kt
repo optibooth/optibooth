@@ -23,7 +23,6 @@ import kotlin.math.roundToInt
 
 /** Pure timing/sequence math of a boomerang clip (unit-tested). */
 object BoomerangMath {
-    const val CAPTURE_MS = 2_000L
     const val MAX_CAPTURE_FPS = 15
     const val LOOPS = 3
     const val TARGET_LONG_SIDE = 1024
@@ -55,6 +54,9 @@ object BoomerangMath {
         val short = (shortExact / 16).roundToInt().coerceAtLeast(1) * 16
         return if (landscape) long to short else short to long
     }
+
+    /** Fewer photos in [durationMs] look like a slide show: the live view makes the better clip. */
+    fun minPhotos(durationMs: Long): Int = (durationMs / 250L).toInt()
 
     /** Minimum frame spacing when sampling the live view. */
     val minFrameIntervalMs: Long get() = 1000L / MAX_CAPTURE_FPS
@@ -291,7 +293,7 @@ class BoomerangEncoder(
         /** Whole encode (compose + codec); typically a few seconds on the booth tablet. */
         const val ENCODE_TIMEOUT_MS = 45_000L
 
-        /** Copy of a live frame small enough to keep ~30 of them (RGB_565, long side ≤ [maxLong]). */
+        /** Copy of a live frame small enough to keep ~45 of them (RGB_565, long side ≤ [maxLong]). */
         fun snapshot(src: Bitmap, maxLong: Int = BoomerangMath.TARGET_LONG_SIDE): Bitmap {
             val scale = min(1f, maxLong.toFloat() / max(src.width, src.height))
             val w = (src.width * scale).roundToInt().coerceAtLeast(1)

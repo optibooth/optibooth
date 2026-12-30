@@ -108,7 +108,6 @@ class CameraRepository(
         private const val MIN_BOOMERANG_FRAMES = 4
 
         /** Fewer photos make a jerky clip: then the live view is recorded instead. */
-        private const val MIN_BURST_PHOTOS = 8
         private const val BURST_PREVIEW_SHORT_SIDE = 480
         private const val DECODE_AHEAD = 4
         private const val WATCHDOG_TICK_MS = 2_000L
@@ -631,7 +630,8 @@ class CameraRepository(
         maxFileSizeBytes: Int,
         interShotSec: Int,
         collageBaseMaxPx: Int,
-        burstBoomerang: Boolean
+        burstBoomerang: Boolean,
+        boomerangMs: Long
     ): Flow<CaptureEvent> = channelFlow {
         if (_cameraState.value !is CameraState.Ready) {
             send(CaptureEvent.Completed(Result.failure(LocalizedException(R.string.capture_error_not_ready, "camera not ready"))))
@@ -653,7 +653,7 @@ class CameraRepository(
             try {
                 val result = runCatchingCancellable {
                     val burst = burstBoomerang && (_cameraState.value as? CameraState.Ready)?.traits?.canBurst == true
-                    val clip = (if (burst) burstClip(provider, afBeforeShutter) { send(it) } else null) ?: liveViewClip { send(it) }
+                    val clip = (if (burst) burstClip(provider, afBeforeShutter, boomerangMs) { send(it) } else null) ?: liveViewClip(boomerangMs) { send(it) }
                     send(CaptureEvent.Recorded)
                     saveBoomerang(clip, mirrorPhoto, frameId, frameText, collageConfig.photoLook)
                 }
@@ -859,11 +859,11 @@ class CameraRepository(
     )
 
     /**
-     * ~2 s of photos in quick succession: sharp, unlike the live view. The photos appear on screen
+     * Photos in quick succession: sharp, unlike the live view. The photos appear on screen
      * as they arrive, because the camera sends no live view meanwhile.
      * @return null if the camera did not deliver: the guests get a clip of the live view instead.
      */
-    private suspend fun burstClip(provider: CameraProvider, useAf: Boolean, emit: suspend (CaptureEvent) -> Unit): Clip? {
+    private suspend fun burstClip(provider: CameraProvider, useAf: Boolean, durationMs: Long, emit: suspend (CaptureEvent) -> Unit): Clip? {
         val photos = java.util.Collections.synchronizedList(ArrayList<ByteArray>())
         runCatchingCancellable {
             coroutineScope {
@@ -874,7 +874,7 @@ class CameraRepository(
                     started.await()
                     val steps = 20
                     for (i in 1..steps) {
-                        delay(BoomerangMath.CAPTURE_MS / steps)
+                        delay(durationMs / steps)
                         emit(CaptureEvent.Recording(i / steps.toFloat()))
                     }
                     emit(CaptureEvent.Recording(null))
@@ -886,7 +886,7 @@ class CameraRepository(
                     }
                 }
                 try {
-                    provider.captureBurst(BoomerangMath.CAPTURE_MS, useAf, onShutterFired = { started.complete(Unit) }) { jpeg ->
+                    provider.captureBurst(durationMs, useAf, onShutterFired = { started.complete(Unit) }) { jpeg ->
                         photos += jpeg
                         preview.trySend(jpeg)
                     }
@@ -898,7 +898,7 @@ class CameraRepository(
             }
         }.onFailure { Log.w(TAG, "BOOMERANG_BURST_FAIL", it) }
         val taken = photos.toList()
-        if (taken.size < MIN_BURST_PHOTOS) {
+        if (taken.size < BoomerangMath.minPhotos(durationMs)) {
             Log.w(TAG, "BOOMERANG_FALLBACK photos=${taken.size}")
             return null
         }
@@ -909,25 +909,25 @@ class CameraRepository(
         val frames = taken.asSequence().chunked(DECODE_AHEAD).flatMap { few ->
             few.parallelStream().map { BitmapCodec.decodeSampledBytes(it, minOf(size.first, size.second)) }.collect(Collectors.toList()).filterNotNull()
         }
-        return Clip(taken.size, BoomerangMath.CAPTURE_MS, "burst", size, singleUse = true, frames)
+        return Clip(taken.size, durationMs, "burst", size, singleUse = true, frames)
     }
 
-    /** ~2 s of live view, sampled at up to 15 fps and kept as small RGB_565 copies (the provider reuses its bitmaps). */
-    private suspend fun liveViewClip(emit: suspend (CaptureEvent) -> Unit): Clip {
+    /** Live view, sampled at up to 15 fps and kept as small RGB_565 copies (the provider reuses its bitmaps). */
+    private suspend fun liveViewClip(durationMs: Long, emit: suspend (CaptureEvent) -> Unit): Clip {
         if (liveViewPaused) throw LocalizedException(R.string.capture_error_not_ready, "the live view is paused")
         val frames = ArrayList<Bitmap>()
         try {
             emit(CaptureEvent.Recording(0f))
             val start = android.os.SystemClock.elapsedRealtime()
             var last = 0L
-            kotlinx.coroutines.withTimeoutOrNull(BoomerangMath.CAPTURE_MS) {
+            kotlinx.coroutines.withTimeoutOrNull(durationMs) {
                 _liveViewBitmap.collect { bmp ->
                     if (bmp == null || bmp.isRecycled) return@collect
                     val now = android.os.SystemClock.elapsedRealtime()
                     if (now - last < BoomerangMath.minFrameIntervalMs) return@collect
                     last = now
                     frames += BoomerangEncoder.snapshot(bmp)
-                    emit(CaptureEvent.Recording(((now - start).toFloat() / BoomerangMath.CAPTURE_MS).coerceIn(0f, 1f)))
+                    emit(CaptureEvent.Recording(((now - start).toFloat() / durationMs).coerceIn(0f, 1f)))
                 }
             }
             val duration = android.os.SystemClock.elapsedRealtime() - start

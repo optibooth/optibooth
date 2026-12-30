@@ -7,6 +7,7 @@ import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.Occasion
+import de.optibooth.settings.OptiboothSettings
 import java.io.File
 
 data class FrameOption(
@@ -15,7 +16,9 @@ data class FrameOption(
     /** Of an uploaded frame; designs of the app have none. */
     val file: File?,
     /** Events it was made for; empty: suits every event. */
-    val occasions: List<Occasion> = emptyList()
+    val occasions: List<Occasion> = emptyList(),
+    /** Its own paper, of a frame that can wear another color; null: it stays as it is. */
+    val paper: Int? = null
 ) {
     /** Neither "none" nor "random". */
     val isFrame: Boolean get() = id != "none" && id != FrameStore.RANDOM_FRAME_ID
@@ -23,6 +26,35 @@ data class FrameOption(
 
     fun suits(occasion: Occasion): Boolean = occasions.isEmpty() || occasion in occasions
 }
+
+/** Frames of a template that is shown before the photo, chosen like those of the next one. */
+data class TemplateFrames(
+    /** With its color, see [FrameDesigns.wear]; may be "random". */
+    val frameId: String = "none",
+    val onCollages: Boolean = false,
+    val pool: Set<String> = emptySet(),
+    val seed: Long = 0L,
+    val text: String = "",
+    /** Counts the changes of uploaded frames. */
+    val revision: Int = 0
+) {
+    companion object {
+        val NONE = TemplateFrames()
+
+        fun of(settings: OptiboothSettings, available: List<FrameOption>, seed: Long, revision: Int = 0) = TemplateFrames(
+            frameId = FrameDesigns.wear(settings.selectedFrameId, settings.frameColor),
+            onCollages = settings.framesOnCollages,
+            pool = available.wornPool(settings),
+            seed = seed,
+            text = settings.frameText,
+            revision = revision
+        )
+    }
+}
+
+/** Ids "random" picks from, in the chosen color. */
+fun List<FrameOption>.wornPool(settings: OptiboothSettings): Set<String> =
+    randomPool(settings.collageFramePool, settings.occasion).mapTo(linkedSetOf()) { FrameDesigns.wear(it.id, settings.frameColor) }
 
 /** What "random" picks from: the marked frames, or with none marked all that suit the event. */
 fun List<FrameOption>.randomPool(mix: Set<String>, occasion: Occasion): List<FrameOption> {
@@ -47,7 +79,7 @@ interface FramePreviewStore : FrameOverlayStore {
     fun getFrameBitmap(frameId: String, maxDim: Int = 1280, frameText: String): Bitmap?
 
     /** A collage from the real renderer with [photo] in every slot, or with the sample photos. */
-    fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap? = null): Bitmap
+    fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap? = null, frames: TemplateFrames = TemplateFrames.NONE): Bitmap
     fun importCustomOverlay(uri: Uri): FrameOption?
 
     /** How a photo of [photoAspect] and this frame become one picture. */

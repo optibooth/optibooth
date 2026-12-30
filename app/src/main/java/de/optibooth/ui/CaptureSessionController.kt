@@ -2,7 +2,8 @@ package de.optibooth.ui
 
 import de.optibooth.settings.EventDate
 import de.optibooth.camera.CameraRepository
-import de.optibooth.render.frame.randomPool
+import de.optibooth.render.frame.FrameDesigns
+import de.optibooth.render.frame.wornPool
 import de.optibooth.core.LocalizedException
 import android.graphics.Bitmap
 import de.optibooth.core.Log
@@ -129,10 +130,10 @@ internal class CaptureSessionController(
         val settings = current.boothSettings
         val countdownSec = settings.countdownSec.coerceIn(1, 10)
         val mode = settings.captureMode
-        val randomPool = current.availableFrames.randomPool(settings.collageFramePool, settings.occasion).mapTo(linkedSetOf()) { it.id }
+        val randomPool = current.availableFrames.wornPool(settings)
         // Drawn before, so that the guests have seen it in the live image.
         val frameSeed = state.value.frameSeed
-        val frameId = FrameAssignment.drawn(settings.selectedFrameId, 0, randomPool, frameSeed)
+        val frameId = FrameAssignment.drawn(FrameDesigns.wear(settings.selectedFrameId, settings.frameColor), 0, randomPool, frameSeed)
         // The mix belongs to "random": a frame picked by name, or none, is what every photo gets.
         val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID) randomPool else emptySet()
         val collageConfig = CollageConfig(
@@ -209,7 +210,8 @@ internal class CaptureSessionController(
                 maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
                 interShotSec = settings.interShotSec,
                 collageBaseMaxPx = if (renderer != null) IMMERSIVE_BASE_MAX_PX else 0,
-                burstBoomerang = settings.burstBoomerang
+                burstBoomerang = settings.burstBoomerang,
+                boomerangMs = settings.boomerangMs
                     )
                 ).collect { event ->
                     if (event is CaptureEvent.Completed) report(event.result.getOrNull())

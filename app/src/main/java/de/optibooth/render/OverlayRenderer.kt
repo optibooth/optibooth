@@ -35,6 +35,7 @@ import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.FramePlan
 import de.optibooth.render.frame.FramePreviewStore
 import de.optibooth.render.frame.FrameStore
+import de.optibooth.render.frame.TemplateFrames
 
 data class CollageConfig(
     val showFooter: Boolean = true,
@@ -374,8 +375,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         )
     }
 
-    override fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap?): Bitmap =
-        collageRenderer.buildTemplatePreview(mode, look, footerText, maxW, maxH, photo)
+    override fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap?, frames: TemplateFrames): Bitmap =
+        collageRenderer.buildTemplatePreview(mode, look, footerText, maxW, maxH, photo, frames)
 
     fun compressBitmapOptimized(
         bitmap: Bitmap,
@@ -387,12 +388,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
     /** False: there is no such frame. [dst] has the format of [framePlan]. */
     private fun applyOverlayOnRect(canvas: Canvas, dst: Rect, frameId: String, frameText: String, date: LocalDate = EventDate.today()): Boolean {
         if (frameId == "none" || frameId == FrameStore.RANDOM_FRAME_ID) return false
-        val design = frameStore.designs.find(frameId)
-        if (design != null) {
-            frameStore.designs.draw(canvas, design, RectF(dst), frameText, date)
-        } else {
-            drawAdaptiveFrame(canvas, frameId, frameStore.loadAdaptiveFrame(frameId, frameText) ?: return false, RectF(dst))
-        }
+        if (frameStore.designs.draw(canvas, frameId, RectF(dst), frameText, date)) return true
+        drawAdaptiveFrame(canvas, frameId, frameStore.loadAdaptiveFrame(frameId, frameText) ?: return false, RectF(dst))
         return true
     }
 
