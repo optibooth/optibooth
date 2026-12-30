@@ -1,5 +1,6 @@
 package de.optibooth.ui.editor
 
+import de.optibooth.ui.components.TemplateLoader
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.res.stringResource
@@ -55,7 +56,7 @@ internal fun EditorInspectorPanel(
     onAction: (CollageEditorAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
+    onLoadTemplatePreview: TemplateLoader,
     modifier: Modifier = Modifier
 ) {
     val textFieldColors = OutlinedTextFieldDefaults.colors(

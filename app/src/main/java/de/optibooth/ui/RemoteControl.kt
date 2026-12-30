@@ -5,13 +5,11 @@ import de.optibooth.R
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CameraLook
 import de.optibooth.settings.CaptureMode
-import de.optibooth.settings.MOSAIC_GRID_MAX
-import de.optibooth.settings.MOSAIC_GRID_MIN
+import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.isComposite
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.RemoteTriggerAccess
 import de.optibooth.settings.SkinSmoothing
-import de.optibooth.settings.isMosaic
-import de.optibooth.settings.mosaicColumns
 import de.optibooth.share.RemoteIdleScreen
 import de.optibooth.share.RemotePreview
 import de.optibooth.share.RemoteShutter
@@ -102,7 +100,7 @@ internal object RemoteStyles {
     fun of(s: OptiboothUiState): RemoteStyle = RemoteStyle(
         listOfNotNull(
             RemoteStyleSection(RemoteStyleKind.TEMPLATE, templates(s)),
-            RemoteStyleSection(RemoteStyleKind.MOSAIC_GRID, mosaicGrids(s)).takeIf { s.boothSettings.captureMode.isMosaic },
+            RemoteStyleSection(RemoteStyleKind.COLLAGE_STYLE, collageStyles(s)).takeIf { s.boothSettings.captureMode.isComposite },
             RemoteStyleSection(RemoteStyleKind.FRAME, frames(s)),
             RemoteStyleSection(RemoteStyleKind.LOOK, looks(s)),
             RemoteStyleSection(RemoteStyleKind.SKIN, skin(s)).takeIf { s.cameraLooks.skin.isNotEmpty() }
@@ -112,7 +110,7 @@ internal object RemoteStyles {
     /** Only for ids that [of] offers. */
     fun transform(kind: RemoteStyleKind, id: String): SettingsTransform = when (kind) {
         RemoteStyleKind.TEMPLATE -> { s -> s.copy(captureMode = CaptureMode.valueOf(id)) }
-        RemoteStyleKind.MOSAIC_GRID -> { s -> s.copy(mosaicGrid = id.toInt()) }
+        RemoteStyleKind.COLLAGE_STYLE -> { s -> s.copy(collageStyle = CollageStyle.valueOf(id)) }
         RemoteStyleKind.FRAME -> { s -> s.copy(selectedFrameId = id) }
         RemoteStyleKind.LOOK -> { s ->
             if (id.startsWith(CAMERA_LOOK)) {
@@ -126,24 +124,21 @@ internal object RemoteStyles {
 
     private fun templates(s: OptiboothUiState): List<RemoteStyleOption> {
         val settings = s.boothSettings
-        return captureModeGroups().flatMap { (group, modes) ->
+        return captureModeGroups(settings.occasion, settings.captureMode).flatMap { (group, modes) ->
             modes.filter { it.isAvailable(s.cameraTraits.hasLiveView) }.map { mode ->
-                val look = if (mode.isMosaic) "${settings.frameText}|${settings.mosaicGrid}" else settings.frameText
                 RemoteStyleOption(
                     id = mode.name,
                     selected = mode == settings.captureMode,
                     labelRes = mode.labelRes,
                     groupRes = group,
-                    previewVersion = version(look)
+                    previewVersion = version("${settings.collageTitle}|${settings.collageLook}")
                 )
             }
         }
     }
 
-    private fun mosaicGrids(s: OptiboothUiState): List<RemoteStyleOption> {
-        val current = mosaicColumns(s.settings.mosaicGrid)
-        return (MOSAIC_GRID_MIN..MOSAIC_GRID_MAX).map { RemoteStyleOption(id = "$it", selected = it == current, name = "$it") }
-    }
+    private fun collageStyles(s: OptiboothUiState): List<RemoteStyleOption> =
+        CollageStyle.entries.map { RemoteStyleOption(id = it.name, selected = it == s.settings.collageStyle, labelRes = it.labelRes) }
 
     private fun frames(s: OptiboothUiState): List<RemoteStyleOption> =
         LookQuickControlState.quickControlFrames(s.availableFrames, noneLabel = "", randomLabel = "").map { frame ->

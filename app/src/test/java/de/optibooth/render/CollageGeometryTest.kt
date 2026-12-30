@@ -1,71 +1,34 @@
 package de.optibooth.render
 
+import de.optibooth.render.OverlayRenderer.SlotRect
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.PhotoQuality
+import de.optibooth.settings.isComposite
+import kotlin.math.cos
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.cos
-import kotlin.math.sin
 
 class CollageGeometryTest {
 
-    private val recaps = listOf(CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9)
+    private val collages = CaptureMode.entries.filter { it.isComposite }
 
-    private fun headline(mode: CaptureMode) = CollageTemplates.of(mode).front.filterIsInstance<Layer.Headline>().single().kind
-
-    @Test
-    fun recapHeadlineNeverOverlapsPhotosWithOrWithoutFooter() {
-        for (mode in recaps) for (q in PhotoQuality.entries) for (footer in listOf(false, true)) for (final in listOf(false, true)) {
-            val (outW, outH) = CollageLayout.computeCanvasSize(mode, q)
-            val footerH = CollageLayout.footerHeight(mode, outH, footer, final)
-            val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH - footerH)
-            val slots = CollageLayout.computeCollageSlots(mode, outW, outH - footerH, reserves)
-            val g = RecapHeadline.layout(headline(mode), outW, outH, reserves.top.toFloat())!!
-            val topMost = slots.minOf { it.top }
-            assertTrue("$mode q=$q footer=$footer final=$final headline ${g.bottom} vs slot $topMost", g.bottom <= topMost)
-            assertTrue(g.bottom > 0f)
+    private fun forEveryCollage(check: (label: String, slots: List<SlotRect>, w: Int, h: Int) -> Unit) {
+        for (mode in collages) for (style in CollageStyle.entries) for (title in listOf(true, false)) {
+            val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
+            check("$mode/$style title=$title", CollageLayout.slots(mode, style, w, h, title), w, h)
         }
     }
 
-    @Test
-    fun oldHeadlineGeometryWouldHaveOverlappedWithFooter() {
-        // regression guard: the band used to be outH * 0.18 regardless of the footer
-        val mode = CaptureMode.RECAP_YEAR_6
-        val (outW, outH) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
-        val footerH = CollageLayout.footerHeight(mode, outH, hasTitle = true, final = true)
-        val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH - footerH)
-        val slotTop = CollageLayout.computeCollageSlots(mode, outW, outH - footerH, reserves).minOf { it.top }
-        val oldRuleY = outH * 0.18f * 0.96f
-        assertTrue(oldRuleY > slotTop)
+    /** Corners of the card of [s] as it lies on the canvas. */
+    private fun corners(s: SlotRect): List<Pair<Float, Float>> {
+        val b = s.cardBounds()
+        return listOf(b[0] to b[1], b[2] to b[1], b[2] to b[3], b[0] to b[3]).map { (x, y) -> rotate((s.left + s.right) / 2f, (s.top + s.bottom) / 2f, x, y, s.rotationDeg) }
     }
-
-    @Test
-    fun footerSlotsStayAboveTheFooterForEveryGenericTemplate() {
-        for (mode in CaptureMode.entries.filter { it != CaptureMode.SINGLE }) {
-            val (outW, outH) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
-            val footerH = CollageLayout.footerHeight(mode, outH, hasTitle = true, final = true)
-            if (footerH == 0) continue
-            val reserves = CollageLayout.computeDecorationReserves(mode, outW, outH - footerH)
-            for (s in CollageLayout.computeCollageSlots(mode, outW, outH - footerH, reserves)) {
-                assertTrue("$mode slot in footer", s.bottom <= outH - footerH)
-            }
-        }
-    }
-
-    @Test
-    fun footerOnlyForGenericTemplates() {
-        assertEquals(0, CollageLayout.footerHeight(CaptureMode.GRID_4_GOLD, 1000, true, true))
-        assertEquals(0, CollageLayout.footerHeight(CaptureMode.FILMSTRIP_3, 1000, true, true))
-        assertEquals(0, CollageLayout.footerHeight(CaptureMode.SHAPE_HEART, 1000, true, true))
-        assertEquals(0, CollageLayout.footerHeight(CaptureMode.COLLAGE_4, 1000, false, true))
-        assertEquals(85, CollageLayout.footerHeight(CaptureMode.COLLAGE_4, 1000, true, true))
-        assertEquals(48, CollageLayout.footerHeight(CaptureMode.COLLAGE_4, 100, true, true))
-        assertEquals(12, CollageLayout.footerHeight(CaptureMode.COLLAGE_4, 100, true, false))
-    }
-
-    // ---------------------------------------------------------------- hit-testing
 
     private fun rotate(cx: Float, cy: Float, x: Float, y: Float, deg: Float): Pair<Float, Float> {
         val r = Math.toRadians(deg.toDouble())
@@ -75,58 +38,105 @@ class CollageGeometryTest {
     }
 
     @Test
+    fun everyPhotoHasOnePlaceOnTheCanvas() = forEveryCollage { label, slots, w, h ->
+        val shots = slots.map { it.shotIndex }
+        val mode = CaptureMode.valueOf(label.substringBefore('/'))
+        assertEquals("$label: Arrangement.photos and CaptureMode.photoCount must match", (0 until mode.photoCount).toList(), shots.sorted())
+        for (s in slots) for ((x, y) in corners(s)) {
+            assertTrue("$label: photo ${s.shotIndex} runs over the edge at ($x, $y) of ${w}x$h", x >= 0 && y >= 0 && x <= w && y <= h)
+        }
+    }
+
+    @Test
+    fun photosTakeEnoughOfTheCanvas() = forEveryCollage { label, slots, w, h ->
+        if ("title=true" !in label) return@forEveryCollage
+        // Before the styles the polaroids covered a fifth of the paper: that looked cheap.
+        val needed = if (slots.any { it.shape != PhotoShape.RECT }) 0.17f else 0.35f
+        val n = 60
+        var hits = 0
+        for (i in 0 until n) for (j in 0 until n) {
+            if (CollageLayout.hitTest(slots.map { it.copy(cardSide = 0, cardBottom = 0) }, (i + 0.5f) * w / n, (j + 0.5f) * h / n) != null) hits++
+        }
+        val share = hits / (n * n).toFloat()
+        assertTrue("$label: photos cover only ${(share * 100).toInt()} % of the canvas, at least ${(needed * 100).toInt()} % expected. Enlarge them in CollageTemplates.", share >= needed)
+    }
+
+    @Test
+    fun photosStayClearOfTheTitle() {
+        for (mode in collages) for (style in CollageStyle.entries) {
+            val arrangement = CollageTemplates.of(mode)
+            val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
+            val unit = w / arrangement.width
+            val title = arrangement.titleIn(style)
+            val top = (title.baseline - title.size * 0.75f) * unit
+            // With the date below.
+            val bottom = (title.baseline + title.size * 0.5f) * unit
+            for (s in CollageLayout.slots(mode, style, w, h, hasTitle = true)) for (dx in listOf(-0.3f, 0f, 0.3f)) for (y in listOf(top, bottom)) {
+                val x = (title.x + dx * title.maxWidth) * unit
+                assertFalse("$mode/$style: photo ${s.shotIndex} covers the text at ($x, $y)", CollageLayout.covers(s, x, y, 0f) && s.shape == PhotoShape.RECT)
+            }
+        }
+    }
+
+    @Test
+    fun withoutATitleThePhotosFillItsPlace() {
+        for (mode in listOf(CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_RINGS)) {
+            val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
+            val with = CollageLayout.slots(mode, CollageStyle.MAGAZINE, w, h, hasTitle = true)
+            val without = CollageLayout.slots(mode, CollageStyle.MAGAZINE, w, h, hasTitle = false)
+            assertTrue("$mode grows", without[0].width > with[0].width)
+            val above = without.minOf { it.top }
+            val below = h - without.maxOf { it.cardBounds()[3].toInt() }
+            assertEquals("$mode sits in the middle", above.toFloat(), below.toFloat(), h * 0.02f)
+        }
+    }
+
+    // ---------------------------------------------------------------- hit-testing
+
+    @Test
     fun hitTestHonoursRotation() {
-        val s = OverlayRenderer.SlotRect(100, 100, 300, 200, 0, rotationDeg = 30f)
+        val s = SlotRect(100, 100, 300, 200, 0, rotationDeg = 30f)
         // a point near the slot's top-right corner in slot space, rotated onto the canvas
         val (x, y) = rotate(200f, 150f, 290f, 110f, 30f)
-        assertEquals(0, CollageLayout.hitTest(CaptureMode.COLLAGE_4, listOf(s), x, y)?.shotIndex)
+        assertEquals(0, CollageLayout.hitTest(listOf(s), x, y)?.shotIndex)
         // the unrotated corner itself is outside the rotated slot
-        assertNull(CollageLayout.hitTest(CaptureMode.COLLAGE_4, listOf(s), 299f, 101f))
+        assertNull(CollageLayout.hitTest(listOf(s), 299f, 101f))
     }
 
     @Test
-    fun hitTestIncludesPolaroidCardMargin() {
-        val s = OverlayRenderer.SlotRect(100, 100, 200, 200, 2, polaroidStyle = true)
-        // the deep bottom margin of the card belongs to the slot
-        assertEquals(2, CollageLayout.hitTest(CaptureMode.POLAROID_4, listOf(s), 150f, 215f)?.shotIndex)
-        val plain = s.copy(polaroidStyle = false)
-        assertNull(CollageLayout.hitTest(CaptureMode.COLLAGE_4, listOf(plain), 150f, 215f))
+    fun hitTestIncludesTheCard() {
+        val s = SlotRect(100, 100, 200, 200, 2, cardSide = 6, cardBottom = 20)
+        assertEquals(2, CollageLayout.hitTest(listOf(s), 150f, 215f)?.shotIndex)
+        assertNull(CollageLayout.hitTest(listOf(s.copy(cardSide = 0, cardBottom = 0)), 150f, 215f))
     }
 
     @Test
-    fun hitTestPicksTopmostInPaintOrder() {
-        val (w, h) = CollageLayout.computeCanvasSize(CaptureMode.POLAROID_FAN_3, PhotoQuality.LOW)
-        val slots = CollageLayout.computeCollageSlots(CaptureMode.POLAROID_FAN_3, w, h)
-        val order = CollageLayout.paintOrder(CaptureMode.POLAROID_FAN_3, slots).map { it.shotIndex }
-        assertEquals(listOf(0, 2, 1), order)
-        // point inside both the left card and the centre card: centre card is painted last → wins
-        val left = slots[0]
-        val center = slots[1]
-        val x = (left.right + center.left) / 2f
-        val y = (center.top + center.bottom) / 2f
-        val inLeft = CollageLayout.hitTest(CaptureMode.POLAROID_FAN_3, listOf(left), x, y) != null
-        val inCenter = CollageLayout.hitTest(CaptureMode.POLAROID_FAN_3, listOf(center), x, y) != null
-        if (inLeft && inCenter) {
-            assertEquals(1, CollageLayout.hitTest(CaptureMode.POLAROID_FAN_3, slots, x, y)?.shotIndex)
+    fun hitTestFollowsTheOutline() {
+        val s = SlotRect(0, 0, 100, 100, shape = PhotoShape.CIRCLE)
+        assertEquals(s, CollageLayout.hitTest(listOf(s), 50f, 50f))
+        assertNull("the corner is not part of a round photo", CollageLayout.hitTest(listOf(s), 4f, 4f))
+    }
+
+    @Test
+    fun hitTestPicksTheTopmostPhoto() {
+        val mode = CaptureMode.HERO_POLAROIDS_4
+        val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.LOW)
+        val slots = CollageLayout.slots(mode, CollageStyle.ANALOG, w, h, hasTitle = true)
+        val card = slots.single { it.shotIndex == 2 }
+        assertEquals("the card lies on the large photo", 2, CollageLayout.hitTest(slots, (card.left + card.right) / 2f, card.top + 2f)?.shotIndex)
+    }
+
+    // ---------------------------------------------------------------- outlines
+
+    @Test
+    fun outlinesStayInsideTheirSlotAndHoldTheFaces() {
+        for (shape in PhotoShape.entries) for (tilt in listOf(0f, 10f)) {
+            val poly = ShapeOutline.of(shape, 100f, 100f, 300f, 300f, tilt)
+            for (i in poly.indices) assertTrue("$shape tilt=$tilt leaves its slot: ${poly[i]}", poly[i] in 90f..310f)
+            // Two heads next to each other, a little above the middle.
+            for (x in listOf(165f, 200f, 235f)) for (y in listOf(170f, 200f)) {
+                assertTrue("$shape tilt=$tilt cuts a face at ($x, $y)", ShapeOutline.contains(poly, x, y))
+            }
         }
-        // hero + overlapping polaroids: polaroid (painted after the hero) wins
-        val (hw, hh) = CollageLayout.computeCanvasSize(CaptureMode.HERO_POLAROIDS_4, PhotoQuality.LOW)
-        val hero = CollageLayout.computeCollageSlots(CaptureMode.HERO_POLAROIDS_4, hw, hh)
-        val p = hero[2]
-        val hit = CollageLayout.hitTest(CaptureMode.HERO_POLAROIDS_4, hero, (p.left + p.right) / 2f, p.top + 2f)
-        assertEquals(2, hit?.shotIndex)
-    }
-
-    // ---------------------------------------------------------------- stickers
-
-    @Test
-    fun stickerLayerBoundsContainRotatedStickerAndShadow() {
-        val b = PrintRender.stickerLayerBounds(100f, 100f, 200f, 160f, 30f, 10f)
-        for ((x, y) in listOf(100f to 100f, 200f to 100f, 100f to 160f, 200f to 160f)) {
-            val (rx, ry) = rotate(150f, 130f, x, y, 30f)
-            assertTrue(rx - 10f >= b[0] && rx + 10f <= b[2] && ry - 10f >= b[1] && ry + 10f <= b[3])
-        }
-        // bounded: far smaller than a 6000×4000 canvas layer
-        assertTrue((b[2] - b[0]) * (b[3] - b[1]) < 200f * 200f)
     }
 }

@@ -172,6 +172,8 @@ class CollageEditorControllerTest {
             canvasHeight = maxH,
             slotRects = listOf(OverlayRenderer.SlotRect(0, 0, maxW / 2, maxH, 0))
         )
+        override fun previewInStyle(photoFile: File, style: de.optibooth.settings.CollageStyle, maxPx: Int): android.graphics.Bitmap? = null
+        override fun saveInStyle(photoFile: File, style: de.optibooth.settings.CollageStyle): Result<File> = Result.success(photoFile)
         override fun saveEditedCollage(
             slots: List<CollageSlotData?>,
             slotStates: List<CollageSlotState>,
@@ -180,46 +182,5 @@ class CollageEditorControllerTest {
         ): Result<File> = Result.success(overwriteFile ?: File(dir, "edited.jpg"))
     }
 
-    @Test
-    fun `mosaic grid level drives photo slots, restores buffered photos and undoes`() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        val dir = tempFolder.newFolder("gallery_mosaic")
-        val files = (1..5).map { File(dir, "$it.jpg").apply { writeBytes(byteArrayOf(it.toByte())) } }
-        val controller = CollageEditorController(
-            collages = FakeRepo(dir),
-            dispatchers = testDispatchers(dispatcher),
-            scope = TestScope(dispatcher),
-            onSaved = {},
-            onMessage = { _, _ -> }
-        )
-        controller.openFromGallery(
-            settings = OptiboothSettings(captureMode = CaptureMode.SHAPE_HEART, mosaicGrid = 5),
-            galleryFiles = files
-        )
-        advanceUntilIdle()
-        assertEquals(4, controller.state.value.slots.size)
 
-        controller.onAction(CollageEditorAction.UpdateConfig { it.copy(mosaicGrid = 1) })
-        advanceUntilIdle()
-        assertEquals("grid 1 = one photo fills the shape", 1, controller.state.value.slots.size)
-
-        controller.onAction(CollageEditorAction.UpdateConfig { it.copy(mosaicGrid = 2) })
-        advanceUntilIdle()
-        assertEquals(4, controller.state.value.slots.size)
-        assertEquals("growing again restores the previously assigned photo", files[3], controller.state.value.slots[3].file)
-
-        controller.onAction(CollageEditorAction.UpdateConfig { it.copy(mosaicGrid = 9) })
-        advanceUntilIdle()
-        assertEquals("clamped to 5", 5, controller.state.value.config.mosaicGrid)
-        assertEquals(4, controller.state.value.slots.size)
-
-        controller.onAction(CollageEditorAction.Undo)
-        advanceUntilIdle()
-        assertEquals(2, controller.state.value.config.mosaicGrid)
-
-        // non-mosaic templates ignore the grid
-        controller.onAction(CollageEditorAction.ChangeMode(CaptureMode.COLLAGE_2))
-        advanceUntilIdle()
-        assertEquals(2, controller.state.value.slots.size)
-    }
 }

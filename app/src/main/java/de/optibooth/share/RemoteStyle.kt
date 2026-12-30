@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** What a phone may choose for the next photo; [wire] is the value in URLs and JSON. */
 enum class RemoteStyleKind(val wire: String, @param:StringRes val titleRes: Int) {
     TEMPLATE("template", R.string.common_template),
-    MOSAIC_GRID("grid", R.string.settings_mosaic_grid),
+    COLLAGE_STYLE("style", R.string.style_title),
     FRAME("frame", R.string.common_frame),
     LOOK("look", R.string.common_photo_look),
     SKIN("skin", R.string.look_skin);

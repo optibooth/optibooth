@@ -5,6 +5,7 @@ import android.net.Uri
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
 import java.io.File
 
 data class FrameOption(
@@ -27,12 +28,9 @@ interface FrameOverlayStore {
 
 interface FramePreviewStore : FrameOverlayStore {
     fun getFrameBitmap(frameId: String, maxDim: Int = 1280, frameText: String): Bitmap?
-    /** Mini thumbnail of a collage template rendered with placeholder photos (real renderer). */
-    fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int = 360, maxH: Int = 270, mosaicGrid: Int = 3): Bitmap
 
-    /** The same with [photo] in every slot. */
-    fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int, photo: Bitmap): Bitmap =
-        buildTemplatePreview(mode, footerText, maxW, maxH, mosaicGrid)
+    /** A collage from the real renderer with [photo] in every slot, or with the sample photos. */
+    fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap? = null): Bitmap
     fun importCustomOverlay(uri: Uri): FrameOption?
 
     /** Transparent overlay of the frame composed for exactly [width]x[height] (shared FrameLayout). */

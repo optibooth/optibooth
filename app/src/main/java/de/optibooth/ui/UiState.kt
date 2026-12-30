@@ -14,6 +14,7 @@ import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.RemoteTriggerAccess
 import kotlinx.collections.immutable.ImmutableList
@@ -74,13 +75,28 @@ data class CaptureUiState(
     val isRendering: Boolean = false,
     /** Experimental immersive collage capture; null = classic viewfinder + mini preview. */
     val immersive: ImmersiveCaptureState? = null,
-    /** The flying photo starts as the full-screen review (immersive) instead of the mini preview. */
+    /** A finished collage fills the screen; null for single photos and clips, which are reviewed small. */
+    val collageReview: CollageReview? = null,
+    /** The flying photo starts as the full-screen review (collages) instead of the mini preview. */
     val flyingFromFullscreen: Boolean = false
 ) {
     val keepsScreenAwake: Boolean
         get() = isCaptureActive || countdown != null || isCapturePaused ||
             miniPreviewBitmap != null || flyingPhotoBitmap != null || immersive != null
 }
+
+/** Review of a collage: its style can still be changed. */
+@Immutable
+data class CollageReview(
+    val look: CollageLook,
+    /** How long it stays without a touch. */
+    val totalSec: Int,
+    val qr: Bitmap? = null,
+    /** Sharing is on, but the booth has no network: there is no link to show. */
+    val isOffline: Boolean = false,
+    /** Another style is being made. */
+    val isRendering: Boolean = false
+)
 
 /**
  * Immersive collage capture: the template fills the screen and the live view sits in the slot

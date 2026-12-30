@@ -22,6 +22,8 @@ import de.optibooth.share.PhotoServerFactory
 import de.optibooth.storage.PhotoLibrary
 import de.optibooth.render.frame.FramePreviewStore
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
+import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.SettingsRepository
 import de.optibooth.share.GuestHotspot
@@ -166,7 +168,10 @@ class OptiboothViewModel @Inject constructor(
         onOpenInGallery = { file -> gallery.openWith(file, fromReview = true) },
         baseRenderer = { shots, mode, mirror, frameId, frameText, config ->
             frameCoordinator.loadCollageBase(shots, mode, mirror, frameId, frameText, config, CaptureSessionController.IMMERSIVE_BASE_MAX_PX)
-        }
+        },
+        collages = collages,
+        shareInfo = { file -> if (_uiState.value.settings.httpShareEnabled) shareCoordinator.buildPhotoShareInfo(file.name, true) else null },
+        onPhotoChanged = { gallery.refreshFiles() }
     )
 
     private val setup = SetupController(
@@ -232,7 +237,7 @@ class OptiboothViewModel @Inject constructor(
         recheckStorage = ::recheckStorage,
         updateSettings = settings::mutate,
         wakeScreen = { _events.trySend(OptiboothEvent.WakeScreen) },
-        templatePreview = { mode -> loadTemplatePreview(mode, _uiState.value.settings.mosaicGrid) },
+        templatePreview = { mode -> _uiState.value.settings.let { loadTemplatePreview(mode, it.collageLook, it.collageTitle) } },
         framePreview = { frameId -> loadFramePreview(frameId) }
     )
 
@@ -288,7 +293,7 @@ class OptiboothViewModel @Inject constructor(
                 }
             }
             if (settingsStore.predatesFrameMix) keepFramesOfRandom()
-            profiles.load()
+            profiles.load(takeStyleOfEvent = settingsStore.predatesStyles)
             refreshFramesAndLiveOverlay(settings.value)
             guestWifi.apply(loaded)
             shareLinks.configure(loaded)
@@ -345,6 +350,12 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.ToggleCapturePause -> capture.togglePause()
             OptiboothAction.RetakeLastShot -> capture.retakeLastShot()
             is OptiboothAction.SelectCaptureMode -> setCaptureMode(action.mode)
+            is OptiboothAction.SelectCollageStyle -> settings.mutate { it.copy(collageStyle = action.style) }
+            is OptiboothAction.RestyleCollage -> {
+                capture.restyle(action.style)
+                settings.mutate { it.copy(collageStyle = action.style) } // "again" keeps it
+            }
+            OptiboothAction.DismissReview -> capture.dismissReview()
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)
             OptiboothAction.ToggleMirror -> toggleMirror()
             // During the setup the photo leads on to its QR code by itself.
@@ -762,14 +773,16 @@ class OptiboothViewModel @Inject constructor(
     suspend fun loadFramePreview(frameId: String, frameText: String? = null): Bitmap? =
         frameCoordinator.loadFramePreview(frameId, frameText ?: _uiState.value.settings.frameText)
 
-    suspend fun loadTemplatePreview(mode: CaptureMode, mosaicGrid: Int, frameText: String? = null): Bitmap? =
-        frameCoordinator.loadTemplatePreview(mode, frameText ?: _uiState.value.settings.frameText, mosaicGrid)
+    suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? = frameCoordinator.loadTemplatePreview(mode, look, title)
 
-    suspend fun loadTemplatePrint(mode: CaptureMode, frameText: String): Bitmap? = frameCoordinator.renderTemplatePrint(mode, frameText)
+    suspend fun loadTemplatePrint(mode: CaptureMode, look: CollageLook, title: String): Bitmap? = frameCoordinator.renderTemplatePrint(mode, look, title)
 
-    /** Template thumbnails for the guests, showing themselves; the settings and phones get placeholders. */
-    suspend fun loadLiveTemplatePreview(mode: CaptureMode, mosaicGrid: Int, frameText: String): Bitmap? =
-        frameCoordinator.loadLiveTemplatePreview(mode, frameText, mosaicGrid)
+    suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String): CollagePreviewResult? =
+        frameCoordinator.loadTemplateStage(mode, look, title)
+
+    /** Template thumbnails for the guests, showing themselves; the settings and phones get the sample photos. */
+    suspend fun loadLiveTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? =
+        frameCoordinator.loadLiveTemplatePreview(mode, look, title)
 
     /** The template picker opened or closed; afterwards nobody's picture is kept. */
     suspend fun setTemplatePickerOpen(open: Boolean) =

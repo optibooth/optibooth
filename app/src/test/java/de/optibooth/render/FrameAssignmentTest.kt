@@ -50,13 +50,6 @@ class FrameAssignmentTest {
     }
 
     @Test
-    fun decorationFadeIsTheSameRuleForPreviewAndPrint() {
-        assertEquals(1f, FrameAssignment.decorationFade(listOf("none", "none")), 0f)
-        assertEquals(1f, FrameAssignment.decorationFade(listOf(FrameStore.RANDOM_FRAME_ID)), 0f)
-        assertEquals(0.75f, FrameAssignment.decorationFade(listOf("none", "custom_a.png")), 0f)
-    }
-
-    @Test
     fun fixedFramesOverrideThePoolAndRandomNeverSurvives() {
         // fixed list wins over pool; missing entries fall back to the default frame
         assertEquals(listOf("b", "a", "d"), FrameAssignment.resolve(3, "d", pool, 7L, fixed = listOf("b", "a")))

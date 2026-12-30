@@ -287,34 +287,6 @@ class CameraRepositoryTest {
     }
 
     @Test
-    fun mosaicWithGridOneCapturesOneShotThroughTheCollagePath() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        val repo = createRepo(dispatcher)
-        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
-        repo.start("sony_ptp")
-        advanceUntilIdle()
-
-        for (mode in listOf(CaptureMode.SHAPE_HEART, CaptureMode.SHAPE_TREE, CaptureMode.SHAPE_BAUBLE, CaptureMode.SHAPE_STAR)) {
-            val events = repo.capturePhoto(
-                frameId = "none",
-                mirrorPhoto = false,
-                mode = mode,
-                quality = PhotoQuality.LOW,
-                collageConfig = CollageConfig(footerText = "", mosaicGrid = 1),
-                interShotSec = 1
-            ).toList()
-
-            // The single-photo path emits no ShotProgress; the collage path reports exactly one shot.
-            val progresses = events.filterIsInstance<CaptureEvent.ShotProgress>()
-            assertEquals("$mode", listOf(1 to 1), progresses.map { it.index to it.total })
-            assertFalse("$mode", events.any { it is CaptureEvent.InterShotCountdown })
-            assertTrue("$mode", events.last() is CaptureEvent.Completed)
-        }
-
-        repo.stop()
-    }
-
-    @Test
     fun theCameraHearsBeforeEveryFurtherCollagePhoto() = runTest {
         val repo = createRepo(StandardTestDispatcher(testScheduler))
         primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")

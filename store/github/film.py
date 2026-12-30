@@ -24,14 +24,14 @@ SCREEN, BEZEL, CENTER = (604, 944), 18, (1420, 540)
 # from, to (seconds of the take), speed, headline, line below
 CUTS = (
     (0.6, 2.9, 1.0, "Your tablet is\nthe photo booth", "Tablet camera or Sony Alpha"),
-    (2.9, 9.5, 1.5, "Pick a\ntemplate", "20 collages, or a single photo"),
+    (2.9, 9.5, 1.5, "Pick a\ntemplate", "Collages in four styles, or a single photo"),
     (9.5, 16.2, 1.0, "Strike\na pose", "The picture grows in front of you"),
     (16.2, 19.3, 1.0, "And here\nit is", "With your names on it"),
     (21.75, 24.7, 1.0, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
 )
 QR = 4  # the only cut that shows Android's status bar
 CARDS = (  # print, width, center, angle
-    ("recap-year-6", 620, (1230, 330), -5), ("strip-double", 360, (1660, 420), 6), ("new-year-4", 560, (1180, 760), 4),
+    ("hero", 620, (1230, 330), -5), ("film", 150, (1660, 420), 6), ("rings", 560, (1180, 760), 4),
     ("shape-heart", 420, (1610, 770), -6), ("story-3", 300, (990, 520), -4), ("polaroid-fan-3", 680, (1380, 540), 2),
 )
 DEAL, CARD_TIME, END_TIME = 13, 4.6, 4.0  # frames between two cards, seconds
@@ -64,7 +64,7 @@ def caption(headline, line):
     im = Image.new("RGBA", (900 * SS, 420 * SS))
     d = ImageDraw.Draw(im)
     d.multiline_text((0, 0), headline, font=font("DMSerifDisplay-Regular", 112), fill=WHITE, spacing=4 * SS)
-    d.text((4 * SS, 292 * SS), line, font=font("Lato-Bold", 36), fill=GOLD)
+    d.text((4 * SS, 292 * SS), line, font=font("Jost-Medium", 36), fill=GOLD)
     return shrink(im)
 
 
@@ -82,8 +82,8 @@ def end_card():
     im.alpha_composite(mark, ((im.width - mark.width) // 2, 250 * SS))
     for y, text, name, size, fill in (
         (500, "Optibooth", "DMSerifDisplay-Regular", 150, WHITE),
-        (630, "The offline photo booth for your event", "Lato-Bold", 44, GOLD),
-        (770, "Free for private use  ·  github.com/optibooth", "Lato-Bold", 32, MUTED),
+        (630, "The offline photo booth for your event", "Jost-Medium", 44, GOLD),
+        (770, "Free for private use  ·  github.com/optibooth", "Jost-Medium", 32, MUTED),
     ):
         d.text((im.width / 2, y * SS), text, font=font(name, size), fill=fill, anchor="mm")
     return shrink(im)

@@ -15,11 +15,13 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import de.optibooth.settings.CaptureMode
-import de.optibooth.settings.MOSAIC_GRID_DEFAULT
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.PhotoQuality
 import java.io.File
+import java.time.LocalDate
 import kotlin.math.min
 import kotlin.math.roundToInt
 import de.optibooth.render.frame.AdaptiveFrame
@@ -31,7 +33,7 @@ import de.optibooth.render.frame.FrameStore
 data class CollageConfig(
     val showFooter: Boolean = true,
     val framesOnCollages: Boolean = true,
-    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    val look: CollageLook = CollageLook(),
     val footerText: String = OverlayRenderer.DEFAULT_FRAME_TEXT,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizeBytes: Int = 0,
@@ -43,8 +45,8 @@ data class CollageConfig(
      * the first photo's content, so live previews, the final render and the recipe agree.
      */
     val frameSeed: Long? = null,
-    /** Year shown by year-themed templates (recaps); null = current year. */
-    val captureYear: Int? = null,
+    /** Printed under the title; null = today. */
+    val date: LocalDate? = null,
     /**
      * Fixed frame per photo (editor, re-edit). null = assign from [framePool] / the given frame id
      * (live capture: the only place where frames are picked at random).
@@ -56,9 +58,9 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
 
     private val frameStore = FrameStore(context)
     private val collageRenderer = CollageRenderer(
-        frameStore = frameStore,
-        applyOverlayOnRect = ::applyOverlayOnRect,
-        string = { context.getString(it) }
+        fonts = CollageFonts(frameStore::loadAssetTypeface),
+        samples = SamplePhotos { context.assets },
+        applyOverlayOnRect = ::applyOverlayOnRect
     )
 
     override fun listFrames(): List<FrameOption> = frameStore.listFrames()
@@ -303,11 +305,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         )
     }
 
-    override fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int): Bitmap =
-        collageRenderer.buildTemplatePreview(mode, footerText, maxW, maxH, mosaicGrid)
-
-    override fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int, photo: Bitmap): Bitmap =
-        collageRenderer.buildTemplatePreview(mode, footerText, maxW, maxH, mosaicGrid, photo)
+    override fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap?): Bitmap =
+        collageRenderer.buildTemplatePreview(mode, look, footerText, maxW, maxH, photo)
 
     fun compressBitmapOptimized(
         bitmap: Bitmap,
@@ -329,8 +328,19 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         val bottom: Int,
         val shotIndex: Int = 0,
         val rotationDeg: Float = 0f,
-        val polaroidStyle: Boolean = false
+        val shape: PhotoShape = PhotoShape.RECT,
+        /** Rotation of the outline of [shape] only; the photo stays upright. */
+        val tilt: Float = 0f,
+        /** Card or white edge around the photo: left, top and right, and below it; 0 = none. */
+        val cardSide: Int = 0,
+        val cardBottom: Int = cardSide
     ) {
+        val isCard: Boolean get() = cardSide > 0
+
+        /** The photo with its card, not rotated: l, t, r, b. */
+        fun cardBounds(): FloatArray =
+            floatArrayOf((left - cardSide).toFloat(), (top - cardSide).toFloat(), (right + cardSide).toFloat(), (bottom + cardBottom).toFloat())
+
         val width: Int get() = right - left
         val height: Int get() = bottom - top
     }
@@ -345,12 +355,6 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
 
         fun computeCanvasSize(mode: CaptureMode, quality: PhotoQuality): Pair<Int, Int> =
             CollageLayout.computeCanvasSize(mode, quality)
-
-        fun computeCollageSlots(mode: CaptureMode, outW: Int, outH: Int): List<SlotRect> =
-            CollageLayout.computeCollageSlots(mode, outW, outH)
-
-        fun slotAspectRatioForShot(mode: CaptureMode, shotIndex: Int): Float? =
-            CollageLayout.slotAspectRatioForShot(mode, shotIndex)
 
         fun decodeSampledBitmap(file: File, maxDim: Int): Bitmap? =
             BitmapCodec.decodeSampledBitmap(file, maxDim)

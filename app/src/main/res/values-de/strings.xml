@@ -35,7 +35,6 @@
     <string name="detail_boomerang_badge">Boomerang</string>
     <string name="detail_delete_clip">Boomerang löschen</string>
     <string name="template_clip_label">Clip · 2 s</string>
-    <string name="template_no_live_view">Kein Live-Bild</string>
     <!-- Exposure -->
     <string name="settings_exposure_section">Belichtung</string>
     <string name="settings_exposure_unavailable">Kamera verbinden, um die Belichtung zu steuern</string>
@@ -201,13 +200,10 @@
     <string name="main_share_failed">Teilen fehlgeschlagen</string>
     <string name="powersave_tap_to_wake">Tippen zum Aufwecken</string>
     <string name="cd_powersave_blackout">Energiesparen aktiv – zum Aufwachen tippen</string>
-    <string name="shutter_pick_template">Vorlage wählen</string>
     <string name="shutter_action_capture">Auslösen</string>
     <string name="shutter_group_single">Einzelfoto</string>
-    <string name="shutter_group_christmas">Weihnachts-Vorlagen</string>
-    <string name="shutter_group_mosaics">Foto-Mosaike</string>
-    <string name="shutter_group_collages">Collagen &amp; Streifen</string>
-    <string name="shutter_group_recap">Recap · Magazin</string>
+    <string name="shutter_group_motifs">Passend zum Anlass</string>
+    <string name="shutter_group_collages">Für jeden Anlass</string>
     <string name="cd_shutter_template">Vorlage: %1$s</string>
     <string name="cd_shutter_capture">Foto aufnehmen (%1$s)</string>
     <string name="af_focusing">Fokus…</string>
@@ -347,7 +343,7 @@
     <string name="editor_file_format">Dateiformat</string>
     <string name="editor_frame_overlay">Rahmen (Overlay)</string>
     <string name="editor_frames_on_collages">Rahmen auf Collage-Fotos</string>
-    <string name="editor_frames_on_collages_desc">Rahmen pro Foto – passt sich jedem Format an (Mosaike ohne Rahmen)</string>
+    <string name="editor_frames_on_collages_desc">Ein Rahmen pro Foto, passt sich jedem Format an (Motive bleiben ohne Rahmen)</string>
     <string name="editor_show_footer_desc">Die Vorlage setzt den Text in ihrem eigenen Stil</string>
     <string name="editor_frame_text">Titel / Event-Text</string>
     <string name="editor_frame_target_slot">Bild %1$d</string>
@@ -370,11 +366,6 @@
     <string name="cd_settings_decrease">%1$s verringern</string>
     <string name="cd_settings_increase">%1$s erhöhen</string>
     <string name="cd_settings_template">Vorlage %1$s, %2$s</string>
-    <string name="settings_mosaic_grid">Raster</string>
-    <string name="cd_settings_mosaic_grid_option">Raster %1$d</string>
-    <string name="settings_mosaic_grid_hint_1">Grob: ein Foto füllt die ganze Form · 1 Foto</string>
-    <string name="settings_mosaic_grid_hint_2">Vier große Felder, jedes mit eigenem Foto · 4 Fotos</string>
-    <string name="settings_mosaic_grid_hint_n">%1$d Spalten – je höher, desto feiner · 4 Fotos, nie gleich nebeneinander</string>
     <string name="settings_camera_none_connected">Keine Kamera verbunden</string>
     <string name="settings_camera_live_quality">Live-Sucher-Qualität</string>
     <string name="settings_camera_photo_quality">Foto- &amp; Collage-Qualität</string>
@@ -431,7 +422,7 @@
     <string name="settings_frames_remove">Entfernen</string>
     <string name="settings_frames_text_label">Titel / Event-Text (leer = ohne Text)</string>
     <string name="settings_frames_on_collages">Rahmen auf Collagen</string>
-    <string name="settings_frames_on_collages_hint">Jedes Collage-Foto bekommt den Rahmen (Mosaike ausgenommen)</string>
+    <string name="settings_frames_on_collages_hint">Jedes rechteckige Collagen-Foto bekommt den Rahmen</string>
     <string name="settings_frames_mix_label">Zufall wählt aus</string>
     <string name="settings_frames_mix_own">Alle eigenen Rahmen</string>
     <string name="settings_frames_mix_empty">Nichts ausgewählt: Fotos bekommen keinen Rahmen</string>
@@ -510,27 +501,35 @@
 
     <!-- Template names (CaptureMode) -->
     <string name="mode_single">Einzelfoto</string>
-    <string name="mode_filmstrip_3">Filmstreifen · Merry Christmas</string>
-    <string name="mode_grid_4_gold">2×2 randlos · Goldtitel</string>
-    <string name="mode_hero_polaroids_4">Großbild + 3 Polaroids</string>
-    <string name="mode_polaroid_fan_3">3 Polaroids · Winterwald</string>
-    <string name="mode_shape_heart">Mosaik · Herz</string>
-    <string name="mode_shape_tree">Mosaik · Tannenbaum</string>
-    <string name="mode_shape_bauble">Mosaik · Christbaumkugel</string>
-    <string name="mode_shape_star">Mosaik · Stern</string>
-    <string name="mode_collage_4">4er-Grid · Tannengrün &amp; Gold</string>
-    <string name="mode_polaroid_4">Polaroid-Mix · Festlich Rot</string>
-    <string name="mode_strip_3">Fotostreifen · Eisblau</string>
-    <string name="mode_collage_2">Duo · Tannengrün</string>
-    <string name="mode_story_3">Story 9:16 · Winternacht</string>
-    <string name="mode_collage_3">Trio · Klassik Weiß</string>
-    <string name="mode_strip_double">Doppelstreifen · Klassik</string>
-    <string name="mode_collage_5">Mosaik 5 · Champagner</string>
-    <string name="mode_new_year_4">4er-Grid · Silvesternacht</string>
-    <string name="mode_recap_hero_4">Recap · Magazin-Hero</string>
-    <string name="mode_recap_year_6">Recap · Jahresrückblick</string>
-    <string name="mode_recap_grid_9">Recap · Year-in-Review</string>
-    <string name="mode_boomerang">Boomerang · Endlosschleife</string>
+    <string name="mode_hero_polaroids_4">Großbild + 3</string>
+    <string name="mode_polaroid_fan_3">3 Polaroids</string>
+    <string name="mode_shape_heart">Herzen</string>
+    <string name="mode_shape_tree">Baum</string>
+    <string name="mode_shape_bauble">Kugeln</string>
+    <string name="mode_shape_star">Sterne</string>
+    <string name="mode_polaroid_4">Polaroid-Mix</string>
+    <string name="mode_strip_3">Streifen</string>
+    <string name="mode_story_3">Story</string>
+    <string name="mode_boomerang">Boomerang</string>
+    <string name="mode_shape_rings">Ringe</string>
+    <string name="mode_shape_balloons">Ballons</string>
+    <string name="mode_countdown_3">3 – 2 – 1</string>
+    <string name="mode_tiles">Fotoraster</string>
+    <string name="style_title">Stil</string>
+    <string name="style_magazine">Magazin</string>
+    <string name="style_analog">Analog</string>
+    <string name="style_festive">Festlich</string>
+    <string name="style_forest">Winterwald</string>
+    <string name="picker_title">Eure Collage</string>
+    <string name="picker_shoot_one">Foto aufnehmen</string>
+    <string name="picker_shoot_clip">Clip aufnehmen</string>
+    <string name="review_title">Fertig!</string>
+    <string name="review_other_style">Anderer Stil?</string>
+    <string name="review_again">Nochmal</string>
+    <plurals name="picker_shoot">
+        <item quantity="one">%d Foto aufnehmen</item>
+        <item quantity="other">%d Fotos aufnehmen</item>
+    </plurals>
 
     <!-- Looks, formats and quality levels -->
     <string name="look_none">Original</string>
@@ -645,9 +644,6 @@
     <string name="editor_tab_look">Look &amp; FX</string>
     <string name="settings_status_crash_time_pattern">d. MMM, HH:mm</string>
 
-    <!-- Printed on the recap template -->
-    <string name="recap_kicker">— RECAP —</string>
-    <string name="recap_title">Die schönsten Momente</string>
 
     <!-- First steps -->
     <string name="setup_title">Erste Schritte</string>

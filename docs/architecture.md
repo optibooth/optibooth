@@ -39,7 +39,7 @@ share/   LocalPhotoServer (Ktor CIO): /share /photo /thumb /gallery /wall /remot
 
 - Layering (no package cycles, Compose only in `ui/`) is enforced by `PackageDependencyTest`.
 - Persisted enum names are API: never rename entries of `CaptureMode`, `PhotoLook`, … (pinned by tests).
-- Collage templates, event profiles and camera models are data, not code paths: a new one is an entry in `render/CollageTemplates`, `settings/EventProfiles` or `camera/driver/<vendor>/`.
+- Collage templates, collage styles, event profiles and camera models are data, not code paths: a new one is an entry in `render/CollageTemplates`, `render/CollageStyles`, `settings/EventProfiles` or `camera/driver/<vendor>/`.
 
 ## Camera drivers
 

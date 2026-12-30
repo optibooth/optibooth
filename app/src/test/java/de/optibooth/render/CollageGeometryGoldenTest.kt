@@ -1,8 +1,8 @@
 package de.optibooth.render
 
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.PhotoQuality
-import de.optibooth.settings.isMosaic
 import de.optibooth.settings.isSingleFrame
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -17,20 +17,16 @@ class CollageGeometryGoldenTest {
     private val golden = File("src/test/resources/collage_geometry.txt")
 
     private fun geometry(): String = buildString {
-        for (mode in CaptureMode.entries.filterNot { it.isSingleFrame }) for (quality in PhotoQuality.entries) for (title in listOf(false, true)) {
-            val (w, h) = CollageLayout.computeCanvasSize(mode, quality)
-            val footer = CollageLayout.footerHeight(mode, h, hasTitle = title, final = true)
-            val reserves = CollageLayout.computeDecorationReserves(mode, w, h - footer)
-            for (grid in if (mode.isMosaic) 1..5 else 3..3) {
-                append("$mode $quality title=$title grid=$grid ${w}x$h footer=$footer bands=${reserves.top}/${reserves.bottom}:")
-                val slots = CollageLayout.computeCollageSlots(mode, w, h - footer, reserves, grid)
-                for (s in CollageLayout.paintOrder(mode, slots)) {
-                    append(" ${s.shotIndex}@${s.left},${s.top},${s.right},${s.bottom}")
-                    if (s.rotationDeg != 0f) append("r${s.rotationDeg}")
-                    if (s.polaroidStyle) append("p")
-                }
-                appendLine()
+        for (mode in CaptureMode.entries.filterNot { it.isSingleFrame }) for (style in CollageStyle.entries) for (title in listOf(false, true)) {
+            val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
+            append("$mode $style title=$title ${w}x$h:")
+            for (s in CollageLayout.slots(mode, style, w, h, title)) {
+                append(" ${s.shotIndex}@${s.left},${s.top},${s.right},${s.bottom}")
+                if (s.rotationDeg != 0f) append("r${s.rotationDeg}")
+                if (s.shape != PhotoShape.RECT) append(s.shape.name.lowercase())
+                if (s.isCard) append("+${s.cardSide}/${s.cardBottom}")
             }
+            appendLine()
         }
     }
 

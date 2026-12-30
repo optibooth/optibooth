@@ -59,6 +59,7 @@ import de.optibooth.ui.GlassBorder
 import de.optibooth.ui.SettingsSubLabel
 import de.optibooth.ui.SettingsSwitchRow
 import de.optibooth.ui.TemplatePicker
+import de.optibooth.ui.components.TemplateLoader
 
 /*
  * Inspector tab bodies. Each emits its rows straight into the inspector's scrolling Column,
@@ -72,16 +73,16 @@ internal fun LayoutTabContent(
     isCompact: Boolean,
     onAction: (CollageEditorAction) -> Unit,
     onPickCustomOverlay: () -> Unit,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?
+    onLoadTemplatePreview: TemplateLoader
 ) {
     SettingsSubLabel(stringResource(R.string.common_template))
     TemplatePicker(
         selected = state.config.mode,
-        frameText = state.config.frameText,
+        look = state.config.look,
+        frameText = if (state.config.showFooter) state.config.frameText else "",
         onLoadPreview = onLoadTemplatePreview,
         onSelect = { onAction(CollageEditorAction.ChangeMode(it)) },
-        mosaicGrid = state.config.mosaicGrid,
-        onMosaicGridChange = { n -> onAction(CollageEditorAction.UpdateConfig { it.copy(mosaicGrid = n) }) }
+        onSelectStyle = { style -> onAction(CollageEditorAction.UpdateConfig { it.copy(look = it.look.copy(style = style)) }) }
     )
 
     if (isCompact) {
@@ -145,7 +146,7 @@ internal fun FrameTabContent(
 ) {
     val mode = state.config.mode
     val multiPhoto = state.slots.size > 1
-    // shape mosaics never carry frames (tiles too small), whatever the switch says
+    // photos in a motif never carry frames, whatever the switch says
     if (CollageTemplates.framesApply(mode, framesOnCollages = true) && state.slots.isNotEmpty()) {
         val selected = state.selectedSlotIndex?.takeIf { it in state.slots.indices }
         var applyToAll by rememberSaveable { mutableStateOf(false) }

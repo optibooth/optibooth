@@ -12,6 +12,10 @@ import de.optibooth.camera.CaptureEvent
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.collage.CollageService
+import de.optibooth.share.PhotoShareInfo
 import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import de.optibooth.settings.isComposite
 import de.optibooth.ui.components.PHOTO_MOMENT_MS
@@ -30,6 +34,10 @@ import de.optibooth.ptp.PtpTransportException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -60,8 +68,18 @@ internal class CaptureSessionController(
     private val onClearBanner: () -> Unit,
     private val onOpenInGallery: (File) -> Unit,
     /** Renders immersive bases; null = immersive capture unavailable. */
-    private val baseRenderer: CollageBaseRenderer? = null
+    private val baseRenderer: CollageBaseRenderer? = null,
+    private val collages: CollageService? = null,
+    private val shareInfo: suspend (File) -> PhotoShareInfo? = { null },
+    /** The file of a photo has changed. */
+    private val onPhotoChanged: (File) -> Unit = {},
+    private val decode: (File, maxDim: Int) -> Bitmap? = OverlayRenderer::decodeSampledBitmap
 ) {
+    /** Look of the running collage; null for anything that is reviewed small. */
+    private var reviewLook: CollageLook? = null
+    private var restyleJob: Job? = null
+    private val restyleMutex = Mutex()
+
     private var sessionJob: Job? = null
     private var reviewJob: Job? = null
     private var afJob: Job? = null
@@ -115,7 +133,7 @@ internal class CaptureSessionController(
         val collageConfig = CollageConfig(
             showFooter = settings.collageShowFooter,
             framesOnCollages = settings.framesOnCollages,
-            mosaicGrid = settings.mosaicGrid,
+            look = settings.collageLook,
             footerText = settings.frameText,
             outputFormat = settings.outputFormat,
             maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
@@ -123,15 +141,18 @@ internal class CaptureSessionController(
             smartCropEnabled = settings.smartCropEnabled,
             photoLook = settings.photoLook
         )
-        val photoTotal = mode.photoCount(collageConfig.mosaicGrid)
+        val photoTotal = mode.photoCount
         // The immersive stage is built around the live image; without one the classic collage flow runs.
         val renderer = baseRenderer.takeIf { settings.immersiveCollage && mode.isComposite && current.cameraTraits.hasLiveView }
 
         reviewJob?.cancel()
         resetImmersive()
         shotsKept = 0
+        // The setup shows its first photo itself.
+        reviewLook = settings.collageLook.takeIf { mode.isComposite && collages != null && !current.showSetup }
         state.update {
             it.copy(
+                collageReview = null,
                 miniPreviewBitmap = null,
                 miniPreviewFile = null,
                 miniPreviewInteractive = false,
@@ -325,8 +346,8 @@ internal class CaptureSessionController(
                 event.result.fold(
                     onSuccess = { file ->
                         val immersive = state.value.immersive != null
-                        val maxDim = if (immersive) IMMERSIVE_RESULT_MAX_PX else 960
-                        val bmp = withContext(dispatchers.default) { OverlayRenderer.decodeSampledBitmap(file, maxDim) }
+                        val maxDim = if (immersive || reviewLook != null) REVIEW_PX else 960
+                        val bmp = withContext(dispatchers.default) { decode(file, maxDim) }
                         if (bmp != null) {
                             state.update { it.copy(immersive = it.immersive?.copy(result = bmp, focusShot = it.immersive.shotTotal)) }
                             showReview(bmp, file)
@@ -357,6 +378,11 @@ internal class CaptureSessionController(
     private fun showReview(bitmap: Bitmap, file: File) {
         reviewJob?.cancel()
         val reviewSec = screen().settings.reviewSec.coerceIn(2, 30)
+        val look = reviewLook
+        if (look != null) {
+            showCollageReview(bitmap, file, look, maxOf(reviewSec, COLLAGE_REVIEW_SEC))
+            return
+        }
         reviewJob = scope.launch {
             // The immersive collage is large already; every other photo starts large, see MiniPreviewAndFlyOverlay.
             var momentMs = if (state.value.immersive == null) PHOTO_MOMENT_MS else 0L
@@ -376,6 +402,69 @@ internal class CaptureSessionController(
         }
     }
 
+    /** Time to scan the code and to try the styles. */
+    private fun showCollageReview(bitmap: Bitmap, file: File, look: CollageLook, seconds: Int) {
+        reviewJob = scope.launch {
+            // The immersive view first pulls back from the last photo to the whole collage.
+            if (state.value.immersive != null) delay(IMMERSIVE_REVEAL_MS)
+            state.update {
+                it.copy(
+                    miniPreviewBitmap = bitmap,
+                    miniPreviewFile = file,
+                    miniPreviewInteractive = true,
+                    miniPreviewRemainingSec = seconds,
+                    collageReview = CollageReview(look, seconds),
+                    immersive = null
+                )
+            }
+            resetImmersive()
+            // On its own: a tap restarts the countdown, not the code.
+            scope.launch {
+                val info = shareInfo(file) ?: return@launch
+                state.update { if (it.miniPreviewFile == file) it.copy(collageReview = it.collageReview?.copy(qr = info.qr, isOffline = info.url == null)) else it }
+            }
+            countReviewDown(seconds)
+        }
+    }
+
+    private suspend fun countReviewDown(seconds: Int) {
+        var left = seconds
+        while (left > 0) {
+            state.update { it.copy(miniPreviewRemainingSec = left) }
+            delay(1000)
+            if (state.value.collageReview?.isRendering != true) left--
+        }
+        dismissReview()
+    }
+
+    /** The collage just taken in another style: on the screen at once, the file follows. */
+    fun restyle(style: CollageStyle) {
+        val review = state.value.collageReview ?: return
+        val file = state.value.miniPreviewFile ?: return
+        val service = collages ?: return
+        // A touch starts the time again.
+        reviewJob?.cancel()
+        reviewJob = scope.launch { countReviewDown(review.totalSec) }
+        if (review.look.style == style) return
+        state.update { it.copy(collageReview = review.copy(look = review.look.copy(style = style), isRendering = true)) }
+        restyleJob?.cancel()
+        restyleJob = scope.launch {
+            val saved = restyleMutex.withLock {
+                val picture = withContext(dispatchers.io) { runCatching { service.previewInStyle(file, style, REVIEW_PX) }.getOrNull() }
+                ensureActive() // another style was tapped meanwhile
+                if (picture != null) state.update { if (it.miniPreviewFile == file) it.copy(miniPreviewBitmap = picture) else it }
+                // What is on the screen has to be what the guest downloads, even if the review ends now.
+                withContext(NonCancellable + dispatchers.io) { service.saveInStyle(file, style) }
+            }
+            ensureActive()
+            state.update { it.copy(collageReview = it.collageReview?.copy(isRendering = false)) }
+            saved.onSuccess(onPhotoChanged).onFailure {
+                Log.w(TAG, "collage_restyle_failed", it)
+                onBanner(UiText.Res(R.string.editor_error_save), true)
+            }
+        }
+    }
+
     fun openReviewInGallery() {
         val current = state.value
         if (!current.miniPreviewInteractive) return
@@ -389,14 +478,14 @@ internal class CaptureSessionController(
         reviewJob?.cancel()
         resetImmersive()
         state.update {
-            it.copy(miniPreviewBitmap = null, miniPreviewFile = null, miniPreviewInteractive = false, miniPreviewRemainingSec = 0, flyingPhotoBitmap = null, immersive = null)
+            it.copy(miniPreviewBitmap = null, miniPreviewFile = null, miniPreviewInteractive = false, miniPreviewRemainingSec = 0, flyingPhotoBitmap = null, immersive = null, collageReview = null)
         }
     }
 
     fun dismissReview() {
         reviewJob?.cancel()
         val lastBmp = state.value.miniPreviewBitmap
-        val fromFullscreen = state.value.immersive != null
+        val fromFullscreen = state.value.immersive != null || state.value.collageReview != null
         resetImmersive()
         state.update {
             it.copy(
@@ -406,7 +495,8 @@ internal class CaptureSessionController(
                 miniPreviewRemainingSec = 0,
                 flyingPhotoBitmap = lastBmp,
                 flyingFromFullscreen = fromFullscreen,
-                immersive = null
+                immersive = null,
+                collageReview = null
             )
         }
         if (lastBmp != null) {
@@ -554,9 +644,16 @@ internal class CaptureSessionController(
          */
         internal const val CAPTURE_IDLE_TIMEOUT_MS = 120_000L
 
-        /** Long side of immersive bases: sharp when one slot of a 3×3 recap fills the view. */
+        /** Long side of immersive bases: sharp when one small photo fills the view. */
         internal const val IMMERSIVE_BASE_MAX_PX = 2560
-        internal const val IMMERSIVE_RESULT_MAX_PX = 2048
+        /** Long side of a collage that fills the screen. */
+        internal const val REVIEW_PX = 2048
+
+        /** A collage stays at least this long: there is a code to scan and there are styles to try. */
+        internal const val COLLAGE_REVIEW_SEC = 15
+
+        /** The view pulls back and the finished collage fades in, see ImmersiveCollageStage. */
+        internal const val IMMERSIVE_REVEAL_MS = 1_600L
         /** Time to see what is sharp, beyond the flash. */
         internal const val AF_RESULT_MS = 900L
         internal const val CAPTURE_WATCHDOG_TICK_MS = 1_000L

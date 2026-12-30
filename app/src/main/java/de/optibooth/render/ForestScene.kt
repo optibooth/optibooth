@@ -12,8 +12,8 @@ import java.util.Random
 import kotlin.math.min
 
 /**
- * Flat, layered winter forest (own vector artwork, no assets): hazy trees far behind, large ones
- * close to the viewer. All geometry is relative to the canvas, so it is sharp at any print size.
+ * Flat, layered winter forest (own vector artwork, no assets): hazy trees far behind, lit ones close
+ * to the viewer. All geometry is relative to the canvas, so it is sharp at any print size.
  */
 internal object ForestScene {
 
@@ -24,47 +24,29 @@ internal object ForestScene {
         GREEN(argb(74, 130, 100), argb(63, 114, 87), argb(52, 98, 74), argb(42, 84, 62), argb(93, 74, 54)),
         DARK(argb(29, 74, 55), argb(25, 66, 49), argb(21, 58, 42), argb(17, 49, 36), argb(58, 47, 34)),
         CREAM(argb(246, 238, 220), argb(235, 224, 201), argb(221, 208, 180), argb(205, 191, 159), argb(168, 138, 94)),
-        GOLD(argb(223, 191, 128), argb(210, 175, 106), argb(196, 158, 88), argb(180, 139, 74), argb(138, 106, 76))
+        GOLD(argb(223, 191, 128), argb(210, 175, 106), argb(196, 158, 88), argb(180, 139, 74), argb(138, 106, 76)),
+
+        // the tree that carries photos: must stand out from the paper of its style
+        LIGHT(argb(141, 184, 154), argb(125, 171, 140), argb(109, 157, 125), argb(94, 142, 111), argb(107, 86, 64)),
+        SAGE(argb(201, 210, 195), argb(187, 198, 180), argb(172, 185, 165), argb(157, 172, 150), argb(168, 155, 136)),
+        FESTIVE(argb(62, 142, 107), argb(53, 127, 95), argb(44, 112, 83), argb(36, 97, 71), argb(138, 106, 76))
     }
 
     /** [x] center and [base] ground line as canvas fractions; [height] as fraction of the canvas height. */
     data class Tree(val palette: Palette, val x: Float, val base: Float, val height: Float, val slim: Float = 0.72f)
 
-    /** [back] is painted behind the photos, [front] over the photo cards (never over a photo). */
-    data class Scene(val back: List<Tree>, val front: List<Tree>)
+    /** Depth of the snow as a share of the height: tall formats need their lower end for the text. */
+    private fun ground(w: Float, h: Float) = 0.085f * min(1f, 1.15f * w / h)
 
-    private fun far(x: Float, base: Float, height: Float) = Tree(Palette.FAR, x, base, height, 0.5f)
-    private fun mid(x: Float, base: Float, height: Float) = Tree(Palette.MID, x, base, height, 0.56f)
-
-    /** Landscape 4:3 card with three fanned polaroids. */
-    val POLAROIDS = Scene(
-        back = listOf(
-            far(0.068f, 0.82f, 0.625f), far(0.219f, 0.826f, 0.70f), far(0.359f, 0.82f, 0.61f), far(0.50f, 0.826f, 0.667f),
-            far(0.641f, 0.82f, 0.61f), far(0.781f, 0.826f, 0.70f), far(0.932f, 0.82f, 0.625f),
-            mid(-0.01f, 0.903f, 0.667f), mid(0.138f, 0.896f, 0.528f), mid(0.284f, 0.903f, 0.444f), mid(0.716f, 0.903f, 0.444f),
-            mid(0.862f, 0.896f, 0.528f), mid(1.01f, 0.903f, 0.667f), mid(0.427f, 0.903f, 0.347f), mid(0.573f, 0.903f, 0.347f),
-            Tree(Palette.GREEN, 0.156f, 0.965f, 0.417f), Tree(Palette.GREEN, 0.589f, 0.962f, 0.243f), Tree(Palette.GOLD, 0.417f, 0.965f, 0.229f)
-        ),
-        front = listOf(
-            Tree(Palette.GREEN, 0.948f, 1.021f, 0.625f), Tree(Palette.GOLD, 0.026f, 1.021f, 0.597f),
-            Tree(Palette.CREAM, 0.18f, 1.007f, 0.306f), Tree(Palette.DARK, 0.292f, 1.021f, 0.229f),
-            Tree(Palette.GREEN, 0.513f, 1.017f, 0.201f), Tree(Palette.DARK, 0.698f, 1.021f, 0.229f),
-            Tree(Palette.CREAM, 0.8125f, 1.01f, 0.285f)
-        )
-    )
-
-    /** Square card: the photo tree stands in a clearing. */
-    val PHOTO_TREE = Scene(
-        back = listOf(
-            far(0.05f, 0.86f, 0.62f), far(0.20f, 0.87f, 0.68f), far(0.35f, 0.86f, 0.56f), far(0.65f, 0.86f, 0.56f),
-            far(0.80f, 0.87f, 0.68f), far(0.95f, 0.86f, 0.62f),
-            mid(-0.02f, 0.93f, 0.60f), mid(0.13f, 0.92f, 0.44f), mid(0.87f, 0.92f, 0.44f), mid(1.02f, 0.93f, 0.60f),
-            Tree(Palette.GOLD, 0.035f, 1.0f, 0.36f), Tree(Palette.GREEN, 0.965f, 1.0f, 0.40f),
-            Tree(Palette.CREAM, 0.17f, 1.0f, 0.115f), Tree(Palette.DARK, 0.28f, 1.02f, 0.12f),
-            Tree(Palette.DARK, 0.72f, 1.02f, 0.12f), Tree(Palette.GOLD, 0.82f, 1.0f, 0.11f)
-        ),
-        front = emptyList()
-    )
+    /** Trees behind the photos, for any format: on narrow canvases they get smaller. */
+    private fun distant(w: Float, h: Float): List<Tree> {
+        val u = min(h, w * 0.95f) / h
+        val low = ground(w, h) / 0.085f // how far the horizon lies above the lower edge
+        val heights = floatArrayOf(0.62f, 0.72f, 0.58f)
+        return listOf(0.05f, 0.20f, 0.35f, 0.50f, 0.65f, 0.80f, 0.95f).mapIndexed { i, x -> Tree(Palette.FAR, x, 1f - 0.13f * low, heights[i % 3] * u, 0.5f) } +
+            listOf(-0.01f to 0.60f, 0.14f to 0.46f, 0.30f to 0.38f, 0.70f to 0.38f, 0.86f to 0.46f, 1.01f to 0.60f)
+                .map { (x, height) -> Tree(Palette.MID, x, 1f - 0.07f * low, height * u, 0.56f) }
+    }
 
     /** One tier in tree space (x: -0.5..0.5 around the trunk, y: 0 top .. 1 ground). */
     private class Tier(val apex: Float, val hem: Float, val halfWidth: Float)
@@ -89,29 +71,45 @@ internal object ForestScene {
         }
     }
 
-    fun drawBack(canvas: Canvas, w: Float, h: Float, scene: Scene) {
-        // haze between the far trees
+    fun drawBack(canvas: Canvas, w: Float, h: Float) {
         canvas.drawRect(0f, 0f, w, h, Paint(Paint.DITHER_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, 0f, h,
-                intArrayOf(Color.argb(0, 60, 130, 95), Color.argb(80, 60, 130, 95), Color.argb(0, 60, 130, 95)),
-                floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
-            )
+            shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(argb(20, 54, 40), argb(36, 82, 60), argb(20, 54, 40)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         })
-        val (distant, near) = scene.back.partition { it.palette == Palette.FAR || it.palette == Palette.MID }
-        distant.forEach { drawTree(canvas, w, h, it, shadowAlpha = 0) }
+        distant(w, h).forEach { drawTree(canvas, w, h, it, shadowAlpha = 0) }
         canvas.drawPath(Path().apply {
-            moveTo(0f, h * 0.903f)
-            cubicTo(w * 0.26f, h * 0.858f, w * 0.52f, h * 0.924f, w, h * 0.882f)
+            val snow = ground(w, h)
+            moveTo(0f, h * (1f - snow))
+            cubicTo(w * 0.26f, h * (1f - snow * 1.35f), w * 0.52f, h * (1f - snow * 0.76f), w, h * (1f - snow * 1.18f))
             lineTo(w, h); lineTo(0f, h); close()
         }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SNOW_GROUND })
-        near.forEach { drawTree(canvas, w, h, it, shadowAlpha = 90) }
         drawSnow(canvas, w, h)
     }
 
-    fun drawFront(canvas: Canvas, w: Float, h: Float, scene: Scene) = scene.front.forEach { drawTree(canvas, w, h, it, shadowAlpha = 120) }
+    /** Trees in front of the photos; one that would cover a photo is left out. */
+    fun drawFront(canvas: Canvas, w: Int, h: Int, trees: List<Tree>, slots: List<OverlayRenderer.SlotRect>) =
+        trees.filterNot { tree -> slots.any { hides(tree, w, h, it) } }
+            .forEach { drawTree(canvas, w.toFloat(), h.toFloat(), it, shadowAlpha = 90) }
 
-    private fun drawTree(canvas: Canvas, w: Float, h: Float, tree: Tree, shadowAlpha: Int) {
+    /** Whether [tree] covers a part of the photo in [slot] (its card does not count). */
+    fun hides(tree: Tree, w: Int, h: Int, slot: OverlayRenderer.SlotRect): Boolean {
+        val outline = slot.outline()
+        val a = Math.toRadians(slot.rotationDeg.toDouble())
+        val c = kotlin.math.cos(a).toFloat()
+        val s = kotlin.math.sin(a).toFloat()
+        val cx = (slot.left + slot.right) / 2f
+        val cy = (slot.top + slot.bottom) / 2f
+        for (i in 0..GRID) for (j in 0..GRID) {
+            val x = slot.left + slot.width * i / GRID.toFloat()
+            val y = slot.top + slot.height * j / GRID.toFloat()
+            if (slot.shape != PhotoShape.RECT && !ShapeOutline.contains(outline, x, y)) continue
+            if (covers(tree, w, h, cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c)) return true
+        }
+        return false
+    }
+
+    private const val GRID = 40
+
+    fun drawTree(canvas: Canvas, w: Float, h: Float, tree: Tree, shadowAlpha: Int, snow: Boolean = shadowAlpha > 0) {
         val th = tree.height * h
         val tw = th * tree.slim
         val cx = tree.x * w
@@ -149,12 +147,12 @@ internal object ForestScene {
         for (i in tiers.indices.reversed()) {
             fill.color = colors[i]
             canvas.drawPath(tiers[i], fill)
-            if (shadowAlpha > 0) { // distant trees stay plain: detail there would compete with the photos
+            if (snow) { // distant trees stay plain: detail there would compete with the photos
                 fill.color = SNOW
                 canvas.drawPath(hemSnow(TIERS[i], cx, top, tw, th), fill)
             }
         }
-        if (shadowAlpha > 0) canvas.drawPath(tipSnow(cx, top, tw, th), fill)
+        if (snow) canvas.drawPath(tipSnow(cx, top, tw, th), fill)
     }
 
     /** Snow resting on the branch tips: follows the hem below, uneven drifts above. */
@@ -204,7 +202,7 @@ internal object ForestScene {
             val y = rnd.nextFloat() * h * 0.86f
             val r = u * (0.0011f + rnd.nextFloat() * 0.0021f)
             flake.color = Color.argb(70 + rnd.nextInt(100), 250, 243, 228)
-            if (y > h * 0.2f) canvas.drawCircle(x, y, r, flake) // keep the title band clean
+            canvas.drawCircle(x, y, r, flake)
         }
     }
 }

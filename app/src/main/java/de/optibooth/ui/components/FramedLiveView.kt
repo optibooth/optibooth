@@ -1,5 +1,12 @@
 package de.optibooth.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import de.optibooth.render.SamplePhotos
+import de.optibooth.ui.LocalDispatchers
+import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateRectAsState
@@ -64,7 +71,7 @@ internal fun FramedLiveView(
     onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
     modifier: Modifier = Modifier,
     clear: PaddingValues = PaddingValues(),
-    /** No live image to expect: a drawn picture takes its place. */
+    /** No live image to expect: a sample photo takes its place. */
     standIn: Boolean = false
 ) {
     val live = liveViewBitmapFlow.collectAsStateWithLifecycle()
@@ -134,19 +141,19 @@ internal fun FramedLiveView(
     }
 }
 
-/** Two guests, drawn: for a camera without a live image, or none at all. */
+/** Two guests: for a camera without a live image, or none at all. */
 @Composable
 private fun StandInPicture() {
-    Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF4A4233), Color(0xFF1B1A1C))))
-        val figure = AccentChampagne.copy(alpha = 0.42f)
-        val unit = size.minDimension
-        for ((dx, s) in listOf(-0.15f to 1f, 0.15f to 0.9f)) {
-            val head = unit * 0.095f * s
-            val c = Offset(size.width / 2f + unit * dx, size.height * 0.42f)
-            drawCircle(figure, head, c)
-            drawRoundRect(figure, Offset(c.x - head * 1.9f, c.y + head * 1.25f), Size(head * 3.8f, size.height), CornerRadius(head * 1.7f))
+    val assets = LocalContext.current.assets
+    val dispatchers = LocalDispatchers.current
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF9E9180))) {
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val picture by produceState<ImageBitmap?>(null, w, h) {
+            val scale = minOf(1f, STAND_IN_PX / maxOf(w, h).toFloat())
+            value = withContext(dispatchers.io) { SamplePhotos { assets }.photo(0, (w * scale).toInt(), (h * scale).toInt()).asImageBitmap() }
         }
+        picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
     }
 }
 
@@ -184,5 +191,6 @@ internal fun framesOnShow(settings: OptiboothSettings, available: List<FrameOpti
 
 private fun FloatArray.toRect() = Rect(this[0], this[1], this[2], this[3])
 
+private const val STAND_IN_PX = 1400
 private const val FRAME_TURN_MS = 2_600L
 private const val TYPING_MS = 300L

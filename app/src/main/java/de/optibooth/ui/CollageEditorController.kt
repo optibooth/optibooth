@@ -13,8 +13,6 @@ import de.optibooth.render.FrameAssignment
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CaptureMode
-import de.optibooth.settings.MOSAIC_GRID_MIN
-import de.optibooth.settings.MOSAIC_GRID_MAX
 import de.optibooth.settings.OptiboothSettings
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -289,7 +287,7 @@ internal class CollageEditorController(
         val px = xNorm * current.previewCanvasWidth
         val py = yNorm * current.previewCanvasHeight
         // topmost slot in paint order, honoring rotation and polaroid card margins
-        val hit = CollageLayout.hitTest(current.config.mode, current.previewSlotRects, px, py)
+        val hit = CollageLayout.hitTest(current.previewSlotRects, px, py)
         if (hit != null) {
             val swapSrc = current.swapSourceIndex
             if (swapSrc != null && swapSrc != hit.shotIndex) {
@@ -529,34 +527,11 @@ internal class CollageEditorController(
 
     private fun updateConfig(transform: (CollageEditorConfig) -> CollageEditorConfig) {
         val current = state.value
-        val next = transform(current.config).let {
-            it.copy(mosaicGrid = it.mosaicGrid.coerceIn(MOSAIC_GRID_MIN, MOSAIC_GRID_MAX))
-        }
+        val next = transform(current.config)
         if (next == current.config) return
         // typing the title must not create one undo step per character
         val textOnly = next.frameText != current.config.frameText && next == current.config.copy(frameText = next.frameText)
         pushUndoSnapshot(coalesceKey = if (textOnly) "frameText" else null)
-        if (next.photoCount != current.slots.size) {
-            // photo count changed (mosaic 1..5): keep filled slots, restore buffered ones when growing
-            updateBufferedSlots(current.slots)
-            val target = next.photoCount
-            val resized = List(target) { idx ->
-                current.slots.getOrNull(idx)?.copy(index = idx)
-                    ?: bufferedSlots.getOrNull(idx)?.copy(index = idx)
-                    ?: CollageSlotState(index = idx, file = null, frameId = next.frameId)
-            }.toImmutableList()
-            state.update {
-                it.copy(
-                    config = next,
-                    slots = resized,
-                    selectedSlotIndex = it.selectedSlotIndex?.coerceIn(0, target - 1),
-                    swapSourceIndex = null,
-                    canUndo = undoStack.isNotEmpty()
-                )
-            }
-            schedulePreviewRender(immediate = true)
-            return
-        }
         state.update {
             it.copy(config = next, canUndo = undoStack.isNotEmpty())
         }

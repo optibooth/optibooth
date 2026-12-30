@@ -427,10 +427,11 @@ class MainActivity : ComponentActivity() {
                                         facesFlow = viewModel.faces,
                                         onAction = viewModel::onAction,
                                         onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
-                                        onLoadTemplatePreview = { mode, mosaicCount, text -> viewModel.loadTemplatePreview(mode, mosaicCount, text) },
+                                        onLoadTemplatePreview = viewModel::loadTemplatePreview,
                                         onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) },
                                         onLoadLiveTemplatePreview = viewModel::loadLiveTemplatePreview,
                                         onLoadTemplatePrint = viewModel::loadTemplatePrint,
+                                        onLoadTemplateStage = viewModel::loadTemplateStage,
                                         onTemplatePicker = viewModel::setTemplatePickerOpen
                                     )
                                 }

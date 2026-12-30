@@ -1,18 +1,10 @@
 # Bundled collage assets: sources and licenses
 
-## Stickers (vector)
+## Sample photos
 
 | File | Source | License |
 |---|---|---|
-| stickers/holly.svg | https://www.svgrepo.com/svg/420210/christmas-decoration-leaf | SVG Repo License |
-| stickers/snowflake.svg | https://www.svgrepo.com/svg/436080/snowflake-decoration-winter | SVG Repo License |
-| stickers/bow.svg | https://www.svgrepo.com/svg/264427/ribbon-bow | SVG Repo License |
-| stickers/bauble.svg | https://www.svgrepo.com/svg/433978/xmas-ball | Public Domain (CC0) |
-| stickers/firework.svg | drawn for this project (`store/frames/decor.py`) | own work |
-
-SVG Repo License: free for commercial use as part of a project, attribution not required; no as-is
-redistribution or resale. https://www.svgrepo.com/page/licensing/
-Stickers are recolored at render time (hex mapping); source files are unmodified.
+| samples/pose_1.webp … pose_6.webp | AI-generated (Google Gemini image model, 2026-12-30): two people who do not exist | generated for this project, Google terms apply |
 
 ## Photo frames (own artwork, built by `store/frames/build.py`)
 
@@ -33,9 +25,12 @@ Stickers are recolored at render time (hex mapping); source files are unmodified
 
 | File | License text |
 |---|---|
-| fonts/DMSerifDisplay-Regular.ttf, fonts/DMSerifDisplay-Italic.ttf | licenses/OFL-DMSerifDisplay.txt |
-| fonts/Lato-Bold.ttf | licenses/OFL-Lato.txt |
+| fonts/CormorantGaramond-SemiBold.ttf (weight 600, Latin and Cyrillic) | licenses/OFL-CormorantGaramond.txt |
+| fonts/Caveat-SemiBold.ttf (weight 600, Latin and Cyrillic) | licenses/OFL-Caveat.txt |
+| fonts/Jost-Medium.ttf (weight 500, Latin and Cyrillic) | licenses/OFL-Jost.txt |
+| fonts/ShareTechMono-Regular.ttf | licenses/OFL-ShareTechMono.txt |
+| fonts/DMSerifDisplay-Regular.ttf | licenses/OFL-DMSerifDisplay.txt |
 | fonts/GreatVibes-Regular.ttf | licenses/OFL-GreatVibes.txt |
 | fonts/KaushanScript-Regular.ttf | licenses/OFL-KaushanScript.txt |
 
-Backgrounds, textures, the winter forest (`ForestScene.kt`, own artwork), string lights, sparkles and film strips are procedural (no raster assets besides the photo frames).
+Everything else on a collage (paper, edges, confetti, winter forest, baubles, rings, balloons, film strip) is drawn by the app (own artwork, no assets).

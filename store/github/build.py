@@ -111,10 +111,10 @@ def title(canvas, x, y, scale, lines, chips):
     d.text((x * SS, y * SS), "Optibooth", font=font("DMSerifDisplay-Regular", 104 * scale), fill=WHITE)
     y += 142 * scale
     for line in lines:
-        d.text((x * SS, y * SS), line, font=font("Lato-Bold", 33 * scale), fill=GOLD)
+        d.text((x * SS, y * SS), line, font=font("Jost-Medium", 33 * scale), fill=GOLD)
         y += 45 * scale
     y += 26 * scale
-    f, cx = font("Lato-Bold", 19 * scale), x * SS
+    f, cx = font("Jost-Medium", 19 * scale), x * SS
     for chip in chips:
         w, h = d.textlength(chip, font=f) + 34 * scale * SS, 42 * scale * SS
         d.rounded_rectangle((cx, y * SS, cx + w, y * SS + h), h / 2, outline="#565D6B", width=round(1.5 * SS))
@@ -140,10 +140,10 @@ FEATURES = (
 def hero_canvas():
     w, h = 1680, 840
     c = background(w, h, (1210, 400))
-    paste(c, source("print-story-3", 250), (1550, 330), -9)
-    paste(c, source("print-recap-hero-4", 400), (925, 205), 7)
-    paste(c, source("print-strip-double", 300), (905, 640), -7)
-    paste(c, source("print-shape-heart", 270), (1500, 690), 7)
+    paste(c, source("print-story", 250), (1550, 330), -9)
+    paste(c, source("print-hero", 400), (925, 205), 7)
+    paste(c, source("print-film", 128), (905, 640), -7)
+    paste(c, source("print-stars", 270), (1500, 690), 7)
     paste(c, tablet("screen-live", 478), (1235, 425), shadow=24, strength=190)
     title(c, 90, 215, 1.0, LINES, CHIPS)
     return round_corners(c, 28 * SS)
@@ -157,9 +157,9 @@ def social():
     """1280x640 is what GitHub asks for; other sites cut the edges, so they stay free of text."""
     w, h = 1280, 640
     c = background(w, h, (960, 310))
-    paste(c, source("print-recap-hero-4", 290), (770, 160), 7)
-    paste(c, source("print-strip-double", 222), (745, 480), -7)
-    paste(c, source("print-story-3", 185), (1185, 330), -8)
+    paste(c, source("print-hero", 290), (770, 160), 7)
+    paste(c, source("print-film", 96), (745, 470), -7)
+    paste(c, source("print-story", 185), (1185, 330), -8)
     paste(c, tablet("screen-live", 356), (985, 325), shadow=20, strength=190)
     title(c, 78, 150, 0.80, LINES, ("Sony Alpha", "Collages", "QR download"))
     save(c, "social-preview.jpg", quality=90, optimize=True)
@@ -168,9 +168,9 @@ def social():
 def feature(locale, live, lines, chips):
     """Banner of the store listing. Google Play wants 1024x500 without transparency."""
     c = background(1024, 500, (760, 245))
-    paste(c, source("print-recap-hero-4", 230), (600, 118), 7)
-    paste(c, source("print-strip-double", 178), (582, 372), -7)
-    paste(c, source("print-story-3", 150), (962, 250), -8)
+    paste(c, source("print-hero", 230), (600, 118), 7)
+    paste(c, source("print-film", 78), (585, 372), -7)
+    paste(c, source("print-story", 150), (962, 250), -8)
     paste(c, tablet(live, 286), (780, 258), shadow=16, strength=190)
     title(c, 56, 104, 0.68, lines, chips)
     save(c, ROOT / f"fastlane/metadata/android/{locale}/images/featureGraphic.png", optimize=True)
@@ -178,7 +178,7 @@ def feature(locale, live, lines, chips):
 
 def prints():
     """Rows of equal height, as wide as the page."""
-    rows = [("polaroid-fan-3", "recap-hero-4", "shape-heart"), ("strip-double", "new-year-4", "story-3", "recap-year-6")]
+    rows = [("fan", "stars", "hero"), ("story", "rings", "film", "baubles")]
     w, gap = 1680, 28
     sized = []
     for row in rows:

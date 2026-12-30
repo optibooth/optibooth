@@ -69,7 +69,7 @@ class CollageFocusScreenshotTest {
     fun focusOnTheStage() {
         var status by mutableStateOf<AfStatus?>(null)
         var areas by mutableStateOf<ImmutableList<FocusArea>>(persistentListOf())
-        val state = ImmersiveCaptureState(CaptureMode.COLLAGE_4, 4, CollagePreviewResult(template(), 1600, 1120, slots), focusShot = 1)
+        val state = ImmersiveCaptureState(CaptureMode.POLAROID_4, 4, CollagePreviewResult(template(), 1600, 1120, slots), focusShot = 1)
         val live = MutableStateFlow<Bitmap?>(liveImage())
         val faces = MutableStateFlow<List<FocusArea>>(emptyList())
         compose.mainClock.autoAdvance = false // the ring pulses forever
@@ -82,12 +82,7 @@ class CollageFocusScreenshotTest {
                     afStatus = status,
                     focusAreas = areas,
                     isMirrored = true,
-                    photoLook = PhotoLook.NONE,
-                    reviewInteractive = false,
-                    canDownload = true,
-                    reviewRemainingSec = 0,
-                    reviewSec = 5,
-                    onOpenResult = {}
+                    photoLook = PhotoLook.NONE
                 )
             }
         }
@@ -118,7 +113,7 @@ class CollageFocusScreenshotTest {
             val gold = Paint().apply { color = Color.rgb(232, 180, 60) }
             Canvas(bmp).apply { slots.forEach { drawRect(it.left.toFloat(), it.top.toFloat(), it.left + 740f, it.top + 60f, gold) } }
         }
-        val state = ImmersiveCaptureState(CaptureMode.COLLAGE_4, 4, CollagePreviewResult(framed, 1600, 1120, slots))
+        val state = ImmersiveCaptureState(CaptureMode.POLAROID_4, 4, CollagePreviewResult(framed, 1600, 1120, slots))
         compose.mainClock.autoAdvance = false
         compose.setContent {
             BoothTheme {
@@ -129,12 +124,7 @@ class CollageFocusScreenshotTest {
                     afStatus = null,
                     focusAreas = persistentListOf(),
                     isMirrored = false,
-                    photoLook = PhotoLook.NONE,
-                    reviewInteractive = false,
-                    canDownload = true,
-                    reviewRemainingSec = 0,
-                    reviewSec = 5,
-                    onOpenResult = {}
+                    photoLook = PhotoLook.NONE
                 )
             }
         }

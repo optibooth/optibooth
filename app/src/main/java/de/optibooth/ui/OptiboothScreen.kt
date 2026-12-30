@@ -2,7 +2,12 @@ package de.optibooth.ui
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
-import de.optibooth.settings.isMosaic
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.render.CollagePreviewResult
+import de.optibooth.ui.components.CollagePicker
+import de.optibooth.ui.components.CollageReviewOverlay
+import de.optibooth.ui.components.TemplateLoader
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +61,11 @@ sealed interface OptiboothAction {
     data object ToggleCapturePause : OptiboothAction
     data object RetakeLastShot : OptiboothAction
     data class SelectCaptureMode(val mode: CaptureMode) : OptiboothAction
+    data class SelectCollageStyle(val style: CollageStyle) : OptiboothAction
+
+    /** The collage on the review screen in another style. */
+    data class RestyleCollage(val style: CollageStyle) : OptiboothAction
+    data object DismissReview : OptiboothAction
     /** Tap on the live image, normalized to the displayed (possibly mirrored) image, 0..1. */
     data class LiveViewTap(val xNorm: Float, val yNorm: Float) : OptiboothAction
     data object ToggleMirror : OptiboothAction
@@ -143,10 +153,11 @@ fun OptiboothScreen(
     facesFlow: StateFlow<List<FocusArea>>,
     onAction: (OptiboothAction) -> Unit,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
+    onLoadTemplatePreview: TemplateLoader,
     onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null },
-    onLoadLiveTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap? = onLoadTemplatePreview,
-    onLoadTemplatePrint: suspend (mode: CaptureMode, frameText: String) -> Bitmap? = { mode, text -> onLoadTemplatePreview(mode, 3, text) },
+    onLoadLiveTemplatePreview: TemplateLoader = onLoadTemplatePreview,
+    onLoadTemplatePrint: TemplateLoader = onLoadTemplatePreview,
+    onLoadTemplateStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult? = { _, _, _ -> null },
     onTemplatePicker: suspend (open: Boolean) -> Unit = {}
 ) {
     var rootW by remember { mutableFloatStateOf(1920f) }
@@ -168,8 +179,6 @@ fun OptiboothScreen(
 
     val density = LocalDensity.current
     val isCompactWidth = with(density) { rootW < 600.dp.toPx() }
-    // Phones in landscape: too low for a menu above the shutter.
-    val isCompactHeight = with(density) { rootH < 480.dp.toPx() }
 
     // Kiosk: Back on the live view must not leave the booth. Registered first = lowest priority,
     // so every overlay's own handler still wins.
@@ -234,8 +243,8 @@ fun OptiboothScreen(
                 focusAreas = state.capture.focusAreas,
                 captureMode = settings.captureMode,
                 collageShotIndex = state.capture.collageShotIndex,
-                photoTotal = settings.photoCount(),
-                mosaicGrid = settings.mosaicGrid,
+                collageStyle = settings.collageStyle,
+                photoTotal = settings.captureMode.photoCount,
                 modeExpanded = modeExpanded,
                 statusMenuExpanded = statusMenuExpanded,
                 fxExpanded = fxExpanded,
@@ -255,12 +264,7 @@ fun OptiboothScreen(
                 afStatus = state.capture.afStatus,
                 focusAreas = state.capture.focusAreas,
                 isMirrored = state.isMirrored,
-                photoLook = settings.photoLook,
-                reviewInteractive = state.capture.miniPreviewInteractive,
-                canDownload = settings.httpShareEnabled,
-                reviewRemainingSec = state.capture.miniPreviewRemainingSec,
-                reviewSec = settings.reviewSec,
-                onOpenResult = { onAction(OptiboothAction.MiniPreviewClick) }
+                photoLook = settings.photoLook
             )
 
             val cameraPicker = remember(state.availableProviders, state.connectedProviderIds, state.activeProviderInfo) {
@@ -306,7 +310,6 @@ fun OptiboothScreen(
 
             CaptureAndCountdownOverlays(
                 cameraState = state.cameraState,
-                hasLiveView = hasLiveView,
                 capture = state.capture,
                 settings = settings,
                 cameraPicker = cameraPicker,
@@ -314,23 +317,11 @@ fun OptiboothScreen(
                 showGallery = state.gallery.isOpen,
                 showSettings = state.showSettings,
                 isCompactWidth = isCompactWidth,
-                isCompactHeight = isCompactHeight,
-                modeExpanded = modeExpanded,
-                onToggleModeMenu = {
+                onOpenPicker = {
                     fxExpanded = false
                     statusMenuExpanded = false
-                    modeExpanded = !modeExpanded
+                    modeExpanded = true
                 },
-                onDismissModeMenu = { modeExpanded = false },
-                onSelectCaptureMode = {
-                    onAction(OptiboothAction.SelectCaptureMode(it))
-                    modeExpanded = it.isMosaic // the grid level is set next
-                },
-                onLoadTemplatePreview = { mode, grid, text ->
-                    snapshotFlow { pickerReady }.first { it }
-                    onLoadLiveTemplatePreview(mode, grid, text)
-                },
-                onSetMosaicGrid = { onAction(OptiboothAction.UpdateSettings { s -> s.copy(mosaicGrid = it) }) },
                 onShutterClick = {
                     modeExpanded = false
                     fxExpanded = false
@@ -351,6 +342,7 @@ fun OptiboothScreen(
                 canShow = state.cameraState is CameraState.Ready &&
                     !state.capture.isCaptureActive &&
                     state.capture.immersive == null &&
+                    state.capture.collageReview == null &&
                     state.capture.countdown == null &&
                     !state.gallery.isOpen &&
                     !state.showSettings,
@@ -373,8 +365,8 @@ fun OptiboothScreen(
             )
 
             MiniPreviewAndFlyOverlay(
-                // the immersive stage is its own (full-screen) review
-                miniPreviewBitmap = state.capture.miniPreviewBitmap.takeIf { state.capture.immersive == null },
+                // collages have a review of their own that fills the screen
+                miniPreviewBitmap = state.capture.miniPreviewBitmap.takeIf { state.capture.immersive == null && state.capture.collageReview == null },
                 miniPreviewInteractive = state.capture.miniPreviewInteractive,
                 canDownload = settings.httpShareEnabled,
                 miniPreviewRemainingSec = state.capture.miniPreviewRemainingSec,
@@ -394,6 +386,72 @@ fun OptiboothScreen(
                 },
                 onMiniPreviewClick = { onAction(OptiboothAction.MiniPreviewClick) }
             )
+        }
+
+        // Lost camera or a running session: the choice makes way.
+        val canPick = state.cameraState is CameraState.Ready && !state.capture.keepsScreenAwake
+        LaunchedEffect(canPick) { if (!canPick) modeExpanded = false }
+        AnimatedVisibility(
+            visible = modeExpanded && canPick,
+            enter = fadeIn(BoothMotion.standard()) + scaleIn(BoothMotion.standard(), initialScale = 0.96f),
+            exit = fadeOut(BoothMotion.quick()),
+            modifier = Modifier.inertUnderModal(aboveLiveView)
+        ) {
+            CollagePicker(
+                settings = state.boothSettings,
+                hasLiveView = state.cameraTraits.hasLiveView,
+                liveViewBitmapFlow = liveViewBitmapFlow,
+                isMirrored = state.isMirrored,
+                onLoadStage = onLoadTemplateStage,
+                onLoadPrint = onLoadTemplatePrint,
+                onLoadThumbnail = { mode, look, title ->
+                    snapshotFlow { pickerReady }.first { it }
+                    onLoadLiveTemplatePreview(mode, look, title)
+                },
+                onSelectMode = { onAction(OptiboothAction.SelectCaptureMode(it)) },
+                onSelectStyle = { onAction(OptiboothAction.SelectCollageStyle(it)) },
+                onShoot = {
+                    modeExpanded = false
+                    onAction(OptiboothAction.ShutterClick)
+                },
+                onDismiss = { modeExpanded = false }
+            )
+        }
+
+        val review = state.capture.collageReview
+        // While it goes away it still shows the collage.
+        var lastReview by remember { mutableStateOf<Pair<Bitmap, CollageReview>?>(null) }
+        if (review != null) state.capture.miniPreviewBitmap?.let { lastReview = it to review }
+        AnimatedVisibility(
+            visible = review != null,
+            enter = fadeIn(BoothMotion.standard()),
+            exit = fadeOut(BoothMotion.quick()),
+            modifier = Modifier.inertUnderModal(aboveLiveView)
+        ) {
+            lastReview?.let { (picture, shown) ->
+                CollageReviewOverlay(
+                    picture = picture,
+                    review = shown,
+                    remainingSec = state.capture.miniPreviewRemainingSec,
+                    code = { current, size ->
+                        if (current.qr != null || current.isOffline) {
+                            QrShareCard(
+                                qrBitmap = current.qr,
+                                qrSizeDp = size,
+                                isOffline = current.isOffline,
+                                onAllowNetwork = if (state.isNetworkAllowed) null else { { onAction(OptiboothAction.AllowNetwork) } },
+                                wifiQr = state.guestWifi.qr,
+                                wifiSsid = state.guestWifi.credentials?.ssid,
+                                photoKey = state.capture.miniPreviewFile?.name.orEmpty()
+                            )
+                        }
+                    },
+                    onStyle = { onAction(OptiboothAction.RestyleCollage(it)) },
+                    onOpen = { onAction(OptiboothAction.MiniPreviewClick) },
+                    onAgain = { onAction(OptiboothAction.ShutterClick) },
+                    onDone = { onAction(OptiboothAction.DismissReview) }
+                )
+            }
         }
 
         AnimatedVisibility(

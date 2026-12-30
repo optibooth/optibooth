@@ -2,7 +2,9 @@ package de.optibooth.collage
 
 import de.optibooth.settings.isSingleFrame
 
-import de.optibooth.settings.MOSAIC_GRID_DEFAULT
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.Occasion
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.FrameAssignment
 import de.optibooth.render.OverlayRenderer
@@ -15,6 +17,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.time.LocalDate
 
 data class CollageSlotState(
     val index: Int,
@@ -25,42 +28,41 @@ data class CollageSlotState(
 )
 
 data class CollageEditorConfig(
-    val mode: CaptureMode = CaptureMode.COLLAGE_4,
+    val mode: CaptureMode = CaptureMode.POLAROID_FAN_3,
     /** Frame for slots that get added later (template change); each slot owns its own frame. */
     val frameId: String = "none",
     val frameText: String = OverlayRenderer.DEFAULT_FRAME_TEXT,
     val showFooter: Boolean = true,
     val framesOnCollages: Boolean = true,
-    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    val look: CollageLook = CollageLook(),
     val photoLook: PhotoLook = PhotoLook.NONE,
     val smartCropEnabled: Boolean = false,
     val quality: PhotoQuality = PhotoQuality.MEDIUM,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizeBytes: Int = 0,
-    /** Year of the original capture (recap templates); null = current year. */
-    val captureYear: Int? = null
+    /** Day of the photos, printed under the title; null = today. */
+    val date: LocalDate? = null
 ) {
-    /** Photos/slots this configuration needs (mosaics: configurable 1..5). */
-    val photoCount: Int get() = mode.photoCount(mosaicGrid)
+    val photoCount: Int get() = mode.photoCount
 
     /** Renderer config; [slotFrames] = fixed frame per slot (no random assignment in the editor). */
     fun toCollageConfig(slotFrames: List<String>): CollageConfig = CollageConfig(
         showFooter = showFooter,
         framesOnCollages = framesOnCollages,
-        mosaicGrid = mosaicGrid,
+        look = look,
         footerText = frameText,
         outputFormat = outputFormat,
         maxFileSizeBytes = maxFileSizeBytes,
         smartCropEnabled = smartCropEnabled,
         photoLook = photoLook,
         shotFrames = slotFrames,
-        captureYear = captureYear
+        date = date
     )
 
     companion object {
         fun fromSettings(settings: OptiboothSettings, forceMultiMode: Boolean = true): CollageEditorConfig {
             val initialMode = if (forceMultiMode && settings.captureMode.isSingleFrame) {
-                CaptureMode.COLLAGE_4
+                CaptureMode.POLAROID_FAN_3
             } else {
                 settings.captureMode
             }
@@ -71,7 +73,7 @@ data class CollageEditorConfig(
                 frameText = settings.frameText,
                 showFooter = settings.collageShowFooter,
                 framesOnCollages = settings.framesOnCollages,
-                mosaicGrid = settings.mosaicGrid,
+                look = settings.collageLook,
                 photoLook = settings.photoLook,
                 smartCropEnabled = settings.smartCropEnabled,
                 quality = settings.photoQuality,
@@ -97,7 +99,8 @@ data class PhotoRecipe(
     val frameText: String,
     val showFooter: Boolean = true,
     val framesOnCollages: Boolean = true,
-    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    /** Unused since the photo mosaics are gone; the name is persisted. */
+    val mosaicGrid: Int = 3,
     val photoLook: PhotoLook = PhotoLook.NONE,
     /** On for recipes without the field: their collages were made with it. */
     val smartCropEnabled: Boolean = true,
@@ -110,10 +113,14 @@ data class PhotoRecipe(
     val slotCount: Int? = null,
     /** Legacy: frame-pool assignment seed (recipes without [slotFrames]; null → derived from the first photo). */
     val frameSeed: Long? = null,
-    /** Capture year for year-themed templates (null in legacy recipes). */
+    /** Unused, see [captureDate]; the name is persisted. */
     val captureYear: Int? = null,
     /** Fixed frame per template slot incl. empty ones (null in legacy recipes → derived from pool + seed). */
-    val slotFrames: List<String>? = null
+    val slotFrames: List<String>? = null,
+    val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
+    val occasion: Occasion = Occasion.PARTY,
+    /** ISO day of the photos; null in recipes of older versions. */
+    val captureDate: String? = null
 )
 
 data class ResolvedSource(

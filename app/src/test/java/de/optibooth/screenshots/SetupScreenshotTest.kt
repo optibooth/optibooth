@@ -1,17 +1,22 @@
 package de.optibooth.screenshots
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.optibooth.camera.CameraErrorReason
 import de.optibooth.camera.CameraState
+import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.EventDate
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.BoothTheme
+import de.optibooth.ui.LocalDispatchers
 import de.optibooth.ui.OptiboothUiState
 import de.optibooth.ui.SetupStep
 import de.optibooth.ui.SetupUiState
 import de.optibooth.ui.setup.SetupOverlay
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Before
@@ -41,6 +46,14 @@ class SetupScreenshotTest {
         EventDate.today = LocalDate::now
     }
 
+    /** The sample photo is there before the picture is taken. */
+    private object AtOnce : DispatcherProvider {
+        override val main: CoroutineDispatcher = Dispatchers.Unconfined
+        override val mainImmediate: CoroutineDispatcher = Dispatchers.Unconfined
+        override val io: CoroutineDispatcher = Dispatchers.Unconfined
+        override val default: CoroutineDispatcher = Dispatchers.Unconfined
+    }
+
     private fun snap(name: String, step: SetupStep) {
         val state = OptiboothUiState(
             setup = SetupUiState(isOpen = true, step = step),
@@ -48,7 +61,9 @@ class SetupScreenshotTest {
             settings = OptiboothSettings(setupPending = true)
         )
         compose.setContent {
-            BoothTheme { SetupOverlay(state, MutableStateFlow(null), onAction = {}) }
+            CompositionLocalProvider(LocalDispatchers provides AtOnce) {
+                BoothTheme { SetupOverlay(state, MutableStateFlow(null), onAction = {}) }
+            }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }

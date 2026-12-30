@@ -59,53 +59,13 @@ internal object ImmersiveCamera {
     fun overview(canvasW: Float, canvasH: Float, viewW: Float, viewH: Float): CameraPose =
         CameraPose(canvasW / 2f, canvasH / 2f, min(viewW * OVERVIEW_FILL / canvasW, viewH * OVERVIEW_FILL / canvasH), 0f)
 
-    /**
-     * The slot that stands for [shot] when it repeats in several (mosaic tiles): the most complete
-     * one ([coverage]: share inside the shape; edge tiles are mostly background), among those the
-     * one nearest the center, so consecutive shots stay close together and the view moves calmly.
-     */
-    fun heroSlot(
-        slots: List<OverlayRenderer.SlotRect>,
-        shot: Int,
-        coverage: (OverlayRenderer.SlotRect) -> Float = { 1f }
-    ): OverlayRenderer.SlotRect? {
-        val own = slots.filter { it.shotIndex == shot }
-        if (own.size <= 1) return own.firstOrNull()
-        val cx = (slots.minOf { it.left } + slots.maxOf { it.right }) / 2f
-        val cy = (slots.minOf { it.top } + slots.maxOf { it.bottom }) / 2f
-        val best = own.maxOf { coverage(it) }
-        return own.filter { coverage(it) >= best - COVERAGE_TOLERANCE }
-            .minBy { hypot((it.left + it.right) / 2f - cx, (it.top + it.bottom) / 2f - cy) }
-    }
-
-    private const val COVERAGE_TOLERANCE = 0.05f
-
-    /**
-     * Frames the slot(s) of [shot]: with [heroOnly] (mosaics, whose tiles of one shot are spread
-     * over the whole shape) just its [heroSlot], else the union of its slots (double strips),
-     * unrotated. Falls back to the overview when zooming in would barely help.
-     */
-    fun focus(
-        slots: List<OverlayRenderer.SlotRect>,
-        shot: Int,
-        canvasW: Float,
-        canvasH: Float,
-        viewW: Float,
-        viewH: Float,
-        heroOnly: Boolean = false,
-        coverage: (OverlayRenderer.SlotRect) -> Float = { 1f }
-    ): CameraPose {
+    /** Frames the slot of [shot], upright. Falls back to the overview when zooming in would barely help. */
+    fun focus(slots: List<OverlayRenderer.SlotRect>, shot: Int, canvasW: Float, canvasH: Float, viewW: Float, viewH: Float): CameraPose {
         val ov = overview(canvasW, canvasH, viewW, viewH)
-        val own = if (heroOnly) listOfNotNull(heroSlot(slots, shot, coverage)) else slots.filter { it.shotIndex == shot }
-        if (own.isEmpty()) return ov
-        val l = own.minOf { it.left }.toFloat()
-        val t = own.minOf { it.top }.toFloat()
-        val r = own.maxOf { it.right }.toFloat()
-        val b = own.maxOf { it.bottom }.toFloat()
-        val scale = min(viewW * SLOT_FILL_W / (r - l).coerceAtLeast(1f), viewH * SLOT_FILL_H / (b - t).coerceAtLeast(1f))
+        val s = slots.firstOrNull { it.shotIndex == shot } ?: return ov
+        val scale = min(viewW * SLOT_FILL_W / s.width.coerceAtLeast(1), viewH * SLOT_FILL_H / s.height.coerceAtLeast(1))
         if (scale <= ov.scale * MIN_ZOOM_OVER_OVERVIEW) return ov
-        val rotation = if (own.size == 1) -own[0].rotationDeg else 0f
-        return CameraPose((l + r) / 2f, (t + b) / 2f, scale, rotation)
+        return CameraPose((s.left + s.right) / 2f, (s.top + s.bottom) / 2f, scale, -s.rotationDeg)
     }
 
     /**
@@ -119,10 +79,9 @@ internal object ImmersiveCamera {
         canvasW: Float,
         canvasH: Float,
         viewW: Float,
-        viewH: Float,
-        coverage: (OverlayRenderer.SlotRect) -> Float = { 1f }
+        viewH: Float
     ): CameraPose {
-        val s = heroSlot(slots, shot, coverage) ?: return overview(canvasW, canvasH, viewW, viewH)
+        val s = slots.firstOrNull { it.shotIndex == shot } ?: return overview(canvasW, canvasH, viewW, viewH)
         val aspect = liveAspect.coerceAtLeast(0.1f)
         val inSlot = max(s.width / aspect, s.height.toFloat())
         val onScreen = max(viewW / aspect, viewH)

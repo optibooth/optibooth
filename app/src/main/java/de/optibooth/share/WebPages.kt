@@ -260,7 +260,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
             script = "remote.js",
             icons = mapOf(
                 RemoteStyleKind.TEMPLATE.wire to Icons.COLLAGE,
-                RemoteStyleKind.MOSAIC_GRID.wire to Icons.GRID,
+                RemoteStyleKind.COLLAGE_STYLE.wire to Icons.GRID,
                 RemoteStyleKind.FRAME.wire to Icons.FRAME,
                 RemoteStyleKind.LOOK.wire to Icons.SPARKLES,
                 RemoteStyleKind.SKIN.wire to Icons.FACE,

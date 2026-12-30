@@ -17,7 +17,9 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.JoinInner
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Timer3
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material.icons.automirrored.rounded.ViewQuilt
@@ -81,24 +83,18 @@ internal fun glassBorderBrush(highlighted: Boolean = false, accent: Color = Acce
 internal fun captureModeIcon(mode: CaptureMode): ImageVector = when (mode) {
     CaptureMode.SINGLE -> Icons.Rounded.CropLandscape
     CaptureMode.BOOMERANG -> Icons.Rounded.AllInclusive
-    CaptureMode.COLLAGE_2 -> Icons.Rounded.ViewColumn
-    CaptureMode.COLLAGE_3 -> Icons.Rounded.AutoAwesomeMosaic
-    CaptureMode.STRIP_3 -> Icons.Rounded.ViewStream
-    CaptureMode.FILMSTRIP_3 -> Icons.Rounded.Movie
-    CaptureMode.STRIP_DOUBLE -> Icons.Rounded.ViewWeek
-    CaptureMode.COLLAGE_4 -> Icons.Rounded.GridView
+    CaptureMode.STRIP_3, CaptureMode.FILMSTRIP_3, CaptureMode.STRIP_DOUBLE -> Icons.Rounded.ViewStream
     CaptureMode.POLAROID_4 -> Icons.Rounded.PhotoLibrary
     CaptureMode.STORY_3 -> Icons.Rounded.Smartphone
-    CaptureMode.COLLAGE_5 -> Icons.Rounded.Dashboard
-    CaptureMode.NEW_YEAR_4 -> Icons.Rounded.Celebration
-    CaptureMode.RECAP_HERO_4 -> Icons.Rounded.AutoStories
-    CaptureMode.RECAP_YEAR_6 -> Icons.Rounded.Collections
-    CaptureMode.RECAP_GRID_9 -> Icons.Rounded.AutoAwesome
-    CaptureMode.GRID_4_GOLD -> Icons.Rounded.GridOn
-    CaptureMode.HERO_POLAROIDS_4 -> Icons.AutoMirrored.Rounded.ViewQuilt
+    CaptureMode.HERO_POLAROIDS_4, CaptureMode.RECAP_HERO_4 -> Icons.AutoMirrored.Rounded.ViewQuilt
     CaptureMode.POLAROID_FAN_3 -> Icons.Rounded.Style
     CaptureMode.SHAPE_HEART -> Icons.Rounded.Favorite
     CaptureMode.SHAPE_TREE -> Icons.Rounded.Park
     CaptureMode.SHAPE_BAUBLE -> Icons.Rounded.Lens
     CaptureMode.SHAPE_STAR -> Icons.Rounded.Star
+    CaptureMode.SHAPE_RINGS -> Icons.Rounded.JoinInner
+    CaptureMode.SHAPE_BALLOONS -> Icons.Rounded.Celebration
+    CaptureMode.COUNTDOWN_3 -> Icons.Rounded.Timer3
+    CaptureMode.COLLAGE_2, CaptureMode.COLLAGE_3, CaptureMode.COLLAGE_4, CaptureMode.COLLAGE_5, CaptureMode.GRID_4_GOLD,
+    CaptureMode.NEW_YEAR_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9 -> Icons.Rounded.GridView
 }

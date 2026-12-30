@@ -36,10 +36,11 @@ import java.util.zip.ZipOutputStream
 @Serializable
 data class EventSettings(
     val captureMode: CaptureMode = CaptureMode.SINGLE,
-    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    /** Unused, see [OptiboothSettings.mosaicGrid]. */
+    val mosaicGrid: Int = 3,
     val selectedFrameId: String = "none",
     val collageFramePool: Set<String> = emptySet(),
-    val framesOnCollages: Boolean = true,
+    val framesOnCollages: Boolean = false,
     val frameText: String = defaultFrameText(),
     val collageShowFooter: Boolean = true,
     val photoLook: PhotoLook = PhotoLook.NONE,
@@ -56,11 +57,13 @@ data class EventSettings(
     val maxFileSizePreset: MaxFileSizePreset = MaxFileSizePreset.UNLIMITED,
     val attractModeEnabled: Boolean = true,
     val attractIdleSec: Int = ATTRACT_IDLE_DEFAULT_SEC,
-    val attractShowPhotos: Boolean = true
+    val attractShowPhotos: Boolean = true,
+    val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
+    val occasion: Occasion = Occasion.PARTY
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
-        captureMode = captureMode,
-        mosaicGrid = mosaicGrid.coerceIn(MOSAIC_GRID_MIN, MOSAIC_GRID_MAX),
+        captureMode = captureMode.offered,
+        mosaicGrid = mosaicGrid,
         selectedFrameId = selectedFrameId,
         collageFramePool = collageFramePool,
         framesOnCollages = framesOnCollages,
@@ -81,16 +84,18 @@ data class EventSettings(
         maxFileSizePreset = maxFileSizePreset,
         attractModeEnabled = attractModeEnabled,
         attractIdleSec = attractIdleSec.coerceIn(ATTRACT_IDLE_MIN_SEC, ATTRACT_IDLE_MAX_SEC),
-        attractShowPhotos = attractShowPhotos
+        attractShowPhotos = attractShowPhotos,
+        collageStyle = collageStyle,
+        occasion = occasion
     )
 
     /**
      * Same event: a look the camera was never asked for equals its standard, which [applyTo] writes
-     * once the camera was changed from here.
+     * once the camera was changed from here; a template of an older version equals its successor.
      */
     fun sameAs(other: EventSettings): Boolean = normalized() == other.normalized()
 
-    private fun normalized() = copy(cameraLook = cameraLook ?: CameraLook.STANDARD, skinSmoothing = skinSmoothing ?: SkinSmoothing.OFF)
+    private fun normalized() = copy(captureMode = captureMode.offered, cameraLook = cameraLook ?: CameraLook.STANDARD, skinSmoothing = skinSmoothing ?: SkinSmoothing.OFF)
 
     /** Frame ids this event depends on (user uploads only; "none"/"random" are always there). */
     fun referencedFrameIds(): Set<String> =
@@ -128,7 +133,9 @@ data class EventSettings(
             maxFileSizePreset = s.maxFileSizePreset,
             attractModeEnabled = s.attractModeEnabled,
             attractIdleSec = s.attractIdleSec,
-            attractShowPhotos = s.attractShowPhotos
+            attractShowPhotos = s.attractShowPhotos,
+            collageStyle = s.collageStyle,
+            occasion = s.occasion
         )
 
         /**
@@ -197,7 +204,9 @@ object BuiltInProfiles {
                     selectedFrameId = "random",
                     collageFramePool = ChristmasFrames.IDS,
                     frameText = texts.christmas.title(today.year),
-                    photoLook = PhotoLook.WARM_GOLD
+                    photoLook = PhotoLook.WARM_GOLD,
+                    collageStyle = CollageStyle.FOREST,
+                    occasion = Occasion.CHRISTMAS
                 )
             ),
             profile(
@@ -205,14 +214,29 @@ object BuiltInProfiles {
                 EventSettings(
                     selectedFrameId = "random",
                     collageFramePool = setOf(bundledFrameId("fireworks.png"), bundledFrameId("midnight.png")),
-                    frameText = texts.newYear.title(comingYear(today))
+                    frameText = texts.newYear.title(comingYear(today)),
+                    collageStyle = CollageStyle.FESTIVE,
+                    occasion = Occasion.NEW_YEAR
                 )
             ),
             profile(
                 WEDDING_ID, texts.wedding,
-                EventSettings(selectedFrameId = bundledFrameId("leaves.png"), frameText = texts.wedding.title(today.year), photoLook = PhotoLook.SOFT_GLOW)
+                EventSettings(
+                    selectedFrameId = bundledFrameId("leaves.png"),
+                    frameText = texts.wedding.title(today.year),
+                    photoLook = PhotoLook.SOFT_GLOW,
+                    occasion = Occasion.WEDDING
+                )
             ),
-            profile(BIRTHDAY_ID, texts.birthday, EventSettings(selectedFrameId = bundledFrameId("balloons.png"), frameText = texts.birthday.greeting))
+            profile(
+                BIRTHDAY_ID, texts.birthday,
+                EventSettings(
+                    selectedFrameId = bundledFrameId("balloons.png"),
+                    frameText = texts.birthday.greeting,
+                    collageStyle = CollageStyle.FESTIVE,
+                    occasion = Occasion.BIRTHDAY
+                )
+            )
         )
     }
 

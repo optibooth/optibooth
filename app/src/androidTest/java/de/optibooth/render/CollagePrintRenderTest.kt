@@ -1,14 +1,21 @@
 package de.optibooth.render
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import de.optibooth.MainActivity
 import de.optibooth.settings.CaptureMode
-import de.optibooth.settings.MOSAIC_GRID_DEFAULT
+import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.Occasion
 import de.optibooth.settings.PhotoQuality
+import de.optibooth.settings.isComposite
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,8 +25,8 @@ import org.junit.Test
 import de.optibooth.render.frame.FrameFit
 
 /**
- * On-device regression for the production collage print pipeline (real Canvas/AndroidSVG/fonts).
- * Renders representative mode/theme combos through [OverlayRenderer.buildCollage] and checks
+ * On-device regression for the production collage print pipeline (real Canvas and fonts).
+ * Renders every template through [OverlayRenderer.buildCollage] and checks
  * print resolution (≥ MEDIUM), 300 DPI JFIF and decodability. Outputs land in
  * `<external files>/print_test/` for visual review.
  */
@@ -48,16 +55,19 @@ class CollagePrintRenderTest {
         val renderer = OverlayRenderer(instr.targetContext)
         val photos = listOf(photo("photo_a.jpg"), photo("photo_b.jpg"), photo("photo_c.jpg"), photo("photo_d.jpg"))
         val report = StringBuilder()
-        for (mode in CaptureMode.entries.filter { it != CaptureMode.SINGLE }) {
+        for (mode in CaptureMode.entries.filter { it.isComposite }) {
             val t0 = SystemClock.elapsedRealtime()
             val bytes = renderer.buildCollage(
-                shots = List(mode.photoCount(MOSAIC_GRID_DEFAULT)) { photos[it % photos.size] },
+                shots = List(mode.photoCount) { photos[it % photos.size] },
                 mode = mode,
                 quality = PhotoQuality.LOW, // must be lifted to MEDIUM for print
                 mirror = false,
                 frameId = "none",
                 frameText = "Merry Christmas",
-                config = CollageConfig(footerText = "Merry Christmas 2026", maxFileSizeBytes = 512 * 1024)
+                config = CollageConfig(
+                    footerText = "Merry Christmas 2026", maxFileSizeBytes = 512 * 1024,
+                    look = CollageLook(CollageStyle.entries[mode.ordinal % CollageStyle.entries.size], Occasion.CHRISTMAS)
+                )
             )
             val ms = SystemClock.elapsedRealtime() - t0
             val (expW, expH) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
@@ -80,16 +90,62 @@ class CollagePrintRenderTest {
         File(outDir, "report.txt").writeText(report.toString())
     }
 
-    @Test
-    fun rendersTemplateThumbnailsForEveryTemplate() {
+    private val everyTemplate = CollageChoice.forEditor(Occasion.PARTY).filter { it.isComposite }
+
+    /** One picture per style with all templates side by side: to look at after a change. */
+    private fun sheet(name: String, looks: List<CollageLook>, modes: List<CaptureMode>, title: String) {
         val renderer = OverlayRenderer(instr.targetContext)
-        for (mode in CaptureMode.entries) {
-            val thumb = renderer.buildTemplatePreview(mode, "Merry Christmas", 360, 270)
-            assertTrue("$mode thumb fits", thumb.width <= 360 && thumb.height <= 270 && thumb.width >= 64 && thumb.height >= 64)
-            File(outDir, "thumb_${mode.ordinal.toString().padStart(2, '0')}_${mode.name.lowercase()}.png").outputStream().use {
-                thumb.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        val cell = 420
+        val sheet = Bitmap.createBitmap(modes.size.coerceAtMost(6) * cell, looks.size * ((modes.size + 5) / 6) * cell, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { drawColor(Color.rgb(150, 147, 142)) }
+        looks.forEachIndexed { row, look ->
+            modes.forEachIndexed { i, mode ->
+                val picture = renderer.buildTemplatePreview(mode, look, title, cell - 20, cell - 20)
+                assertTrue("$mode fits", picture.width <= cell - 20 && picture.height <= cell - 20)
+                canvas.drawBitmap(picture, i % 6 * cell + (cell - picture.width) / 2f, (row * ((modes.size + 5) / 6) + i / 6) * cell + (cell - picture.height) / 2f, null)
+                picture.recycle()
             }
-            thumb.recycle()
+        }
+        File(outDir, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        sheet.recycle()
+    }
+
+    @Test
+    fun everyTemplateInEveryStyle() {
+        for (style in CollageStyle.entries) sheet("style_${style.name.lowercase()}", listOf(CollageLook(style, Occasion.PARTY)), everyTemplate, "Anna & Ben")
+    }
+
+    @Test
+    fun everyOccasionInItsColors() {
+        for (occasion in Occasion.entries) {
+            sheet("occasion_${occasion.name.lowercase()}", listOf(CollageLook(CollageStyle.FESTIVE, occasion)), occasion.motifs + CaptureMode.POLAROID_FAN_3 + CaptureMode.STRIP_3, "Anna & Ben")
+        }
+    }
+
+    @Test
+    fun titlesOfAnyLength() {
+        val looks = CollageStyle.entries.map { CollageLook(it, Occasion.WEDDING) }
+        val modes = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_RINGS, CaptureMode.SHAPE_BAUBLE, CaptureMode.STORY_3)
+        sheet("title_none", looks, modes, "")
+        sheet("title_long", looks, modes, "Goldene Hochzeit von Wilhelmine und Friedrich-Karl")
+        sheet("templates_of_older_versions", looks.take(3), listOf(CaptureMode.COLLAGE_2, CaptureMode.COLLAGE_3, CaptureMode.COLLAGE_4, CaptureMode.COLLAGE_5, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9), "Anna & Ben")
+    }
+
+    /** The live image shines through the holes: they must have the outline of the photo and nothing else. */
+    @Test
+    fun theStageHasAHoleForEveryPhoto() {
+        val renderer = OverlayRenderer(instr.targetContext)
+        for (mode in everyTemplate) for (style in CollageStyle.entries) {
+            val stage = renderer.buildCollageBase(emptyList(), mode, 600, 600, false, "none", "Anna & Ben", CollageConfig(footerText = "Anna & Ben", look = CollageLook(style)))
+            val bitmap = checkNotNull(stage.bitmap)
+            assertEquals("$mode/$style", (0 until mode.photoCount).toSet(), stage.slotRects.map { it.shotIndex }.toSet())
+            for (slot in stage.slotRects) {
+                // Above the middle: cards of other photos may lie on the lower half.
+                val y = slot.top + slot.height * 2 / 5
+                assertEquals("$mode/$style photo ${slot.shotIndex}", 0, Color.alpha(bitmap.getPixel((slot.left + slot.right) / 2, y)))
+            }
+            for ((x, y) in listOf(0 to 0, bitmap.width - 1 to bitmap.height - 1)) assertEquals("$mode/$style paper", 255, Color.alpha(bitmap.getPixel(x, y)))
+            bitmap.recycle()
         }
     }
 
@@ -135,9 +191,9 @@ class CollagePrintRenderTest {
             }
             // collages with frames on every photo (incl. composed templates)
             val photos = listOf(photo("photo_a.jpg"), photo("photo_b.jpg"), photo("photo_c.jpg"), photo("photo_d.jpg"))
-            for (mode in listOf(CaptureMode.GRID_4_GOLD, CaptureMode.HERO_POLAROIDS_4, CaptureMode.FILMSTRIP_3)) {
+            for (mode in listOf(CaptureMode.POLAROID_4, CaptureMode.HERO_POLAROIDS_4, CaptureMode.STRIP_3)) {
                 val bytes = renderer.buildCollage(
-                    List(mode.photoCount(MOSAIC_GRID_DEFAULT)) { photos[it % 4] }, mode, PhotoQuality.LOW, false, frame.id, "Merry Christmas",
+                    List(mode.photoCount) { photos[it % 4] }, mode, PhotoQuality.LOW, false, frame.id, "Merry Christmas",
                     CollageConfig(footerText = "Merry Christmas 2026", framesOnCollages = true)
                 )
                 File(outDir, "framed_${mode.name.lowercase()}.jpg").writeBytes(bytes)
@@ -160,28 +216,6 @@ class CollagePrintRenderTest {
                     bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)
                 }
                 bmp.recycle()
-            }
-        }
-    }
-
-    @Test
-    fun rendersMosaicGridLevelsOneToFive() {
-        val renderer = OverlayRenderer(instr.targetContext)
-        val photos = listOf(photo("photo_a.jpg"), photo("photo_b.jpg"), photo("photo_c.jpg"), photo("photo_d.jpg"))
-        for (mode in listOf(CaptureMode.SHAPE_HEART, CaptureMode.SHAPE_TREE, CaptureMode.SHAPE_BAUBLE, CaptureMode.SHAPE_STAR)) {
-            for (grid in 1..5) {
-                val needed = mode.photoCount(grid)
-                assertEquals(if (grid == 1) 1 else 4, needed)
-                val bytes = renderer.buildCollage(
-                    photos.take(needed), mode, PhotoQuality.LOW, false, "none", "Merry Christmas",
-                    CollageConfig(footerText = "Merry Christmas 2026", mosaicGrid = grid)
-                )
-                val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, b)
-                val (expW, expH) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
-                assertEquals(expW, b.outWidth)
-                assertEquals(expH, b.outHeight)
-                File(outDir, "mosaic_${mode.name.lowercase()}_raster$grid.jpg").writeBytes(bytes)
             }
         }
     }
