@@ -132,7 +132,7 @@ class PhotoSourceStore(
                 occasion = config.look.occasion,
                 captureDate = (config.date ?: EventDate.today()).toString(),
                 collageColor = config.look.color,
-                mosaicGrid = config.mosaicColumns
+                mosaicGrid = config.look.mosaicColumns
             )
             writeRecipe(outputFile, recipe)
         }.onFailure {
@@ -169,7 +169,7 @@ class PhotoSourceStore(
                 occasion = config.look.occasion,
                 captureDate = (config.date ?: EventDate.today()).toString(),
                 collageColor = config.look.color,
-                mosaicGrid = config.mosaicColumns
+                mosaicGrid = config.look.mosaicColumns
             )
             writeRecipe(outputFile, recipe)
         }.onFailure {
@@ -205,8 +205,7 @@ class PhotoSourceStore(
             frameText = recipe.frameText,
             showFooter = recipe.showFooter,
             framesOnCollages = recipe.framesOnCollages,
-            look = CollageLook(recipe.collageStyle, recipe.occasion, recipe.collageColor),
-            mosaicColumns = recipe.mosaicGrid,
+            look = CollageLook(recipe.collageStyle, recipe.occasion, recipe.collageColor, recipe.mosaicGrid),
             photoLook = recipe.photoLook,
             smartCropEnabled = recipe.smartCropEnabled,
             quality = recipe.quality,

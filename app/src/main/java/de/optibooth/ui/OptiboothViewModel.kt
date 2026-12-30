@@ -353,9 +353,10 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.SelectCollageStyle -> settings.mutate { it.copy(collageStyle = action.style) }
             is OptiboothAction.RestyleCollage -> {
                 capture.restyle(action.look)
-                settings.mutate { it.copy(collageStyle = action.look.style, collageColor = action.look.color) } // "again" keeps it
+                settings.mutate { it.copy(collageStyle = action.look.style, collageColor = action.look.color, mosaicGrid = action.look.mosaicColumns) } // "again" keeps it
             }
             is OptiboothAction.SelectCollageColor -> settings.mutate { it.copy(collageColor = action.color) }
+            is OptiboothAction.SelectMosaicColumns -> settings.mutate { it.copy(mosaicGrid = action.columns) }
             OptiboothAction.HoldReview -> capture.holdReview()
             OptiboothAction.DismissReview -> capture.dismissReview()
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)

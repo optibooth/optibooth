@@ -14,6 +14,7 @@ import de.optibooth.settings.CollageChoice
 import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.MOSAIC_COLUMNS_RANGE
 import de.optibooth.settings.Occasion
 import de.optibooth.settings.PhotoQuality
 import de.optibooth.settings.isComposite
@@ -127,6 +128,12 @@ class CollagePrintRenderTest {
     fun everyStyleInEveryColor() {
         val modes = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.SHAPE_TREE, CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_BAUBLE, CaptureMode.MOSAIC_TREE)
         for (style in CollageStyle.entries) sheet("colors_${style.name.lowercase()}", CollageColor.entries.map { CollageLook(style, color = it) }, modes, "Anna & Ben")
+    }
+
+    @Test
+    fun mosaicsWithEveryNumberOfTiles() {
+        val modes = listOf(CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE)
+        sheet("tiles", MOSAIC_COLUMNS_RANGE.map { CollageLook(CollageStyle.MAGAZINE, mosaicColumns = it) }, modes, "Anna & Ben")
     }
 
     @Test

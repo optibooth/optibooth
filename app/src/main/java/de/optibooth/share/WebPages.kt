@@ -262,6 +262,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
                 RemoteStyleKind.TEMPLATE.wire to Icons.COLLAGE,
                 RemoteStyleKind.COLLAGE_STYLE.wire to Icons.GRID,
                 RemoteStyleKind.COLLAGE_COLOR.wire to Icons.SPARKLES,
+                RemoteStyleKind.MOSAIC_TILES.wire to Icons.GRID,
                 RemoteStyleKind.FRAME.wire to Icons.FRAME,
                 RemoteStyleKind.LOOK.wire to Icons.SPARKLES,
                 RemoteStyleKind.SKIN.wire to Icons.FACE,

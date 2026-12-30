@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,13 +49,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.optibooth.R
 import de.optibooth.render.CollageFont
 import de.optibooth.render.CollageStyles
 import de.optibooth.render.ForestScene
 import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.CollageLook
+import de.optibooth.settings.MOSAIC_COLUMNS_RANGE
 import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.SurfaceDark
 
 /** The styles of a collage as small samples of their paper; one tap changes the look. */
 @Composable
@@ -116,6 +121,40 @@ internal fun CollageColorChoice(look: CollageLook, onSelect: (CollageColor?) -> 
                     Modifier.size(dotSize).clip(CircleShape).background(Color(CollageStyles.palette(color).paper))
                         .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                 )
+            }
+        }
+    }
+}
+
+/** How fine a mosaic is: one small grid for each number of tiles. */
+@Composable
+internal fun MosaicTilesChoice(columns: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+    Row(
+        modifier
+            .background(SurfaceDark.copy(alpha = 0.88f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .padding(horizontal = 6.dp)
+            .selectableGroup()
+    ) {
+        for (n in MOSAIC_COLUMNS_RANGE) {
+            val isSelected = n == columns
+            val name = pluralStringResource(R.plurals.cd_mosaic_tiles, n, n)
+            Canvas(
+                Modifier
+                    .size(size)
+                    .selectable(
+                        selected = isSelected, role = Role.RadioButton, onClick = { onSelect(n) },
+                        interactionSource = remember { MutableInteractionSource() }, indication = ripple(bounded = false, radius = size * 0.5f)
+                    )
+                    .semantics { contentDescription = name }
+                    .padding(size * 0.26f)
+            ) {
+                val cell = this.size.width / n
+                val gap = (cell * 0.18f).coerceAtLeast(1.dp.toPx())
+                val color = if (isSelected) AccentChampagne else Color.White.copy(alpha = 0.6f)
+                for (i in 0 until n * n) {
+                    drawRoundRect(color, Offset((i % n) * cell + gap / 2f, (i / n) * cell + gap / 2f), Size(cell - gap, cell - gap), CornerRadius(1.dp.toPx()))
+                }
             }
         }
     }

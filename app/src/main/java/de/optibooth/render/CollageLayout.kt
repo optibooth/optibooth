@@ -2,6 +2,7 @@ package de.optibooth.render
 
 import de.optibooth.render.OverlayRenderer.SlotRect
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.MOSAIC_COLUMNS
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.PhotoQuality

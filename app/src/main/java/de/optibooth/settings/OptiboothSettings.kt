@@ -101,6 +101,9 @@ val CaptureMode.isComposite: Boolean
     get() = this != CaptureMode.SINGLE && this != CaptureMode.BOOMERANG
 
 /** One full-frame picture (photo or clip): live overlay, previews and frames behave like [CaptureMode.SINGLE]. */
+val CaptureMode.isMosaic: Boolean
+    get() = this == CaptureMode.MOSAIC_HEART || this == CaptureMode.MOSAIC_TREE || this == CaptureMode.MOSAIC_BAUBLE || this == CaptureMode.MOSAIC_STAR
+
 val CaptureMode.isSingleFrame: Boolean
     get() = this == CaptureMode.SINGLE || this == CaptureMode.BOOMERANG
 
@@ -245,8 +248,8 @@ data class OptiboothSettings(
     val collageShowFooter: Boolean = true,
     /** Apply the selected frame to every rectangular collage photo. Off: the [collageStyle] speaks for itself. */
     val framesOnCollages: Boolean = false,
-    /** Unused since the photo mosaics are gone; the name is persisted. */
-    val mosaicGrid: Int = 3,
+    /** Tiles across a mosaic, see [CollageLook.mosaicColumns]. */
+    val mosaicGrid: Int = MOSAIC_COLUMNS,
     val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
     val occasion: Occasion = Occasion.PARTY,
     /** null: the color the style brings along. */
@@ -310,7 +313,7 @@ data class OptiboothSettings(
     /** Printed on collages; empty = none. */
     val collageTitle: String get() = if (collageShowFooter) frameText.trim() else ""
 
-    val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor)
+    val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor, mosaicGrid.coerceIn(MOSAIC_COLUMNS_RANGE))
 
     /** Templates of older versions are replaced where settings come in. */
     fun withOfferedTemplates(): OptiboothSettings = copy(
@@ -330,8 +333,7 @@ data class OptiboothSettings(
 @Serializable
 data class BoothStyle(
     val captureMode: CaptureMode = CaptureMode.SINGLE,
-    /** Unused, see [OptiboothSettings.mosaicGrid]. */
-    val mosaicGrid: Int = 3,
+    val mosaicGrid: Int = MOSAIC_COLUMNS,
     val selectedFrameId: String = "none",
     val photoLook: PhotoLook = PhotoLook.NONE,
     val cameraLook: CameraLook? = null,
@@ -344,6 +346,7 @@ data class BoothStyle(
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
+        mosaicGrid = mosaicGrid,
         selectedFrameId = selectedFrameId,
         photoLook = photoLook,
         // null: not touched by the operator. Once a guest changed the camera, its standard brings it back.

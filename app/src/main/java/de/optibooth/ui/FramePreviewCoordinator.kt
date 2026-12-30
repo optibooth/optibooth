@@ -85,7 +85,7 @@ class FramePreviewCoordinator @Inject constructor(
     /** Thumbnail of a template with the sample photos. Rendered sequentially off the main thread and cached. */
     suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? =
         withContext(dispatchers.default) {
-            val key = "$mode|$look|$title"
+            val key = "$mode|${look.on(mode)}|$title"
             templateMutex.withLock {
                 templateCache[key]?.takeIf { !it.isRecycled }?.let { return@withLock it }
                 runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H) }
@@ -106,7 +106,7 @@ class FramePreviewCoordinator @Inject constructor(
 
     /** A template with holes for the live image, for the choice of the guests. */
     suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String): CollagePreviewResult? = withContext(dispatchers.default) {
-        val key = "$mode|$look|$title"
+        val key = "$mode|${look.on(mode)}|$title"
         stageMutex.withLock {
             stageCache[key] ?: runCatching {
                 store.buildCollageBase(
@@ -145,7 +145,7 @@ class FramePreviewCoordinator @Inject constructor(
         val live = withContext(dispatchers.default) {
             liveMutex.withLock {
                 val photo = livePhoto ?: return@withLock null
-                val key = "$mode|$look|$title"
+                val key = "$mode|${look.on(mode)}|$title"
                 liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, photo) }
                     .getOrNull()
                     ?.also { liveCache[key] = it }

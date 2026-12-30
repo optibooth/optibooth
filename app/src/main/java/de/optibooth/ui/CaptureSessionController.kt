@@ -77,6 +77,7 @@ internal class CaptureSessionController(
 ) {
     /** Look of the running collage; null for anything that is reviewed small. */
     private var reviewLook: CollageLook? = null
+    private var reviewMode = CaptureMode.SINGLE
     private var restyleJob: Job? = null
     private val restyleMutex = Mutex()
 
@@ -149,6 +150,7 @@ internal class CaptureSessionController(
         resetImmersive()
         shotsKept = 0
         // The setup shows its first photo itself.
+        reviewMode = mode
         reviewLook = settings.collageLook.takeIf { mode.isComposite && collages != null && !current.showSetup }
         state.update {
             it.copy(
@@ -420,7 +422,7 @@ internal class CaptureSessionController(
                     miniPreviewFile = file,
                     miniPreviewInteractive = true,
                     miniPreviewRemainingSec = seconds,
-                    collageReview = CollageReview(look, seconds),
+                    collageReview = CollageReview(reviewMode, look, seconds),
                     immersive = null
                 )
             }

@@ -7,7 +7,9 @@ import de.optibooth.settings.CameraLook
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.MOSAIC_COLUMNS_RANGE
 import de.optibooth.settings.isComposite
+import de.optibooth.settings.isMosaic
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.RemoteTriggerAccess
 import de.optibooth.settings.SkinSmoothing
@@ -103,6 +105,7 @@ internal object RemoteStyles {
             RemoteStyleSection(RemoteStyleKind.TEMPLATE, templates(s)),
             RemoteStyleSection(RemoteStyleKind.COLLAGE_STYLE, collageStyles(s)).takeIf { s.boothSettings.captureMode.isComposite },
             RemoteStyleSection(RemoteStyleKind.COLLAGE_COLOR, collageColors(s)).takeIf { s.boothSettings.captureMode.isComposite },
+            RemoteStyleSection(RemoteStyleKind.MOSAIC_TILES, mosaicTiles(s)).takeIf { s.boothSettings.captureMode.isMosaic },
             RemoteStyleSection(RemoteStyleKind.FRAME, frames(s)),
             RemoteStyleSection(RemoteStyleKind.LOOK, looks(s)),
             RemoteStyleSection(RemoteStyleKind.SKIN, skin(s)).takeIf { s.cameraLooks.skin.isNotEmpty() }
@@ -114,6 +117,7 @@ internal object RemoteStyles {
         RemoteStyleKind.TEMPLATE -> { s -> s.copy(captureMode = CaptureMode.valueOf(id)) }
         RemoteStyleKind.COLLAGE_STYLE -> { s -> s.copy(collageStyle = CollageStyle.valueOf(id)) }
         RemoteStyleKind.COLLAGE_COLOR -> { s -> s.copy(collageColor = s.collageLook.colorFor(CollageColor.valueOf(id))) }
+        RemoteStyleKind.MOSAIC_TILES -> { s -> s.copy(mosaicGrid = id.toInt()) }
         RemoteStyleKind.FRAME -> { s -> s.copy(selectedFrameId = id) }
         RemoteStyleKind.LOOK -> { s ->
             if (id.startsWith(CAMERA_LOOK)) {
@@ -134,7 +138,7 @@ internal object RemoteStyles {
                     selected = mode == settings.captureMode,
                     labelRes = mode.labelRes,
                     groupRes = group,
-                    previewVersion = version("${settings.collageTitle}|${settings.collageLook}")
+                    previewVersion = version("${settings.collageTitle}|${settings.collageLook.on(mode)}")
                 )
             }
         }
@@ -145,6 +149,9 @@ internal object RemoteStyles {
 
     private fun collageColors(s: OptiboothUiState): List<RemoteStyleOption> =
         CollageColor.entries.map { RemoteStyleOption(id = it.name, selected = it == s.settings.collageLook.shownColor, labelRes = it.labelRes) }
+
+    private fun mosaicTiles(s: OptiboothUiState): List<RemoteStyleOption> =
+        MOSAIC_COLUMNS_RANGE.map { RemoteStyleOption(id = it.toString(), selected = it == s.settings.collageLook.mosaicColumns, name = "$it × $it") }
 
     private fun frames(s: OptiboothUiState): List<RemoteStyleOption> =
         LookQuickControlState.quickControlFrames(s.availableFrames, noneLabel = "", randomLabel = "").map { frame ->

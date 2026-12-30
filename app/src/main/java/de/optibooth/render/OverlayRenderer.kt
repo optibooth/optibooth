@@ -45,8 +45,6 @@ data class CollageConfig(
      * the first photo's content, so live previews, the final render and the recipe agree.
      */
     val frameSeed: Long? = null,
-    /** Tiles across a mosaic; other templates ignore it. */
-    val mosaicColumns: Int = MOSAIC_COLUMNS,
     /** Printed under the title; null = today. */
     val date: LocalDate? = null,
     /**

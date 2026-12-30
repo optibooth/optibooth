@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.settings.CollageLook
+import de.optibooth.settings.isMosaic
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.CollageReview
@@ -100,7 +102,8 @@ internal fun CollageReviewOverlay(
             val isPhone = min(maxWidth, maxHeight) < 560.dp
             val codeSize = if (isPhone) 124.dp else (min(maxWidth, maxHeight) * 0.24f).coerceIn(140.dp, 190.dp)
             val paper: @Composable (Modifier) -> Unit = { modifier ->
-                BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+                // The choice of tiles sits half on the lower edge, as before the photo.
+                BoxWithConstraints(if (review.mode.isMosaic) modifier.padding(bottom = TILES_BAR / 2) else modifier, contentAlignment = Alignment.Center) {
                     val aspect = picture.width / picture.height.coerceAtLeast(1).toFloat()
                     val w = min(maxWidth, maxHeight * aspect)
                     Box(
@@ -125,6 +128,9 @@ internal fun CollageReviewOverlay(
                         if (review.isRendering) {
                             CircularProgressIndicator(color = AccentChampagne, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(26.dp), strokeWidth = 3.dp)
                         }
+                    }
+                    if (review.mode.isMosaic) {
+                        MosaicTilesChoice(review.look.mosaicColumns, { onLook(review.look.copy(mosaicColumns = it)) }, Modifier.offset(y = w / aspect / 2), TILES_BAR)
                     }
                 }
             }

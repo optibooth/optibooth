@@ -42,13 +42,24 @@ enum class Occasion(
     BIRTHDAY(listOf(CaptureMode.SHAPE_BALLOONS, CaptureMode.SHAPE_STAR), CollageColor.PETROL)
 }
 
+/** Tiles across a mosaic unless somebody chooses: few, so that faces stay large. */
+const val MOSAIC_COLUMNS = 3
+
+/** On offer: with fewer the outline cuts whole faces away, with more nobody recognizes one. */
+val MOSAIC_COLUMNS_RANGE = 3..5
+
 /** Everything about the look of a collage that is not its template. */
 data class CollageLook(
     val style: CollageStyle = CollageStyle.MAGAZINE,
     val occasion: Occasion = Occasion.PARTY,
     /** null: the color the style brings along. */
-    val color: CollageColor? = null
+    val color: CollageColor? = null,
+    /** Tiles across a mosaic; other templates ignore it. */
+    val mosaicColumns: Int = MOSAIC_COLUMNS
 ) {
+    /** What of this shows on [mode]: looks that make no difference there are equal. */
+    fun on(mode: CaptureMode): CollageLook = if (mode.isMosaic) this else copy(mosaicColumns = MOSAIC_COLUMNS)
+
     private val ownColor: CollageColor
         get() = when (style) {
             CollageStyle.MAGAZINE -> CollageColor.CREAM
