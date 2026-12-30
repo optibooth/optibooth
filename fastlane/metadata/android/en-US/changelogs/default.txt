@@ -1,6 +1,6 @@
-• First steps: camera, event and guest Wi-Fi in three short screens
-• Photos are no longer mirrored, writing stays readable. The live view still is, like in a mirror
-• Clear hints when another app has the camera or phones cannot reach the booth
-• Send feedback and crash reports right from the app
-• More devices supported, tidier on phones
-• The hotspot of the app needs Android 13; no location permission any more
+• New collages: four styles and nine colors that go with every template
+• Motifs for the occasion: rings, hearts, balloons, stars, baubles, tree and 3-2-1
+• Pick with the live picture; style and color can still be changed after the photo
+• Set how long a finished collage stays large. A touch stops the time
+• Larger QR code and a tidier collage editor on phones
+• Clearer texts
