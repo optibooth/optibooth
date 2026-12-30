@@ -2,6 +2,7 @@ package de.optibooth.ui
 
 import androidx.compose.runtime.Immutable
 import de.optibooth.render.OverlayRenderer
+import de.optibooth.render.mainSlot
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -62,7 +63,7 @@ internal object ImmersiveCamera {
     /** Frames the slot of [shot], upright. Falls back to the overview when zooming in would barely help. */
     fun focus(slots: List<OverlayRenderer.SlotRect>, shot: Int, canvasW: Float, canvasH: Float, viewW: Float, viewH: Float): CameraPose {
         val ov = overview(canvasW, canvasH, viewW, viewH)
-        val s = slots.firstOrNull { it.shotIndex == shot } ?: return ov
+        val s = slots.mainSlot(shot) ?: return ov
         val scale = min(viewW * SLOT_FILL_W / s.width.coerceAtLeast(1), viewH * SLOT_FILL_H / s.height.coerceAtLeast(1))
         if (scale <= ov.scale * MIN_ZOOM_OVER_OVERVIEW) return ov
         return CameraPose((s.left + s.right) / 2f, (s.top + s.bottom) / 2f, scale, -s.rotationDeg)
@@ -81,7 +82,7 @@ internal object ImmersiveCamera {
         viewW: Float,
         viewH: Float
     ): CameraPose {
-        val s = slots.firstOrNull { it.shotIndex == shot } ?: return overview(canvasW, canvasH, viewW, viewH)
+        val s = slots.mainSlot(shot) ?: return overview(canvasW, canvasH, viewW, viewH)
         val aspect = liveAspect.coerceAtLeast(0.1f)
         val inSlot = max(s.width / aspect, s.height.toFloat())
         val onScreen = max(viewW / aspect, viewH)

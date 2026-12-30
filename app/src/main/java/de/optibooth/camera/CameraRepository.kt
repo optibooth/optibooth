@@ -25,7 +25,7 @@ import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DefaultDispatcherProvider
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CaptureMode
-import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CameraLook
 import de.optibooth.settings.LiveViewQuality
 import de.optibooth.settings.SkinSmoothing
@@ -289,15 +289,15 @@ class CameraRepository(
         outFile
     }
 
-    override fun previewInStyle(photoFile: File, style: CollageStyle, maxPx: Int): Bitmap? {
+    override fun previewInLook(photoFile: File, look: CollageLook, maxPx: Int): Bitmap? {
         val session = photoSourceStore.loadSession(photoFile) ?: return null
-        val config = session.config.copy(look = session.config.look.copy(style = style))
+        val config = session.config.copy(look = look)
         return buildCollageEditorPreview(slotDataOf(session), session.slots.map { it.frameId }, config, maxPx, maxPx).bitmap
     }
 
-    override fun saveInStyle(photoFile: File, style: CollageStyle): Result<File> {
+    override fun saveInLook(photoFile: File, look: CollageLook): Result<File> {
         val session = photoSourceStore.loadSession(photoFile) ?: return Result.failure(IllegalStateException("no recipe for ${photoFile.name}"))
-        val config = session.config.copy(look = session.config.look.copy(style = style))
+        val config = session.config.copy(look = look)
         return saveEditedCollage(slotDataOf(session), session.slots, config, overwriteFile = photoFile)
     }
 

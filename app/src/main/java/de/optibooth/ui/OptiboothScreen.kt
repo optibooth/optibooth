@@ -2,6 +2,7 @@ package de.optibooth.ui
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.render.CollagePreviewResult
@@ -63,8 +64,13 @@ sealed interface OptiboothAction {
     data class SelectCaptureMode(val mode: CaptureMode) : OptiboothAction
     data class SelectCollageStyle(val style: CollageStyle) : OptiboothAction
 
-    /** The collage on the review screen in another style. */
-    data class RestyleCollage(val style: CollageStyle) : OptiboothAction
+    data class SelectCollageColor(val color: CollageColor?) : OptiboothAction
+
+    /** The collage on the review screen in another look. */
+    data class RestyleCollage(val look: CollageLook) : OptiboothAction
+
+    /** Somebody touched the review of a collage. */
+    data object HoldReview : OptiboothAction
     data object DismissReview : OptiboothAction
     /** Tap on the live image, normalized to the displayed (possibly mirrored) image, 0..1. */
     data class LiveViewTap(val xNorm: Float, val yNorm: Float) : OptiboothAction
@@ -410,6 +416,7 @@ fun OptiboothScreen(
                 },
                 onSelectMode = { onAction(OptiboothAction.SelectCaptureMode(it)) },
                 onSelectStyle = { onAction(OptiboothAction.SelectCollageStyle(it)) },
+                onSelectColor = { onAction(OptiboothAction.SelectCollageColor(it)) },
                 onShoot = {
                     modeExpanded = false
                     onAction(OptiboothAction.ShutterClick)
@@ -433,7 +440,7 @@ fun OptiboothScreen(
                     picture = picture,
                     review = shown,
                     remainingSec = state.capture.miniPreviewRemainingSec,
-                    code = { current, size ->
+                    code = { current, size, isWide ->
                         if (current.qr != null || current.isOffline) {
                             QrShareCard(
                                 qrBitmap = current.qr,
@@ -442,11 +449,13 @@ fun OptiboothScreen(
                                 onAllowNetwork = if (state.isNetworkAllowed) null else { { onAction(OptiboothAction.AllowNetwork) } },
                                 wifiQr = state.guestWifi.qr,
                                 wifiSsid = state.guestWifi.credentials?.ssid,
-                                photoKey = state.capture.miniPreviewFile?.name.orEmpty()
+                                photoKey = state.capture.miniPreviewFile?.name.orEmpty(),
+                                isWide = isWide
                             )
                         }
                     },
-                    onStyle = { onAction(OptiboothAction.RestyleCollage(it)) },
+                    onLook = { onAction(OptiboothAction.RestyleCollage(it)) },
+                    onTouch = { onAction(OptiboothAction.HoldReview) },
                     onOpen = { onAction(OptiboothAction.MiniPreviewClick) },
                     onAgain = { onAction(OptiboothAction.ShutterClick) },
                     onDone = { onAction(OptiboothAction.DismissReview) }

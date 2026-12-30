@@ -5,6 +5,7 @@ import de.optibooth.camera.CameraState
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CameraLook
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
@@ -83,6 +84,8 @@ class RemoteControlTest {
         assertNotEquals("other phones must notice the change", before, remote.style()!!.revision)
         assertTrue("a collage has a style", select(RemoteStyleKind.COLLAGE_STYLE, CollageStyle.ANALOG.name))
         assertEquals(CollageStyle.ANALOG, screen.settings.collageStyle)
+        assertTrue(select(RemoteStyleKind.COLLAGE_COLOR, CollageColor.NIGHT.name))
+        assertEquals(CollageColor.NIGHT, screen.settings.collageColor)
         assertTrue(select(RemoteStyleKind.FRAME, "random"))
         assertEquals("random", screen.settings.selectedFrameId)
     }

@@ -294,10 +294,10 @@ internal class CollageRenderer(
         source: ShotSource,
         frameSeed: Long
     ): List<SlotRect> {
-        val arrangement = CollageTemplates.of(mode)
+        val arrangement = CollageTemplates.of(mode, config.mosaicColumns)
         val spec = CollageStyles.of(arrangement, config.look)
         val title = if (config.showFooter) config.footerText.trim() else ""
-        val slots = CollageLayout.slots(mode, config.look.style, outW, outH, title.isNotEmpty())
+        val slots = CollageLayout.slots(mode, config.look.style, outW, outH, title.isNotEmpty(), config.mosaicColumns)
         val scene = CollageScene(
             canvas, outW, outH, arrangement, spec, slots,
             CollageLayout.frame(arrangement, config.look.style, outW, outH, title.isNotEmpty()),

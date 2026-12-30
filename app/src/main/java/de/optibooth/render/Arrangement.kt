@@ -49,7 +49,9 @@ internal data class Place(
     val rotation: Float = 0f,
     val kind: Kind = Kind.PRINT,
     val shape: PhotoShape = PhotoShape.RECT,
-    val tilt: Float = 0f
+    val tilt: Float = 0f,
+    /** The photo is a tile of this larger [shape]. */
+    val mosaic: Box? = null
 ) {
     enum class Kind {
         /** Lies on the paper. */
@@ -70,7 +72,10 @@ internal data class Place(
     }
 }
 
-internal enum class Motif { NONE, TREE, BAUBLES, RINGS, BALLOONS, COUNTDOWN }
+/** Tiles across a mosaic; few, so that faces stay large. */
+const val MOSAIC_COLUMNS = 3
+
+internal enum class Motif { NONE, MOSAIC, TREE, BAUBLES, RINGS, BALLOONS, COUNTDOWN }
 
 /** Width from the long or short side of the photo quality; height from [ratio]. */
 internal data class CanvasShape(val side: Side, val ratio: Ratio, val scale: Float = 1f) {

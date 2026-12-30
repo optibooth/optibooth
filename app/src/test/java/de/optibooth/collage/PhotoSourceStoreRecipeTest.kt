@@ -4,6 +4,7 @@ import de.optibooth.render.CollageConfig
 import de.optibooth.render.FrameAssignment
 import de.optibooth.render.ImageMath
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.Occasion
@@ -31,7 +32,7 @@ class PhotoSourceStoreRecipeTest {
         val c = File(base, "sources").let { File(it, store.saveRawSource(byteArrayOf(3, 3, 3))) }
         val out = File(base, "EDIT_1.jpg")
         val config = CollageEditorConfig(
-            mode = CaptureMode.COLLAGE_4, look = CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING), date = LocalDate.of(2025, 6, 14)
+            mode = CaptureMode.COLLAGE_4, look = CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING, CollageColor.BLACK), date = LocalDate.of(2025, 6, 14)
         )
 
         store.saveEditorRecipe(
@@ -54,7 +55,7 @@ class PhotoSourceStoreRecipeTest {
         assertEquals((0..3).toList(), session.slots.map { it.index })
         assertEquals("fixed frame per slot, empty slots included", listOf("custom_a", "custom_b", "none", "none"), session.slots.map { it.frameId })
         assertEquals(LocalDate.of(2025, 6, 14), session.config.date)
-        assertEquals(CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING), session.config.look)
+        assertEquals(CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING, CollageColor.BLACK), session.config.look)
     }
 
     @Test
@@ -88,6 +89,24 @@ class PhotoSourceStoreRecipeTest {
         // no stored seed → derived from the first source, exactly like the original capture render
         val expected = FrameAssignment.assign(4, "custom_a", listOf("custom_a", "custom_b", "custom_c"), ImageMath.fingerprint(byteArrayOf(7, 7, 7)))
         assertEquals(expected, session.slots.map { it.frameId })
+    }
+
+    @Test
+    fun `mosaics of older versions stay mosaics`() {
+        val base = tempFolder.newFolder("mosaic")
+        val store = PhotoSourceStore(base)
+        val id = store.saveRawSource(byteArrayOf(1, 2, 3))
+        val slots = (0..3).joinToString(",") { """{"sourceId":"$id","index":$it}""" }
+        fun load(name: String, extra: String): CollageEditorSnapshot {
+            File(base, "recipes").apply { mkdirs() }.let { File(it, "$name.json") }
+                .writeText("""{"mode":"SHAPE_HEART","frameId":"none","frameText":"x","mosaicGrid":4,"slots":[$slots],"slotCount":4$extra}""")
+            return store.loadSession(File(base, "$name.jpg"))!!
+        }
+        val old = load("OLD", "")
+        assertEquals("up to 1.11 the name meant the mosaic", CaptureMode.MOSAIC_HEART, old.config.mode)
+        assertEquals("as fine as it was made", 4, old.config.mosaicColumns)
+        assertEquals("every photo keeps its place", old.slots.size, old.config.photoCount)
+        assertEquals(CaptureMode.SHAPE_HEART, load("NEW", ""","captureDate":"2026-12-30"""").config.mode)
     }
 
     @Test

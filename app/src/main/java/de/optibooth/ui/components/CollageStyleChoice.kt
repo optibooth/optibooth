@@ -24,17 +24,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -45,22 +50,22 @@ import androidx.compose.ui.unit.sp
 import de.optibooth.render.CollageFont
 import de.optibooth.render.CollageStyles
 import de.optibooth.render.ForestScene
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
-import de.optibooth.settings.Occasion
+import de.optibooth.settings.CollageLook
 import de.optibooth.ui.AccentChampagne
 
 /** The styles of a collage as small samples of their paper; one tap changes the look. */
 @Composable
 internal fun CollageStyleChoice(
-    selected: CollageStyle,
-    occasion: Occasion,
+    look: CollageLook,
     onSelect: (CollageStyle) -> Unit,
     modifier: Modifier = Modifier,
     dotSize: Dp = 60.dp
 ) {
     Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (style in CollageStyle.entries) {
-            val isSelected = style == selected
+            val isSelected = style == look.style
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -77,7 +82,7 @@ internal fun CollageStyleChoice(
                         .size(dotSize)
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center
-                ) { StyleSample(style, occasion) }
+                ) { StyleSample(look.copy(style = style)) }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(style.labelRes),
@@ -89,25 +94,80 @@ internal fun CollageStyleChoice(
     }
 }
 
+/** The colors a collage can wear, as dots; the one it wears has a ring. [onSelect] gets what to store. */
 @Composable
-private fun StyleSample(style: CollageStyle, occasion: Occasion) {
-    val spec = remember(style, occasion) { CollageStyles.of(style, occasion) }
-    Canvas(Modifier.fillMaxSize().background(Color(spec.paper))) {
-        when (style) {
-            CollageStyle.MAGAZINE -> Unit
-            CollageStyle.ANALOG -> polaroid()
-            CollageStyle.FESTIVE -> confetti(spec.confetti.map(::Color))
-            CollageStyle.FOREST -> drawIntoCanvas { c ->
-                ForestScene.drawTree(c.nativeCanvas, size.width, size.height, ForestScene.Tree(ForestScene.Palette.GREEN, 0.40f, 0.86f, 0.68f), shadowAlpha = 0, snow = true)
-                ForestScene.drawTree(c.nativeCanvas, size.width, size.height, ForestScene.Tree(ForestScene.Palette.GOLD, 0.70f, 0.86f, 0.42f), shadowAlpha = 0, snow = true)
+internal fun CollageColorChoice(look: CollageLook, onSelect: (CollageColor?) -> Unit, modifier: Modifier = Modifier, dotSize: Dp = 28.dp) {
+    Row(modifier.selectableGroup()) {
+        for (color in CollageColor.entries) {
+            val isSelected = color == look.shownColor
+            val name = stringResource(color.labelRes)
+            Box(
+                Modifier
+                    .size(dotSize + 12.dp)
+                    .selectable(
+                        selected = isSelected, role = Role.RadioButton, onClick = { onSelect(look.colorFor(color)) },
+                        interactionSource = remember { MutableInteractionSource() }, indication = ripple(bounded = false, radius = dotSize * 0.7f)
+                    )
+                    .semantics { contentDescription = name }
+                    .border(2.dp, if (isSelected) AccentChampagne else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(dotSize).clip(CircleShape).background(Color(CollageStyles.palette(color).paper))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                )
             }
         }
     }
-    if (style == CollageStyle.MAGAZINE) {
+}
+
+@Composable
+private fun StyleSample(look: CollageLook) {
+    val spec = remember(look) { CollageStyles.of(look) }
+    Canvas(Modifier.fillMaxSize().background(Color(spec.paper))) {
+        when (look.style) {
+            CollageStyle.MAGAZINE -> Unit
+            CollageStyle.ANALOG -> polaroid()
+            CollageStyle.FESTIVE -> popper(spec.confetti.map(::Color), Color(spec.title.color))
+            CollageStyle.FOREST -> drawIntoCanvas { c ->
+                fun tree(kind: ForestScene.Palette, x: Float, height: Float) =
+                    ForestScene.drawTree(c.nativeCanvas, size.width, size.height, ForestScene.Tree(kind, x, 0.86f, height), shadowAlpha = 0, snow = true, colors = spec.forest)
+                tree(ForestScene.Palette.GREEN, 0.40f, 0.68f)
+                tree(ForestScene.Palette.GOLD, 0.70f, 0.42f)
+            }
+        }
+    }
+    if (look.style == CollageStyle.MAGAZINE) {
         val assets = LocalContext.current.assets
         val serif = remember { FontFamily(Font(CollageFont.SERIF.asset, assets)) }
         Text("Aa", color = Color(spec.title.color), fontFamily = serif, fontSize = 27.sp)
     }
+}
+
+/** A party popper: the festive style in small. */
+private fun DrawScope.popper(colors: List<Color>, stripe: Color) {
+    val u = size.width / 100f
+    fun at(x: Float, y: Float) = Offset(x * u, y * u)
+    val cone = Path().apply {
+        moveTo(20f * u, 82f * u)
+        lineTo(35f * u, 41f * u)
+        quadraticTo(54f * u, 46f * u, 61f * u, 67f * u)
+        close()
+    }
+    drawPath(cone, colors[0])
+    clipPath(cone) {
+        drawLine(stripe, at(25f, 56f), at(47f, 80f), 6f * u)
+        drawLine(stripe, at(33f, 42f), at(62f, 72f), 6f * u)
+    }
+    fun streamer(color: Color, x: Float, y: Float, path: Path.() -> Unit) =
+        drawPath(Path().apply { moveTo(x * u, y * u); path() }, color, style = Stroke(5f * u, cap = StrokeCap.Round))
+    streamer(colors[1], 47f, 40f) { cubicTo(42f * u, 32f * u, 56f * u, 28f * u, 49f * u, 17f * u) }
+    streamer(colors[2], 57f, 46f) { cubicTo(60f * u, 34f * u, 70f * u, 42f * u, 74f * u, 28f * u) }
+    streamer(colors[1], 63f, 56f) { cubicTo(70f * u, 50f * u, 74f * u, 63f * u, 84f * u, 56f * u) }
+    drawCircle(colors[2], 4f * u, at(33f, 26f))
+    drawCircle(colors[0], 4f * u, at(63f, 20f))
+    drawCircle(colors[0], 4f * u, at(85f, 41f))
+    drawCircle(colors[2], 4f * u, at(76f, 73f))
 }
 
 private fun DrawScope.polaroid() = rotate(-8f) {
@@ -118,17 +178,4 @@ private fun DrawScope.polaroid() = rotate(-8f) {
     drawRect(Color(0x33000000), Offset(left + w * 0.05f, top + w * 0.06f), Size(w, h))
     drawRect(Color(0xFFFCFAF4), Offset(left, top), Size(w, h))
     drawRect(Color(0xFF6F7F80), Offset(left + w * 0.09f, top + w * 0.09f), Size(w * 0.82f, w * 0.78f))
-}
-
-private fun DrawScope.confetti(colors: List<Color>) {
-    val u = size.width / 100f
-    fun piece(x: Float, y: Float, angle: Float, color: Color) = rotate(angle, Offset(x * u, y * u)) {
-        drawRoundRect(color, Offset((x - 13f) * u, (y - 4f) * u), Size(26f * u, 8f * u), CornerRadius(4f * u))
-    }
-    piece(30f, 34f, 30f, colors[0])
-    piece(60f, 24f, -40f, colors[3])
-    piece(63f, 56f, 60f, colors[2])
-    piece(32f, 68f, -15f, colors[1])
-    drawCircle(colors[0], 6.5f * u, Offset(75f * u, 76f * u))
-    drawCircle(colors[1], 5f * u, Offset(47f * u, 47f * u))
 }

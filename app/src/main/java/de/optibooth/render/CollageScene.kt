@@ -134,7 +134,7 @@ internal class MotifPainter(private val fonts: CollageFonts) {
     /** [text]: kept free of confetti. */
     fun drawPaper(scene: CollageScene, text: RectF?) = with(scene) {
         when (spec.scene) {
-            StyleSpec.Scene.FOREST -> ForestScene.drawBack(canvas, w, h)
+            StyleSpec.Scene.FOREST -> ForestScene.drawBack(canvas, w, h, spec.forest)
             else -> canvas.drawColor(spec.paper)
         }
         if (spec.grain > 0) {
@@ -146,6 +146,7 @@ internal class MotifPainter(private val fonts: CollageFonts) {
 
     fun drawBehind(scene: CollageScene) = with(scene) {
         when (arrangement.motif) {
+            Motif.MOSAIC -> drawSilhouette(this)
             Motif.TREE -> drawPhotoTree(this)
             Motif.BAUBLES -> slots.forEach { drawBaubleCap(this, it) }
             Motif.BALLOONS -> drawStrings(this)
@@ -164,7 +165,7 @@ internal class MotifPainter(private val fonts: CollageFonts) {
 
     fun drawFront(scene: CollageScene) = with(scene) {
         if (arrangement.motif == Motif.RINGS) linkRings(this)
-        if (spec.scene == StyleSpec.Scene.FOREST) ForestScene.drawFront(canvas, outW, outH, arrangement.trees, slots)
+        if (spec.scene == StyleSpec.Scene.FOREST) ForestScene.drawFront(canvas, outW, outH, arrangement.trees, slots, spec.forest)
     }
 
     // ------------------------------------------------------------------ edges
@@ -182,7 +183,7 @@ internal class MotifPainter(private val fonts: CollageFonts) {
         } else {
             // The balloons need their skin, and rings bring an edge of their own.
             val side = when {
-                arrangement.motif == Motif.RINGS -> 0f
+                arrangement.motif == Motif.RINGS || arrangement.motif == Motif.MOSAIC -> 0f
                 arrangement.motif == Motif.BALLOONS && edge.side == 0f -> BALLOON_SKIN
                 else -> edge.side
             }
@@ -274,22 +275,42 @@ internal class MotifPainter(private val fonts: CollageFonts) {
 
     // ------------------------------------------------------------------ motifs
 
+    /** What holds the tiles of a mosaic together, with what makes it a bauble or a Christmas tree. */
+    private fun drawSilhouette(scene: CollageScene) = with(scene) {
+        val s = slots.first()
+        val m = s.mosaic ?: return@with
+        val (l, t, r, b) = m.map(Int::toFloat)
+        val edge = spec.motif
+        if (edge.side > 0f) outlined(this, ShapeOutline.path(ShapeOutline.of(s.shape, l, t, r, b)), spec.print.color(0), frame.len(edge.side), edge.shadow)
+        when (s.shape) {
+            PhotoShape.CIRCLE -> drawCap(this, (l + r) / 2f, t, 1.5f)
+            PhotoShape.TREE -> drawTreeTop(this, (l + r) / 2f, t)
+            else -> Unit
+        }
+    }
+
+    private fun drawTreeTop(scene: CollageScene, x: Float, y: Float) = with(scene) {
+        val r = frame.len(62f)
+        canvas.drawPath(ShapeOutline.path(ShapeOutline.of(PhotoShape.STAR, x - r, y - r, x + r, y + r)), fill(argb(210, 175, 106)))
+    }
+
     private fun drawPhotoTree(scene: CollageScene) = with(scene) {
         val top = frame.y(250f)
         val base = frame.y(1440f)
         val tree = ForestScene.Tree(spec.tree, frame.x(600f) / w, base / h, (base - top) / h, slim = 0.84f)
-        ForestScene.drawTree(canvas, w, h, tree, shadowAlpha = if (spec.motif.shadow) 60 else 0, snow = spec.snowyTree)
-        val r = frame.len(62f)
-        val star = ShapeOutline.of(PhotoShape.STAR, frame.x(600f) - r, frame.y(262f) - r, frame.x(600f) + r, frame.y(262f) + r)
-        canvas.drawPath(ShapeOutline.path(star), fill(argb(210, 175, 106)))
+        ForestScene.drawTree(canvas, w, h, tree, shadowAlpha = if (spec.motif.shadow) 60 else 0, snow = spec.snowyTree, colors = spec.forest)
+        drawTreeTop(this, frame.x(600f), frame.y(262f))
     }
 
-    private fun drawBaubleCap(scene: CollageScene, s: SlotRect) = with(scene) {
-        val x = (s.left + s.right) / 2f
-        val top = s.top - frame.len(40f)
-        canvas.drawLine(x, 0f, x, top - frame.len(27f), stroke(spec.line, frame.len(4f)))
-        canvas.drawCircle(x, top - frame.len(12f), frame.len(15f), stroke(spec.line, frame.len(6f)))
-        canvas.drawRoundRect(x - frame.len(34f), top, x + frame.len(34f), top + frame.len(48f), frame.len(8f), frame.len(8f), fill(spec.line))
+    private fun drawBaubleCap(scene: CollageScene, s: SlotRect) = drawCap(scene, (s.left + s.right) / 2f, s.top.toFloat(), 1f)
+
+    /** Cap, ring and thread of a bauble whose photo begins at [y]. */
+    private fun drawCap(scene: CollageScene, x: Float, y: Float, size: Float) = with(scene) {
+        fun len(units: Float) = frame.len(units * size)
+        val top = y - len(40f)
+        canvas.drawLine(x, 0f, x, top - len(27f), stroke(spec.line, len(4f)))
+        canvas.drawCircle(x, top - len(12f), len(15f), stroke(spec.line, len(6f)))
+        canvas.drawRoundRect(x - len(34f), top, x + len(34f), top + len(48f), len(8f), len(8f), fill(spec.line))
     }
 
     private fun drawStrings(scene: CollageScene) = with(scene) {
@@ -341,7 +362,7 @@ internal class MotifPainter(private val fonts: CollageFonts) {
     private fun drawNumber(scene: CollageScene, s: SlotRect) = with(scene) {
         val x = s.left + s.width * 0.16f
         val y = s.top + s.height * 0.87f
-        canvas.drawCircle(x, y, frame.len(88f), fill(if (spec.scene == StyleSpec.Scene.FOREST) argb(29, 74, 55) else spec.paper))
+        canvas.drawCircle(x, y, frame.len(88f), fill(spec.paper))
         val paint = fill(if (spec.confetti.isEmpty()) spec.title.color else spec.motif.color(s.shotIndex)).apply {
             typeface = fonts.get(spec.title.font)
             textSize = frame.len(185f)

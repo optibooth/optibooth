@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import de.optibooth.MainActivity
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.Occasion
@@ -123,6 +124,12 @@ class CollagePrintRenderTest {
     }
 
     @Test
+    fun everyStyleInEveryColor() {
+        val modes = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.SHAPE_TREE, CaptureMode.MOSAIC_HEART, CaptureMode.MOSAIC_BAUBLE, CaptureMode.MOSAIC_TREE)
+        for (style in CollageStyle.entries) sheet("colors_${style.name.lowercase()}", CollageColor.entries.map { CollageLook(style, color = it) }, modes, "Anna & Ben")
+    }
+
+    @Test
     fun titlesOfAnyLength() {
         val looks = CollageStyle.entries.map { CollageLook(it, Occasion.WEDDING) }
         val modes = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_RINGS, CaptureMode.SHAPE_BAUBLE, CaptureMode.STORY_3)
@@ -142,6 +149,8 @@ class CollagePrintRenderTest {
             for (slot in stage.slotRects) {
                 // Above the middle: cards of other photos may lie on the lower half.
                 val y = slot.top + slot.height * 2 / 5
+                // Tiles at the edge of a mosaic show only a part.
+                if (!ShapeOutline.contains(slot.outline(), (slot.left + slot.right) / 2f, y.toFloat())) continue
                 assertEquals("$mode/$style photo ${slot.shotIndex}", 0, Color.alpha(bitmap.getPixel((slot.left + slot.right) / 2, y)))
             }
             for ((x, y) in listOf(0 to 0, bitmap.width - 1 to bitmap.height - 1)) assertEquals("$mode/$style paper", 255, Color.alpha(bitmap.getPixel(x, y)))

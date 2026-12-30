@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
-import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.CollageLook
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.CollageReview
@@ -68,23 +72,33 @@ internal fun CollageReviewOverlay(
     review: CollageReview,
     remainingSec: Int,
     /** The code that leads to the photo; with a guest Wi-Fi the way into the network comes first. */
-    code: @Composable (review: CollageReview, sizeDp: Int) -> Unit,
-    onStyle: (CollageStyle) -> Unit,
+    code: @Composable (review: CollageReview, sizeDp: Int, isWide: Boolean) -> Unit,
+    onLook: (CollageLook) -> Unit,
+    /** Somebody is there: nothing may disappear under the finger. */
+    onTouch: () -> Unit,
     onOpen: () -> Unit,
     onAgain: () -> Unit,
     onDone: () -> Unit
 ) {
+    val latestTouch by rememberUpdatedState(onTouch)
     val arrive = remember { Animatable(0f) }
     LaunchedEffect(Unit) { arrive.animateTo(1f, BoothMotion.drop()) }
     Box(
         Modifier
             .fillMaxSize()
             .background(SurfaceDark.copy(alpha = 0.94f))
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) latestTouch()
+                }
+            }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
             val sideways = maxWidth > maxHeight
-            val codeSize = (min(maxWidth, maxHeight) * 0.24f).coerceIn(96.dp, 180.dp)
+            // On a phone the code stands next to its text: that leaves the collage more height.
+            val isPhone = min(maxWidth, maxHeight) < 560.dp
+            val codeSize = if (isPhone) 124.dp else (min(maxWidth, maxHeight) * 0.24f).coerceIn(140.dp, 190.dp)
             val paper: @Composable (Modifier) -> Unit = { modifier ->
                 BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
                     val aspect = picture.width / picture.height.coerceAtLeast(1).toFloat()
@@ -116,10 +130,11 @@ internal fun CollageReviewOverlay(
             }
             val controls: @Composable () -> Unit = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.review_other_style), color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
-                    CollageStyleChoice(review.look.style, review.look.occasion, onStyle, dotSize = 52.dp)
+                    if (!isPhone) Text(stringResource(R.string.review_other_style), color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
+                    CollageStyleChoice(review.look, { onLook(review.look.copy(style = it)) }, dotSize = if (isPhone) 46.dp else 52.dp)
+                    CollageColorChoice(review.look, { onLook(review.look.copy(color = it)) }, dotSize = if (isPhone) 24.dp else 28.dp)
                 }
-                code(review, codeSize.value.toInt())
+                code(review, codeSize.value.toInt(), isPhone)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Button(
                         onClick = onAgain, shape = CircleShape, modifier = Modifier.heightIn(min = 60.dp),
@@ -129,7 +144,7 @@ internal fun CollageReviewOverlay(
                         Spacer(Modifier.width(10.dp))
                         Text(stringResource(R.string.review_again), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    DoneButton(remainingSec / review.totalSec.coerceAtLeast(1).toFloat(), onDone)
+                    DoneButton(if (review.isHeld) 1f else remainingSec / review.totalSec.coerceAtLeast(1).toFloat(), onDone)
                 }
             }
             if (sideways) {
@@ -141,8 +156,8 @@ internal fun CollageReviewOverlay(
                     ) { controls() }
                 }
             } else {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Text(stringResource(R.string.review_title), color = Color.White, fontFamily = displayFont(), fontSize = 40.sp, modifier = Modifier.padding(top = 8.dp))
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (isPhone) 14.dp else 20.dp)) {
+                    Text(stringResource(R.string.review_title), color = Color.White, fontFamily = displayFont(), fontSize = if (isPhone) 30.sp else 40.sp)
                     paper(Modifier.weight(1f).fillMaxWidth())
                     controls()
                 }
@@ -151,7 +166,7 @@ internal fun CollageReviewOverlay(
     }
 }
 
-/** The button fills up while time runs: at the end it presses itself. */
+/** The button fills up while time runs: at the end it presses itself. After a touch time stands still. */
 @Composable
 private fun DoneButton(remaining: Float, onClick: () -> Unit) {
     val passed by animateFloatAsState((1f - remaining).coerceIn(0f, 1f), tween(BoothMotion.SECOND_BAR_MS, easing = LinearEasing), label = "reviewTime")

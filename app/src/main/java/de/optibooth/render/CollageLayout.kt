@@ -25,8 +25,10 @@ internal object CollageLayout {
     fun computeCanvasSize(mode: CaptureMode, quality: PhotoQuality): Pair<Int, Int> = CollageTemplates.of(mode).canvas.size(quality)
 
     /** Photos in paint order (later = on top). Without a title they fill its place too. */
-    fun slots(mode: CaptureMode, style: CollageStyle, outW: Int, outH: Int, hasTitle: Boolean): List<SlotRect> {
-        val arrangement = CollageTemplates.of(mode)
+    fun slots(
+        mode: CaptureMode, style: CollageStyle, outW: Int, outH: Int, hasTitle: Boolean, mosaicColumns: Int = MOSAIC_COLUMNS
+    ): List<SlotRect> {
+        val arrangement = CollageTemplates.of(mode, mosaicColumns)
         val frame = frame(arrangement, style, outW, outH, hasTitle)
         // Edges do not depend on the occasion, only their colors.
         val spec = CollageStyles.of(arrangement, CollageLook(style))
@@ -40,6 +42,7 @@ internal object CollageLayout {
                 left, top, left + w, top + h, p.shot,
                 rotationDeg = if (spec.tilts) p.rotation else 0f,
                 shape = p.shape, tilt = p.tilt,
+                mosaic = p.mosaic?.let { listOf(frame.x(it.left), frame.y(it.top), frame.x(it.right), frame.y(it.bottom)).map(Float::roundToInt) },
                 cardSide = frame.len(margin.first).roundToInt(), cardBottom = frame.len(margin.second).roundToInt()
             )
         }

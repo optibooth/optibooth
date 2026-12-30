@@ -17,21 +17,51 @@ enum class CollageStyle(@param:StringRes val labelRes: Int) {
     FOREST(R.string.style_forest)
 }
 
+/** Colors of a collage; every style can wear every one of them. Names are persisted. */
+@Serializable
+enum class CollageColor(@param:StringRes val labelRes: Int) {
+    CREAM(R.string.color_cream), SAND(R.string.color_sand), BLUSH(R.string.color_blush), RED(R.string.color_red), PLUM(R.string.color_plum),
+    NIGHT(R.string.color_night), PETROL(R.string.color_petrol), GREEN(R.string.color_green), BLACK(R.string.color_black)
+}
+
 /** Kind of event: colors of [CollageStyle.FESTIVE] and the motifs on offer. Names are persisted. */
 @Serializable
 enum class Occasion(
     /** Templates made for this event; they lead the choice. */
-    val motifs: List<CaptureMode>
+    val motifs: List<CaptureMode>,
+    /** What the festive style wears unless another color is chosen. */
+    val color: CollageColor
 ) {
-    PARTY(listOf(CaptureMode.SHAPE_STAR, CaptureMode.SHAPE_HEART)),
-    CHRISTMAS(listOf(CaptureMode.SHAPE_TREE, CaptureMode.SHAPE_BAUBLE, CaptureMode.SHAPE_STAR)),
-    NEW_YEAR(listOf(CaptureMode.COUNTDOWN_3, CaptureMode.SHAPE_STAR)),
-    WEDDING(listOf(CaptureMode.SHAPE_RINGS, CaptureMode.SHAPE_HEART)),
-    BIRTHDAY(listOf(CaptureMode.SHAPE_BALLOONS, CaptureMode.SHAPE_STAR))
+    PARTY(listOf(CaptureMode.SHAPE_STAR, CaptureMode.SHAPE_HEART, CaptureMode.MOSAIC_HEART), CollageColor.PLUM),
+    CHRISTMAS(
+        listOf(CaptureMode.SHAPE_TREE, CaptureMode.SHAPE_BAUBLE, CaptureMode.SHAPE_STAR, CaptureMode.MOSAIC_TREE, CaptureMode.MOSAIC_BAUBLE),
+        CollageColor.RED
+    ),
+    NEW_YEAR(listOf(CaptureMode.COUNTDOWN_3, CaptureMode.SHAPE_STAR), CollageColor.NIGHT),
+    WEDDING(listOf(CaptureMode.SHAPE_RINGS, CaptureMode.SHAPE_HEART, CaptureMode.MOSAIC_HEART), CollageColor.BLUSH),
+    BIRTHDAY(listOf(CaptureMode.SHAPE_BALLOONS, CaptureMode.SHAPE_STAR), CollageColor.PETROL)
 }
 
 /** Everything about the look of a collage that is not its template. */
-data class CollageLook(val style: CollageStyle = CollageStyle.MAGAZINE, val occasion: Occasion = Occasion.PARTY)
+data class CollageLook(
+    val style: CollageStyle = CollageStyle.MAGAZINE,
+    val occasion: Occasion = Occasion.PARTY,
+    /** null: the color the style brings along. */
+    val color: CollageColor? = null
+) {
+    private val ownColor: CollageColor
+        get() = when (style) {
+            CollageStyle.MAGAZINE -> CollageColor.CREAM
+            CollageStyle.ANALOG -> CollageColor.SAND
+            CollageStyle.FESTIVE -> occasion.color
+            CollageStyle.FOREST -> CollageColor.GREEN
+        }
+
+    val shownColor: CollageColor get() = color ?: ownColor
+
+    /** What to store for [chosen]: the own color of the style follows it when the style changes. */
+    fun colorFor(chosen: CollageColor): CollageColor? = chosen.takeIf { it != ownColor }
+}
 
 /** Which templates can be chosen where. */
 object CollageChoice {

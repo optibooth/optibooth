@@ -59,7 +59,9 @@ data class EventSettings(
     val attractIdleSec: Int = ATTRACT_IDLE_DEFAULT_SEC,
     val attractShowPhotos: Boolean = true,
     val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
-    val occasion: Occasion = Occasion.PARTY
+    val occasion: Occasion = Occasion.PARTY,
+    val collageColor: CollageColor? = null,
+    val collageReviewSec: Int = COLLAGE_REVIEW_DEFAULT_SEC
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode.offered,
@@ -86,7 +88,9 @@ data class EventSettings(
         attractIdleSec = attractIdleSec.coerceIn(ATTRACT_IDLE_MIN_SEC, ATTRACT_IDLE_MAX_SEC),
         attractShowPhotos = attractShowPhotos,
         collageStyle = collageStyle,
-        occasion = occasion
+        occasion = occasion,
+        collageColor = collageColor,
+        collageReviewSec = collageReviewSec.coerceIn(COLLAGE_REVIEW_RANGE_SEC)
     )
 
     /**
@@ -135,7 +139,9 @@ data class EventSettings(
             attractIdleSec = s.attractIdleSec,
             attractShowPhotos = s.attractShowPhotos,
             collageStyle = s.collageStyle,
-            occasion = s.occasion
+            occasion = s.occasion,
+            collageColor = s.collageColor,
+            collageReviewSec = s.collageReviewSec
         )
 
         /**

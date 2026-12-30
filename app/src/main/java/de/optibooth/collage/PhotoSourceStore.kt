@@ -130,7 +130,9 @@ class PhotoSourceStore(
                 slotFrames = slotFrames,
                 collageStyle = config.look.style,
                 occasion = config.look.occasion,
-                captureDate = (config.date ?: EventDate.today()).toString()
+                captureDate = (config.date ?: EventDate.today()).toString(),
+                collageColor = config.look.color,
+                mosaicGrid = config.mosaicColumns
             )
             writeRecipe(outputFile, recipe)
         }.onFailure {
@@ -165,7 +167,9 @@ class PhotoSourceStore(
                 slotFrames = slots.map { FrameAssignment.fixed(it.frameId) },
                 collageStyle = config.look.style,
                 occasion = config.look.occasion,
-                captureDate = (config.date ?: EventDate.today()).toString()
+                captureDate = (config.date ?: EventDate.today()).toString(),
+                collageColor = config.look.color,
+                mosaicGrid = config.mosaicColumns
             )
             writeRecipe(outputFile, recipe)
         }.onFailure {
@@ -196,12 +200,13 @@ class PhotoSourceStore(
         val frames = slotFramesOf(recipe, resolvedSlots.size)
         val framedSlots = resolvedSlots.mapIndexed { idx, slot -> slot.copy(frameId = frames[idx]) }
         val config = CollageEditorConfig(
-            mode = recipe.mode,
+            mode = if (recipe.captureDate == null) recipe.mode.asMosaic else recipe.mode, // no day: from version 1.11 or older
             frameId = FrameAssignment.fixed(recipe.frameId),
             frameText = recipe.frameText,
             showFooter = recipe.showFooter,
             framesOnCollages = recipe.framesOnCollages,
-            look = CollageLook(recipe.collageStyle, recipe.occasion),
+            look = CollageLook(recipe.collageStyle, recipe.occasion, recipe.collageColor),
+            mosaicColumns = recipe.mosaicGrid,
             photoLook = recipe.photoLook,
             smartCropEnabled = recipe.smartCropEnabled,
             quality = recipe.quality,

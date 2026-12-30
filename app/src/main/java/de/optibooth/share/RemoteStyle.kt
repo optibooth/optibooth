@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class RemoteStyleKind(val wire: String, @param:StringRes val titleRes: Int) {
     TEMPLATE("template", R.string.common_template),
     COLLAGE_STYLE("style", R.string.style_title),
+    COLLAGE_COLOR("color", R.string.color_title),
     FRAME("frame", R.string.common_frame),
     LOOK("look", R.string.common_photo_look),
     SKIN("skin", R.string.look_skin);

@@ -96,6 +96,7 @@ import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.render.area
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.OptiboothSettings
@@ -130,6 +131,7 @@ internal fun CollagePicker(
     onLoadThumbnail: TemplateLoader,
     onSelectMode: (CaptureMode) -> Unit,
     onSelectStyle: (CollageStyle) -> Unit,
+    onSelectColor: (CollageColor?) -> Unit,
     onShoot: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -171,8 +173,14 @@ internal fun CollagePicker(
             }
             val choice: @Composable () -> Unit = {
                 Thumbnails(modes, pager.targetPage, look, title, if (low) 58.dp else 88.dp, onLoadThumbnail) { page -> scope.launch { pager.animateScrollToPage(page) } }
-                Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-                    CollageStyleChoice(settings.collageStyle, settings.occasion, onSelectStyle, dotSize = if (low) 44.dp else 60.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                // A single photo has no paper: nothing to choose there, but nothing jumps either.
+                val hasLook = !shown.isSingleFrame
+                Column(
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = if (hasLook) 1f else 0.25f },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 2.dp else 8.dp)
+                ) {
+                    CollageStyleChoice(look, { if (hasLook) onSelectStyle(it) }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), dotSize = if (low) 40.dp else 60.dp)
+                    CollageColorChoice(look, { if (hasLook) onSelectColor(it) }, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), dotSize = if (low) 22.dp else 28.dp)
                 }
                 ShootButton(shown, low) {
                     // A swipe that has not settled yet counts too.

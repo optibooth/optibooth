@@ -352,9 +352,11 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.SelectCaptureMode -> setCaptureMode(action.mode)
             is OptiboothAction.SelectCollageStyle -> settings.mutate { it.copy(collageStyle = action.style) }
             is OptiboothAction.RestyleCollage -> {
-                capture.restyle(action.style)
-                settings.mutate { it.copy(collageStyle = action.style) } // "again" keeps it
+                capture.restyle(action.look)
+                settings.mutate { it.copy(collageStyle = action.look.style, collageColor = action.look.color) } // "again" keeps it
             }
+            is OptiboothAction.SelectCollageColor -> settings.mutate { it.copy(collageColor = action.color) }
+            OptiboothAction.HoldReview -> capture.holdReview()
             OptiboothAction.DismissReview -> capture.dismissReview()
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)
             OptiboothAction.ToggleMirror -> toggleMirror()

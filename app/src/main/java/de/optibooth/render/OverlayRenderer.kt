@@ -45,6 +45,8 @@ data class CollageConfig(
      * the first photo's content, so live previews, the final render and the recipe agree.
      */
     val frameSeed: Long? = null,
+    /** Tiles across a mosaic; other templates ignore it. */
+    val mosaicColumns: Int = MOSAIC_COLUMNS,
     /** Printed under the title; null = today. */
     val date: LocalDate? = null,
     /**
@@ -331,6 +333,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         val shape: PhotoShape = PhotoShape.RECT,
         /** Rotation of the outline of [shape] only; the photo stays upright. */
         val tilt: Float = 0f,
+        /** The photo is a tile of this larger [shape]: l, t, r, b. */
+        val mosaic: List<Int>? = null,
         /** Card or white edge around the photo: left, top and right, and below it; 0 = none. */
         val cardSide: Int = 0,
         val cardBottom: Int = cardSide

@@ -261,6 +261,7 @@ ${tabs(t, Tab.REMOTE, galleryHref, remoteHref = null)}
             icons = mapOf(
                 RemoteStyleKind.TEMPLATE.wire to Icons.COLLAGE,
                 RemoteStyleKind.COLLAGE_STYLE.wire to Icons.GRID,
+                RemoteStyleKind.COLLAGE_COLOR.wire to Icons.SPARKLES,
                 RemoteStyleKind.FRAME.wire to Icons.FRAME,
                 RemoteStyleKind.LOOK.wire to Icons.SPARKLES,
                 RemoteStyleKind.SKIN.wire to Icons.FACE,

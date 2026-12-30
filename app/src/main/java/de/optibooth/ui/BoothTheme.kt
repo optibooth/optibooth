@@ -88,10 +88,10 @@ internal fun captureModeIcon(mode: CaptureMode): ImageVector = when (mode) {
     CaptureMode.STORY_3 -> Icons.Rounded.Smartphone
     CaptureMode.HERO_POLAROIDS_4, CaptureMode.RECAP_HERO_4 -> Icons.AutoMirrored.Rounded.ViewQuilt
     CaptureMode.POLAROID_FAN_3 -> Icons.Rounded.Style
-    CaptureMode.SHAPE_HEART -> Icons.Rounded.Favorite
-    CaptureMode.SHAPE_TREE -> Icons.Rounded.Park
-    CaptureMode.SHAPE_BAUBLE -> Icons.Rounded.Lens
-    CaptureMode.SHAPE_STAR -> Icons.Rounded.Star
+    CaptureMode.SHAPE_HEART, CaptureMode.MOSAIC_HEART -> Icons.Rounded.Favorite
+    CaptureMode.SHAPE_TREE, CaptureMode.MOSAIC_TREE -> Icons.Rounded.Park
+    CaptureMode.SHAPE_BAUBLE, CaptureMode.MOSAIC_BAUBLE -> Icons.Rounded.Lens
+    CaptureMode.SHAPE_STAR, CaptureMode.MOSAIC_STAR -> Icons.Rounded.Star
     CaptureMode.SHAPE_RINGS -> Icons.Rounded.JoinInner
     CaptureMode.SHAPE_BALLOONS -> Icons.Rounded.Celebration
     CaptureMode.COUNTDOWN_3 -> Icons.Rounded.Timer3

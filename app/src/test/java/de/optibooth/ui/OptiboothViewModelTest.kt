@@ -32,6 +32,7 @@ import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.LiveViewQuality
@@ -1058,25 +1059,57 @@ class OptiboothViewModelTest {
     }
 
     @Test
-    fun aFinishedCollageFillsTheScreenAndCanChangeItsStyle() = runTest {
+    fun aFinishedCollageFillsTheScreenForAsLongAsItWasSet() = runTest {
         advanceUntilIdle()
-        val session = Session(OptiboothSettings(countdownSec = 1, reviewSec = 2, captureMode = CaptureMode.STRIP_3))
+        val session = Session(OptiboothSettings(countdownSec = 1, collageReviewSec = 7, captureMode = CaptureMode.STRIP_3))
+        session.takePhoto()
+        assertNotNull(session.ui.capture.collageReview)
+        testDispatcher.scheduler.advanceTimeBy(6_500)
+        assertNotNull(session.ui.capture.collageReview)
+        testDispatcher.scheduler.advanceTimeBy(1_000)
+        assertNull("nobody touched it", session.ui.capture.collageReview)
+        assertNull(session.ui.capture.miniPreviewBitmap)
+    }
+
+    @Test
+    fun aTouchStopsTheTimeOfACollage() = runTest {
+        advanceUntilIdle()
+        val session = Session(OptiboothSettings(countdownSec = 1, collageReviewSec = 5, captureMode = CaptureMode.STRIP_3))
         session.takePhoto()
         fun review() = session.ui.capture.collageReview
+        testDispatcher.scheduler.advanceTimeBy(4_000)
+        session.controller.holdReview()
+        testDispatcher.scheduler.advanceTimeBy(CaptureSessionController.HELD_REVIEW_MS - 1_000)
+        assertTrue("it must not vanish while somebody looks at it", review()!!.isHeld)
+        session.controller.holdReview()
+        testDispatcher.scheduler.advanceTimeBy(CaptureSessionController.HELD_REVIEW_MS - 1_000)
+        assertNotNull("every touch counts", review())
+        testDispatcher.scheduler.advanceTimeBy(2_000)
+        assertNull("a booth left alone gets ready for the next guests", review())
+    }
 
-        assertEquals(CollageStyle.MAGAZINE, review()?.look?.style)
-        testDispatcher.scheduler.advanceTimeBy(CaptureSessionController.COLLAGE_REVIEW_SEC * 1000L - 2_000)
-        assertNotNull("time to scan the code, whatever is set for single photos", review())
-
-        session.controller.restyle(CollageStyle.ANALOG)
+    @Test
+    fun aFinishedCollageCanChangeItsLook() = runTest {
+        advanceUntilIdle()
+        val session = Session(OptiboothSettings(countdownSec = 1, collageReviewSec = 5, captureMode = CaptureMode.STRIP_3))
+        session.takePhoto()
+        val look = CollageLook(CollageStyle.ANALOG, color = CollageColor.NIGHT)
+        session.controller.restyle(look)
         testDispatcher.scheduler.advanceTimeBy(10_000)
-        assertEquals("a touch starts the time again", CollageStyle.ANALOG, review()?.look?.style)
-        assertFalse(review()!!.isRendering)
-        assertEquals("the file follows", listOf(CollageStyle.ANALOG), fakeRepo.restyled)
+        assertEquals("choosing is a touch: the time stands still", look, session.ui.capture.collageReview?.look)
+        assertFalse(session.ui.capture.collageReview!!.isRendering)
+        assertEquals("the file follows", listOf(look), fakeRepo.restyled)
         assertEquals(listOf("captured.jpg"), session.changed.map { it.name })
+    }
 
-        testDispatcher.scheduler.advanceTimeBy(8_000)
-        assertNull("nobody touched it", review())
+    @Test
+    fun withoutFullDisplayACollageIsReviewedLikeAPhoto() = runTest {
+        advanceUntilIdle()
+        val session = Session(OptiboothSettings(countdownSec = 1, reviewSec = 2, collageReviewSec = 0, captureMode = CaptureMode.STRIP_3))
+        session.takePhoto()
+        assertNull(session.ui.capture.collageReview)
+        assertNotNull(session.ui.capture.miniPreviewBitmap)
+        testDispatcher.scheduler.advanceTimeBy(5_000)
         assertNull(session.ui.capture.miniPreviewBitmap)
     }
 
@@ -1678,10 +1711,10 @@ class OptiboothViewModelTest {
             maxW: Int,
             maxH: Int
         ): CollagePreviewResult = throw UnsupportedOperationException()
-        val restyled = mutableListOf<CollageStyle>()
-        override fun previewInStyle(photoFile: File, style: CollageStyle, maxPx: Int): Bitmap? = null
-        override fun saveInStyle(photoFile: File, style: CollageStyle): Result<File> {
-            restyled += style
+        val restyled = mutableListOf<CollageLook>()
+        override fun previewInLook(photoFile: File, look: CollageLook, maxPx: Int): Bitmap? = null
+        override fun saveInLook(photoFile: File, look: CollageLook): Result<File> {
+            restyled += look
             return Result.success(photoFile)
         }
         override fun saveEditedCollage(
