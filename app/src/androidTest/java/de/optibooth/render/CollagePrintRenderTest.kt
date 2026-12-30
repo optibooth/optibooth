@@ -5,6 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +24,8 @@ import de.optibooth.settings.Occasion
 import de.optibooth.settings.PhotoQuality
 import de.optibooth.settings.isComposite
 import java.io.File
+import java.time.LocalDate
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -143,6 +150,52 @@ class CollagePrintRenderTest {
         sheet("title_none", looks, modes, "")
         sheet("title_long", looks, modes, "Goldene Hochzeit von Wilhelmine und Friedrich-Karl")
         sheet("templates_of_older_versions", looks.take(3), listOf(CaptureMode.COLLAGE_2, CaptureMode.COLLAGE_3, CaptureMode.COLLAGE_4, CaptureMode.COLLAGE_5, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9), "Anna & Ben")
+    }
+
+    /** Letters like g, p and y must not reach into the date, and the date must not slip onto a photo. */
+    @Test
+    fun theDateKeepsClearOfTheTitle() {
+        val lettering = CollageLettering(CollageFonts { Typeface.createFromAsset(instr.targetContext.assets, it) })
+        val day = LocalDate.of(2026, 12, 30)
+        val problems = ArrayList<String>()
+        for (mode in everyTemplate) for (style in CollageStyle.entries) {
+            val arrangement = CollageTemplates.of(mode)
+            val spec = CollageStyles.of(arrangement, CollageLook(style))
+            if (spec.date == null) continue
+            val (w, h) = CollageLayout.computeCanvasSize(mode, PhotoQuality.MEDIUM)
+            val slots = CollageLayout.slots(mode, style, w, h, hasTitle = true)
+            val scene = CollageScene(Canvas(), w, h, arrangement, spec, slots, CollageLayout.frame(arrangement, style, w, h, true), style)
+            val unit = w / arrangement.width
+            val size = arrangement.titleIn(style).size * unit
+            for (title in listOf("Our party 2026", "Happy Birthday", "Jürgen & Peggy", "Goldene Hochzeit von Wilhelmine und Friedrich-Karl Jäger")) {
+                val lines = checkNotNull(lettering.layout(scene, title, day, Locale.GERMANY)).lines
+                val date = outline(lines.last(), 0f)
+                // The title moved down a little: even then the two do not touch.
+                val touches = lines.dropLast(1).any { line ->
+                    outline(line, spec.title.rotation).run { offset(0f, size * 0.03f); op(date, Path.Op.INTERSECT) && !isEmpty }
+                }
+                if (touches) problems += "$mode/$style \"$title\": the date touches the title"
+                val box = RectF().also { date.computeBounds(it, true) }
+                if (box.bottom > h - size * 0.1f) problems += "$mode/$style \"$title\": the date leaves the paper"
+                if (slots.any { it.shape == PhotoShape.RECT && RectF.intersects(box, RectF(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())) }) {
+                    problems += "$mode/$style \"$title\": the date lies on a photo"
+                }
+            }
+            val place = arrangement.titleIn(style)
+            val plain = checkNotNull(lettering.layout(scene, "Lena & Tom", day, Locale.GERMANY)).lines.last()
+            val usual = (place.baseline + place.size * if (arrangement.isFilm(style)) 0.72f else 0.50f) * unit
+            if (kotlin.math.abs(plain.baseline - usual) > 1f) problems += "$mode/$style: the date moved although nothing of the title reaches down"
+        }
+        assertTrue("See CollageLettering.layout and the title places in CollageTemplates:\n" + problems.joinToString("\n"), problems.isEmpty())
+        val looks = CollageStyle.entries.map { CollageLook(it, Occasion.PARTY) }
+        sheet("title_descenders", looks, listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_STAR, CaptureMode.POLAROID_4, CaptureMode.STORY_3), "Our party, July 2026")
+    }
+
+    private fun outline(line: CollageLettering.Line, rotation: Float) = Path().apply {
+        val width = line.paint.measureText(line.text)
+        val left = Paint(line.paint).apply { textAlign = Paint.Align.LEFT }
+        left.getTextPath(line.text, 0, line.text.length, line.x - width / 2f, line.baseline, this)
+        transform(Matrix().apply { setRotate(rotation, line.x, line.baseline) })
     }
 
     /** The live image shines through the holes: they must have the outline of the photo and nothing else. */

@@ -14,8 +14,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.Random
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.tan
 
 /** What the parts of one render have in common. */
 internal class CollageScene(
@@ -78,7 +80,11 @@ internal class CollageLettering(private val fonts: CollageFonts) {
             val text = text(date, d.format, locale)
             val width = datePaint.measureText(text)
             if (width > maxW) datePaint.textSize *= maxW / width
-            lines += Line(text, x, last + size * if (d.format == DateLine.Format.STAMP) 0.72f else 0.50f, datePaint)
+            val usual = last + size * if (d.format == DateLine.Format.STAMP) 0.72f else 0.50f
+            // Letters like g, p and y reach further down, and a tilted title does so on one side.
+            val slope = tan(Math.toRadians(abs(spec.rotation).toDouble())).toFloat() * datePaint.measureText(text) / 2f
+            val clear = last + ink(lines.last()).bottom + slope + size * DATE_GAP - ink(Line(text, x, 0f, datePaint)).top
+            lines += Line(text, x, maxOf(usual, clear), datePaint)
         }
         val half = lines.maxOf { it.paint.measureText(it.text) } / 2f
         return Layout(lines, spec.rotation, RectF(x - half, lines.first().baseline - size, x + half, lines.last().baseline + size * 0.15f))
@@ -89,6 +95,12 @@ internal class CollageLettering(private val fonts: CollageFonts) {
         if (i == 0 || line.paint === layout.lines[0].paint) canvas.rotate(layout.rotation, line.x, line.baseline)
         canvas.drawText(line.text, line.x, line.baseline, line.paint)
         canvas.restore()
+    }
+
+    /** What the letters cover, from the baseline: not rounded, or the date would jump in small previews. */
+    private fun ink(line: Line): RectF {
+        val path = Path().also { line.paint.getTextPath(line.text, 0, line.text.length, 0f, 0f, it) }
+        return RectF().also { path.computeBounds(it, true) }
     }
 
     private fun paint(font: CollageFont, size: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
@@ -110,6 +122,9 @@ internal class CollageLettering(private val fonts: CollageFonts) {
         /** A title is made smaller down to this before it takes two lines. */
         private const val MIN_SHRINK = 0.62f
         private const val TWO_LINES = 0.70f
+
+        /** Paper between the lowest letter of the title and the date, relative to the size of the title. */
+        private const val DATE_GAP = 0.06f
 
         fun text(date: LocalDate, format: DateLine.Format, locale: Locale): String = when (format) {
             DateLine.Format.NUMBERS -> DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date).uppercase(locale)
