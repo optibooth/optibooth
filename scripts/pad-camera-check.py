@@ -80,8 +80,9 @@ def setting(key):
     """One non-secret field of the live settings; the rest of the file is filtered on the tablet."""
     if key == "adminPinHash":
         raise ValueError("secret: use has_pin()")
-    out = sh(f"run-as {PKG} grep -ao '\"countdownSec\":[^{{}}]*\"adminPinHash\":[^{{}}]*' {STORE}"
-             f" | grep -oE '\"{key}\":(\"[A-Za-z0-9_]*\"|[a-z0-9]+)' | sort -u", check=False).splitlines()
+    # Nested objects (operatorStyle) repeat field names like captureMode: cut them out first.
+    out = sh(f"run-as {PKG} grep -aoE '\"countdownSec\":([^{{}}]|[{{][^{{}}]*[}}])*\"adminPinHash\":[^{{}}]*' {STORE}"
+             f" | sed 's/{{[^{{}}]*}}/0/g' | grep -oE '\"{key}\":(\"[A-Za-z0-9_]*\"|[a-z0-9]+)' | sort -u", check=False).splitlines()
     if len(out) != 1:
         raise Fail(f"cannot read setting {key} ({len(out)} values)")
     return out[0].split(":", 1)[1].strip('"')
@@ -296,8 +297,8 @@ def launch():
     r = subprocess.run([SCRIPTS / "pad-deploy.sh", "--no-build"], capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise Fail(f"pad-deploy.sh --no-build: {r.stderr.strip()[-150:]}")
-    _, first = Run.log.wait(rf"{CAM}_SESSION_READY|CAMERAX_READY", mark, 50, "camera session after app start")
-    if first[0] == "CAMERAX_READY":  # the booth was left on a tablet camera
+    _, first = Run.log.wait(rf"{CAM}_SESSION_READY|CAMERAX_BOUND", mark, 50, "camera session after app start")
+    if first[0] == "CAMERAX_BOUND":  # the booth was left on a tablet camera
         mark = Run.log.mark()
         pick_usb_camera()
     return wait_session(mark)
@@ -354,6 +355,31 @@ def close_settings():
     tap(Run.S("common_done"))
 
 
+def pick_template(label):
+    """Taps a template of the open picker; its row scrolls sideways and starts at the current one."""
+    tile = Run.S("cd_settings_template").split("%1$s")[0]
+
+    def row():
+        return [n for n in screen() if n.desc.startswith(tile)]
+    wait_for("template row", row, 8)
+    for direction in (1, -1):  # towards the end, then back to the start
+        seen = None
+        while True:
+            tiles = row()
+            if find(tiles, label, prefix=True):
+                time.sleep(0.5)  # the row may still move
+                return tap(label, prefix=True)
+            shown = [n.desc for n in tiles]
+            if not tiles or shown == seen:
+                break
+            seen = shown
+            left, right = min(n.x for n in tiles), max(n.x for n in tiles)
+            start, end = (right, left) if direction > 0 else (left, right)
+            swipe(start, tiles[0].y, (end - start) * 3 // 4, 0, 500)
+            time.sleep(0.5)
+    raise Fail(f'"{label}" is not in the template row')
+
+
 def want(quality=None, mode="SINGLE"):
     """Photo quality and template through the UI; confirmed by the persisted settings."""
     S = Run.S
@@ -363,9 +389,9 @@ def want(quality=None, mode="SINGLE"):
         open_settings()
         tap(S("settings_tab_capture"))
 
-        def in_photo_section(n, nodes):  # live view quality has the same labels
+        def in_photo_section(n, nodes):  # other settings have the same labels; the next section may be off screen
             top, bottom = find(nodes, S("settings_camera_photo_quality")), find(nodes, S("settings_camera_file_format"))
-            return top and bottom and top.y < n.y < bottom.y
+            return top and top.y < n.y and (not bottom or n.y < bottom.y)
         tap(S(f"quality_{quality.lower()}"), where=in_photo_section)
         close_settings()
         wait_for(f"photoQuality={quality} saved", lambda: setting("photoQuality") == quality, 5)
@@ -375,8 +401,9 @@ def want(quality=None, mode="SINGLE"):
     if mode and setting("captureMode") != mode:
         ready()
         tap(S("cd_shutter_template", ""), prefix=True)
-        tap(S("cd_settings_template", S(f"mode_{mode.lower()}"), ""), prefix=True)
+        pick_template(S("cd_settings_template", S(f"mode_{mode.lower()}"), ""))
         wait_for(f"captureMode={mode} saved", lambda: setting("captureMode") == mode, 5)
+        tap(S("common_close"))
     return ready()
 
 
@@ -569,7 +596,7 @@ def _():
     mark = Run.log.mark()
     open_camera_choice()
     tap(Run.S("camera_front"))
-    Run.log.wait("CAMERAX_READY id=onboard_front", mark, 15)
+    Run.log.wait("CAMERAX_BOUND id=onboard_front", mark, 15)
     back = Run.log.mark()
     pick_usb_camera()
     Run.log.wait("CAMERA_PROVIDER_SWITCHED id=sony_ptp", back, 10)
@@ -724,6 +751,9 @@ def _():
     try:
         tap(S("settings_capture_pin_set"))
         wait_label(S("settings_capture_pin_new"))
+        sh(f"input text {Run.pin}")
+        tap(S("common_next"))
+        wait_label(S("settings_capture_pin_repeat"))
         sh(f"input text {Run.pin}")
         tap(S("common_save"))
         wait_for("PIN saved", has_pin, 8)
