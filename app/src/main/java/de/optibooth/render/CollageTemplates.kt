@@ -143,7 +143,7 @@ internal object CollageTemplates {
         }.filter { p ->
             // A sliver at the edge is no picture.
             val visible = ShapeOutline.clip(outline, p.x - p.w / 2f, p.y - p.h / 2f, p.x + p.w / 2f, p.y + p.h / 2f)
-            ShapeOutline.area(visible) > cell * cell * 0.03f
+            ShapeOutline.area(visible) > cell * cell * 0.05f
         }
         return Arrangement(1200f, 1200f, SQUARE, title, tiles, Motif.MOSAIC, trees = trees)
     }

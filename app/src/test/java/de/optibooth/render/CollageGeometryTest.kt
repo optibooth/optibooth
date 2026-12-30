@@ -125,7 +125,7 @@ class CollageGeometryTest {
             for (slot in CollageLayout.slots(mode, CollageStyle.MAGAZINE, 2400, 2400, hasTitle = true, mosaicColumns = columns)) {
                 val corners = slot.outline()
                 val share = ShapeOutline.area(corners) / (slot.width * slot.height)
-                assertTrue("$mode with $columns columns: a tile shows only ${"%.1f".format(share * 100)} % of its photo, drop it in mosaic()", share > 0.025f)
+                assertTrue("$mode with $columns columns: a tile shows only ${"%.1f".format(share * 100)} % of its photo, drop it in mosaic()", share > 0.05f)
             }
         }
     }
