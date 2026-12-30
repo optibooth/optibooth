@@ -13,6 +13,17 @@ internal object OpeningFinder {
 
     /** @return left, top, right, bottom as shares of the picture, or null: the frame lies on the photo. */
     fun find(alpha: IntArray, gw: Int, gh: Int): FrameWindow? {
+        val (l, t, r, b) = hole(alpha, gw, gh) ?: return null
+        // One cell more on every side: the photo has to reach below the soft edge of the frame.
+        val window = FrameWindow(
+            (l - 1).coerceAtLeast(0) / gw.toFloat(), (t - 1).coerceAtLeast(0) / gh.toFloat(),
+            (r + 2).coerceAtMost(gw) / gw.toFloat(), (b + 2).coerceAtMost(gh) / gh.toFloat()
+        )
+        return window.takeIf { it.width * it.height in MIN_SHARE..MAX_SHARE }
+    }
+
+    /** Bounds (left, top, right, bottom; last cells included) of the see-through area around the center, or null if it is not closed. */
+    fun hole(alpha: IntArray, gw: Int, gh: Int): IntArray? {
         require(alpha.size == gw * gh)
         val start = (gh / 2) * gw + gw / 2
         if (alpha[start] > CLEAR) return null
@@ -39,11 +50,6 @@ internal object OpeningFinder {
                 }
             }
         }
-        // One cell more on every side: the photo has to reach below the soft edge of the frame.
-        val window = FrameWindow(
-            (l - 1).coerceAtLeast(0) / gw.toFloat(), (t - 1).coerceAtLeast(0) / gh.toFloat(),
-            (r + 2).coerceAtMost(gw) / gw.toFloat(), (b + 2).coerceAtMost(gh) / gh.toFloat()
-        )
-        return window.takeIf { it.width * it.height in MIN_SHARE..MAX_SHARE }
+        return intArrayOf(l, t, r, b)
     }
 }

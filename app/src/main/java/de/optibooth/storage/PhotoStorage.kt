@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,6 +46,9 @@ class PhotoStorage(
 
     private val _savedCount = MutableStateFlow(0)
     val savedCount: StateFlow<Int> = _savedCount.asStateFlow()
+
+    /** Writing and deleting a photo take turns: a deleted one must not come back with a copy still being written. */
+    private val lock = Any()
 
     @Volatile
     var systemGalleryExportEnabled: Boolean = true
@@ -110,8 +114,11 @@ class PhotoStorage(
      * keeps it, so retiring a same-named [replaces] keeps the recipe – it now describes
      * [target] (the caller rewrites it right after). Only the gallery copy and thumbnails of
      * [replaces] go. A [replaces] with a different base name loses its recipe like a delete.
+     *
+     * @throws IOException if [replaces] has been deleted meanwhile
      */
-    fun publish(target: File, bytes: ByteArray, mimeType: String, replaces: File? = null, exportToGallery: Boolean = true) {
+    fun publish(target: File, bytes: ByteArray, mimeType: String, replaces: File? = null, exportToGallery: Boolean = true): Unit = synchronized(lock) {
+        if (replaces != null && !replaces.exists()) throw IOException("${replaces.name} was deleted meanwhile")
         AtomicFiles.write(target, bytes)
         finishPublish(target, replaces, exportToGallery) { systemGallery.export(target.name, bytes, mimeType) }
     }
@@ -120,7 +127,7 @@ class PhotoStorage(
      * Like [publish] for a finished [temp] file from [newTempFile]: fsync + atomic rename, no
      * copy into memory.
      */
-    fun publishFile(temp: File, target: File, mimeType: String, replaces: File? = null, exportToGallery: Boolean = true) {
+    fun publishFile(temp: File, target: File, mimeType: String, replaces: File? = null, exportToGallery: Boolean = true): Unit = synchronized(lock) {
         require(temp.absoluteFile.parentFile == target.absoluteFile.parentFile) { "temp must live next to $target" }
         AtomicFiles.commit(temp, target)
         finishPublish(target, replaces, exportToGallery) { systemGallery.exportFile(target.name, target, mimeType) }
@@ -153,7 +160,7 @@ class PhotoStorage(
      *
      * @return true if the photo no longer exists.
      */
-    fun delete(file: File): Boolean {
+    fun delete(file: File): Boolean = synchronized(lock) {
         if (file.exists() && !file.delete()) {
             refreshCount()
             return false
@@ -161,10 +168,10 @@ class PhotoStorage(
         sources.deleteRecipeFor(file)
         removeDerived(file)
         refreshCount()
-        return true
+        true
     }
 
-    fun deleteAll() {
+    fun deleteAll(): Unit = synchronized(lock) {
         photosDir.listFiles()?.forEach { it.delete() }
         sources.deleteAll()
         systemGallery.deleteAll()

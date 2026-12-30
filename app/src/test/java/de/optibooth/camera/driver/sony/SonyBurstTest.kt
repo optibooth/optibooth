@@ -133,4 +133,36 @@ class SonyBurstTest {
         assertEquals(usual, body.state)
         assertFalse(memory.load("ILCE-9M3").isEmpty())
     }
+
+    /** A burst was broken off: the body still has its settings, the ones of the operator are remembered. */
+    private fun Body.leftInBurst() = apply {
+        state[SonyBurst.PROP_FILE_FORMAT] = 3
+        state[SonyBurst.PROP_IMAGE_SIZE] = 3
+        state[SonyHealth.PROP_SAVE_DESTINATION] = 1
+        state[SonyPtp.PROP_DRIVE_MODE] = 0x18010
+    }
+
+    @Test
+    fun theIdleBoothPutsTheSettingsBack() {
+        val memory = BodyMemory.InMemory()
+        val body = Body()
+        val driver = driver(body, memory)
+        memory.save("ILCE-7M4", usual)
+        body.leftInBurst()
+        driver.readExposure()
+        repeat(3) { driver.readHealth() }
+        assertEquals("without a time limit it still has to ask once", usual, body.state)
+        assertTrue(memory.load("ILCE-7M4").isEmpty())
+    }
+
+    @Test
+    fun aSecondBurstDoesNotTakeTheSettingsOfTheFirstForThoseOfTheOperator() {
+        val memory = BodyMemory.InMemory()
+        val body = Body()
+        val driver = driver(body, memory)
+        memory.save("ILCE-7M4", usual)
+        body.leftInBurst()
+        burst(driver)
+        assertEquals("the body would stay on small JPEGs for good", usual, body.state)
+    }
 }

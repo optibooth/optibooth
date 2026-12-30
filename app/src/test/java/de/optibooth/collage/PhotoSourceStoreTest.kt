@@ -96,4 +96,23 @@ class PhotoSourceStoreTest {
         assertNull(store.loadSession(secondOutput))
         assertFalse(cleanSource.exists())
     }
+
+    @Test
+    fun `a photo replaced in a collage does not stay behind`() {
+        val baseDir = tempFolder.newFolder("files")
+        val gone = mutableListOf<String>()
+        val store = PhotoSourceStore(baseDir) { gone += it }
+        val collage = File(baseDir, "COLLAGE_1.jpg").apply { writeBytes(byteArrayOf(99)) }
+        fun save(vararg shots: ByteArray) = store.saveCaptureRecipe(
+            outputFile = collage, rawShots = shots.toList(), mirror = false, mode = CaptureMode.COLLAGE_2,
+            frameId = "none", frameText = "", config = CollageConfig()
+        )
+        val (a, b, c) = listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3))
+        save(a, b)
+        val replaced = store.saveRawSource(b)
+        save(a, c)
+        assertFalse("nothing refers to it any more, so deleting the collage would never delete it", store.sourceFile(replaced).exists())
+        assertEquals(listOf(replaced), gone)
+        assertEquals(2, store.listAllSources().size)
+    }
 }

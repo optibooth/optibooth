@@ -267,14 +267,19 @@ class PhotoSourceStore(
             val refs = index()
             val ids = recipeRefs.remove(recipeFile.name) ?: emptySet()
             recipeFile.delete()
-            for (id in ids) {
-                val users = refs[id]
-                users?.remove(recipeFile.name)
-                if (users.isNullOrEmpty()) {
-                    refs.remove(id)
-                    sourceFile(id).delete()
-                    onSourceDeleted(id)
-                }
+            release(ids, recipeFile.name, refs)
+        }
+    }
+
+    /** [recipeName] no longer needs [ids]: a source without any other recipe goes. Caller holds [lock]. */
+    private fun release(ids: Set<String>, recipeName: String, refs: MutableMap<String, MutableSet<String>>) {
+        for (id in ids) {
+            val users = refs[id]
+            users?.remove(recipeName)
+            if (users.isNullOrEmpty()) {
+                refs.remove(id)
+                sourceFile(id).delete()
+                onSourceDeleted(id)
             }
         }
     }
@@ -328,12 +333,13 @@ class PhotoSourceStore(
     private fun writeRecipe(outputFile: File, recipe: PhotoRecipe) {
         val recipeFile = recipeFileFor(outputFile)
         synchronized(lock) {
+            val refs = index() // before the write: it still knows the photos of the old recipe
             AtomicFiles.writeText(recipeFile, json.encodeToString(recipe))
-            val refs = index()
-            recipeRefs.remove(recipeFile.name)?.forEach { refs[it]?.remove(recipeFile.name) }
+            val before = recipeRefs[recipeFile.name].orEmpty()
             val ids = recipe.slots.map { it.sourceId }.toSet()
             recipeRefs[recipeFile.name] = ids
             ids.forEach { refs.getOrPut(it) { HashSet() }.add(recipeFile.name) }
+            release(before - ids, recipeFile.name, refs)
         }
     }
 

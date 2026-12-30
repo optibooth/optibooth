@@ -80,6 +80,10 @@ class FramePreviewCoordinator @Inject constructor(
         store.buildCollageBase(shots, mode, maxPx, maxPx, mirror, frameId, frameText, config)
     }
 
+    /** Templates print the day in the language of the device. */
+    private fun templateKey(mode: CaptureMode, look: CollageLook, title: String) =
+        "$mode|${look.on(mode)}|$title|${EventDate.today()}|${Locale.getDefault()}"
+
     private val templateMutex = Mutex()
     private val templateCache = object : LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean = size > 64
@@ -88,7 +92,7 @@ class FramePreviewCoordinator @Inject constructor(
     /** Thumbnail of a template with the sample photos. Rendered sequentially off the main thread and cached. */
     suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? =
         withContext(dispatchers.default) {
-            val key = "$mode|${look.on(mode)}|$title"
+            val key = templateKey(mode, look, title)
             templateMutex.withLock {
                 templateCache[key]?.takeIf { !it.isRecycled }?.let { return@withLock it }
                 runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H) }
@@ -109,7 +113,7 @@ class FramePreviewCoordinator @Inject constructor(
 
     /** A template with holes for the live image, for the choice of the guests. */
     suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String): CollagePreviewResult? = withContext(dispatchers.default) {
-        val key = "$mode|${look.on(mode)}|$title"
+        val key = templateKey(mode, look, title)
         stageMutex.withLock {
             stageCache[key] ?: runCatching {
                 store.buildCollageBase(
@@ -148,7 +152,7 @@ class FramePreviewCoordinator @Inject constructor(
         val live = withContext(dispatchers.default) {
             liveMutex.withLock {
                 val photo = livePhoto ?: return@withLock null
-                val key = "$mode|${look.on(mode)}|$title"
+                val key = templateKey(mode, look, title)
                 liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, photo) }
                     .getOrNull()
                     ?.also { liveCache[key] = it }

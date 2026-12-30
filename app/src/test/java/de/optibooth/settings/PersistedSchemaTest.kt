@@ -60,7 +60,7 @@ class PersistedSchemaTest {
         PhotoRecipeSlot.serializer() to listOf("sourceId", "mirrored", "index"),
         AdaptiveFrame.serializer() to listOf("version", "sourceW", "sourceH", "parts", "sourceKey", "opening"),
         FramePart.serializer() to listOf(
-            "id", "label", "anchor", "fit", "boundsL", "boundsT", "boundsR", "boundsB", "pieces", "endCap"
+            "id", "label", "anchor", "fit", "boundsL", "boundsT", "boundsR", "boundsB", "pieces", "endCap", "betweenCorners"
         ),
         FrameWindow.serializer() to listOf("left", "top", "right", "bottom"),
         FramePiece.serializer() to listOf("file", "srcL", "srcT", "srcR", "srcB"),

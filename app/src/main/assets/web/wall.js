@@ -5,8 +5,17 @@
   try { photos = JSON.parse(D.init || '{}').photos || []; } catch (e) { photos = []; }
   document.body.style.setProperty('--dur', SLIDE_MS / 1000 + 's');
 
+  /** Fades out every slide except [keep]: one whose successor never loaded is still among them. */
+  function retire(keep) {
+    Array.prototype.slice.call(stage.children).forEach(function (s) {
+      if (s === keep) return;
+      s.classList.remove('show');
+      setTimeout(function () { s.remove(); }, 1500);
+    });
+  }
+
   function show(i, isNew) {
-    if (!photos.length) { empty.hidden = false; if (layer) { layer.classList.remove('show'); } return; }
+    if (!photos.length) { empty.hidden = false; layer = null; clearTimeout(timer); retire(null); return; }
     empty.hidden = true;
     idx = (i + photos.length) % photos.length;
     var p = photos[idx];
@@ -28,7 +37,6 @@
     img.style.setProperty('--oy', (20 + Math.random() * 60) + '%');
     next.appendChild(bg);
     next.appendChild(img);
-    var prev = layer;
     layer = next;
     var ready = function () {
       if (layer !== next) return;
@@ -37,7 +45,7 @@
       void next.offsetWidth; // commit the hidden start state so the crossfade runs (rAF stalls in hidden tabs)
       next.classList.add('show');
       if (isNew) next.classList.add('new');
-      if (prev) { prev.classList.remove('show'); setTimeout(function () { prev.remove(); }, 1500); }
+      retire(next);
       PB.restart(bar, 'run');
       preload(idx + 1);
       schedule(SLIDE_MS); // from here on: a slow download must not eat into the display time
@@ -57,7 +65,7 @@
   function apply(list) {
     var known = {};
     photos.forEach(function (p) { known[p.id] = true; });
-    var added = list.filter(function (p) { return !known[p.id]; });
+    var added = PB.added(list, function (p) { return known[p.id]; });
     var currentId = photos[idx] && photos[idx].id;
     photos = list;
     if (countEl.textContent !== String(list.length)) { countEl.textContent = String(list.length); PB.restart(countEl, 'bump'); }
@@ -95,7 +103,7 @@
       document.body.classList.remove('offline');
       try { apply(JSON.parse(e.data).photos || []); } catch (x) {}
     });
-    es.addEventListener('closed', function () { es.close(); setTimeout(function () { location.reload(); }, 2000); });
+    es.addEventListener('closed', function () { es.close(); setTimeout(poll, 2000); }); // no reload: without the booth a TV would be stuck on an error page
     es.onerror = function () {
       document.body.classList.add('offline');
       if (es.readyState === 2 || ++failures > 5) { es.close(); poll(); }

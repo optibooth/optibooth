@@ -4,6 +4,9 @@ import de.optibooth.R
 import de.optibooth.render.frame.AdaptiveFrame
 import de.optibooth.render.frame.FrameAnchor
 import de.optibooth.render.frame.FrameFit
+import de.optibooth.core.Log
+import de.optibooth.core.LogTags
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -23,6 +26,7 @@ internal class FrameEditorController(
     private val onBanner: (text: UiText, isError: Boolean) -> Unit
 ) {
     private var job: Job? = null
+    private var writeJob: Job? = null
 
     fun open(frameId: String) {
         val label = frameLabel(frameId)
@@ -81,22 +85,41 @@ internal class FrameEditorController(
             p.copy(anchor = newAnchor, fit = newFit)
         })
         state.update { ed.copy(frame = updated, selectedPartId = partId, isBusy = true) }
-        onFrameChanged()
-        scope.launch {
-            frameCoordinator.saveAdaptiveFrame(ed.frameId, updated)
-            refreshPreviews()
+        write {
+            try {
+                frameCoordinator.saveAdaptiveFrame(ed.frameId, updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(LogTags.APP, "FRAME_SAVE_FAIL", e)
+                onBanner(UiText.Res(R.string.editor_error_save), true)
+            }
+            onFrameChanged()
+            if (state.value?.frameId == ed.frameId) refreshPreviews()
+        }
+    }
+
+    /** One after the other: the last change has to win. Not ended by [close], what was chosen is kept. */
+    private fun write(block: suspend () -> Unit) {
+        val before = writeJob
+        writeJob = scope.launch {
+            before?.join()
+            block()
         }
     }
 
     fun redetect() {
         val ed = state.value ?: return
         state.update { ed.copy(isBusy = true) }
-        onFrameChanged()
-        scope.launch {
-            val frame = frameCoordinator.redetectAdaptiveFrame(ed.frameId, frameText()) ?: run {
+        write {
+            val frame = frameCoordinator.redetectAdaptiveFrame(ed.frameId, frameText())
+            if (frame != null) onFrameChanged()
+            // Another frame may be open by now.
+            if (state.value?.frameId != ed.frameId) return@write
+            if (frame == null) {
                 state.update { it?.copy(isBusy = false) }
                 onBanner(UiText.Res(R.string.banner_frame_redetect_failed), true)
-                return@launch
+                return@write
             }
             state.update { it?.copy(frame = frame, selectedPartId = frame.parts.firstOrNull()?.id) }
             refreshPreviews(frame)

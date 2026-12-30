@@ -181,11 +181,10 @@
     <string name="banner_image_imported">Picture saved to the gallery</string>
     <string name="banner_admin_pin_removed">Admin PIN removed</string>
     <string name="banner_admin_pin_saved">Admin PIN saved</string>
-    <string name="banner_frame_import_failed">Could not load the frame (PNG/SVG)</string>
+    <string name="banner_frame_import_failed">Could not load the frame. It has to be a PNG or SVG with a see-through area for the photo.</string>
 
     <!-- Shared labels -->
     <string name="common_collage_studio">Collage Studio</string>
-    <string name="common_connected_cameras">Connected cameras</string>
     <string name="common_gallery_count">Gallery (%1$d)</string>
     <string name="common_photo_look">Photo look</string>
     <string name="common_provider_disconnected">%1$s • disconnected</string>
@@ -265,6 +264,8 @@
     <string name="cd_gallery_open_collage_studio">Open Collage Studio</string>
     <string name="gallery_empty_title">No photos yet</string>
     <string name="gallery_empty_body">Take a photo or import a picture from this device.</string>
+    <string name="gallery_day_time_pattern">MMM d, HH:mm</string>
+    <string name="detail_qr_stay_connected">Stay connected, even without internet.</string>
     <string name="detail_date_pattern">MMM d, yyyy • HH:mm</string>
     <string name="detail_page_counter">%1$d / %2$d</string>
     <string name="preview_get_photo">Get photo</string>

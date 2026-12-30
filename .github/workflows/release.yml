@@ -140,6 +140,9 @@ jobs:
             aab=$(ls app/build/outputs/bundle/release/*-release.aab | head -n1)
             test -n "$aab" || { echo "::error::No signed release AAB produced."; exit 1; }
             cp "$aab" "dist/optibooth-${VERSION_NAME}.aab"
+          else
+            # Without it nobody can read the crash reports of this build.
+            cp app/build/outputs/mapping/release/mapping.txt "dist/optibooth-${VERSION_NAME}-mapping.txt"
           fi
           (cd dist && sha256sum -- * > "optibooth-${VERSION_NAME}.sha256")
 

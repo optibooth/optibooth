@@ -50,5 +50,21 @@ internal enum class EventTexts(
 
     companion object {
         fun of(locale: Locale): EventTexts = if (locale.language == Locale.GERMAN.language) GERMAN else ENGLISH
+
+        private val TITLE = Regex("(.+) (\\d{4})")
+
+        /** [title] with the current year if it is one the app made in an earlier year, in either language; else unchanged. */
+        fun renewed(title: String, today: LocalDate = EventDate.today()): String {
+            val (greeting, year) = TITLE.matchEntire(title)?.destructured ?: return title
+            for (texts in entries) {
+                val current = when (greeting) {
+                    texts.party.greeting, texts.christmas.greeting, texts.wedding.greeting -> today.year
+                    texts.newYear.greeting -> BuiltInProfiles.comingYear(today)
+                    else -> continue
+                }
+                return if (year.toInt() < current) "$greeting $current" else title
+            }
+            return title
+        }
     }
 }

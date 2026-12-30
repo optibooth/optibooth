@@ -44,6 +44,15 @@ var PB = (function () {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2800);
   }
+  /**
+   * New photos of a feed, newest first. The feed has a limit: once a photo is deleted an old one moves
+   * up at its end, and nobody wants to hear about that one.
+   */
+  function added(list, isKnown) {
+    var last = -1;
+    list.forEach(function (p, i) { if (isKnown(p)) last = i; });
+    return list.filter(function (p, i) { return !isKnown(p) && (last < 0 || i < last); });
+  }
   function develop(img, onLoad) {
     function done() {
       img.classList.add('loaded');
@@ -244,5 +253,5 @@ var PB = (function () {
   document.addEventListener('DOMContentLoaded', useName);
   window.addEventListener('pageshow', function (e) { if (e.persisted) tabs(); });
   function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, sheet: sheet, recall: recall, remember: remember, here: here, tabs: tabs };
+  return { reduced: reduced, icon: icon, t: t, buzz: buzz, toast: toast, added: added, develop: develop, reveal: reveal, confetti: confetti, done: done, restart: restart, sheet: sheet, recall: recall, remember: remember, here: here, tabs: tabs };
 })();

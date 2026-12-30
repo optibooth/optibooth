@@ -88,7 +88,8 @@ internal fun FramedLiveView(
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val layout = remember(stageW, stageH, clear, density, direction) { StageLayout(stageW, stageH, clear, density, direction) }
-        val request = frameId?.let { FrameRequest(it, photoAspect, frameText, frameRevision) }
+        val today = rememberToday()
+        val request = frameId?.let { FrameRequest(it, photoAspect, frameText, frameRevision, day = today) }
         val frame = rememberDissolve(
             rememberFramePicture(frames, request, layout) { f -> layout.withFrame(f.plan.aspect).let { it.width to it.height } }
         )

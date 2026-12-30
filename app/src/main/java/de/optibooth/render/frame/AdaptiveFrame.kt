@@ -70,7 +70,9 @@ data class FramePart(
     /** FIXED/STRETCH/REPEAT/ENDS_TILE use the first piece; DISTRIBUTE cycles through all. */
     val pieces: List<FramePiece>,
     /** ENDS_TILE: fraction of the piece length kept fixed at each end. */
-    val endCap: Float = 0.25f
+    val endCap: Float = 0.25f,
+    /** Side of a frame closed all around: it reaches from corner to corner, which keep their size. */
+    val betweenCorners: Boolean = false
 )
 
 @Serializable
@@ -83,7 +85,10 @@ data class AdaptiveFrame(
     val sourceKey: String = "",
     /** Opening for the photo, if the frame closes around it; see [OpeningFinder]. */
     val opening: FrameWindow? = null
-)
+) {
+    /** False: one piece goes all around the photo and cannot be taken apart for another format. */
+    val adapts: Boolean get() = parts.none { p -> p.pieces.any { it.w >= sourceW * 0.97f && it.h >= sourceH * 0.97f } }
+}
 
 /** Draw instruction: copy [src] (piece-local px) of [file] into [dst] (target px). */
 data class FrameDrawOp(
@@ -193,8 +198,8 @@ object FrameLayout {
     private fun edge(frame: AdaptiveFrame, part: FramePart, fit: FrameFit, k: Float, tw: Float, th: Float, ops: MutableList<FrameDrawOp>) {
         val e = Edge(frame, part.anchor, tw, th)
         val (b0, b1) = if (e.horizontal) part.boundsL to part.boundsR else part.boundsT to part.boundsB
-        val spanStart = b0 / e.srcLength * e.length
-        val spanEnd = b1 / e.srcLength * e.length
+        val spanStart = if (part.betweenCorners) b0 * k else b0 / e.srcLength * e.length
+        val spanEnd = if (part.betweenCorners) e.length - (e.srcLength - b1) * k else b1 / e.srcLength * e.length
         val span = max(1f, spanEnd - spanStart)
         val p = part.pieces.first()
         val natural = e.along(p) * k
@@ -206,6 +211,8 @@ object FrameLayout {
                 if (abs(f - 1f) <= MAX_STRETCH) {
                     val src = e.srcSlice(p, 0f, e.along(p))
                     ops += e.op(part.id, p, src, spanStart, spanStart + span, e.srcInset(p) * k, e.across(p) * k)
+                } else if (part.betweenCorners) {
+                    fromTheMiddle(e, part.id, p, k, spanStart, span, ops)
                 } else {
                     endsTile(e, part, p, k, spanStart, span, ops)
                 }
@@ -213,6 +220,38 @@ object FrameLayout {
             else -> endsTile(e, part, p, k, spanStart, span, ops)
         }
     }
+
+    /**
+     * Side of a closed frame in another format: what is printed on it, mostly in the middle, stays whole.
+     * A shorter side loses its ends, a longer one goes on with them.
+     */
+    private fun fromTheMiddle(e: Edge, partId: String, p: FramePiece, k: Float, start: Float, span: Float, ops: MutableList<FrameDrawOp>) {
+        val len = e.along(p)
+        val inset = e.srcInset(p) * k
+        val thickness = e.across(p) * k
+        fun draw(a0: Float, a1: Float, u0: Float) {
+            ops += e.op(partId, p, e.srcSlice(p, a0, a1), u0, u0 + (a1 - a0) * k, inset, thickness)
+        }
+        val natural = len * k
+        if (span <= natural) {
+            val lost = (len - span / k) / 2f
+            draw(lost, len - lost, start)
+            return
+        }
+        val side = (span - natural) / 2f
+        draw(0f, len, start + side)
+        val end = max(1f, len * SIDE_END)
+        var done = 0f
+        while (side - done > 0.01f) {
+            val a = min(end, (side - done) / k)
+            draw(end - a, end, start + side - done - a * k)
+            draw(len - end, len - end + a, start + side + natural + done)
+            done += a * k
+        }
+    }
+
+    /** Share of a side that is repeated where it has to grow. */
+    private const val SIDE_END = 0.1f
 
     /** Tile the piece along the span; uniform scale so an integer number of tiles fits exactly. */
     private fun repeat(e: Edge, partId: String, p: FramePiece, k: Float, start: Float, span: Float, ops: MutableList<FrameDrawOp>) {

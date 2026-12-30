@@ -1,5 +1,7 @@
 package de.optibooth.share
 
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import de.optibooth.core.LogTags
 import android.graphics.Bitmap
 import de.optibooth.core.Log
@@ -107,7 +109,7 @@ class LocalPhotoServer(
     constructor(
         photosDir: File,
         overlayRenderer: FrameOverlayStore,
-        onFramesUpdated: (activateFrameId: String?) -> Unit,
+        onFramesUpdated: suspend (activateFrameId: String?) -> Unit,
         getActiveFrameId: () -> String,
         port: Int = 8080,
         webAssets: WebAssets = WebAssets.fromClassLoader()
@@ -126,7 +128,7 @@ class LocalPhotoServer(
     private val tokens: ShareTokens by lazy { ShareTokens(keyStore) }
 
     @Volatile
-    private var onFramesUpdated: (activateFrameId: String?) -> Unit = {}
+    private var onFramesUpdated: suspend (activateFrameId: String?) -> Unit = {}
 
     @Volatile
     private var getActiveFrameId: () -> String = { "none" }
@@ -166,7 +168,7 @@ class LocalPhotoServer(
     )
 
     fun registerCallbacks(
-        onFramesUpdated: (activateFrameId: String?) -> Unit,
+        onFramesUpdated: suspend (activateFrameId: String?) -> Unit,
         getActiveFrameId: () -> String
     ) {
         this.onFramesUpdated = onFramesUpdated
@@ -321,6 +323,19 @@ class LocalPhotoServer(
         embeddedServer(CIO, port = bindPort) {
             // Byte ranges: iOS Safari only plays <video> from servers that honor Range requests.
             install(PartialContent)
+            // Ktor's own log goes nowhere here. Only the first part of the path: links contain tokens and names.
+            intercept(ApplicationCallPipeline.Setup) {
+                try {
+                    proceed()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
+                    throw e // the phone went away
+                } catch (e: Throwable) {
+                    Log.e(LogTags.APP, "HTTP_FAILED /${call.request.path().split('/').getOrNull(1).orEmpty()}", e)
+                    throw e
+                }
+            }
             intercept(ApplicationCallPipeline.Plugins) {
                 applySecurityHeaders(call, call.request.path())
                 // Raw socket addresses only: X-Forwarded-For & co. are deliberately ignored.
@@ -913,7 +928,7 @@ class LocalPhotoServer(
                     val signature = wallSignature(photos)
                     if (signature != lastSignature) {
                         lastSignature = signature
-                        val feed = Json.encodeToString(GalleryFeed(photos.take(WALL_LIMIT).map { webPhoto(it.name) }))
+                        val feed = Json.encodeToString(GalleryFeed(photos.take(WALL_LIMIT).map(::webPhoto)))
                         writeStringUtf8("event: photos\ndata: $feed\n\n")
                         flush()
                         idleTicks = 0
@@ -984,7 +999,7 @@ class LocalPhotoServer(
             call.respond(HttpStatusCode.NotModified)
             return
         }
-        respondJson(call, Json.encodeToString(GalleryFeed(photos.map { webPhoto(it.name) })))
+        respondJson(call, Json.encodeToString(GalleryFeed(photos.map(::webPhoto))))
     }
 
     private fun feedEtag(photos: List<File>): String {
@@ -1062,7 +1077,7 @@ class LocalPhotoServer(
                 RemoteResultDto(
                     state = "done",
                     share = if (linkable) "/share/$enc?${photoQuery(name)}" else null,
-                    thumb = if (linkable) "/thumb/$enc?${photoQuery(name)}" else null
+                    thumb = if (linkable) "/thumb/$enc?${versionedQuery(File(photosDir, name))}" else null
                 )
             }
         }
@@ -1161,6 +1176,8 @@ class LocalPhotoServer(
 
     private fun photoQuery(name: String): String = "$PHOTO_TOKEN_PARAM=${tokens.photoToken(name)}"
 
+    private fun versionedQuery(file: File): String = "${photoQuery(file.name)}&v=${file.lastModified()}"
+
     private fun isSingle(name: String): Boolean = singlesDir != null && SINGLE_NAME.matches(name)
 
     private fun photoFile(name: String): File = if (isSingle(name)) File(singlesDir!!(), name) else File(photosDir, name)
@@ -1192,12 +1209,18 @@ class LocalPhotoServer(
     private fun guestRemoteHref(): String? =
         if (remoteTriggerAccess == RemoteTriggerAccess.EVERYONE) "/remote?$REMOTE_TOKEN_PARAM=${tokens.guestRemoteToken}" else null
 
-    private fun webPhoto(name: String): WebPhoto {
+    /**
+     * The pictures carry the time of the last change: a photo may be saved again under its name (new
+     * look, edited), and phones keep what they have loaded for an hour. The page itself needs none.
+     */
+    private fun webPhoto(file: File): WebPhoto {
+        val name = file.name
         val enc = urlEncodeSegment(name)
-        val q = photoQuery(name)
+        val page = photoQuery(name)
+        val q = versionedQuery(file)
         return WebPhoto(
             id = photoAnchorId(name),
-            share = "/share/$enc?$q",
+            share = "/share/$enc?$page",
             thumb = "/thumb/$enc?$q",
             view = "$VIEW_PREFIX$enc?$q",
             full = "/photo/$enc?$q",
@@ -1206,23 +1229,27 @@ class LocalPhotoServer(
         )
     }
 
-    private fun buildIndexHtml(t: WebTexts): String = WebPages.gallery(
-        assets = webAssets,
-        t = t,
-        photos = listPhotosNewestFirst().take(OPERATOR_GALLERY_LIMIT).map { webPhoto(it.name) },
-        feedUrl = null,
-        framesHref = if (frameUploadEnabled) "/frames${operatorQuery(ADMIN_TOKEN_PARAM, tokens.framesToken)}" else null
-    )
+    private fun buildIndexHtml(t: WebTexts): String {
+        val all = listPhotosNewestFirst()
+        return WebPages.gallery(
+            assets = webAssets,
+            t = t,
+            photos = all.take(OPERATOR_GALLERY_LIMIT).map(::webPhoto),
+            total = all.size,
+            feedUrl = null,
+            framesHref = if (frameUploadEnabled) "/frames${operatorQuery(ADMIN_TOKEN_PARAM, tokens.framesToken)}" else null
+        )
+    }
 
     /** [localAddress]: the booth's address in the guest's network; a friend next to them reaches it the same way. */
     private fun buildSharePageHtml(t: WebTexts, file: File, localAddress: String?, extra: Map<String, String>): String = WebPages.share(
         assets = webAssets,
         t = t,
-        photo = webPhoto(file.name),
+        photo = webPhoto(file),
         fileName = file.name,
         takenAt = formatTakenAt(t, file.lastModified()),
         passOnUrl = ((LanAccessPolicy.parseIpLiteral(localAddress) as? java.net.Inet4Address)?.hostAddress ?: getLocalIpAddress())
-            ?.let { "http://$it:$boundPort${webPhoto(file.name).share}" },
+            ?.let { "http://$it:$boundPort${webPhoto(file).share}" },
         galleryHref = guestGalleryHref(anchorFor = file.name),
         remoteHref = guestRemoteHref(),
         remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF,
@@ -1234,7 +1261,7 @@ class LocalPhotoServer(
     private fun buildGuestGalleryHtml(t: WebTexts, extra: Map<String, String>, singles: Boolean): String = WebPages.gallery(
         assets = webAssets,
         t = t,
-        photos = galleryPhotos(singles).map { webPhoto(it.name) },
+        photos = galleryPhotos(singles).map(::webPhoto),
         feedUrl = galleryHref("/gallery/feed", singles),
         sets = if (singlesDir == null) "" else WebPages.gallerySets(t, singles, galleryHref("/gallery", false), galleryHref("/gallery", true)),
         framesHref = null,
@@ -1247,7 +1274,7 @@ class LocalPhotoServer(
         return WebPages.wall(
             assets = webAssets,
             t = t,
-            photos = listPhotosNewestFirst().take(WALL_LIMIT).map { webPhoto(it.name) },
+            photos = listPhotosNewestFirst().take(WALL_LIMIT).map(::webPhoto),
             eventsUrl = "/wall/events?$q",
             feedUrl = "/wall/feed?$q"
         )
@@ -1358,7 +1385,7 @@ class LocalPhotoServer(
         private const val MAX_CONCURRENT_UPLOADS = 2
         private const val MAX_CONCURRENT_THUMB_DECODES = 2
         private const val THUMB_MAX_DIM = 480
-        private const val OPERATOR_GALLERY_LIMIT = 120
+        private const val OPERATOR_GALLERY_LIMIT = 300
         private const val PHOTO_TOKEN_PARAM = "t"
         private const val GUEST_GALLERY_TOKEN_PARAM = "g"
         private const val REMOTE_TOKEN_PARAM = "r"

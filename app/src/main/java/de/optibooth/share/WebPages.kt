@@ -148,7 +148,7 @@ ${saveSheet(t)}
      * Grid of all photos, newest first. Tiles stay plain links to the share page (works without
      * JS); with JS they open the swipeable viewer. With [feedUrl] new photos pop in live.
      */
-    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, feedUrl: String?, framesHref: String?, tabs: String = "", sets: String = "", extra: Map<String, String> = emptyMap()): String {
+    fun gallery(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, total: Int = photos.size, feedUrl: String?, framesHref: String?, tabs: String = "", sets: String = "", extra: Map<String, String> = emptyMap()): String {
         val tiles = buildString {
             for ((i, p) in photos.withIndex()) append(tile(t, p, i))
         }
@@ -157,7 +157,7 @@ ${saveSheet(t)}
             "<a class='btn btn-ghost btn-sm' href='${escapeHtml(it)}'>${Icons.FRAME}<span>${t.html("gallery.frames")}</span></a>"
         } ?: ""
         val body = """
-${header(t, Tab.GALLERY, "<span id=\"count\" class=\"count\">${photos.size}</span>$live$frames")}
+${header(t, Tab.GALLERY, "<span id=\"count\" class=\"count\">$total</span>$live$frames")}
 <div id="scroller" class="scroller"><main class="wrap">
   $sets
   <div id="empty" class="empty"${if (photos.isEmpty()) "" else " hidden"}>

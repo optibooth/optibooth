@@ -18,7 +18,9 @@ PB.holdToSave = !window.isSecureContext &&
     PB.buzz(15);
     lastFocus = document.activeElement;
     locked = document.documentElement.classList.contains('viewer-lock');
-    document.getElementById('saveImg').src = url;
+    var img = document.getElementById('saveImg');
+    img.removeAttribute('src'); // or the last photo stays until the new one is loaded, and gets saved
+    img.src = url;
     sheet.hidden = false;
     open = true;
     document.documentElement.classList.add('viewer-lock');
@@ -38,6 +40,12 @@ PB.holdToSave = !window.isSecureContext &&
   sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 })();
+/** Browsers inside other apps (Android WebView) often drop downloads without a word. */
+PB.downloading = function (btn) {
+  PB.buzz(25);
+  if (/; wv\)/.test(navigator.userAgent)) PB.toast(PB.t('js.viewer.in_app'), true);
+  else PB.done(btn, PB.t('js.viewer.download_started'));
+};
 PB.viewer = (function () {
   'use strict';
   var EASE = 'cubic-bezier(.22,1,.36,1)';
@@ -75,8 +83,7 @@ PB.viewer = (function () {
     });
     dlBtn.addEventListener('click', function (e) {
       if (PB.holdToSave) { e.preventDefault(); PB.savePhoto(items[index].full); return; }
-      PB.buzz(25);
-      PB.done(dlBtn, PB.t('js.viewer.download_started'));
+      PB.downloading(dlBtn);
     });
     track.addEventListener('scroll', function () {
       if (raf) return;

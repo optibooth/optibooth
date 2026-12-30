@@ -31,17 +31,17 @@ object SmartCropProcessor {
 
     /**
      * Detects face bounding boxes in [bitmap] synchronously (call from a background thread).
-     * Returns an empty list on error, timeout, or in unit-test environments without Play/MLKit runtime.
+     * Returns null on error, timeout, or in unit-test environments without Play/MLKit runtime: nobody knows then.
      */
-    fun detectFacesBlocking(bitmap: Bitmap, timeoutMs: Long = 1500L): List<Rect> {
-        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return emptyList()
+    fun detectFacesBlocking(bitmap: Bitmap, timeoutMs: Long = 1500L): List<Rect>? {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return null
         return try {
             val image = InputImage.fromBitmap(bitmap, 0)
             val faces = Tasks.await(detector.process(image), timeoutMs, TimeUnit.MILLISECONDS)
             faces.map { it.boundingBox }
         } catch (t: Throwable) {
             Log.w(TAG, "Face detection fallback to center crop: ${t.message}")
-            emptyList()
+            null
         }
     }
 
@@ -78,7 +78,7 @@ object SmartCropProcessor {
                 bitmap
             }
             try {
-                val boxes = detectFacesBlocking(small)
+                val boxes = detectFacesBlocking(small) ?: return emptyList() // not remembered: the next render asks again
                 normalize(boxes.map { CropBounds(it.left, it.top, it.right, it.bottom) }, small.width, small.height)
             } finally {
                 if (small !== bitmap) small.recycle()

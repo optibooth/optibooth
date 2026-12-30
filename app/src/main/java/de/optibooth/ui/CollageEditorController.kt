@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import kotlinx.coroutines.CancellationException
 import de.optibooth.core.LogTags
 import de.optibooth.core.Log
 import de.optibooth.R
@@ -190,7 +191,7 @@ internal class CollageEditorController(
                 collages.loadCollageSession(photoFile) to collages.listSourcePhotos()
             }
             if (session != null && session.slots.isNotEmpty()) {
-                val config = session.config
+                val config = session.config.copy(maxFileSizeBytes = settings.maxFileSizePreset.maxBytes)
                 val targetCount = config.photoCount
                 val normalizedSlots = List(targetCount) { idx ->
                     session.slots.getOrNull(idx)?.copy(index = idx) ?: CollageSlotState(index = idx, frameId = config.frameId)
@@ -581,7 +582,7 @@ internal class CollageEditorController(
             state.update { it.copy(isRenderingPreview = true) }
             // single-lane dispatcher: renders never pile up; a cancelled render stops at the next
             // checkpoint and withContext discards its result
-            val result = withContext(previewDispatcher) {
+            val result = try { withContext(previewDispatcher) {
                 val slotInputs = snapshot.slots.map { slot ->
                     ensureActive()
                     val file = slot.file ?: return@map null
@@ -596,6 +597,12 @@ internal class CollageEditorController(
                     maxW = 960,
                     maxH = 720
                 )
+            } } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) { // out of memory included: the next change draws again
+                Log.w(LogTags.APP, "EDITOR_PREVIEW_FAIL", t)
+                state.update { it.copy(isRenderingPreview = false) }
+                return@launch
             }
             state.update {
                 it.copy(
@@ -620,15 +627,15 @@ internal class CollageEditorController(
         val targetOverwrite = if (overwrite) current.editingSourceFile else null
         state.update { it.copy(isSaving = true) }
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            val result = withContext(dispatchers.io) {
+            val result = withContext(dispatchers.io) { runCatching {
                 val slotInputs = current.slots.map { slot ->
                     val file = slot.file ?: return@map null
-                    val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@map null
+                    val bytes = file.readBytes() // a photo that cannot be read must not become a gap in the print
                     // same source key as the preview → cached faces, identical crops
                     CollageSlotData(bytes = bytes, mirrored = slot.mirrored, sourceKey = PreviewSourceCache.keyFor(file))
                 }
-                collages.saveEditedCollage(slotInputs, current.slots, current.config, overwriteFile = targetOverwrite)
-            }
+                collages.saveEditedCollage(slotInputs, current.slots, current.config, overwriteFile = targetOverwrite).getOrThrow()
+            } }
             // Closed while saving: the guest has moved on, nothing may open over a running session.
             val stillOpen = saveJob === coroutineContext[Job]
             if (stillOpen) state.update { it.copy(isSaving = false) }

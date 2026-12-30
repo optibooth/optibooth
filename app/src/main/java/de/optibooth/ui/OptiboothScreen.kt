@@ -93,6 +93,8 @@ sealed interface OptiboothAction {
     data object SendCrashReport : OptiboothAction
     /** Phones may not reach the booth yet: ask Android. */
     data object AllowNetwork : OptiboothAction
+    /** Android's page of the app: everything there is for the operator. */
+    data object OpenAppSettings : OptiboothAction
     data object OpenSupportedDevices : OptiboothAction
     data object CloseSupportedDevices : OptiboothAction
     data object OpenLicenses : OptiboothAction
@@ -168,7 +170,9 @@ fun OptiboothScreen(
     onLoadLiveTemplatePreview: TemplateLoader = onLoadTemplatePreview,
     onLoadTemplatePrint: TemplateLoader = onLoadTemplatePreview,
     onLoadTemplateStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult? = { _, _, _ -> null },
-    onTemplatePicker: suspend (open: Boolean) -> Unit = {}
+    onTemplatePicker: suspend (open: Boolean) -> Unit = {},
+    /** Slideshow or blackout in front: nobody is there any more. */
+    isResting: Boolean = false
 ) {
     var rootW by remember { mutableFloatStateOf(1920f) }
     var rootH by remember { mutableFloatStateOf(1080f) }
@@ -179,6 +183,16 @@ fun OptiboothScreen(
     var modeExpanded by remember { mutableStateOf(false) }
     var statusMenuExpanded by remember { mutableStateOf(false) }
     var fxExpanded by remember { mutableStateOf(false) }
+
+    // The look sheet is a window of its own: it would stay above the slideshow and come back after a photo.
+    val isSessionRunning = state.capture.keepsScreenAwake
+    LaunchedEffect(isResting, isSessionRunning) {
+        if (isResting || isSessionRunning) {
+            fxExpanded = false
+            statusMenuExpanded = false
+        }
+        if (isResting) modeExpanded = false
+    }
 
     // The picker shows its thumbnails once the picture for them is there.
     var pickerReady by remember { mutableStateOf(false) }
@@ -194,7 +208,7 @@ fun OptiboothScreen(
     // so every overlay's own handler still wins.
     BackHandler(enabled = state.settings.kioskModeEnabled) {}
 
-    BackHandler(enabled = !state.collageEditor.isOpen && (fxExpanded || statusMenuExpanded || modeExpanded || state.countdown != null || state.showGallery || state.showSettings || state.showSupportedDevices || state.showLicenses || state.appLog != null)) {
+    BackHandler(enabled = !state.collageEditor.isOpen && (fxExpanded || statusMenuExpanded || modeExpanded || state.countdown != null || state.capture.isCaptureActive || state.capture.collageReview != null || state.showGallery || state.showSettings || state.showSupportedDevices || state.showLicenses || state.appLog != null)) {
         when {
             state.countdown != null -> onAction(OptiboothAction.CancelCountdown)
             fxExpanded -> fxExpanded = false
@@ -205,6 +219,8 @@ fun OptiboothScreen(
             state.showSupportedDevices -> onAction(OptiboothAction.CloseSupportedDevices)
             state.showSettings -> onAction(OptiboothAction.CloseSettings)
             state.showGallery -> onAction(OptiboothAction.CloseGallery)
+            state.capture.isCaptureActive -> Unit // the photo is being taken: leaving now would lose it
+            state.capture.collageReview != null -> onAction(OptiboothAction.DismissReview)
         }
     }
 

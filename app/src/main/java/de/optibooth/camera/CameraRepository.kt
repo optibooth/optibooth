@@ -85,7 +85,7 @@ class CameraRepository(
 ) : CameraController, PhotoLibrary, CollageService {
 
     init {
-        require(providers.isNotEmpty()) { "Mindestens ein CameraProvider erforderlich" }
+        require(providers.isNotEmpty()) { "at least one CameraProvider is needed" }
     }
 
     companion object {
@@ -93,6 +93,7 @@ class CameraRepository(
         private const val MAX_SHOT_RETRIES = 2
         /** Time for the camera to come back (reconnecting takes a few seconds). */
         private const val RETRY_CAMERA_WAIT_MS = 20_000L
+        private const val RESCUE_WAIT_MS = 20_000L
         /** Guests have to take up their pose again. */
         private const val MIN_RETRY_COUNTDOWN_SEC = 3
 
@@ -297,10 +298,11 @@ class CameraRepository(
         return buildCollageEditorPreview(slotDataOf(session), session.slots.map { it.frameId }, config, maxPx, maxPx).bitmap
     }
 
-    override fun saveInLook(photoFile: File, look: CollageLook): Result<File> {
-        val session = photoSourceStore.loadSession(photoFile) ?: return Result.failure(IllegalStateException("no recipe for ${photoFile.name}"))
-        val config = session.config.copy(look = look)
-        return saveEditedCollage(slotDataOf(session), session.slots, config, overwriteFile = photoFile)
+    override fun saveInLook(photoFile: File, look: CollageLook): Result<File> = runCatching {
+        val session = checkNotNull(photoSourceStore.loadSession(photoFile)) { "no recipe for ${photoFile.name}" }
+        // A gap would replace a good collage: the photos of a collage just taken are all there, or it is being deleted.
+        check(session.slots.none { it.file == null }) { "photos of ${photoFile.name} are gone" }
+        saveEditedCollage(slotDataOf(session), session.slots, session.config.copy(look = look), overwriteFile = photoFile).getOrThrow()
     }
 
     private fun slotDataOf(session: CollageEditorSnapshot): List<CollageSlotData?> =
@@ -312,7 +314,7 @@ class CameraRepository(
                 readBounded(input, MAX_IMPORT_BYTES)
             } ?: return null
             // Untrusted input (the picker offers files of any app): never decode at full resolution.
-            val bmp = BitmapCodec.decodeSampledBytes(rawInput, MAX_IMPORT_DIM) ?: return null
+            val bmp = BitmapCodec.decodeUpright(rawInput, MAX_IMPORT_DIM, mirror = false) ?: return null
             val outFile = storage.newOutputFile("IMPORT_", "jpg")
             try {
                 val bytes = java.io.ByteArrayOutputStream().use { baos ->
@@ -377,7 +379,7 @@ class CameraRepository(
             if (_capturePaused.value) pausedMidSecond = true // tapped during the last slice
             if (!pausedMidSecond) sec--
         }
-        return false
+        return retakeRequested.getAndSet(false) // tapped during the last slice
     }
 
     /** Like [runCatching] but never swallows coroutine cancellation. */
@@ -544,8 +546,10 @@ class CameraRepository(
     override fun start(initialProviderId: String) {
         if (started.getAndSet(true)) return
         if (!scope.isActive) scope = newScope()
-        storage.prepare()
-        scope.launch(dispatchers.io) { storage.sweepOrphans() }
+        scope.launch(dispatchers.io) {
+            storage.prepare()
+            storage.sweepOrphans()
+        }
         deviceAvailability.start()
         val target = providers.firstOrNull { it.info.id == initialProviderId } ?: providers.first()
         activeProvider = target
@@ -610,6 +614,9 @@ class CameraRepository(
 
     private val keepShots = AtomicBoolean(false)
 
+    /** A cancelled session is still saving its photos. */
+    private val rescuing = MutableStateFlow(false)
+
     override fun keepShotsWhenCancelled() = keepShots.set(true)
 
     override fun capturePhoto(
@@ -630,6 +637,8 @@ class CameraRepository(
             send(CaptureEvent.Completed(Result.failure(LocalizedException(R.string.capture_error_not_ready, "camera not ready"))))
             return@channelFlow
         }
+        // The photos of a collage somebody left are still being saved: that ends, unlike another session.
+        withTimeoutOrNull(RESCUE_WAIT_MS) { rescuing.first { !it } }
         if (!captureBusy.compareAndSet(false, true)) {
             send(CaptureEvent.Completed(Result.failure(LocalizedException(R.string.capture_error_busy, "capture already running"))))
             return@channelFlow
@@ -656,7 +665,7 @@ class CameraRepository(
             return@channelFlow
         }
 
-        /** Photos of a collage that is not saved yet. */
+        /** Photos that are not saved yet. */
         val unsaved = mutableListOf<ByteArray>()
         suspend fun saveUnsaved(): Int {
             val shots = unsaved.toList().also { unsaved.clear() }
@@ -671,6 +680,7 @@ class CameraRepository(
                         onAfState = { trySend(CaptureEvent.AfState(it.locked, it.areas)) },
                         onShutterFired = { trySend(CaptureEvent.ShutterFired) }
                     )
+                    unsaved += raw
                     capturedShotsForSession = listOf(raw)
                     overlayRenderer.processSinglePhoto(
                         raw, mirrorPhoto, frameId, quality, frameText,
@@ -688,6 +698,7 @@ class CameraRepository(
                         // Pause is only offered during a countdown. One tapped as it ran out has no
                         // resume button any more: drop it, waiting here would hang the session.
                         _capturePaused.value = false
+                        retakeRequested.set(false) // would discard the next photo instead of the one it was meant for
                         send(CaptureEvent.ShotProgress(idx, totalShots))
                         val shot = runCatchingCancellable {
                             provider.captureRawShot(
@@ -797,11 +808,15 @@ class CameraRepository(
             if (result.isFailure && unsaved.isNotEmpty()) send(CaptureEvent.ShotsKept(saveUnsaved()))
             send(CaptureEvent.Completed(result))
         } catch (e: CancellationException) {
-            if (keepShots.get()) saveUnsaved()
+            if (keepShots.get() && unsaved.isNotEmpty()) {
+                rescuing.value = true
+                saveUnsaved()
+            }
             throw e
         } finally {
             provider.clearFocusPoint() // a tap counts for all photos of its session, not for the next guests
             endCapture()
+            rescuing.value = false
         }
     }.flowOn(captureDispatcher)
 
@@ -814,12 +829,16 @@ class CameraRepository(
         maxFileSizeBytes: Int,
         config: CollageConfig
     ): Boolean = runCatching {
-        val bytes = overlayRenderer.processSinglePhoto(
-            raw, mirror, "none", quality, "",
-            outputFormat = outputFormat, maxFileSizeBytes = maxFileSizeBytes, photoLook = config.photoLook
-        )
-        val outFile = storage.newOutputFile("IMG_", outputFormat.extension)
-        storage.publish(outFile, bytes, outputFormat.mimeType)
+        val rendered = runCatching {
+            overlayRenderer.processSinglePhoto(
+                raw, mirror, "none", quality, "",
+                outputFormat = outputFormat, maxFileSizeBytes = maxFileSizeBytes, photoLook = config.photoLook
+            )
+        }.onFailure { Log.w(TAG, "SHOT_KEPT_UNEDITED", it) }.getOrNull()
+        // Better the picture of the camera than none.
+        val format = if (rendered != null) outputFormat else OutputFormat.JPEG
+        val outFile = storage.newOutputFile("IMG_", format.extension)
+        storage.publish(outFile, rendered ?: raw, format.mimeType)
         photoSourceStore.saveCaptureRecipe(
             outputFile = outFile, rawShots = listOf(raw), mirror = mirror, mode = CaptureMode.SINGLE,
             frameId = "none", frameText = "", config = config, quality = quality, outputFormat = outputFormat
@@ -895,7 +914,7 @@ class CameraRepository(
 
     /** ~2 s of live view, sampled at up to 15 fps and kept as small RGB_565 copies (the provider reuses its bitmaps). */
     private suspend fun liveViewClip(emit: suspend (CaptureEvent) -> Unit): Clip {
-        check(!liveViewPaused) { "Live-Ansicht pausiert" }
+        if (liveViewPaused) throw LocalizedException(R.string.capture_error_not_ready, "the live view is paused")
         val frames = ArrayList<Bitmap>()
         try {
             emit(CaptureEvent.Recording(0f))

@@ -22,7 +22,7 @@ data class PhotoShareInfo(
  */
 class PhotoShareCoordinator(
     photoServerFactory: PhotoServerFactory,
-    onFramesUpdated: (activateFrameId: String?) -> Unit,
+    onFramesUpdated: suspend (activateFrameId: String?) -> Unit,
     getActiveFrameId: () -> String,
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
 ) {

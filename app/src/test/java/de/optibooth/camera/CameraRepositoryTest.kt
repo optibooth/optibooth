@@ -713,4 +713,26 @@ class CameraRepositoryTest {
             return byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
         }
     }
+
+    @Test
+    fun aRetakeInTheLastMomentMeansThePhotoBefore() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        primaryProvider.delayPauseBetweenShots = true
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        val events = mutableListOf<CaptureEvent>()
+        val session = launch {
+            repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect { events += it }
+        }
+        while (events.none { it is CaptureEvent.InterShotCountdown && it.seconds == 1 }) testScheduler.advanceTimeBy(1)
+        testScheduler.advanceTimeBy(850) // a countdown second lasts 900 ms
+        repo.requestRetakeLastShot()
+        advanceUntilIdle()
+        session.join()
+
+        assertEquals("the first photo is taken again, not the second", listOf(1, 1, 2, 3), events.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
+        repo.stop()
+    }
 }

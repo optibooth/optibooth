@@ -15,7 +15,8 @@ class FrameDecomposerGoldenTest {
 
     private val pinned = mapOf(
         2 to "6bfffe88d212831c",
-        3 to "0041eb314592ae01", 4 to "0041eb314592ae01" // English part labels, same geometry
+        3 to "0041eb314592ae01", 4 to "0041eb314592ae01", // English part labels, same geometry
+        5 to "5ba4328e483687a9" // closed frames are taken apart; with the fixture "ring"
     )
 
     private class Grid(val w: Int, val h: Int) {
@@ -45,6 +46,7 @@ class FrameDecomposerGoldenTest {
             repeat(400) { val x = rnd.nextInt(w); val y = rnd.nextInt(h); fill(x, y, x, y, 60 + rnd.nextInt(196)) }
             fill(0, 150, 239, 159)
         }
+        out += "ring" to Grid(300, 200).apply { fill(0, 0, 299, 9); fill(0, 185, 299, 199); fill(0, 0, 9, 199); fill(290, 0, 299, 199); fill(0, 0, 29, 24) }
         return out
     }
 

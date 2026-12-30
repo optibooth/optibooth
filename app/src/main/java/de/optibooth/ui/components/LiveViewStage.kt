@@ -223,7 +223,8 @@ fun BoxScope.LiveViewStage(
     fun Size.openingOf(f: FramePicture?): FloatArray? =
         f?.takeIf { it.whole }?.let { p -> frameRect(p).let { p.plan.photoRect(it[0], it[1], it[2], it[3]) } }
     val stage = Size(stageW, stageH)
-    val request = liveFrameId?.let { FrameRequest(it, slotAspect ?: liveAspect, frameText, frameRevision, captureMode.isSingleFrame) }
+    val today = rememberToday()
+    val request = liveFrameId?.let { FrameRequest(it, slotAspect ?: liveAspect, frameText, frameRevision, captureMode.isSingleFrame, today) }
     val frame = rememberDissolve(
         rememberFramePicture(frames, request, stage) { f -> stage.frameRect(f).let { (it[2] - it[0]) to (it[3] - it[1]) } }
     )

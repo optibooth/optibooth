@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.EventDate
 import de.optibooth.camera.CameraRepository
 import de.optibooth.render.frame.randomPool
 import de.optibooth.core.LocalizedException
@@ -139,6 +140,7 @@ internal class CaptureSessionController(
             framesOnCollages = settings.framesOnCollages,
             look = settings.collageLook,
             footerText = settings.frameText,
+            date = EventDate.today(), // one day for the picture and its recipe, also at midnight
             outputFormat = settings.outputFormat,
             maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
             framePool = effectiveFramePool,
@@ -295,7 +297,7 @@ internal class CaptureSessionController(
                         canRetakeLastShot = false,
                         isRendering = false,
                         nextPhoto = event.index - 1
-                    )
+                    ).withoutFocus()
                 }
             }
             is CaptureEvent.ShotFailed -> onBanner(UiText.Res(R.string.banner_shot_retry, event.index), true)
@@ -354,7 +356,7 @@ internal class CaptureSessionController(
                         boomerangRecording = null,
                         boomerangProcessing = false,
                         boomerangRecorded = false
-                    )
+                    ).let { if (event.result.isFailure) it.withoutFocus() else it }
                 }
                 event.result.fold(
                     onSuccess = { file ->
@@ -574,9 +576,12 @@ internal class CaptureSessionController(
                 miniPreviewInteractive = false,
                 miniPreviewRemainingSec = 0,
                 canRetakeLastShot = false
-            )
+            ).withoutFocus()
         }
     }
+
+    /** The camera stopped in the middle of focusing: no result will come. */
+    private fun CaptureUiState.withoutFocus() = copy(afStatus = null, afIndicator = null, focusAreas = persistentListOf())
 
     private fun resetImmersive() {
         baseJob?.cancel()

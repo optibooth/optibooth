@@ -11,6 +11,8 @@ import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Gives the booth a name in its own network (`optibooth.local`, multicast DNS, RFC 6762) without any
@@ -45,6 +47,7 @@ class LocalNameResponder(private val multicastLock: () -> AutoCloseable? = { nul
 
     private inner class Worker : Thread("booth-name") {
         @Volatile private var open = true
+        private val closed = CountDownLatch(1)
         @Volatile private var socket: MulticastSocket? = null
         private var lans: List<Lan> = emptyList()
         private val joined = HashSet<String>()
@@ -54,10 +57,20 @@ class LocalNameResponder(private val multicastLock: () -> AutoCloseable? = { nul
 
         fun close() {
             open = false
+            closed.countDown()
             runCatching { socket?.close() }
         }
 
+        /** No Wi-Fi yet, port taken, all names in use: that may be over a little later. */
         override fun run() {
+            while (open) {
+                answerQuestions()
+                closed.await(RETRY_SEC, TimeUnit.SECONDS)
+            }
+        }
+
+        private fun answerQuestions() {
+            joined.clear()
             val lock = runCatching { multicastLock() }.getOrNull()
             try {
                 MulticastSocket(null).use { s ->
@@ -163,6 +176,7 @@ class LocalNameResponder(private val multicastLock: () -> AutoCloseable? = { nul
         const val MDNS_PORT = 5353
         const val MAX_BOOTHS = 9
         const val MAX_PACKET = 9000
+        const val RETRY_SEC = 30L
         const val RECEIVE_TIMEOUT_MS = 2_000
         const val REFRESH_NS = 5_000_000_000L
         val GROUP = InetSocketAddress(InetAddress.getByAddress(byteArrayOf(224.toByte(), 0, 0, 251.toByte())), MDNS_PORT)

@@ -111,7 +111,7 @@ class UsbCameraConnection(
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     val device = getDeviceExtra(intent) ?: return
                     Log.w(LOG_TAG, "USB_DETACHED device=${device.deviceName}")
-                    rejectedIds -= device.deviceId
+                    rejected -= idOf(device)
                     if (device.deviceId == activeEndpoints?.device?.deviceId) {
                         close()
                         notifyDetached()
@@ -164,7 +164,6 @@ class UsbCameraConnection(
         // A permission result that arrives while unregistered is lost; never stay stuck in
         // "request pending" because of it.
         permission.onUnregistered()
-        rejectedIds.clear() // unplugging goes unnoticed from here on
         connectListeners.clear()
         detachListeners.clear()
     }
@@ -186,22 +185,33 @@ class UsbCameraConnection(
     }
 
     override fun isPhysicallyConnected(): Boolean = runCatching {
-        usbManager.deviceList.values.any(::isCamera)
+        pluggedDevices().any(::isCamera)
     }.getOrDefault(false)
 
-    override fun pluggedVendorId(): Int? = runCatching { pickCamera(usbManager.deviceList.values)?.vendorId }.getOrNull()
+    override fun pluggedVendorId(): Int? = runCatching { pickCamera(pluggedDevices())?.vendorId }.getOrNull()
 
-    /** Ids of [reject]ed devices until they are unplugged: an id is bus and device number, so another device can get it later. */
-    private val rejectedIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    /**
+     * [reject]ed devices until they are unplugged. Kept while the USB camera is not in use, or a
+     * charging phone would be offered as a new camera again and again. With vendor and product: an
+     * id is only bus and device number, so another device can get it later.
+     */
+    private val rejected: MutableSet<Triple<Int, Int, Int>> = ConcurrentHashMap.newKeySet()
+
+    private fun idOf(device: UsbDevice) = Triple(device.deviceId, device.vendorId, device.productId)
+
+    /** Unplugging goes unnoticed while no receiver is registered. */
+    private fun pluggedDevices(): Collection<UsbDevice> = usbManager.deviceList.values.also { devices ->
+        rejected.retainAll(devices.mapTo(HashSet(), ::idOf))
+    }
 
     override fun reject(handle: UsbLink.Handle) {
-        rejectedIds += (handle as Endpoints).device.deviceId
+        rejected += idOf((handle as Endpoints).device)
     }
 
     private fun candidate(device: UsbDevice) = UsbCameraSelection.Candidate(
         vendorId = device.vendorId,
         hasPtp = findStillImageInterface(device) != null,
-        rejected = device.deviceId in rejectedIds
+        rejected = idOf(device) in rejected
     )
 
     private fun isCamera(device: UsbDevice) = selection.isCamera(candidate(device))
@@ -219,7 +229,7 @@ class UsbCameraConnection(
             return@synchronized
         }
 
-        val devices = usbManager.deviceList.values
+        val devices = pluggedDevices()
         logEnumerationIfChanged(devices)
 
         val target = pickCamera(devices)

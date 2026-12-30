@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import androidx.compose.runtime.compositionLocalOf
 import de.optibooth.settings.needsLiveView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.BoxScope
@@ -340,6 +341,9 @@ internal fun TimeStepperSlider(
     }
 }
 
+/** Counts the changes of frames made in the frame editor: their tiles have to be drawn again. */
+internal val LocalFrameRevision = compositionLocalOf { 0 }
+
 @Composable
 internal fun FramePreviewTile(
     frame: FrameOption,
@@ -361,7 +365,7 @@ internal fun FramePreviewTile(
     }
     var previewBmp by remember(frame.id) { mutableStateOf<Bitmap?>(null) }
     val textKey = if (frame.isDesign || frame.id.endsWith(".svg", ignoreCase = true)) debouncedText else ""
-    LaunchedEffect(frame.id, textKey) {
+    LaunchedEffect(frame.id, textKey, LocalFrameRevision.current) {
         previewBmp = if (frame.id == "none" || frame.id == "random") null else onLoadPreview(frame.id, debouncedText)
     }
     PreviewTile(label = frame.label, selected = selected, onClick = onClick, modifier = modifier) {

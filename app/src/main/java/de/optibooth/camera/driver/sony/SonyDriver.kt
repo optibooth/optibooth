@@ -151,7 +151,8 @@ class SonyDriver(
     private fun restoreBurst(timeoutMs: Long): Boolean {
         if (burst.isRestored) return true
         drainStaleObjects()
-        return burst.restore(timeoutMs)
+        // The body forgets the size of the transfer while it saves to the host only.
+        return burst.restore(timeoutMs).also { done -> if (done) sony.setPcSaveImageSize(originalSize) }
     }
 
     override val canBurst: Boolean get() = burst.available
@@ -160,6 +161,8 @@ class SonyDriver(
         if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
         sony.readAllExtProps()
         SonyTrouble.blocking(sony.props)?.let { throw it }
+        // Otherwise the settings of the last burst would be remembered as those of the operator.
+        if (!restoreBurst(RESTORE_BEFORE_PHOTO_MS)) throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
         try {
             burst.shoot(request, durationMs, onPhoto)
         } finally {
@@ -186,7 +189,9 @@ class SonyDriver(
         if (!drainStaleObjects()) throw LocalizedException(R.string.capture_error_busy, "older photos still in the camera buffer")
         sony.readAllExtProps()
         SonyTrouble.blocking(sony.props)?.let { throw it }
-        if (!restoreBurst(RESTORE_BEFORE_PHOTO_MS)) throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
+        if (!restoreBurst(RESTORE_BEFORE_PHOTO_MS) && !burst.forgetRefused()) {
+            throw LocalizedException(R.string.capture_error_busy, "the body is still in burst mode")
+        }
         ensureSingleShot()
         var focused: Boolean? = null
         val fired = if (request.useAf) {

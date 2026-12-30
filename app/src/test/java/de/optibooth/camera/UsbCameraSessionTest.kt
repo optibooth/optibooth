@@ -1,5 +1,7 @@
 package de.optibooth.camera
 
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.runBlocking
 import de.optibooth.camera.driver.sony.SonyPtp
 import de.optibooth.ptp.FakePtpCamera
 import de.optibooth.ptp.PtpSession
@@ -629,5 +631,18 @@ class UsbCameraSessionTest {
         assertTrue(answered.await(5, TimeUnit.SECONDS))
         val served = liveFramesServed() - before.get()
         assertTrue("the picture froze during the focus: only $served frames in 1.5 s", served > 15)
+    }
+
+    @Test
+    fun aPhotoAskedForWithoutACameraFailsAtOnceAndIsNotTakenLater() {
+        provider.start()
+        awaitReady()
+        link.detach()
+        val failure = runBlocking { runCatching { withTimeout(1_000) { provider.captureRawShot(useAf = false, onAfState = {}, onShutterFired = {}) } }.exceptionOrNull() }
+        assertTrue("got $failure", failure is de.optibooth.core.LocalizedException)
+        link.present = true
+        awaitReady()
+        Thread.sleep(200)
+        assertEquals("nobody is posing any more", 0, link.active!!.camera.controlCommands(SonyPtp.CTRL_SHUTTER_S2).count { it == SonyPtp.CTRL_DOWN })
     }
 }

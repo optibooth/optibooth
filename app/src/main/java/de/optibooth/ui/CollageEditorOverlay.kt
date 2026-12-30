@@ -89,7 +89,9 @@ internal fun CollageEditorOverlay(
             .background(SurfaceDark)
             .safeDrawingPadding()
     ) {
-        val isWide = maxWidth >= 840.dp
+        // A phone held sideways has no height for a panel below the stage.
+        val isWide = maxWidth >= 840.dp || (maxWidth > maxHeight && maxWidth >= 600.dp)
+        val panelWidth = minOf(380.dp, maxWidth * 0.46f)
         val isCompact = maxWidth < 600.dp
         val filledCount = state.slots.count { it.file != null }
 
@@ -145,7 +147,7 @@ internal fun CollageEditorOverlay(
                         onLoadFramePreview = onLoadFramePreview,
                         onLoadTemplatePreview = onLoadTemplatePreview,
                         modifier = Modifier
-                            .width(380.dp)
+                            .width(panelWidth)
                             .fillMaxHeight()
                     )
                 }
