@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.ui.components.LiveFrames
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import de.optibooth.settings.CollageColor
@@ -161,7 +162,7 @@ fun OptiboothScreen(
     onAction: (OptiboothAction) -> Unit,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onLoadTemplatePreview: TemplateLoader,
-    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null },
+    liveFrames: LiveFrames = LiveFrames.None,
     onLoadLiveTemplatePreview: TemplateLoader = onLoadTemplatePreview,
     onLoadTemplatePrint: TemplateLoader = onLoadTemplatePreview,
     onLoadTemplateStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult? = { _, _, _ -> null },
@@ -230,7 +231,7 @@ fun OptiboothScreen(
                     mode = settings.captureMode,
                     selectedFrameId = settings.selectedFrameId,
                     framesOnCollages = settings.framesOnCollages,
-                    availableFrameIds = state.availableFrames.filter { it.file != null }.map { it.id }.toSet()
+                    availableFrameIds = state.availableFrames.filter { it.isFrame }.map { it.id }.toSet()
                 )
             }
             LiveViewStage(
@@ -244,7 +245,7 @@ fun OptiboothScreen(
                 liveFrameId = liveFrameId,
                 frameText = settings.frameText,
                 frameRevision = state.frameRevision,
-                onLoadFrameOverlay = onLoadFrameOverlay,
+                frames = liveFrames,
                 afStatus = state.capture.afStatus,
                 afIndicator = state.capture.afIndicator,
                 focusAreas = state.capture.focusAreas,
@@ -478,7 +479,7 @@ fun OptiboothScreen(
                 state = shown,
                 liveViewBitmapFlow = liveViewBitmapFlow,
                 onAction = onAction,
-                onLoadFrameOverlay = onLoadFrameOverlay,
+                liveFrames = liveFrames,
                 onLoadTemplatePrint = onLoadTemplatePrint
             )
         }

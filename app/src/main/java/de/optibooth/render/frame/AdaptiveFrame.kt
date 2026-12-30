@@ -80,7 +80,9 @@ data class AdaptiveFrame(
     val sourceH: Int,
     val parts: List<FramePart>,
     /** Hash of the inputs the decomposition was built from (source file / SVG text). */
-    val sourceKey: String = ""
+    val sourceKey: String = "",
+    /** Opening for the photo, if the frame closes around it; see [OpeningFinder]. */
+    val opening: FrameWindow? = null
 )
 
 /** Draw instruction: copy [src] (piece-local px) of [file] into [dst] (target px). */

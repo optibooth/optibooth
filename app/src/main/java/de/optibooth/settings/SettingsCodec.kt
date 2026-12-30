@@ -27,9 +27,6 @@ internal object SettingsCodec {
 
     fun encode(settings: OptiboothSettings): String = SettingsStore.json.encodeToString(settings)
 
-    /** `resetGuestStyle` came with the same version (1.9) and is always written. */
-    fun predatesFrameMix(raw: String): Boolean = "\"resetGuestStyle\"" !in raw
-
     fun predatesStyles(raw: String): Boolean = "\"collageStyle\"" !in raw
 
     fun decode(raw: String): Decoded = decodeStored(raw).let { Decoded(it.settings.withOfferedTemplates(), it.droppedFields, it.corrupt) }

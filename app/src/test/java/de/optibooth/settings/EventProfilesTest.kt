@@ -1,7 +1,6 @@
 package de.optibooth.settings
 
 import kotlinx.serialization.encodeToString
-import de.optibooth.render.frame.BundledFrames
 import java.io.File
 import java.time.LocalDate
 import java.util.Locale
@@ -181,12 +180,15 @@ class EventProfilesTest {
     }
 
     @Test
-    fun framesOfBuiltInsAreShippedAndReservedForTheirEvent() {
-        val shipped = BundledFrames.parse(File("src/main/assets", BundledFrames.MANIFEST).readText()).associateBy { bundledFrameId(it.file) }
-        val named = BuiltInProfiles.all().flatMapTo(HashSet()) { it.settings.referencedFrameIds() }
-        assertTrue("built-in profiles name frames that are not in ${BundledFrames.MANIFEST}: ${named - shipped.keys}", shipped.keys.containsAll(named))
-        val reserved = shipped.filterValues { !it.inRandom }.keys
-        assertEquals("a frame a profile names is `inRandom: false` in the manifest, and such a frame needs a profile, or nobody sees it", reserved, named)
+    fun framesOfOlderVersionsAreReplacedByTheirSuccessors() {
+        val old = EventSettings(selectedFrameId = "custom_bundled_leaves.png", collageFramePool = setOf("custom_bundled_santa.png", "custom_1.png"))
+        val new = EventSettings(selectedFrameId = "design_hochzeit", collageFramePool = setOf("design_weihnacht", "custom_1.png"))
+        assertEquals(new, old.withCurrentFrames())
+        assertEquals("a profile file of an older version", new.copy(collageFramePool = setOf("design_weihnacht")), old.remapFrames(emptyMap()))
+        val stored = SettingsStore.json.encodeToString(EventProfilesState(custom = listOf(EventProfile(name = "Party", settings = old))))
+        assertEquals(new, EventProfileStore.decode(stored).state.custom.single().settings)
+        val settings = OptiboothSettings(selectedFrameId = "custom_bundled_santa.png")
+        assertEquals("design_weihnacht", SettingsCodec.decode(SettingsCodec.encode(settings)).settings.selectedFrameId)
     }
 
     @Test

@@ -1,7 +1,9 @@
 package de.optibooth.ui
 
+import de.optibooth.settings.isComposite
+import de.optibooth.render.frame.FrameDesigns
+import de.optibooth.ui.components.LiveFrames
 import de.optibooth.render.frame.FrameStore
-import de.optibooth.settings.ChristmasFrames
 import de.optibooth.core.Log
 import de.optibooth.settings.BoothStyle
 import android.graphics.Bitmap
@@ -292,7 +294,6 @@ class OptiboothViewModel @Inject constructor(
                     showBanner(UiText.Res(R.string.banner_restarted_after_crash), isError = true, offersCrashReport = true)
                 }
             }
-            if (settingsStore.predatesFrameMix) keepFramesOfRandom()
             profiles.load(takeStyleOfEvent = settingsStore.predatesStyles)
             refreshFramesAndLiveOverlay(settings.value)
             guestWifi.apply(loaded)
@@ -740,12 +741,6 @@ class OptiboothViewModel @Inject constructor(
         }
     }
 
-    /** See [ChristmasFrames]: an update must not take the frames off the photos. */
-    private suspend fun keepFramesOfRandom() {
-        val former = CaptureSessionController.formerRandomFrames(frameCoordinator.listFrames())
-        settings.mutate { it.copy(collageFramePool = ChristmasFrames.mixFor(it.selectedFrameId, it.collageFramePool, former)) }
-    }
-
     fun importCustomOverlay(uri: Uri) {
         viewModelScope.launch {
             val imported = frameCoordinator.importCustomOverlay(uri)
@@ -769,8 +764,17 @@ class OptiboothViewModel @Inject constructor(
         }
     }
 
-    suspend fun loadFrameOverlay(frameId: String, width: Int, height: Int): Bitmap? =
-        frameCoordinator.renderFrameOverlay(frameId, width, height, _uiState.value.settings.frameText)
+    val liveFrames = object : LiveFrames {
+        override suspend fun plan(frameId: String, photoAspect: Float) =
+            frameCoordinator.framePlan(frameId, photoAspect, _uiState.value.settings.frameText)
+
+        override suspend fun overlay(frameId: String, width: Int, height: Int): Bitmap? =
+            frameCoordinator.renderFrameOverlay(frameId, width, height, textOn(frameId, _uiState.value.settings))
+
+        /** As the renderer does it: a collage with a title does not repeat it on every photo. */
+        private fun textOn(frameId: String, s: OptiboothSettings) =
+            if (s.captureMode.isComposite && s.collageTitle.isNotEmpty() && frameId.startsWith(FrameDesigns.PREFIX)) "" else s.frameText
+    }
 
     /** @param frameText text for the preview; defaults to the live frame text (editors pass their own). */
     suspend fun loadFramePreview(frameId: String, frameText: String? = null): Bitmap? =

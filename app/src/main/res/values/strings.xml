@@ -427,8 +427,7 @@
     <string name="settings_frames_on_collages">Frames on collages</string>
     <string name="settings_frames_on_collages_hint">Every rectangular collage photo gets the frame</string>
     <string name="settings_frames_mix_label">Random picks from</string>
-    <string name="settings_frames_mix_own">All your own frames</string>
-    <string name="settings_frames_mix_empty">Nothing chosen: photos get no frame</string>
+    <string name="settings_frames_mix_event">All frames that suit the event</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d frame in the random mix</item>
         <item quantity="other">%d frames in the random mix</item>

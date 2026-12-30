@@ -394,7 +394,13 @@ class LocalPhotoServer(
                         call.response.header(HttpHeaders.CacheControl, "no-store")
                         call.respondFile(file)
                     } else {
-                        call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        val design = overlayRenderer.designPreview(id)
+                        if (design != null) {
+                            call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
+                            call.respondBytes(design, ContentType.Image.PNG)
+                        } else {
+                            call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                        }
                     }
                 }
                 post("/frames/select/{id...}") {
@@ -1259,7 +1265,7 @@ class LocalPhotoServer(
                 label = f.label,
                 active = f.id == activeId,
                 custom = f.id.startsWith("custom_"),
-                hasPreview = f.file != null && f.file.exists()
+                hasPreview = f.isDesign || f.file?.exists() == true
             )
         }
         return Json.encodeToString(items)

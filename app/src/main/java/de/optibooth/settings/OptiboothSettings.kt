@@ -315,10 +315,12 @@ data class OptiboothSettings(
 
     val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor, mosaicGrid.coerceIn(MOSAIC_COLUMNS_RANGE))
 
-    /** Templates of older versions are replaced where settings come in. */
+    /** Templates and frames of older versions are replaced where settings come in. */
     fun withOfferedTemplates(): OptiboothSettings = copy(
         captureMode = captureMode.offered,
-        operatorStyle = operatorStyle?.let { it.copy(captureMode = it.captureMode.offered) }
+        selectedFrameId = RetiredFrames.current(selectedFrameId),
+        collageFramePool = collageFramePool.mapTo(linkedSetOf(), RetiredFrames::current),
+        operatorStyle = operatorStyle?.let { it.copy(captureMode = it.captureMode.offered, selectedFrameId = RetiredFrames.current(it.selectedFrameId)) }
     )
 
     /** Something else is chosen on the booth screen than the operator set up as the start. */
@@ -369,8 +371,6 @@ interface SettingsRepository {
     val settingsFlow: Flow<OptiboothSettings>
     suspend fun load(): OptiboothSettings
 
-    /** The loaded settings come from a version in which "random" always included the Christmas frames. */
-    val predatesFrameMix: Boolean get() = false
 
     /** The loaded settings come from a version without [CollageStyle]: the active event decides. */
     val predatesStyles: Boolean get() = false
@@ -415,10 +415,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
     }
 
     @Volatile
-    override var predatesFrameMix: Boolean = false
-        private set
-
-    @Volatile
     override var predatesStyles: Boolean = false
         private set
 
@@ -429,7 +425,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
         if (raw != null) {
             val decoded = SettingsCodec.decode(raw)
             if (decoded.corrupt) keepCorruptBackup(raw, decoded.droppedFields)
-            predatesFrameMix = SettingsCodec.predatesFrameMix(raw)
             predatesStyles = SettingsCodec.predatesStyles(raw)
             return decoded.settings
         }

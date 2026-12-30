@@ -15,7 +15,7 @@ class FrameDecomposerGoldenTest {
 
     private val pinned = mapOf(
         2 to "6bfffe88d212831c",
-        3 to "0041eb314592ae01" // English part labels, same geometry
+        3 to "0041eb314592ae01", 4 to "0041eb314592ae01" // English part labels, same geometry
     )
 
     private class Grid(val w: Int, val h: Int) {

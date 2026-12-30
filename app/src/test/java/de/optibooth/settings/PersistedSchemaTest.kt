@@ -4,6 +4,7 @@ import de.optibooth.render.frame.AdaptiveFrame
 import de.optibooth.render.frame.FrameCorrectionsFile
 import de.optibooth.render.frame.FramePart
 import de.optibooth.render.frame.FramePiece
+import de.optibooth.render.frame.FrameWindow
 import de.optibooth.render.frame.PartCorrection
 import de.optibooth.collage.PhotoRecipe
 import de.optibooth.collage.PhotoRecipeSlot
@@ -57,10 +58,11 @@ class PersistedSchemaTest {
             "captureYear", "slotFrames", "collageStyle", "occasion", "captureDate", "collageColor"
         ),
         PhotoRecipeSlot.serializer() to listOf("sourceId", "mirrored", "index"),
-        AdaptiveFrame.serializer() to listOf("version", "sourceW", "sourceH", "parts", "sourceKey"),
+        AdaptiveFrame.serializer() to listOf("version", "sourceW", "sourceH", "parts", "sourceKey", "opening"),
         FramePart.serializer() to listOf(
             "id", "label", "anchor", "fit", "boundsL", "boundsT", "boundsR", "boundsB", "pieces", "endCap"
         ),
+        FrameWindow.serializer() to listOf("left", "top", "right", "bottom"),
         FramePiece.serializer() to listOf("file", "srcL", "srcT", "srcR", "srcB"),
         PartCorrection.serializer() to listOf("l", "t", "r", "b", "anchor", "fit"),
         FrameCorrectionsFile.serializer() to listOf("version", "parts")

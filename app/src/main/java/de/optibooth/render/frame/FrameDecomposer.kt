@@ -18,7 +18,7 @@ import kotlin.math.min
 object FrameDecomposer {
 
     /** Bump when detection rules change → existing frames are re-decomposed on next use. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     private const val ALPHA_THRESHOLD = 24
     private const val BAND_MIN_SPAN = 0.6f
@@ -123,7 +123,7 @@ object FrameDecomposer {
         }
         // bands first, then rows, then motifs on top
         val ordered = parts.sortedBy { order(it) }.mapIndexed { i, p -> p.copy(id = "part$i") }
-        return AdaptiveFrame(sourceW = sourceW, sourceH = sourceH, parts = ordered, sourceKey = sourceKey)
+        return AdaptiveFrame(sourceW = sourceW, sourceH = sourceH, parts = ordered, sourceKey = sourceKey, opening = OpeningFinder.find(alpha, gw, gh))
     }
 
     private fun order(p: FramePart): Int = when (p.fit) {

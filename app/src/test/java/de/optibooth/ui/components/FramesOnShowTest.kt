@@ -2,6 +2,7 @@ package de.optibooth.ui.components
 
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.Occasion
 import de.optibooth.settings.OptiboothSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,7 +14,7 @@ class FramesOnShowTest {
         FrameOption("none", "No frame", null),
         FrameOption("random", "Random", null),
         FrameOption("leaves", "Leaves", File("leaves.png")),
-        FrameOption("santa", "Santa", File("santa.png"), inRandom = false)
+        FrameOption("santa", "Santa", File("santa.png"), listOf(Occasion.CHRISTMAS))
     )
 
     private fun shown(frame: String, mix: Set<String> = emptySet(), mode: CaptureMode = CaptureMode.SINGLE) =

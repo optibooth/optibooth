@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 import de.optibooth.io.AtomicFiles
-import de.optibooth.settings.bundledFrameId
+import de.optibooth.settings.RetiredFrames
 
 internal class FrameStore(private val context: Context) {
 
@@ -33,57 +33,25 @@ internal class FrameStore(private val context: Context) {
     private val labelsFile = File(overlaysDir, "custom_labels.json")
     private val typefaceCache = ConcurrentHashMap<String, Typeface>()
 
-    /** Guards the one-time copy of the bundled frames (listFrames may run on several threads). */
-    private val bundledLock = Any()
-    @Volatile private var bundledChecked = false
-    private val bundledFrames by lazy {
-        context.assets.open(BundledFrames.MANIFEST).use { BundledFrames.parse(it.reader().readText()) }
-    }
-    private val notInRandom by lazy {
-        runCatching { bundledFrames.filterNot { it.inRandom }.mapTo(HashSet()) { bundledFrameId(it.file) } }.getOrDefault(emptySet())
-    }
+    val designs = FrameDesigns({ context.assets }, ::loadAssetTypeface)
 
     init {
         purgeNonUserOverlays()
     }
 
     /**
-     * Copies the frames shipped in `assets/frames/` ([BundledFrames]) into the user's frames, each
-     * set once per install: afterwards they are ordinary frames, and deleted ones stay deleted
-     * (marker file per set).
-     * Fixed file names make a copy that was interrupted (crash, full disk) safe to repeat.
-     */
-    private fun ensureBundledFrames() {
-        if (bundledChecked) return
-        synchronized(bundledLock) {
-            if (bundledChecked) return
-            bundledChecked = true
-            runCatching {
-                for ((set, entries) in bundledFrames.groupBy { it.set }) {
-                    val marker = File(context.filesDir, BundledFrames.marker(set))
-                    if (marker.exists()) continue
-                    val start = System.currentTimeMillis()
-                    entries.forEachIndexed { i, entry ->
-                        val file = File(overlaysDir, bundledFrameId(entry.file))
-                        AtomicFiles.write(file, context.assets.open("${BundledFrames.DIR}/${entry.file}").use { it.readBytes() })
-                        file.setLastModified(start + i * 1000L) // listFrames sorts by mtime: keep the manifest order
-                        saveCustomLabel(file.name, entry.label(Locale.getDefault()))
-                    }
-                    AtomicFiles.writeText(marker, "")
-                    Log.i(LogTags.APP, "BUNDLED_FRAMES set=$set copied=${entries.size}")
-                }
-            }.onFailure { Log.w(LogTags.APP, "BUNDLED_FRAMES_FAIL (retried on next start): ${it.message}") }
-        }
-    }
-
-    /**
-     * Frames are user uploads and copied bundled frames (all named `custom_*`, plus `custom_labels.json`).
-     * Any other file in [overlaysDir] is not a frame and is removed.
+     * Frames are user uploads (all named `custom_*`, plus `custom_labels.json`). Any other file in
+     * [overlaysDir] is not a frame and is removed, and so are the copies of the frames that shipped up to
+     * version 1.13: [RetiredFrames] names their successors.
      */
     private fun purgeNonUserOverlays() {
         // also removes leftovers of interrupted atomic writes (".custom_*.tmp-*")
         val stale = overlaysDir.listFiles { f -> f.isFile && !f.name.startsWith(CUSTOM_PREFIX) }
             ?: return
+        overlaysDir.listFiles { f -> f.name.startsWith(RetiredFrames.FILE_PREFIX) }?.forEach { f ->
+            f.deleteRecursively()
+            if (f.isFile || !f.name.endsWith(ADAPTIVE_SUFFIX)) removeCustomLabel(f.name)
+        }
         stale.forEach { f ->
             if (f.delete()) {
                 Log.i(LogTags.APP, "OVERLAY_PURGE ${f.name}")
@@ -94,11 +62,11 @@ internal class FrameStore(private val context: Context) {
     }
 
     fun listFrames(): List<FrameOption> {
-        ensureBundledFrames()
         val list = mutableListOf(
             FrameOption("none", context.getString(R.string.frame_none), null),
             FrameOption(RANDOM_FRAME_ID, context.getString(R.string.common_random), null)
         )
+        designs.all.mapTo(list) { FrameOption(it.id, it.label(Locale.getDefault()), null, it.occasions) }
         val labels = loadCustomLabels()
         val customs = overlaysDir.listFiles { f ->
             f.name.startsWith(CUSTOM_PREFIX) &&
@@ -107,7 +75,7 @@ internal class FrameStore(private val context: Context) {
 
         customs.forEachIndexed { idx, file ->
             val label = labels[file.name]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.frame_custom_unnamed, idx + 1)
-            list.add(FrameOption(file.name, label, file, inRandom = file.name !in notInRandom))
+            list.add(FrameOption(file.name, label, file))
         }
         return list
     }
@@ -331,6 +299,23 @@ internal class FrameStore(private val context: Context) {
             synchronized(adaptiveCache) { adaptiveCache[cacheKey(frameId, key)] = merged }
             return merged
         }
+    }
+
+    /**
+     * How a photo of [photoAspect] and the frame become one picture. An uploaded frame with an opening has
+     * one format only: for photos that would lose too much in it, it adapts like any other upload.
+     */
+    fun plan(frameId: String, photoAspect: Float, frameText: String): FramePlan {
+        val id = RetiredFrames.current(frameId)
+        designs.find(id)?.let { design ->
+            val format = FrameFormat.closest(photoAspect)
+            return design.layouts.getValue(format).plan(format)
+        }
+        val frame = loadAdaptiveFrame(id, frameText)
+        val opening = frame?.opening ?: return FramePlan.over(photoAspect)
+        val plan = FramePlan(frame.sourceW / frame.sourceH.toFloat(), opening)
+        val kept = min(plan.photoAspect / photoAspect, photoAspect / plan.photoAspect)
+        return if (kept >= MIN_KEPT) plan else FramePlan.over(photoAspect)
     }
 
     /** Persists manual corrections (anchor / fit). Piece images are unchanged. */
@@ -572,6 +557,9 @@ internal class FrameStore(private val context: Context) {
         /** Temp build/trash dirs older than this are leftovers of a crash. */
         private const val STALE_TMP_MS = 10 * 60 * 1000L
         private const val CUSTOM_PREFIX = "custom_"
+
+        /** Share of the photo that must survive the crop to the opening of an uploaded frame. */
+        private const val MIN_KEPT = 0.6f
         private const val MAX_IMPORT_BYTES = 25 * 1024 * 1024
 
         /** Stable directory name for a decomposition variant (hash of its source key). */
@@ -613,39 +601,5 @@ internal object ImportLimits {
         if ("<!doctype" in lower) return "DOCTYPE not allowed"
         if ("<!entity" in lower) return "ENTITY not allowed"
         return null
-    }
-}
-
-/** Manifest of the frames shipped in `assets/frames/` (pure, JVM-testable). */
-internal object BundledFrames {
-    const val DIR = "frames"
-    const val MANIFEST = "$DIR/bundled.json"
-
-    /** Present once a set was copied. Its name is on every install: never change it. */
-    fun marker(set: Int) = "frames_bundled_v$set"
-
-    /**
-     * @param labels display name per language code; English is mandatory.
-     * @param set give new frames the next number: existing installs get them without the return of deleted ones.
-     * @param inRandom false: for one kind of event. "Random" takes it only if it is in the frame mix.
-     */
-    data class Entry(val file: String, val labels: Map<String, String>, val set: Int = 1, val inRandom: Boolean = true) {
-        fun label(locale: Locale): String = labels[locale.language] ?: labels.getValue(DEFAULT_LANGUAGE)
-    }
-
-    const val DEFAULT_LANGUAGE = "en"
-
-    fun parse(json: String): List<Entry> {
-        val arr = org.json.JSONArray(json)
-        return (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
-            val labels = o.getJSONObject("labels")
-            Entry(
-                file = o.getString("file"),
-                labels = labels.keys().asSequence().associateWith(labels::getString),
-                set = o.optInt("set", 1),
-                inRandom = o.optBoolean("inRandom", true)
-            )
-        }
     }
 }

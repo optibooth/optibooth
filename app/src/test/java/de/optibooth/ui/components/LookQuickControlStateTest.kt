@@ -1,5 +1,6 @@
 package de.optibooth.ui.components
 
+import de.optibooth.settings.Occasion
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.settings.CaptureMode
 import de.optibooth.camera.CameraLooks
@@ -78,7 +79,7 @@ class LookQuickControlStateTest {
     @Test
     fun quickControlFramesPrependsNoneAndRandomInOrder() {
         val reordered = frames.filter { it.id != "none" && it.id != "random" }
-        val ordered = LookQuickControlState.quickControlFrames(reordered, NONE, RANDOM)
+        val ordered = LookQuickControlState.quickControlFrames(reordered, OptiboothSettings(), NONE, RANDOM)
         assertEquals("none", ordered[0].id)
         assertEquals("random", ordered[1].id)
         assertEquals(
@@ -90,15 +91,23 @@ class LookQuickControlStateTest {
 
     @Test
     fun quickControlFramesKeepsExistingNoneRandomOptions() {
-        val ordered = LookQuickControlState.quickControlFrames(frames, NONE, RANDOM)
+        val ordered = LookQuickControlState.quickControlFrames(frames, OptiboothSettings(), NONE, RANDOM)
         assertEquals("none", ordered.first().id)
         assertEquals("random", ordered[1].id)
         assertEquals(frames.size, ordered.size)
     }
 
     @Test
+    fun guestsSeeTheFramesOfTheEvent() {
+        val all = frames + FrameOption("design_star", "Star", null, listOf(Occasion.CHRISTMAS)) + FrameOption("design_rings", "Rings", null, listOf(Occasion.WEDDING))
+        fun offered(s: OptiboothSettings) = LookQuickControlState.quickControlFrames(all, s, NONE, RANDOM).map { it.id }.filter { it.startsWith("design_") }
+        assertEquals(listOf("design_rings"), offered(OptiboothSettings(occasion = Occasion.WEDDING)))
+        assertEquals("the chosen one stays visible", listOf("design_star", "design_rings"), offered(OptiboothSettings(occasion = Occasion.WEDDING, selectedFrameId = "design_star")))
+    }
+
+    @Test
     fun quickControlFramesProvidesFallbackWhenEmpty() {
-        val ordered = LookQuickControlState.quickControlFrames(emptyList(), NONE, RANDOM)
+        val ordered = LookQuickControlState.quickControlFrames(emptyList(), OptiboothSettings(), NONE, RANDOM)
         assertEquals(listOf("none", "random"), ordered.map { it.id })
         assertEquals(listOf(NONE, RANDOM), ordered.map { it.label })
     }

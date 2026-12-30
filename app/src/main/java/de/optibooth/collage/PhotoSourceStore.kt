@@ -1,5 +1,6 @@
 package de.optibooth.collage
 
+import de.optibooth.settings.RetiredFrames
 import de.optibooth.core.LogTags
 import de.optibooth.core.Log
 import de.optibooth.io.AtomicFiles
@@ -197,11 +198,11 @@ class PhotoSourceStore(
             }
         }
         if (resolvedSlots.all { it.file == null }) return null
-        val frames = slotFramesOf(recipe, resolvedSlots.size)
+        val frames = slotFramesOf(recipe, resolvedSlots.size).map(RetiredFrames::current)
         val framedSlots = resolvedSlots.mapIndexed { idx, slot -> slot.copy(frameId = frames[idx]) }
         val config = CollageEditorConfig(
             mode = if (recipe.captureDate == null) recipe.mode.asMosaic else recipe.mode, // no day: from version 1.11 or older
-            frameId = FrameAssignment.fixed(recipe.frameId),
+            frameId = RetiredFrames.current(FrameAssignment.fixed(recipe.frameId)),
             frameText = recipe.frameText,
             showFooter = recipe.showFooter,
             framesOnCollages = recipe.framesOnCollages,

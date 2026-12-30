@@ -48,11 +48,13 @@ internal object LookQuickControlState {
     }
 
     /**
-     * Frames that should appear inside the quick-control (preserve input order). [noneLabel] and
+     * Frames that should appear inside the quick-control (preserve input order): those that suit the
+     * event, and the chosen one. [noneLabel] and
      * [randomLabel] name the pseudo options when the frame list doesn't provide them.
      */
     fun quickControlFrames(
         available: List<FrameOption>,
+        settings: OptiboothSettings,
         noneLabel: String,
         randomLabel: String
     ): List<FrameOption> {
@@ -71,7 +73,7 @@ internal object LookQuickControlState {
                 add(it); seen += RANDOM_FRAME_ID
             } ?: add(FrameOption(RANDOM_FRAME_ID, randomLabel, null)).also { seen += RANDOM_FRAME_ID }
             available.forEach {
-                if (seen.add(it.id)) add(it)
+                if ((it.suits(settings.occasion) || it.id == settings.selectedFrameId) && seen.add(it.id)) add(it)
             }
         }
         return ordered
