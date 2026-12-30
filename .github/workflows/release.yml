@@ -205,7 +205,7 @@ jobs:
           done
 
   play:
-    name: Google Play internal test
+    name: Google Play tests
     if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
@@ -252,11 +252,13 @@ jobs:
           access_token_lifetime: 1200s
           create_credentials_file: false
 
-      - name: Upload to the internal testing track
+      # PLAY_CLOSED_TRACK: ID of the closed test (`alpha` is the one Google creates). Empty = internal test only.
+      - name: Upload to the internal and the closed test
         env:
+          CLOSED_TRACK: ${{ vars.PLAY_CLOSED_TRACK }}
           PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
           VERSION_NAME: ${{ needs.build.outputs.name }}
-        run: python3 .github/scripts/play_upload.py "dist/optibooth-${VERSION_NAME}.aab" "$VERSION_NAME"
+        run: python3 .github/scripts/play_upload.py "dist/optibooth-${VERSION_NAME}.aab" "$VERSION_NAME" --track internal ${CLOSED_TRACK:+"$CLOSED_TRACK"}
 
   play-listing:
     name: Google Play store listing
