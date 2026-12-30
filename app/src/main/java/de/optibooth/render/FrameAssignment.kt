@@ -33,6 +33,13 @@ object FrameAssignment {
     }
 
     /**
+     * Frame of the photo with index [photo]. "Random" is drawn from [pool] by [seed] before the photo is
+     * taken: with the same seed the live image shows what [assign] gives the finished picture.
+     */
+    fun drawn(selectedId: String, photo: Int, pool: Collection<String>, seed: Long): String =
+        if (selectedId == FrameStore.RANDOM_FRAME_ID) assign(photo + 1, "none", pool, seed).last() else selectedId
+
+    /**
      * Frames for [shotCount] photos: [fixed] per photo when given (missing entries fall back to
      * [defaultFrameId]), otherwise the seeded pool assignment of [assign].
      */

@@ -1,7 +1,5 @@
 package de.optibooth.ui
 
-import de.optibooth.settings.isComposite
-import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.ui.components.LiveFrames
 import de.optibooth.render.frame.FrameStore
 import de.optibooth.core.Log
@@ -765,15 +763,10 @@ class OptiboothViewModel @Inject constructor(
     }
 
     val liveFrames = object : LiveFrames {
-        override suspend fun plan(frameId: String, photoAspect: Float) =
-            frameCoordinator.framePlan(frameId, photoAspect, _uiState.value.settings.frameText)
+        override suspend fun plan(frameId: String, photoAspect: Float, text: String) = frameCoordinator.framePlan(frameId, photoAspect, text)
 
-        override suspend fun overlay(frameId: String, width: Int, height: Int): Bitmap? =
-            frameCoordinator.renderFrameOverlay(frameId, width, height, textOn(frameId, _uiState.value.settings))
-
-        /** As the renderer does it: a collage with a title does not repeat it on every photo. */
-        private fun textOn(frameId: String, s: OptiboothSettings) =
-            if (s.captureMode.isComposite && s.collageTitle.isNotEmpty() && frameId.startsWith(FrameDesigns.PREFIX)) "" else s.frameText
+        override suspend fun overlay(frameId: String, width: Int, height: Int, text: String): Bitmap? =
+            frameCoordinator.renderFrameOverlay(frameId, width, height, text)
     }
 
     /** @param frameText text for the preview; defaults to the live frame text (editors pass their own). */

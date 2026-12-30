@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.render.FrameAssignment
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.randomPool
 import de.optibooth.settings.Occasion
@@ -27,7 +28,7 @@ class RandomFrameTest {
     fun theMixDecides() {
         assertEquals(listOf("design_star"), pool(Occasion.WEDDING, "design_star"))
         assertEquals("a mix of deleted frames is none", listOf("design_star", "custom_own.png"), pool(Occasion.CHRISTMAS, "custom_gone.png"))
-        assertEquals("design_star", CaptureSessionController.resolveActiveFrameId("random", pool(Occasion.WEDDING, "design_star")))
-        assertEquals("a chosen frame stays", "custom_own.png", CaptureSessionController.resolveActiveFrameId("custom_own.png", pool(Occasion.PARTY)))
+        assertEquals("design_star", FrameAssignment.drawn("random", 0, pool(Occasion.WEDDING, "design_star"), 1L))
+        assertEquals("a chosen frame stays", "custom_own.png", FrameAssignment.drawn("custom_own.png", 0, pool(Occasion.PARTY), 1L))
     }
 }

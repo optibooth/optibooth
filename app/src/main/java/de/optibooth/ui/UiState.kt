@@ -62,6 +62,10 @@ data class CaptureUiState(
     val shotProgressText: UiText? = null,
     val collageShotIndex: Int = 0,
     val collageShotTotal: Int = 0,
+    /** Index of the photo that is taken next: the live image shows its frame and its crop. */
+    val nextPhoto: Int = 0,
+    /** Decides which frames "random" gives the next picture; the live image shows them before. */
+    val frameSeed: Long = 0L,
     val flyingPhotoBitmap: Bitmap? = null,
     /** Boomerang recording progress 0..1 while the clip is being recorded. */
     val boomerangRecording: Float? = null,

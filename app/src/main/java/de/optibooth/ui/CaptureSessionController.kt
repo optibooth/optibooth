@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import de.optibooth.camera.FocusResult
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.FrameStore
+import de.optibooth.render.FrameAssignment
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.camera.CameraController
 import de.optibooth.core.DispatcherProvider
@@ -51,6 +52,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 /**
  * One capture session as a single state machine: countdown (pausable) → shots (driven by the
@@ -73,7 +75,8 @@ internal class CaptureSessionController(
     private val shareInfo: suspend (File) -> PhotoShareInfo? = { null },
     /** The file of a photo has changed. */
     private val onPhotoChanged: (File) -> Unit = {},
-    private val decode: (File, maxDim: Int) -> Bitmap? = OverlayRenderer::decodeSampledBitmap
+    private val decode: (File, maxDim: Int) -> Bitmap? = OverlayRenderer::decodeSampledBitmap,
+    private val newFrameSeed: () -> Long = Random::nextLong
 ) {
     /** Look of the running collage; null for anything that is reviewed small. */
     private var reviewLook: CollageLook? = null
@@ -96,6 +99,7 @@ internal class CaptureSessionController(
     private var shotsKept = 0
 
     init {
+        state.update { it.copy(frameSeed = newFrameSeed()) }
         scope.launch {
             camera.capturePaused.collect { paused -> state.update { it.copy(isCapturePaused = paused) } }
         }
@@ -125,7 +129,9 @@ internal class CaptureSessionController(
         val countdownSec = settings.countdownSec.coerceIn(1, 10)
         val mode = settings.captureMode
         val randomPool = current.availableFrames.randomPool(settings.collageFramePool, settings.occasion).mapTo(linkedSetOf()) { it.id }
-        val frameId = resolveActiveFrameId(settings.selectedFrameId, randomPool)
+        // Drawn before, so that the guests have seen it in the live image.
+        val frameSeed = state.value.frameSeed
+        val frameId = FrameAssignment.drawn(settings.selectedFrameId, 0, randomPool, frameSeed)
         // The mix belongs to "random": a frame picked by name, or none, is what every photo gets.
         val effectiveFramePool = if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID) randomPool else emptySet()
         val collageConfig = CollageConfig(
@@ -136,6 +142,7 @@ internal class CaptureSessionController(
             outputFormat = settings.outputFormat,
             maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
             framePool = effectiveFramePool,
+            frameSeed = frameSeed,
             smartCropEnabled = settings.smartCropEnabled,
             photoLook = settings.photoLook
         )
@@ -159,6 +166,7 @@ internal class CaptureSessionController(
                 isCaptureActive = true,
                 collageShotIndex = if (photoTotal > 1) 1 else 0,
                 collageShotTotal = if (photoTotal > 1) photoTotal else 0,
+                nextPhoto = 0,
                 immersive = renderer?.let {
                     val pauseMs = settings.interShotSec.coerceIn(INTER_SHOT_RANGE_SEC) * CameraRepository.INTER_SHOT_SECOND_MS
                     ImmersiveCaptureState(mode, photoTotal, timing = ImmersiveTiming.forPause(pauseMs))
@@ -264,6 +272,7 @@ internal class CaptureSessionController(
                     },
                     collageShotIndex = if (event.total > 1) event.index else 0,
                     collageShotTotal = if (event.total > 1) event.total else 0,
+                    nextPhoto = event.index - 1,
                     canRetakeLastShot = false,
                     isRendering = false,
                     immersive = it.immersive?.copy(focusShot = event.index - 1)
@@ -284,7 +293,8 @@ internal class CaptureSessionController(
                         miniPreviewInteractive = false,
                         miniPreviewRemainingSec = 0,
                         canRetakeLastShot = false,
-                        isRendering = false
+                        isRendering = false,
+                        nextPhoto = event.index - 1
                     )
                 }
             }
@@ -315,7 +325,8 @@ internal class CaptureSessionController(
                     miniPreviewBitmap = event.bitmap,
                     miniPreviewFile = null,
                     miniPreviewInteractive = false,
-                    miniPreviewRemainingSec = 0
+                    miniPreviewRemainingSec = 0,
+                    nextPhoto = it.collageShotIndex
                 )
             }
             is CaptureEvent.ShotsKept -> shotsKept = event.count
@@ -335,6 +346,9 @@ internal class CaptureSessionController(
                         shotProgressText = null,
                         collageShotIndex = 0,
                         collageShotTotal = 0,
+                        nextPhoto = 0,
+                        // Only a finished picture has used up its draw.
+                        frameSeed = if (event.result.isSuccess) newFrameSeed() else it.frameSeed,
                         canRetakeLastShot = false,
                         isRendering = false,
                         boomerangRecording = null,
@@ -554,6 +568,7 @@ internal class CaptureSessionController(
                 boomerangRecorded = false,
                 collageShotIndex = 0,
                 collageShotTotal = 0,
+                nextPhoto = 0,
                 miniPreviewBitmap = null,
                 miniPreviewFile = null,
                 miniPreviewInteractive = false,
@@ -675,11 +690,6 @@ internal class CaptureSessionController(
         /** Time to see what is sharp, beyond the flash. */
         internal const val AF_RESULT_MS = 900L
         internal const val CAPTURE_WATCHDOG_TICK_MS = 1_000L
-
-        internal fun resolveActiveFrameId(selectedId: String, pool: Collection<String>): String {
-            if (selectedId != FrameStore.RANDOM_FRAME_ID) return selectedId
-            return pool.randomOrNull() ?: "none"
-        }
 
         /** User-facing text for a failed capture: actionable cause instead of a generic error. */
         internal fun captureErrorMessage(err: Throwable): UiText = when {

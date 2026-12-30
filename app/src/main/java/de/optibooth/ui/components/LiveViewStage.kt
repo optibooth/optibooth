@@ -195,7 +195,8 @@ fun BoxScope.LiveViewStage(
     afIndicator: AfIndicatorState?,
     focusAreas: ImmutableList<FocusArea>,
     captureMode: CaptureMode = CaptureMode.SINGLE,
-    collageShotIndex: Int = 0,
+    /** Of the photo that is taken next: `CaptureUiState.nextPhoto`. */
+    photoIndex: Int = 0,
     /** Photos of the current template: `CaptureMode.photoCount`. */
     photoTotal: Int,
     /** Mosaic grid level (tile size → crop ratio of the current photo). */
@@ -215,8 +216,7 @@ fun BoxScope.LiveViewStage(
     val liveAspect by remember {
         derivedStateOf { lvForAspect.value?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (3f / 2f) }
     }
-    val shotIdx = (collageShotIndex - 1).coerceAtLeast(0)
-    val slotAspect = remember(captureMode, shotIdx, collageStyle) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, collageStyle) }
+    val slotAspect = remember(captureMode, photoIndex, collageStyle) { CollageLayout.slotAspectRatioForShot(captureMode, photoIndex, collageStyle) }
     // Seen as a picture of its own on the stage, or on the part of the live image that the slot takes.
     fun Size.frameRect(f: FramePicture): FloatArray =
         if (f.whole) ViewfinderCrop.fitRect(width, height, f.plan.aspect) else ViewfinderCrop.slotRect(width, height, liveAspect, f.request.photoAspect)
@@ -320,7 +320,7 @@ fun BoxScope.LiveViewStage(
                 label = stringResource(
                     R.string.capture_crop_guide_label,
                     ViewfinderCrop.ratioLabel(slotAspect),
-                    shotIdx + 1,
+                    photoIndex + 1,
                     photoTotal
                 )
             )

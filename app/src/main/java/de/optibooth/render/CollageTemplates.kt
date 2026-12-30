@@ -230,18 +230,19 @@ internal object CollageTemplates {
     }
 
     /**
-     * Frame the live viewfinder shows for [mode]: null when no frame will be on the captured photo,
-     * or when the frame is not predictable (random).
+     * Frame the live viewfinder shows for the photo with index [photo] of [mode]: null when none will be on
+     * it. "Random" is drawn from [randomPool] by [seed], see [FrameAssignment.drawn].
      */
     fun liveFrameId(
         mode: CaptureMode,
         selectedFrameId: String,
         framesOnCollages: Boolean,
-        availableFrameIds: Set<String>
+        availableFrameIds: Set<String>,
+        randomPool: Collection<String>,
+        seed: Long,
+        photo: Int
     ): String? {
-        if (selectedFrameId == "none" || selectedFrameId == "random") return null
-        if (selectedFrameId !in availableFrameIds) return null
         if (!framesApply(mode, framesOnCollages)) return null
-        return selectedFrameId
+        return FrameAssignment.drawn(selectedFrameId, photo, randomPool, seed).takeIf { it != "none" && it in availableFrameIds }
     }
 }

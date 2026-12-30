@@ -51,6 +51,8 @@ import de.optibooth.ui.components.StatusBannerOverlay
 import de.optibooth.ui.components.SupportedDevicesDialog
 import de.optibooth.ui.components.TopStatusAndQuickMenu
 import de.optibooth.ui.components.inertUnderModal
+import de.optibooth.ui.components.textOnFrame
+import de.optibooth.render.frame.randomPool
 import de.optibooth.ui.setup.SetupOverlay
 import java.io.File
 import kotlinx.collections.immutable.persistentListOf
@@ -226,12 +228,16 @@ fun OptiboothScreen(
         Box(modifier = Modifier.fillMaxSize().inertUnderModal(aboveLiveView)) {
             val settings = state.boothSettings
             val hasLiveView = state.cameraTraits.hasLiveView
-            val liveFrameId = remember(settings, state.availableFrames) {
+            val nextPhoto = state.capture.nextPhoto
+            val liveFrameId = remember(settings, state.availableFrames, nextPhoto, state.capture.frameSeed) {
                 CollageTemplates.liveFrameId(
                     mode = settings.captureMode,
                     selectedFrameId = settings.selectedFrameId,
                     framesOnCollages = settings.framesOnCollages,
-                    availableFrameIds = state.availableFrames.filter { it.isFrame }.map { it.id }.toSet()
+                    availableFrameIds = state.availableFrames.filter { it.isFrame }.map { it.id }.toSet(),
+                    randomPool = state.availableFrames.randomPool(settings.collageFramePool, settings.occasion).map { it.id },
+                    seed = state.capture.frameSeed,
+                    photo = nextPhoto
                 )
             }
             LiveViewStage(
@@ -243,14 +249,14 @@ fun OptiboothScreen(
                 isMirrored = state.isMirrored,
                 photoLook = settings.photoLook,
                 liveFrameId = liveFrameId,
-                frameText = settings.frameText,
+                frameText = settings.textOnFrame(liveFrameId),
                 frameRevision = state.frameRevision,
                 frames = liveFrames,
                 afStatus = state.capture.afStatus,
                 afIndicator = state.capture.afIndicator,
                 focusAreas = state.capture.focusAreas,
                 captureMode = settings.captureMode,
-                collageShotIndex = state.capture.collageShotIndex,
+                photoIndex = nextPhoto,
                 collageStyle = settings.collageStyle,
                 photoTotal = settings.captureMode.photoCount,
                 modeExpanded = modeExpanded,

@@ -13,21 +13,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
+import de.optibooth.render.frame.FrameDesigns
 import de.optibooth.render.frame.FramePlan
+import de.optibooth.settings.OptiboothSettings
+import de.optibooth.settings.isComposite
 import de.optibooth.ui.BoothMotion
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** The frames as the live image needs them, made by the renderer of the result. */
 interface LiveFrames {
-    suspend fun plan(frameId: String, photoAspect: Float): FramePlan
-    suspend fun overlay(frameId: String, width: Int, height: Int): Bitmap?
+    suspend fun plan(frameId: String, photoAspect: Float, text: String): FramePlan
+
+    /** [text]: see [textOnFrame]. */
+    suspend fun overlay(frameId: String, width: Int, height: Int, text: String): Bitmap?
 
     object None : LiveFrames {
-        override suspend fun plan(frameId: String, photoAspect: Float) = FramePlan.over(photoAspect)
-        override suspend fun overlay(frameId: String, width: Int, height: Int): Bitmap? = null
+        override suspend fun plan(frameId: String, photoAspect: Float, text: String) = FramePlan.over(photoAspect)
+        override suspend fun overlay(frameId: String, width: Int, height: Int, text: String): Bitmap? = null
     }
 }
+
+/** What [frameId] prints on a photo, as the renderer does it: a collage with a title does not repeat it on every photo. */
+internal fun OptiboothSettings.textOnFrame(frameId: String?): String =
+    if (captureMode.isComposite && collageTitle.isNotEmpty() && frameId?.startsWith(FrameDesigns.PREFIX) == true) "" else frameText
 
 /** What a frame is asked for: the photo has [photoAspect]; [single]: it is the whole result, not one photo of a collage. */
 @Immutable
@@ -52,13 +61,13 @@ internal class FramePictureState {
             return
         }
         if (current.let { it != null && it.request.text != request.text }) delay(TYPING_MS)
-        val plan = frames.plan(request.frameId, request.photoAspect)
+        val plan = frames.plan(request.frameId, request.photoAspect, request.text)
         val (w, h) = size(FramePicture(request, plan, null))
         val scale = minOf(1f, MAX_PX / maxOf(w, h, 1f))
         val overlayW = (w * scale).roundToInt()
         val overlayH = (h * scale).roundToInt()
         if (overlayW <= MIN_PX || overlayH <= MIN_PX) return // not laid out yet
-        current = FramePicture(request, plan, frames.overlay(request.frameId, overlayW, overlayH))
+        current = FramePicture(request, plan, frames.overlay(request.frameId, overlayW, overlayH, request.text))
     }
 
     private companion object {

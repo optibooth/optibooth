@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.MonotonicFrameClock
 import de.optibooth.render.frame.FramePlan
 import de.optibooth.render.frame.FrameWindow
+import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.OptiboothSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -23,10 +25,10 @@ class CalmFrameChangeTest {
         val drawn = mutableMapOf<String, CompletableDeferred<Bitmap?>>()
         val sizes = mutableListOf<Pair<Int, Int>>()
 
-        override suspend fun plan(frameId: String, photoAspect: Float) =
+        override suspend fun plan(frameId: String, photoAspect: Float, text: String) =
             if (frameId == "upload") FramePlan.over(photoAspect) else FramePlan(1.5f, FrameWindow(0.1f, 0.1f, 0.9f, 0.7f))
 
-        override suspend fun overlay(frameId: String, width: Int, height: Int): Bitmap? {
+        override suspend fun overlay(frameId: String, width: Int, height: Int, text: String): Bitmap? {
             sizes += width to height
             return drawn.getOrPut(frameId) { CompletableDeferred() }.await()
         }
@@ -65,6 +67,15 @@ class CalmFrameChangeTest {
         assertEquals(true, whole(FramePlan.over(1f), single = true))
         assertEquals(true, whole(FramePlan(1f, FrameWindow(0.1f, 0.1f, 0.9f, 0.7f)), single = false))
         assertEquals(false, whole(FramePlan.over(1f), single = false))
+    }
+
+    @Test
+    fun theTitleOfACollageIsNotRepeatedOnItsPhotos() {
+        val s = OptiboothSettings(captureMode = CaptureMode.STORY_3, frameText = "Anna & Ben", collageShowFooter = true)
+        assertEquals("", s.textOnFrame("design_party"))
+        assertEquals("the live frame must follow the switch", "Anna & Ben", s.copy(collageShowFooter = false).textOnFrame("design_party"))
+        assertEquals("Anna & Ben", s.copy(captureMode = CaptureMode.SINGLE).textOnFrame("design_party"))
+        assertEquals("Anna & Ben", s.textOnFrame("custom_own.svg"))
     }
 
     @Test
