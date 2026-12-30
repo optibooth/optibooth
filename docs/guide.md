@@ -29,7 +29,9 @@ Nothing to do for the built-in camera. For a Sony Alpha follow [Set up a Sony Al
 
 *Settings → Event* has ready-made profiles: **Party**, **Christmas**, **New Year's Eve**, **Wedding** and **Birthday**. Enter your title ("Anna & Ben"), choose the template guests start with, and save it all as your own profile if you like. Profiles can be exported and imported, including their frames.
 
-Own frames (PNG or SVG with transparency) go under *Settings → Frame*. The app adapts them to every format; *Adapt to formats* corrects what it got wrong.
+*Settings → Frame* shows the frames that suit the event; they print your title and the date.
+
+Own frames (PNG or SVG with transparency) go there as well. Leave the place for the photo transparent. If the frame closes around it, the photo is fitted into that opening; the live image shows the same crop. Anything else, like motifs in the corners, lies on the photo and is adapted to every format; *Adapt to formats* corrects what the app got wrong.
 
 ## 5. Let guests download their photos
 

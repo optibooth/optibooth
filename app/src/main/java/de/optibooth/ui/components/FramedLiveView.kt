@@ -47,6 +47,7 @@ import de.optibooth.render.CollageTemplates
 import de.optibooth.render.ViewfinderCrop
 import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.FrameStore
+import de.optibooth.render.frame.randomPool
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
 import de.optibooth.ui.AccentChampagne
@@ -68,7 +69,7 @@ internal fun FramedLiveView(
     frameId: String?,
     frameText: String,
     frameRevision: Int,
-    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
+    frames: LiveFrames,
     modifier: Modifier = Modifier,
     clear: PaddingValues = PaddingValues(),
     /** No live image to expect: a sample photo takes its place. */
@@ -82,7 +83,9 @@ internal fun FramedLiveView(
         val stageW = constraints.maxWidth.toFloat()
         val stageH = constraints.maxHeight.toFloat()
         if (stageW < 1f || stageH < 1f) return@BoxWithConstraints
-        val aspect = liveAspect ?: if (stageH > stageW) 3f / 4f else 3f / 2f
+        val photoAspect = liveAspect ?: if (stageH > stageW) 3f / 4f else 3f / 2f
+        val plan = rememberFramePlan(frames, frameId, photoAspect, frameRevision)
+        val aspect = plan?.aspect ?: photoAspect
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val target = remember(stageW, stageH, aspect, frameId != null, clear, density, direction) {
@@ -111,7 +114,7 @@ internal fun FramedLiveView(
         LaunchedEffect(frameId, frameText, frameRevision, renderW, renderH) {
             if (textSeen != frameText) delay(TYPING_MS)
             textSeen = frameText
-            overlay = if (frameId != null) onLoadFrameOverlay(frameId, renderW, renderH) else null
+            overlay = if (frameId != null) frames.overlay(frameId, renderW, renderH) else null
         }
 
         Box(
@@ -131,7 +134,7 @@ internal fun FramedLiveView(
                     }
                 }
         ) {
-            if (standIn) StandInPicture() else LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook)
+            if (standIn) StandInPicture() else LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook, plan?.photoRect(0f, 0f, target.width, target.height))
             Crossfade(overlay, animationSpec = BoothMotion.standard(), label = "framedOverlay") { bmp ->
                 if (bmp != null) {
                     Image(remember(bmp) { bmp.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
@@ -139,6 +142,16 @@ internal fun FramedLiveView(
             }
         }
     }
+}
+
+/** Two guests, small: what the tiles of the frame choice lie on. */
+@Composable
+internal fun rememberSamplePhoto(): ImageBitmap? {
+    val assets = LocalContext.current.assets
+    val dispatchers = LocalDispatchers.current
+    return produceState<ImageBitmap?>(null) {
+        value = withContext(dispatchers.io) { SamplePhotos { assets }.photo(0, SAMPLE_TILE_PX, SAMPLE_TILE_PX * 2 / 3).asImageBitmap() }
+    }.value
 }
 
 /** Two guests: for a camera without a live image, or none at all. */
@@ -178,19 +191,16 @@ internal fun rememberFrameOnShow(settings: OptiboothSettings, available: List<Fr
 
 internal fun framesOnShow(settings: OptiboothSettings, available: List<FrameOption>): List<String> {
     if (!CollageTemplates.framesApply(settings.captureMode, settings.framesOnCollages)) return emptyList()
-    val real = available.filter { it.file != null }
     return when (val id = settings.selectedFrameId) {
         "none" -> emptyList()
-        FrameStore.RANDOM_FRAME_ID -> {
-            val mix = real.filter { it.id in settings.collageFramePool }
-            mix.ifEmpty { real.filter { it.inRandom } }.map { it.id }
-        }
-        else -> real.filter { it.id == id }.map { it.id }
+        FrameStore.RANDOM_FRAME_ID -> available.randomPool(settings.collageFramePool, settings.occasion).map { it.id }
+        else -> available.filter { it.isFrame && it.id == id }.map { it.id }
     }
 }
 
 private fun FloatArray.toRect() = Rect(this[0], this[1], this[2], this[3])
 
 private const val STAND_IN_PX = 1400
+private const val SAMPLE_TILE_PX = 360
 private const val FRAME_TURN_MS = 2_600L
 private const val TYPING_MS = 300L

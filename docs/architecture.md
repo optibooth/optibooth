@@ -29,7 +29,7 @@ OptiboothViewModel ── orchestrator; each controller owns a slice of Optiboot
       │
 CameraController · PhotoLibrary · CollageService   (one CameraRepository behind all three)
   ├─ camera/ ptp/ usb/   UsbCameraProvider (PTP over USB) · driver/ (camera plugins) · OnboardCameraProvider (CameraX) · BoomerangEncoder
-  ├─ render/             OverlayRenderer / CollageRenderer / GpuEffectsRenderer; render/frame/ adaptive frames
+  ├─ render/             OverlayRenderer / CollageRenderer / GpuEffectsRenderer; render/frame/ frames of the app (data) and adaptive uploads
   ├─ collage/            editor models, clean sources + recipes
   └─ storage/ io/        PhotoStorage (photos, sources, thumbnails, MediaStore copy – deleted together), AtomicFiles
 share/   LocalPhotoServer (Ktor CIO): /share /photo /thumb /gallery /wall /remote /frames

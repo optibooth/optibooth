@@ -1,5 +1,7 @@
 package de.optibooth.camera
 
+import android.graphics.RectF
+import de.optibooth.render.frame.FramePlan
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
@@ -931,7 +933,10 @@ class CameraRepository(
         look: de.optibooth.settings.PhotoLook
     ): File {
         val started = android.os.SystemClock.elapsedRealtime()
-        val (w, h) = clip.videoSize
+        val aspect = clip.videoSize.let { (w, h) -> w / h.toFloat() }
+        val plan = runCatching { overlayRenderer.framePlan(frameId, aspect, frameText) }.getOrDefault(FramePlan.over(aspect))
+        val (w, h) = if (plan.aspect == aspect) clip.videoSize else clip.videoSize.let { (w, h) -> plan.pictureSize(w, h) }.let { (w, h) -> BoomerangMath.videoSize(w, h) }
+        val (left, top, right, bottom) = plan.photoRect(0f, 0f, w.toFloat(), h.toFloat())
         val fps = BoomerangMath.playbackFps(clip.count, clip.durationMs)
         var overlay: Bitmap? = null
         var tmp: File? = null
@@ -941,7 +946,7 @@ class CameraRepository(
             // Temp next to the target (AtomicFiles naming): swept by PhotoStorage.prepare() after a crash.
             val temp = storage.newTempFile(outFile).also { tmp = it }
             val job = currentCoroutineContext()[Job]
-            BoomerangEncoder(w, h, fps).encode(clip.frames, mirror, temp, clip.singleUse, checkpoint = { job?.ensureActive() }) { composed ->
+            BoomerangEncoder(w, h, fps, RectF(left, top, right, bottom)).encode(clip.frames, mirror, temp, clip.singleUse, checkpoint = { job?.ensureActive() }) { composed ->
                 val looked = GpuEffectsRenderer.applyPhotoLook(composed, look)
                 overlay?.let { android.graphics.Canvas(looked).drawBitmap(it, 0f, 0f, null) }
                 looked

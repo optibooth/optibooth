@@ -40,6 +40,14 @@ internal enum class EventTexts(
         fun title(year: Int): String = "$greeting $year"
     }
 
+    fun of(occasion: Occasion): Event = when (occasion) {
+        Occasion.PARTY -> party
+        Occasion.CHRISTMAS -> christmas
+        Occasion.NEW_YEAR -> newYear
+        Occasion.WEDDING -> wedding
+        Occasion.BIRTHDAY -> birthday
+    }
+
     companion object {
         fun of(locale: Locale): EventTexts = if (locale.language == Locale.GERMAN.language) GERMAN else ENGLISH
     }

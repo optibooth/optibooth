@@ -47,6 +47,12 @@ internal object ViewfinderCrop {
         return floatArrayOf((stageW - dispW) / 2f, (stageH - dispH) / 2f, (stageW + dispW) / 2f, (stageH + dispH) / 2f)
     }
 
+    /** Camera image that fills the opening [area] of a frame, in the same px; reaches beyond it. */
+    fun coverRect(area: FloatArray, imageAspect: Float): FloatArray {
+        val r = imageRect(area[2] - area[0], area[3] - area[1], imageAspect)
+        return floatArrayOf(area[0] + r[0], area[1] + r[1], area[0] + r[2], area[1] + r[3])
+    }
+
     /**
      * Area of the camera image that ends up in a slot of [slotAspect] (centered crop), in stage
      * px, NOT clipped to the stage. Frames are composed for exactly this rect.

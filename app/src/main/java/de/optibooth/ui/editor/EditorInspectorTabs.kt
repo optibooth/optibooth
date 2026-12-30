@@ -1,5 +1,9 @@
 package de.optibooth.ui.editor
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import de.optibooth.ui.components.rememberSamplePhoto
 import androidx.compose.foundation.selection.selectableGroup
 import de.optibooth.ui.components.LookSample
 import de.optibooth.ui.PreviewTile
@@ -173,7 +177,8 @@ internal fun FrameTabContent(
             )
         }
         // the random pick belongs to the capture; an edited collage has fixed frames
-        val frames = availableFrames.filter { it.id != FrameStore.RANDOM_FRAME_ID }
+        val frames = availableFrames.filter { it.id != FrameStore.RANDOM_FRAME_ID && (it.suits(state.config.look.occasion) || it.id == currentFrame) }
+        val sample = rememberSamplePhoto()
         AdaptiveTileGrid(items = frames, minTileWidth = FRAME_TILE_MIN_WIDTH) { frame, tileModifier ->
             FramePreviewTile(
                 frame = frame,
@@ -183,7 +188,8 @@ internal fun FrameTabContent(
                 onClick = {
                     onAction(CollageEditorAction.SetSlotFrame(if (targetAll) null else targetIndex, frame.id))
                 },
-                modifier = tileModifier
+                modifier = tileModifier,
+                backdrop = sample?.takeIf { frame.isFrame }?.let { { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
             )
         }
 

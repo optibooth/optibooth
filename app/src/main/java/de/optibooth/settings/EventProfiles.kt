@@ -104,12 +104,17 @@ data class EventSettings(
     fun referencedFrameIds(): Set<String> =
         (collageFramePool + selectedFrameId).filterTo(linkedSetOf()) { it.startsWith(CUSTOM_FRAME_PREFIX) }
 
-    fun remapFrames(ids: Map<String, String>): EventSettings = copy(
-        selectedFrameId = ids[selectedFrameId] ?: selectedFrameId.takeUnless { it.startsWith(CUSTOM_FRAME_PREFIX) } ?: "none",
-        collageFramePool = collageFramePool.mapNotNullTo(linkedSetOf()) { id ->
-            ids[id] ?: id.takeUnless { it.startsWith(CUSTOM_FRAME_PREFIX) }
-        }
+    /** With the frames of this version, see [RetiredFrames]. */
+    fun withCurrentFrames(): EventSettings = copy(
+        selectedFrameId = RetiredFrames.current(selectedFrameId),
+        collageFramePool = collageFramePool.mapTo(linkedSetOf(), RetiredFrames::current)
     )
+
+    fun remapFrames(ids: Map<String, String>): EventSettings {
+        val s = withCurrentFrames()
+        fun here(id: String) = ids[id] ?: id.takeUnless { it.startsWith(CUSTOM_FRAME_PREFIX) }
+        return s.copy(selectedFrameId = here(s.selectedFrameId) ?: "none", collageFramePool = s.collageFramePool.mapNotNullTo(linkedSetOf(), ::here))
+    }
 
     companion object {
         const val CUSTOM_FRAME_PREFIX = "custom_"
@@ -171,26 +176,30 @@ data class EventProfile(
     val builtIn: Boolean = false
 )
 
-/** Id of a frame from `assets/frames/` once it was copied to the user's frames. */
 /**
- * Up to version 1.8 "random" without a mix took these frames at every event. Now they are only in the mix
- * of the Christmas profile; whoever relied on it gets them as a mix that can be seen and changed.
+ * Up to version 1.13 the frames of the app were pictures, copied into the user's own. They are gone; settings,
+ * profiles and recipes that name one get the design that took its place.
  */
-internal object ChristmasFrames {
-    val IDS: Set<String> = listOf("gingerbread", "santa", "reindeer", "penguin", "presents", "christmas_trees")
-        .mapTo(linkedSetOf()) { bundledFrameId("$it.png") }
+object RetiredFrames {
+    const val FILE_PREFIX = "custom_bundled_"
 
-    /** The mix that keeps the photos as they were; [mix] if it does not matter. */
-    fun mixFor(selectedFrameId: String, mix: Set<String>, usedToBeRandom: Collection<String>): Set<String> =
-        if (selectedFrameId == "random" && mix.isEmpty()) usedToBeRandom.toSet() else mix
+    private val SUCCESSORS = mapOf(
+        "gingerbread" to "kugeln", "santa" to "weihnacht", "reindeer" to "winterwald", "penguin" to "eiskristall",
+        "presents" to "geschenkband", "christmas_trees" to "winterwald", "fireworks" to "feuerwerk", "midnight" to "mitternacht",
+        "leaves" to "hochzeit", "balloons" to "geburtstag"
+    ).entries.associate { (old, new) -> "$FILE_PREFIX$old.png" to designId(new) }
+
+    val ids: Set<String> get() = SUCCESSORS.keys
+
+    fun current(id: String): String = SUCCESSORS[id] ?: id
 }
 
-internal fun bundledFrameId(file: String): String = "${EventSettings.CUSTOM_FRAME_PREFIX}bundled_$file"
+/** Id of a frame that ships with the app, see `assets/frames/designs.json`. */
+internal fun designId(name: String): String = "design_$name"
 
 /**
  * Profiles that ship with the app, as plain data. The first one fits any event and equals the
- * default settings. Ids are persisted. Frames made for one kind of event are named here and marked
- * `inRandom: false` in `assets/frames/bundled.json`, so that they do not turn up at other events.
+ * default settings. Ids are persisted. "Random" takes the frames that suit the [Occasion].
  */
 object BuiltInProfiles {
     const val PARTY_ID = "builtin_party"
@@ -207,7 +216,6 @@ object BuiltInProfiles {
                 CHRISTMAS_ID, texts.christmas,
                 EventSettings(
                     selectedFrameId = "random",
-                    collageFramePool = ChristmasFrames.IDS,
                     frameText = texts.christmas.title(today.year),
                     photoLook = PhotoLook.WARM_GOLD,
                     collageStyle = CollageStyle.FOREST,
@@ -218,7 +226,6 @@ object BuiltInProfiles {
                 NEW_YEAR_ID, texts.newYear,
                 EventSettings(
                     selectedFrameId = "random",
-                    collageFramePool = setOf(bundledFrameId("fireworks.png"), bundledFrameId("midnight.png")),
                     frameText = texts.newYear.title(comingYear(today)),
                     collageStyle = CollageStyle.FESTIVE,
                     occasion = Occasion.NEW_YEAR
@@ -227,7 +234,7 @@ object BuiltInProfiles {
             profile(
                 WEDDING_ID, texts.wedding,
                 EventSettings(
-                    selectedFrameId = bundledFrameId("leaves.png"),
+                    selectedFrameId = designId("hochzeit"),
                     frameText = texts.wedding.title(today.year),
                     photoLook = PhotoLook.SOFT_GLOW,
                     occasion = Occasion.WEDDING
@@ -236,7 +243,7 @@ object BuiltInProfiles {
             profile(
                 BIRTHDAY_ID, texts.birthday,
                 EventSettings(
-                    selectedFrameId = bundledFrameId("balloons.png"),
+                    selectedFrameId = designId("geburtstag"),
                     frameText = texts.birthday.greeting,
                     collageStyle = CollageStyle.FESTIVE,
                     occasion = Occasion.BIRTHDAY
@@ -260,11 +267,16 @@ data class EventProfilesState(
      * event and back must not lose them. Those of the active profile are the current settings.
      */
     val edited: Map<String, EventSettings> = emptyMap(),
-    /** false: stored before "random" lost the Christmas frames, see [ChristmasFrames]. */
-    val hasFrameMixes: Boolean = false
+    /** Of versions 1.9 to 1.13; still written for them. */
+    val hasFrameMixes: Boolean = true
 ) {
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }
+
+    fun withCurrentFrames() = copy(
+        custom = custom.map { it.copy(settings = it.settings.withCurrentFrames()) },
+        edited = edited.mapValues { (_, s) -> s.withCurrentFrames() }
+    )
 
     /** [profile] as the booth would run it, unsaved changes included; [current]: the settings in use. */
     fun settingsOf(profile: EventProfile, current: EventSettings): EventSettings =
@@ -319,7 +331,7 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
         /** One damaged profile must not take the others with it. */
         fun decode(raw: String): LoadedProfiles {
             val json = SettingsStore.json
-            runCatching { json.decodeFromString<EventProfilesState>(raw) }.onSuccess { return LoadedProfiles(it) }
+            runCatching { json.decodeFromString<EventProfilesState>(raw) }.onSuccess { return LoadedProfiles(it.withCurrentFrames()) }
             val root = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
                 ?: return LoadedProfiles(EventProfilesState(), incomplete = true)
             val custom = (root["custom"] as? JsonArray).orEmpty()
@@ -328,7 +340,7 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
                 .mapNotNull { (id, s) -> runCatching { id to json.decodeFromJsonElement<EventSettings>(s) }.getOrNull() }.toMap()
             val activeId = (root["activeId"] as? JsonPrimitive)?.contentOrNull
             val hasFrameMixes = (root["hasFrameMixes"] as? JsonPrimitive)?.contentOrNull == "true"
-            return LoadedProfiles(EventProfilesState(custom, activeId, edited, hasFrameMixes), incomplete = true)
+            return LoadedProfiles(EventProfilesState(custom, activeId, edited, hasFrameMixes).withCurrentFrames(), incomplete = true)
         }
     }
 }

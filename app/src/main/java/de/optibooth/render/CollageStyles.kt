@@ -40,6 +40,7 @@ internal enum class CollageFont(val asset: String) {
     HAND("fonts/Caveat-SemiBold.ttf"),
     SCRIPT("fonts/GreatVibes-Regular.ttf"),
     SANS("fonts/Jost-Medium.ttf"),
+    BRUSH("fonts/KaushanScript-Regular.ttf"),
 
     /** Like the date a camera burns into a film. */
     STAMP("fonts/ShareTechMono-Regular.ttf")

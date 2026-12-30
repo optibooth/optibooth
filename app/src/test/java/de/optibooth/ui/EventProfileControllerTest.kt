@@ -90,23 +90,4 @@ class EventProfileControllerTest {
         advanceTimeBy(5_000)
         assertEquals(listOf(R.string.banner_profiles_not_saved), banners)
     }
-
-    @Test
-    fun profilesOfOlderVersionsKeepTheFramesOfRandom() = runTest {
-        val santa = "custom_bundled_santa.png"
-        offeredFrames = listOf(FrameOption(santa, "Santa", null, inRandom = false), FrameOption("custom_1.png", "Own", null))
-        val random = own.copy(settings = own.settings.copy(selectedFrameId = "random", collageFramePool = emptySet()))
-        val store = Store(failSaves = true).apply { stored = EventProfilesState(custom = listOf(random), activeId = "own") }
-        controller(store).load()
-        advanceTimeBy(5_000)
-        store.failSaves = false
-        controller(store).load()
-        advanceTimeBy(5_000)
-        assertEquals("tried again after a failed save", setOf(santa, "custom_1.png"), store.stored.custom.single().settings.collageFramePool)
-
-        store.stored = store.stored.copy(custom = listOf(random))
-        controller(store).load()
-        advanceTimeBy(5_000)
-        assertEquals("only once: later an empty mix is meant that way", listOf(random), store.stored.custom)
-    }
 }

@@ -1,10 +1,10 @@
 package de.optibooth.ui
 
-import de.optibooth.settings.ChristmasFrames
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
+import de.optibooth.settings.RetiredFrames
 import de.optibooth.settings.LoadedProfiles
 import android.net.Uri
 import de.optibooth.core.Log
@@ -56,26 +56,14 @@ internal class EventProfileController(
                 onBanner(UiText.Res(R.string.banner_profiles_load_failed), true)
                 return@launch
             }
-            // Not from this version yet: see [ChristmasFrames]. Repeated until it was saved.
-            val kept = if (loaded.state.hasFrameMixes) loaded.state else withFramesOfRandom(loaded.state)
+            val kept = loaded.state
             state.update { kept }
             canSave = true
             if (takeStyleOfEvent) kept.active?.takeIf { it.builtIn }?.settings?.let { event ->
                 updateSettings { it.copy(collageStyle = event.collageStyle, occasion = event.occasion) }
             }
-            if (kept.custom != loaded.state.custom || kept.edited != loaded.state.edited) persist(kept)
             if (loaded.incomplete) onBanner(UiText.Res(R.string.banner_profiles_incomplete), true)
         }
-    }
-
-    private suspend fun withFramesOfRandom(stored: EventProfilesState): EventProfilesState {
-        val former = CaptureSessionController.formerRandomFrames(withContext(dispatchers.io) { frames.listFrames() })
-        fun EventSettings.filled() = copy(collageFramePool = ChristmasFrames.mixFor(selectedFrameId, collageFramePool, former))
-        return stored.copy(
-            custom = stored.custom.map { it.copy(settings = it.settings.filled()) },
-            edited = stored.edited.mapValues { (_, s) -> s.filled() },
-            hasFrameMixes = true
-        )
     }
 
     /** A read error may pass; null once the retries are used up. */
@@ -188,7 +176,7 @@ internal class EventProfileController(
                     val existing = frames.listFrames()
                         .mapNotNull { opt -> opt.file?.takeIf { it.isFile }?.let { sha256(it.readBytes()) to opt.id } }
                         .toMap()
-                    for (f in parsed.frames) {
+                    for (f in parsed.frames.filterNot { it.id in RetiredFrames.ids }) {
                         val known = existing[sha256(f.bytes)]
                         val id = known ?: frames.importCustomOverlayBytes(f.bytes, f.label)?.id
                         if (id != null) ids[f.id] = id

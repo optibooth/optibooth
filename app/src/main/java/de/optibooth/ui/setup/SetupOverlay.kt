@@ -1,5 +1,6 @@
 package de.optibooth.ui.setup
 
+import de.optibooth.ui.components.LiveFrames
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -150,7 +151,7 @@ internal fun SetupOverlay(
     state: OptiboothUiState,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     onAction: (OptiboothAction) -> Unit,
-    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null },
+    liveFrames: LiveFrames = LiveFrames.None,
     onLoadTemplatePrint: TemplateLoader = { _, _, _ -> null }
 ) {
     val step = state.setup.step
@@ -175,7 +176,7 @@ internal fun SetupOverlay(
         } else {
             PaddingValues(start = 16.dp, end = 16.dp, top = TOP_BAR, bottom = with(density) { panelHeight.toDp() } + 24.dp)
         }
-        Stage(state, liveViewBitmapFlow, clear, onLoadFrameOverlay, onLoadTemplatePrint)
+        Stage(state, liveViewBitmapFlow, clear, liveFrames, onLoadTemplatePrint)
 
         AnimatedVisibility(
             visible = step == SetupStep.GUESTS && state.setup.photo != null,
@@ -247,13 +248,14 @@ private fun Stage(
     state: OptiboothUiState,
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     clear: PaddingValues,
-    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
+    liveFrames: LiveFrames,
     onLoadTemplatePrint: TemplateLoader
 ) {
     val step = state.setup.step
     val live = liveViewBitmapFlow.collectAsStateWithLifecycle()
     val hasPicture by remember { derivedStateOf { live.value != null } }
     val frame = rememberFrameOnShow(state.settings, state.availableFrames)
+    val printsTitle = state.availableFrames.any { it.id == frame && it.isDesign }
     // The first step belongs to the camera image alone; the event dresses it.
     val dressed = step != SetupStep.CAMERA
     FramedLiveView(
@@ -263,9 +265,9 @@ private fun Stage(
         frameId = frame.takeIf { dressed },
         frameText = state.settings.frameText,
         frameRevision = state.frameRevision,
-        onLoadFrameOverlay = onLoadFrameOverlay,
-        // The title stands above a framed picture, not on it: the photo will not have it.
-        clear = if (step == SetupStep.EVENT && state.settings.frameText.isNotBlank()) clear.below(TITLE_HEIGHT) else clear,
+        frames = liveFrames,
+        // The title stands above a picture whose frame does not print it, not on it.
+        clear = if (step == SetupStep.EVENT && !printsTitle && state.settings.frameText.isNotBlank()) clear.below(TITLE_HEIGHT) else clear,
         standIn = !hasPicture
     )
     Box(
@@ -273,8 +275,8 @@ private fun Stage(
             Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.22f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))
         )
     )
-    // The title is printed on collages and stands on the start screen; frames have none.
-    AnimatedVisibility(visible = step == SetupStep.EVENT, enter = fadeIn(BoothMotion.scene()), exit = fadeOut(BoothMotion.quick())) {
+    // The title is printed on collages and by the app's frames, and stands on the start screen.
+    AnimatedVisibility(visible = step == SetupStep.EVENT && !printsTitle, enter = fadeIn(BoothMotion.scene()), exit = fadeOut(BoothMotion.quick())) {
         Box(Modifier.safeDrawingPadding().padding(clear).fillMaxWidth().height(TITLE_HEIGHT), contentAlignment = Alignment.Center) {
             EventTitle(state.settings.frameText, state.profiles.activeId, fontSize = 38.sp, maxLines = 1)
         }

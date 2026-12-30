@@ -10,16 +10,7 @@
 
 | File | Source | License |
 |---|---|---|
-| frames/gingerbread.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/penguin.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/presents.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/christmas_trees.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/fireworks.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/midnight.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/leaves.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/balloons.png | drawn for this project (`store/frames/decor.py`) | own work |
-| frames/santa.png | Santa AI-generated (Google Gemini image model, 2026-12-22), rest drawn | generated for this project, Google terms apply |
-| frames/reindeer.png | AI-generated (Google Gemini image model, 2026-12-22) | generated for this project, Google terms apply |
+| frames/*.svg, frames/designs.json | drawn for this project (`store/frames/`) | own work |
 
 ## Fonts (github.com/google/fonts), all SIL Open Font License 1.1
 

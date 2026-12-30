@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -97,8 +98,8 @@ fun LiveViewBackground(
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     isMirrored: Boolean,
     photoLook: PhotoLook = PhotoLook.NONE,
-    /** Letterbox instead of fill: used when a frame must be fully visible (viewfinder == result). */
-    fitToStage: Boolean = false
+    /** Part of the stage the image fills (left, top, right, bottom in px), e.g. the opening of a frame; null: all of it. */
+    area: FloatArray? = null
 ) {
     // The frame is read only inside the draw lambda: a new live-view frame invalidates drawing,
     // not composition (~25 fps of recomposition otherwise).
@@ -125,21 +126,25 @@ fun LiveViewBackground(
     ) {
         val bmp = lvState.value ?: return@Canvas
         if (bmp.isRecycled) return@Canvas
-        val scale = if (fitToStage) {
-            minOf(this.size.width / bmp.width, this.size.height / bmp.height)
-        } else {
-            maxOf(this.size.width / bmp.width, this.size.height / bmp.height)
+        // The layer is mirrored as a whole, the opening must not move with it.
+        val (left, top, right, bottom) = when {
+            area == null -> floatArrayOf(0f, 0f, size.width, size.height)
+            isMirrored -> floatArrayOf(size.width - area[2], area[1], size.width - area[0], area[3])
+            else -> area
         }
+        val scale = maxOf((right - left) / bmp.width, (bottom - top) / bmp.height)
         val dstW = (bmp.width * scale).roundToInt()
         val dstH = (bmp.height * scale).roundToInt()
-        drawImage(
-            image = bmp.asImageBitmap(),
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(bmp.width, bmp.height),
-            dstOffset = IntOffset(((this.size.width - dstW) / 2f).roundToInt(), ((this.size.height - dstH) / 2f).roundToInt()),
-            dstSize = IntSize(dstW, dstH),
-            filterQuality = FilterQuality.Low
-        )
+        clipRect(left, top, right, bottom) {
+            drawImage(
+                image = bmp.asImageBitmap(),
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(bmp.width, bmp.height),
+                dstOffset = IntOffset(((left + right - dstW) / 2f).roundToInt(), ((top + bottom - dstH) / 2f).roundToInt()),
+                dstSize = IntSize(dstW, dstH),
+                filterQuality = FilterQuality.Low
+            )
+        }
     }
 }
 
@@ -158,7 +163,7 @@ fun BoxScope.LiveViewStage(
     liveFrameId: String?,
     frameText: String,
     frameRevision: Int = 0,
-    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
+    frames: LiveFrames,
     afStatus: AfStatus?,
     afIndicator: AfIndicatorState?,
     focusAreas: ImmutableList<FocusArea>,
@@ -183,13 +188,25 @@ fun BoxScope.LiveViewStage(
     val liveAspect by remember {
         derivedStateOf { lvForAspect.value?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (3f / 2f) }
     }
-    // A single photo with a frame is letterboxed so the whole frame (= the whole result) is visible.
-    val fitToStage = liveFrameId != null && captureMode.isSingleFrame
-    val displayRect = remember(stageW, stageH, liveAspect, fitToStage) {
-        if (fitToStage) ViewfinderCrop.fitRect(stageW, stageH, liveAspect)
-        else ViewfinderCrop.imageRect(stageW, stageH, liveAspect)
+    val shotIdx = (collageShotIndex - 1).coerceAtLeast(0)
+    val slotAspect = remember(captureMode, shotIdx, collageStyle) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, collageStyle) }
+    // A frame with a format of its own: the whole picture is on the stage, the camera image in its opening.
+    val plan = rememberFramePlan(frames, liveFrameId, slotAspect ?: liveAspect, frameRevision)
+    val picture = remember(stageW, stageH, liveAspect, liveFrameId, captureMode, plan) {
+        when {
+            plan != null -> ViewfinderCrop.fitRect(stageW, stageH, plan.aspect)
+            // A single photo with a frame is letterboxed so the whole frame (= the whole result) is visible.
+            liveFrameId != null && captureMode.isSingleFrame -> ViewfinderCrop.fitRect(stageW, stageH, liveAspect)
+            else -> null
+        }
+    }
+    /** What is seen of the camera image, if not all that fits on the stage. */
+    val opening = remember(picture, plan) { picture?.let { plan?.photoRect(it[0], it[1], it[2], it[3]) ?: it } }
+    val displayRect = remember(stageW, stageH, liveAspect, opening) {
+        opening?.let { ViewfinderCrop.coverRect(it, liveAspect) } ?: ViewfinderCrop.imageRect(stageW, stageH, liveAspect)
     }
     val latestDisplayRect by rememberUpdatedState(displayRect)
+    val latestSeen by rememberUpdatedState(opening ?: displayRect)
     val latestReviewing by rememberUpdatedState(reviewing)
     val insets = WindowInsets.safeDrawing
     val layoutDirection = LocalLayoutDirection.current
@@ -199,7 +216,7 @@ fun BoxScope.LiveViewStage(
             liveViewBitmapFlow = liveViewBitmapFlow,
             isMirrored = isMirrored,
             photoLook = photoLook,
-            fitToStage = fitToStage
+            area = opening
         )
     } else {
         NoLiveViewPlaceholder(contentVisible = !countdownRunning)
@@ -223,7 +240,8 @@ fun BoxScope.LiveViewStage(
                             val height = size.height.toDp().value - top - insets.getBottom(this).toDp().value
                             val free = FocusTapArea.contains(offset.x.toDp().value - left, offset.y.toDp().value - top, width, height)
                             val r = latestDisplayRect
-                            val onPicture = offset.x in r[0]..r[2] && offset.y in r[1]..r[3]
+                            val seen = latestSeen
+                            val onPicture = offset.x in seen[0]..seen[2] && offset.y in seen[1]..seen[3]
                             if (free && onPicture) {
                                 val (xn, yn) = ViewfinderCrop.stageToImage(offset.x, offset.y, r)
                                 onLiveViewTap(xn, yn)
@@ -260,14 +278,12 @@ fun BoxScope.LiveViewStage(
     // Crop guide and frame are drawn onto the live image; the focus brackets below as well.
     // Also while it exposes: the frame must not vanish in the moment of the photo.
     if ((cameraState is CameraState.Ready || cameraState is CameraState.Capturing) && hasLiveView) {
-        val shotIdx = (collageShotIndex - 1).coerceAtLeast(0)
-        val slotAspect = remember(captureMode, shotIdx, collageStyle) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, collageStyle) }
         val lvState = liveViewBitmapFlow.collectAsStateWithLifecycle()
         val imageAspect by remember {
             derivedStateOf { lvState.value?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (3f / 2f) }
         }
-        val keep = remember(stageW, stageH, imageAspect, slotAspect) {
-            slotAspect?.let { ViewfinderCrop.keepRect(stageW, stageH, imageAspect, it) }
+        val keep = remember(stageW, stageH, imageAspect, slotAspect, plan) {
+            slotAspect?.takeIf { plan == null }?.let { ViewfinderCrop.keepRect(stageW, stageH, imageAspect, it) }
         }
         if (keep != null && slotAspect != null) {
             CropGuide(
@@ -282,9 +298,10 @@ fun BoxScope.LiveViewStage(
         }
         // Frame: composed by the same FrameLayout as the result, for exactly the photo area that is
         // captured (single: whole camera image; collage: the slot crop) → viewfinder == result.
-        val frameRect = remember(stageW, stageH, imageAspect, slotAspect, captureMode, liveFrameId, displayRect) {
+        val frameRect = remember(stageW, stageH, imageAspect, slotAspect, captureMode, liveFrameId, displayRect, picture) {
             when {
                 liveFrameId == null -> null
+                picture != null -> picture
                 captureMode.isSingleFrame || slotAspect == null -> displayRect
                 else -> ViewfinderCrop.slotRect(stageW, stageH, imageAspect, slotAspect)
             }
@@ -297,7 +314,7 @@ fun BoxScope.LiveViewStage(
         val renderW = (frameW * renderScale).roundToInt()
         val renderH = (frameH * renderScale).roundToInt()
         LaunchedEffect(liveFrameId, frameText, frameRevision, renderW, renderH) {
-            frameBitmap = if (liveFrameId != null && renderW > 8 && renderH > 8) onLoadFrameOverlay(liveFrameId, renderW, renderH) else null
+            frameBitmap = if (liveFrameId != null && renderW > 8 && renderH > 8) frames.overlay(liveFrameId, renderW, renderH) else null
         }
         Crossfade(
             targetState = frameBitmap.takeIf { liveFrameId != null && frameRect != null },
@@ -328,8 +345,11 @@ fun BoxScope.LiveViewStage(
     val focusMarks = rememberFocusMarks(afStatus.takeIf { marksFocus }, focusAreas, facesFlow)
     if (hasLiveView) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            focusMarks.drawFocus(this, displayRect, isMirrored)
-            focusMarks.drawFaces(this, displayRect, isMirrored)
+            val seen = opening ?: floatArrayOf(0f, 0f, size.width, size.height)
+            clipRect(seen[0], seen[1], seen[2], seen[3]) {
+                focusMarks.drawFocus(this, displayRect, isMirrored)
+                focusMarks.drawFaces(this, displayRect, isMirrored)
+            }
         }
     }
 

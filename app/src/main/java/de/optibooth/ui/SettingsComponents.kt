@@ -360,7 +360,7 @@ internal fun FramePreviewTile(
         }
     }
     var previewBmp by remember(frame.id) { mutableStateOf<Bitmap?>(null) }
-    val textKey = if (frame.id.endsWith(".svg", ignoreCase = true)) debouncedText else ""
+    val textKey = if (frame.isDesign || frame.id.endsWith(".svg", ignoreCase = true)) debouncedText else ""
     LaunchedEffect(frame.id, textKey) {
         previewBmp = if (frame.id == "none" || frame.id == "random") null else onLoadPreview(frame.id, debouncedText)
     }

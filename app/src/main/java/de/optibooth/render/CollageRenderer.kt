@@ -10,16 +10,22 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import de.optibooth.render.OverlayRenderer.SlotRect
+import de.optibooth.render.frame.FrameDesigns
+import de.optibooth.render.frame.FramePlan
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
 import de.optibooth.settings.EventDate
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.PhotoQuality
+import de.optibooth.settings.RetiredFrames
 import de.optibooth.settings.isSingleFrame
+import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 data class CollageSlotData(
     val bytes: ByteArray,
@@ -45,7 +51,7 @@ data class CollageSlotData(
 internal class CollageRenderer(
     fonts: CollageFonts,
     private val samples: SamplePhotos,
-    private val applyOverlayOnRect: (Canvas, Rect, String, String) -> Unit
+    private val frames: FramePainter
 ) {
     private val letterer = CollageLettering(fonts)
     private val motifs = MotifPainter(fonts)
@@ -56,7 +62,9 @@ internal class CollageRenderer(
 
     private class RenderOpts(
         val final: Boolean,
-        val nextShotIndex: Int
+        val nextShotIndex: Int,
+        /** The slots are wanted for the live image: where the photo is seen, without the paper of its frame. */
+        val openings: Boolean = false
     )
 
     /** Provides the photo for shot `index`, sized to cover a `w`x`h` slot (null = empty slot). */
@@ -113,6 +121,18 @@ internal class CollageRenderer(
         config: CollageConfig
     ): ByteArray = renderFinal(shots.map { CollageSlotData(it, mirror) }, mode, quality, frameId, frameText, config)
 
+    /** A single photo keeps its format, or takes the one of its frame. */
+    private fun singlePicture(data: CollageSlotData?, mode: CaptureMode, maxW: Int, maxH: Int, frameId: String, frameText: String): FramedSlot {
+        val (w, h) = data?.decoded?.takeIf { !it.isRecycled }?.let { it.width to it.height }
+            ?: data?.bytes?.let(BitmapCodec::orientedSize)
+            ?: previewSize(mode, maxW, maxH)
+        val plan = if (frameId == "none") FramePlan.over(w / h.toFloat()) else frames.plan(frameId, w / h.toFloat(), frameText)
+        val (l, t, r, b) = FramePlan.fit(maxW.toFloat(), maxH.toFloat(), plan.aspect)
+        val picture = SlotRect(0, 0, (r - l).toInt().coerceAtLeast(1), (b - t).toInt().coerceAtLeast(1))
+        val photo = plan.photoRect(0f, 0f, picture.right.toFloat(), picture.bottom.toFloat())
+        return FramedSlot(picture, SlotRect(photo[0].roundToInt(), photo[1].roundToInt(), photo[2].roundToInt(), photo[3].roundToInt()), frameId)
+    }
+
     fun buildEditableCollagePreview(
         slotsData: List<CollageSlotData?>,
         mode: CaptureMode,
@@ -122,21 +142,22 @@ internal class CollageRenderer(
         frameText: String,
         config: CollageConfig
     ): CollagePreviewResult {
-        val (previewW, previewH) = previewSize(mode, maxW, maxH)
+        val single = if (mode.isSingleFrame) singlePicture(slotsData.firstOrNull(), mode, maxW, maxH, frameId, frameText) else null
+        val (previewW, previewH) = single?.let { it.slot.width to it.slot.height } ?: previewSize(mode, maxW, maxH)
         val bmp = Bitmap.createBitmap(previewW, previewH, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(bmp)
-            val slotRects = if (mode.isSingleFrame) {
+            val slotRects = if (single != null) {
                 canvas.drawColor(EMPTY_PAPER)
                 val rect = Rect(0, 0, previewW, previewH)
-                val shot = slotsData.firstOrNull()?.let { prepareShot(it, previewW, previewH, config, analyze = true, collage = false) }
+                val shot = slotsData.firstOrNull()?.let { prepareShot(it, single.photo.width, single.photo.height, config, analyze = true, collage = false) }
                 if (shot != null) {
                     try {
-                        drawPhoto(canvas, shot, SlotRect(0, 0, previewW, previewH), 0f, sharpen = false)
+                        drawPhoto(canvas, shot, single.photo, 0f, sharpen = false)
                     } finally {
                         shot.bitmap.recycle()
                     }
-                    applyOverlayOnRect(canvas, rect, frameId, frameText)
+                    frames.draw(canvas, rect, frameId, frameText, config.date ?: EventDate.today())
                 } else {
                     drawEmptySlot(canvas, SlotRect(0, 0, previewW, previewH), isNext = false)
                 }
@@ -209,7 +230,7 @@ internal class CollageRenderer(
             }
             val slots = renderInto(
                 Canvas(bmp), previewW, previewH, mode, frameId, frameText, config,
-                RenderOpts(final = false, nextShotIndex = -1),
+                RenderOpts(final = false, nextShotIndex = -1, openings = true),
                 source,
                 frameSeedFor(data, config)
             )
@@ -314,21 +335,56 @@ internal class CollageRenderer(
         try {
             motifs.drawPaper(scene, lettering?.bounds)
             motifs.drawBehind(scene)
-            for (s in slots) {
-                drawSlot(scene, s, opts, shots, shotFrames.getOrElse(s.shotIndex) { "none" }, frameText)
-                motifs.drawOnPhoto(scene, s)
+            val date = config.date ?: EventDate.today()
+            val prints = slots.map { framed(it, shotFrames.getOrElse(it.shotIndex) { "none" }, frameText) }
+            for (p in prints) {
+                // The collage prints the title itself: once is enough.
+                val text = if (title.isNotEmpty() && RetiredFrames.current(p.frameId).startsWith(FrameDesigns.PREFIX)) "" else frameText
+                drawSlot(scene, p, opts, shots, text, date)
+                motifs.drawOnPhoto(scene, p.slot)
             }
             motifs.drawFront(scene)
             lettering?.let { letterer.draw(canvas, it) }
-            return slots
+            return prints.map { if (opts.openings) it.opening() else it.slot }
         } finally {
             shots.close()
         }
     }
 
+    /** [slot]: the photo with its frame; [photo]: the part of it that shows the photo, before the rotation. */
+    private class FramedSlot(val slot: SlotRect, val photo: SlotRect, val frameId: String) {
+        /** [photo] where it is on the collage, with the paper of the frame as its card. */
+        fun opening(): SlotRect {
+            if (photo == slot) return slot
+            val a = Math.toRadians(slot.rotationDeg.toDouble())
+            val dx = (photo.left + photo.right - slot.left - slot.right) / 2.0
+            val dy = (photo.top + photo.bottom - slot.top - slot.bottom) / 2.0
+            val moveX = (dx * cos(a) - dy * sin(a) - dx).roundToInt()
+            val moveY = (dx * sin(a) + dy * cos(a) - dy).roundToInt()
+            return photo.copy(
+                left = photo.left + moveX, right = photo.right + moveX, top = photo.top + moveY, bottom = photo.bottom + moveY,
+                cardSide = slot.cardSide + max(photo.left - slot.left, slot.right - photo.right),
+                cardBottom = slot.cardBottom + slot.bottom - photo.bottom
+            )
+        }
+    }
+
+    /** A frame with a format of its own lies as a print in the middle of the slot. */
+    private fun framed(s: SlotRect, frameId: String, frameText: String): FramedSlot {
+        val aspect = s.width / s.height.coerceAtLeast(1).toFloat()
+        val plan = if (frameId == "none") FramePlan.over(aspect) else frames.plan(frameId, aspect, frameText)
+        if (plan == FramePlan.over(aspect)) return FramedSlot(s, s, frameId)
+        fun SlotRect.at(r: FloatArray) = copy(left = r[0].roundToInt(), top = r[1].roundToInt(), right = r[2].roundToInt(), bottom = r[3].roundToInt())
+        val (l, t, r, b) = FramePlan.fit(s.width.toFloat(), s.height.toFloat(), plan.aspect)
+        val print = s.at(floatArrayOf(s.left + l, s.top + t, s.left + r, s.top + b))
+        val photo = print.at(plan.photoRect(print.left.toFloat(), print.top.toFloat(), print.right.toFloat(), print.bottom.toFloat()))
+        return FramedSlot(print, photo, frameId)
+    }
+
     /** One photo with its edge and frame, or the outline of an empty slot. */
-    private fun drawSlot(scene: CollageScene, s: SlotRect, opts: RenderOpts, shots: ShotPool, frameId: String, frameText: String) {
+    private fun drawSlot(scene: CollageScene, print: FramedSlot, opts: RenderOpts, shots: ShotPool, frameText: String, date: LocalDate) {
         val canvas = scene.canvas
+        val s = print.slot
         val edge = scene.edgeOf(s)
         val radius = if (s.shape == PhotoShape.RECT) scene.frame.len(edge.radius) else 0f
         canvas.save()
@@ -338,8 +394,8 @@ internal class CollageRenderer(
             if (shot == null) {
                 drawEmptySlot(canvas, s, isNext = s.shotIndex == opts.nextShotIndex)
             } else {
-                drawPhoto(canvas, shot, s, radius, opts.final)
-                drawFrameOver(canvas, s, radius, frameId, frameText)
+                drawPhoto(canvas, shot, print.photo, if (print.photo == s) radius else 0f, opts.final)
+                drawFrameOver(canvas, s, radius, print.frameId, frameText, date)
             }
             motifs.drawTape(scene, s, edge)
         }
@@ -446,12 +502,12 @@ internal class CollageRenderer(
     }
 
     /** User frame over one photo, clipped to the photo's rounded corners. */
-    private fun drawFrameOver(canvas: Canvas, slot: SlotRect, radius: Float, frameId: String, frameText: String) {
+    private fun drawFrameOver(canvas: Canvas, slot: SlotRect, radius: Float, frameId: String, frameText: String, date: LocalDate) {
         if (frameId == "none") return
         val rect = Rect(slot.left, slot.top, slot.right, slot.bottom)
         canvas.save()
         if (radius > 0f) canvas.clipPath(Path().apply { addRoundRect(RectF(rect), radius, radius, Path.Direction.CW) })
-        applyOverlayOnRect(canvas, rect, frameId, frameText)
+        frames.draw(canvas, rect, frameId, frameText, date)
         canvas.restore()
     }
 

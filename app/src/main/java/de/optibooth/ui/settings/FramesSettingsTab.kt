@@ -41,7 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.render.frame.FrameOption
+import de.optibooth.settings.EventTexts
+import de.optibooth.settings.Occasion
 import de.optibooth.settings.OptiboothSettings
+import de.optibooth.ui.components.rememberSamplePhoto
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.AdaptiveTileGrid
 import de.optibooth.ui.FRAME_TILE_MIN_WIDTH
@@ -82,18 +89,30 @@ internal fun FramesSettingsTab(
         )
     }
     SettingsSectionCard(icon = Icons.Rounded.FilterFrames, title = stringResource(R.string.settings_frames_section_overlay)) {
-        AdaptiveTileGrid(items = availableFrames, minTileWidth = FRAME_TILE_MIN_WIDTH) { frame, tileModifier ->
+        // The frames of the event at hand; those of other events are one tap away.
+        var shown by remember(settings.occasion) { mutableStateOf(settings.occasion) }
+        val events = EventTexts.of(LocalConfiguration.current.locales[0])
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf(settings.occasion) + Occasion.entries).distinct().forEach { occasion ->
+                FilterChip(selected = shown == occasion, onClick = { shown = occasion }, label = { Text(events.of(occasion).name) }, colors = chipColors)
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        val choices = availableFrames.filter { it.suits(shown) || it.id == settings.selectedFrameId }
+        val sample = rememberSamplePhoto()
+        AdaptiveTileGrid(items = choices, minTileWidth = FRAME_TILE_MIN_WIDTH) { frame, tileModifier ->
             FramePreviewTile(
                 frame = frame,
                 selected = settings.selectedFrameId == frame.id,
                 frameText = settings.frameText,
                 onLoadPreview = onLoadFramePreview,
                 onClick = { onUpdate { s -> s.copy(selectedFrameId = frame.id) } },
-                modifier = tileModifier
+                modifier = tileModifier,
+                backdrop = sample?.takeIf { frame.isFrame }?.let { { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
             )
         }
-        // What "random" picks from; nothing marked = every frame not made for one kind of event.
-        val userFrames = availableFrames.filter { it.id != "none" && it.id != "random" }
+        // What "random" picks from; nothing marked = every frame that suits the event.
+        val userFrames = availableFrames.filter { it.isFrame && (it.suits(shown) || it.id in settings.collageFramePool) }
         if (settings.selectedFrameId == FrameStore.RANDOM_FRAME_ID && userFrames.size >= 2) {
             Spacer(modifier = Modifier.height(12.dp))
             SettingsSubLabel(stringResource(R.string.settings_frames_mix_label))
@@ -116,15 +135,14 @@ internal fun FramesSettingsTab(
                     )
                 }
             }
-            val ownFrames = userFrames.any { it.inRandom }
-            val activeInPool = userFrames.count { it.id in settings.collageFramePool }
+            val activeInPool = availableFrames.count { it.id in settings.collageFramePool }
             Text(
                 text = if (activeInPool > 0) {
                     pluralStringResource(R.plurals.settings_frames_mix_count, activeInPool, activeInPool)
                 } else {
-                    stringResource(if (ownFrames) R.string.settings_frames_mix_own else R.string.settings_frames_mix_empty)
+                    stringResource(R.string.settings_frames_mix_event)
                 },
-                color = if (activeInPool > 0 || ownFrames) TextSecondary else StatusRed,
+                color = TextSecondary,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )

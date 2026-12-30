@@ -745,28 +745,6 @@ class OptiboothViewModelTest {
     }
 
     @Test
-    fun anUpdateKeepsTheFramesOfRandom() = runTest {
-        val christmas = "custom_bundled_santa.png"
-        fakeRepo.listFramesOverride = listOf(
-            FrameOption("none", "No frame", null), FrameOption("random", "Random", null),
-            FrameOption(christmas, "Santa", null, inRandom = false), FrameOption("custom_bundled_leaves.png", "Leaves", null, inRandom = false),
-            FrameOption("custom_1.png", "Own", null)
-        )
-        fun mixAfterStart(older: Boolean, selected: String): Set<String> {
-            fakeSettings.predatesFrameMix = older
-            fakeSettings.currentSettings = fakeSettings.currentSettings.copy(selectedFrameId = selected, collageFramePool = emptySet())
-            val vm = newViewModel()
-            testDispatcher.scheduler.advanceUntilIdle()
-            return vm.uiState.value.settings.collageFramePool
-        }
-        assertEquals(setOf(christmas, "custom_1.png"), mixAfterStart(older = true, selected = "random"))
-        assertEquals("not chosen", emptySet<String>(), mixAfterStart(older = true, selected = "none"))
-        fakeRepo.listFramesOverride = fakeRepo.listFramesOverride.filterNot { it.id == christmas }
-        assertEquals("nothing is lost, and new uploads stay included", emptySet<String>(), mixAfterStart(older = true, selected = "random"))
-        assertEquals("an empty mix of this version is meant that way", emptySet<String>(), mixAfterStart(older = false, selected = "random"))
-    }
-
-    @Test
     fun freedSpaceIsNoticedWithoutANewPhoto() = runTest {
         advanceUntilIdle()
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
@@ -1612,7 +1590,6 @@ class OptiboothViewModelTest {
 
         override val settingsFlow: Flow<OptiboothSettings> = _settingsFlow
         override suspend fun load(): OptiboothSettings = currentSettings
-        override var predatesFrameMix = false
         var saveCount = 0
         var lastConnectedCamera: String? = null
         override suspend fun loadLastConnectedCamera(): String? = lastConnectedCamera

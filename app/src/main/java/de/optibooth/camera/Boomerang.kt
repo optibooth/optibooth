@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -88,7 +89,8 @@ class EncodeTimeoutException :
 class BoomerangEncoder(
     private val width: Int,
     private val height: Int,
-    private val fps: Int
+    private val fps: Int,
+    private val photo: RectF = RectF(0f, 0f, width.toFloat(), height.toFloat())
 ) {
     /**
      * @param frames captured frames (any size/config), taken one at a time
@@ -127,15 +129,16 @@ class BoomerangEncoder(
         Log.i(TAG, "ENCODED prepareMs=${(prepared - started) / 1_000_000} codecMs=${(System.nanoTime() - prepared) / 1_000_000} pictures=${order.size}")
     }
 
+    /** [src] fills [photo], the opening of a frame. */
     private fun compose(src: Bitmap, mirror: Boolean): Bitmap {
         val dst = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(dst)
         // Crop-to-fill around the center (source and video aspect may differ slightly).
-        val scale = max(width.toFloat() / src.width, height.toFloat() / src.height)
+        val scale = max(photo.width() / src.width, photo.height() / src.height)
         val m = Matrix().apply {
             postTranslate(-src.width / 2f, -src.height / 2f)
             postScale(if (mirror) -scale else scale, scale)
-            postTranslate(width / 2f, height / 2f)
+            postTranslate(photo.centerX(), photo.centerY())
         }
         canvas.drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG))
         return dst

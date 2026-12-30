@@ -424,8 +424,7 @@
     <string name="settings_frames_on_collages">Rahmen auf Collagen</string>
     <string name="settings_frames_on_collages_hint">Jedes rechteckige Collagen-Foto bekommt den Rahmen</string>
     <string name="settings_frames_mix_label">Zufall wählt aus</string>
-    <string name="settings_frames_mix_own">Alle eigenen Rahmen</string>
-    <string name="settings_frames_mix_empty">Nichts ausgewählt: Fotos bekommen keinen Rahmen</string>
+    <string name="settings_frames_mix_event">Alle Rahmen, die zum Anlass passen</string>
     <plurals name="settings_frames_mix_count">
         <item quantity="one">%d Rahmen im Zufalls-Mix</item>
         <item quantity="other">%d Rahmen im Zufalls-Mix</item>

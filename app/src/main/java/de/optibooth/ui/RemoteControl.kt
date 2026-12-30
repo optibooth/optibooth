@@ -154,7 +154,7 @@ internal object RemoteStyles {
         MOSAIC_COLUMNS_RANGE.map { RemoteStyleOption(id = it.toString(), selected = it == s.settings.collageLook.mosaicColumns, name = "$it × $it") }
 
     private fun frames(s: OptiboothUiState): List<RemoteStyleOption> =
-        LookQuickControlState.quickControlFrames(s.availableFrames, noneLabel = "", randomLabel = "").map { frame ->
+        LookQuickControlState.quickControlFrames(s.availableFrames, s.settings, noneLabel = "", randomLabel = "").map { frame ->
             RemoteStyleOption(
                 id = frame.id,
                 selected = frame.id == s.settings.selectedFrameId,
@@ -164,7 +164,7 @@ internal object RemoteStyles {
                     else -> null
                 },
                 name = frame.label,
-                previewVersion = frame.file?.let { version("${s.settings.frameText}|${s.frameRevision}") }
+                previewVersion = if (frame.isFrame) version("${s.settings.frameText}|${s.frameRevision}") else null
             )
         }
 

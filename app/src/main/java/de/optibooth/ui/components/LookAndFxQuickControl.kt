@@ -384,6 +384,7 @@ private fun FrameChoices(
 ) {
     val frames = LookQuickControlState.quickControlFrames(
         availableFrames,
+        settings,
         noneLabel = stringResource(R.string.common_none),
         randomLabel = stringResource(R.string.common_random)
     )

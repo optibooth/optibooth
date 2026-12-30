@@ -16,7 +16,10 @@ import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
+import de.optibooth.render.frame.FramePlan
+import de.optibooth.settings.EventDate
 import de.optibooth.settings.OptiboothSettings
+import java.util.Locale
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -161,10 +164,14 @@ class FramePreviewCoordinator @Inject constructor(
     /** Composed viewfinder overlays, bounded by bytes (full-screen ARGB overlays are ~10–35 MB each). */
     private val overlayCache = ByteBoundedLru<Bitmap>(OVERLAY_CACHE_BYTES) { it.allocationByteCount.toLong() }
 
+    /** Pictures of their own format around the photo, see [FramePlan]. */
+    suspend fun framePlan(frameId: String, photoAspect: Float, frameText: String): FramePlan =
+        withContext(dispatchers.io) { store.framePlan(frameId, photoAspect, frameText) }
+
     /** Live-viewfinder overlay composed for exactly [width]x[height] (same layout as the result). */
     suspend fun renderFrameOverlay(frameId: String, width: Int, height: Int, frameText: String): Bitmap? =
         withContext(dispatchers.io) {
-            val key = "$frameId|$frameText|${width}x$height"
+            val key = "$frameId|$frameText|${width}x$height|${EventDate.today()}|${Locale.getDefault()}"
             overlayMutex.withLock {
                 overlayCache.get(key)?.takeIf { !it.isRecycled }?.let { return@withLock it }
                 runCatching { store.renderFrameOverlay(frameId, width, height, frameText) }.getOrNull()

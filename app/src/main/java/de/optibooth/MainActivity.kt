@@ -413,7 +413,7 @@ class MainActivity : ComponentActivity() {
                                                 frameId = rememberFrameOnShow(uiState.settings, uiState.availableFrames),
                                                 frameText = uiState.settings.frameText,
                                                 frameRevision = uiState.frameRevision,
-                                                onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) }
+                                                frames = viewModel.liveFrames
                                             )
                                         }
                                     },
@@ -428,7 +428,7 @@ class MainActivity : ComponentActivity() {
                                         onAction = viewModel::onAction,
                                         onLoadFramePreview = { frameId, text -> viewModel.loadFramePreview(frameId, text) },
                                         onLoadTemplatePreview = viewModel::loadTemplatePreview,
-                                        onLoadFrameOverlay = { id, w, h -> viewModel.loadFrameOverlay(id, w, h) },
+                                        liveFrames = viewModel.liveFrames,
                                         onLoadLiveTemplatePreview = viewModel::loadLiveTemplatePreview,
                                         onLoadTemplatePrint = viewModel::loadTemplatePrint,
                                         onLoadTemplateStage = viewModel::loadTemplateStage,

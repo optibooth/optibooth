@@ -6,15 +6,29 @@ import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
+import de.optibooth.settings.Occasion
 import java.io.File
 
 data class FrameOption(
     val id: String,
     val label: String,
+    /** Of an uploaded frame; designs of the app have none. */
     val file: File?,
-    /** False: made for one kind of event, see [BundledFrames.Entry]. */
-    val inRandom: Boolean = true
-)
+    /** Events it was made for; empty: suits every event. */
+    val occasions: List<Occasion> = emptyList()
+) {
+    /** Neither "none" nor "random". */
+    val isFrame: Boolean get() = id != "none" && id != FrameStore.RANDOM_FRAME_ID
+    val isDesign: Boolean get() = id.startsWith(FrameDesigns.PREFIX)
+
+    fun suits(occasion: Occasion): Boolean = occasions.isEmpty() || occasion in occasions
+}
+
+/** What "random" picks from: the marked frames, or with none marked all that suit the event. */
+fun List<FrameOption>.randomPool(mix: Set<String>, occasion: Occasion): List<FrameOption> {
+    val frames = filter { it.isFrame }
+    return frames.filter { it.id in mix }.ifEmpty { frames.filter { it.suits(occasion) } }
+}
 
 /**
  * Abstraction for frame/overlay listing and custom overlay management,
@@ -24,6 +38,9 @@ interface FrameOverlayStore {
     fun listFrames(): List<FrameOption>
     fun importCustomOverlayBytes(bytes: ByteArray, label: String?): FrameOption?
     fun deleteCustomOverlay(frameId: String)
+
+    /** PNG of a frame that ships with the app, on a sample photo; uploads are their own preview. */
+    fun designPreview(frameId: String): ByteArray? = null
 }
 
 interface FramePreviewStore : FrameOverlayStore {
@@ -32,6 +49,9 @@ interface FramePreviewStore : FrameOverlayStore {
     /** A collage from the real renderer with [photo] in every slot, or with the sample photos. */
     fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap? = null): Bitmap
     fun importCustomOverlay(uri: Uri): FrameOption?
+
+    /** How a photo of [photoAspect] and this frame become one picture. */
+    fun framePlan(frameId: String, photoAspect: Float, frameText: String): FramePlan = FramePlan.over(photoAspect)
 
     /** Transparent overlay of the frame composed for exactly [width]x[height] (shared FrameLayout). */
     fun renderFrameOverlay(frameId: String, width: Int, height: Int, frameText: String): Bitmap? = null

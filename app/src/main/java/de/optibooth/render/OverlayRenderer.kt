@@ -20,13 +20,20 @@ import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.PhotoQuality
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
+import android.graphics.Matrix
+import de.optibooth.settings.EventDate
+import de.optibooth.settings.RetiredFrames
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import de.optibooth.render.frame.AdaptiveFrame
 import de.optibooth.render.frame.FrameLayout
 import de.optibooth.render.frame.FrameOption
+import de.optibooth.render.frame.FramePlan
 import de.optibooth.render.frame.FramePreviewStore
 import de.optibooth.render.frame.FrameStore
 
@@ -54,18 +61,25 @@ data class CollageConfig(
     val shotFrames: List<String>? = null
 )
 
+/** What the collage needs of the frames. */
+internal class FramePainter(
+    val plan: (frameId: String, photoAspect: Float, frameText: String) -> FramePlan,
+    val draw: (canvas: Canvas, dst: Rect, frameId: String, frameText: String, date: LocalDate) -> Boolean
+)
+
 class OverlayRenderer(context: Context) : FramePreviewStore {
 
     private val frameStore = FrameStore(context)
+    private val samples = SamplePhotos { context.assets }
     private val collageRenderer = CollageRenderer(
         fonts = CollageFonts(frameStore::loadAssetTypeface),
-        samples = SamplePhotos { context.assets },
-        applyOverlayOnRect = ::applyOverlayOnRect
+        samples = samples,
+        frames = FramePainter(::framePlan, ::applyOverlayOnRect)
     )
 
     override fun listFrames(): List<FrameOption> = frameStore.listFrames()
 
-    /** Frame tile preview: the adaptive frame composed at the source ratio (3:2), transparent. */
+    /** Frame tile preview (3:2), transparent where the photo goes. */
     override fun getFrameBitmap(
         frameId: String,
         maxDim: Int,
@@ -74,11 +88,14 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
 
     override fun renderFrameOverlay(frameId: String, width: Int, height: Int, frameText: String): Bitmap? {
         if (frameId == "none" || frameId == FrameStore.RANDOM_FRAME_ID || width <= 0 || height <= 0) return null
-        val frame = frameStore.loadAdaptiveFrame(frameId, frameText) ?: return null
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        drawAdaptiveFrame(Canvas(bmp), frameId, frame, RectF(0f, 0f, width.toFloat(), height.toFloat()))
-        return bmp
+        if (applyOverlayOnRect(Canvas(bmp), Rect(0, 0, width, height), frameId, frameText)) return bmp
+        bmp.recycle()
+        return null
     }
+
+    override fun framePlan(frameId: String, photoAspect: Float, frameText: String): FramePlan =
+        if (frameId == "none" || frameId == FrameStore.RANDOM_FRAME_ID) FramePlan.over(photoAspect) else frameStore.plan(frameId, photoAspect, frameText)
 
     override fun renderFramePreview(
         frameId: String,
@@ -153,6 +170,17 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
 
     override fun deleteCustomOverlay(frameId: String) = frameStore.deleteCustomOverlay(frameId)
 
+    override fun designPreview(frameId: String): ByteArray? {
+        if (frameStore.designs.find(frameId) == null) return null
+        val bmp = samples.photo(0, DESIGN_PREVIEW_W, DESIGN_PREVIEW_W * 2 / 3)
+        return try {
+            applyOverlayOnRect(Canvas(bmp), Rect(0, 0, bmp.width, bmp.height), frameId, DEFAULT_FRAME_TEXT)
+            ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        } finally {
+            bmp.recycle()
+        }
+    }
+
     fun processSinglePhoto(
         jpegBytes: ByteArray,
         mirror: Boolean,
@@ -161,7 +189,9 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         frameText: String = DEFAULT_FRAME_TEXT,
         outputFormat: OutputFormat = OutputFormat.JPEG,
         maxFileSizeBytes: Int = 0,
-        photoLook: PhotoLook = PhotoLook.NONE
+        photoLook: PhotoLook = PhotoLook.NONE,
+        /** Printed by the frame; null = today. */
+        date: LocalDate? = null
     ): ByteArray = processSinglePhotoInternal(
         jpegBytes = jpegBytes,
         mirror = mirror,
@@ -170,7 +200,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         frameText = frameText,
         outputFormat = outputFormat,
         maxFileSizeBytes = maxFileSizeBytes,
-        photoLook = photoLook
+        photoLook = photoLook,
+        date = date ?: EventDate.today()
     )
 
     private fun processSinglePhotoInternal(
@@ -181,7 +212,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         frameText: String,
         outputFormat: OutputFormat,
         maxFileSizeBytes: Int,
-        photoLook: PhotoLook
+        photoLook: PhotoLook,
+        date: LocalDate
     ): ByteArray {
         val needsResize = quality.maxSingleDim < Int.MAX_VALUE
         val needsRecompress = outputFormat != OutputFormat.JPEG ||
@@ -193,7 +225,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
 
         // One bounded decode: sampled → EXIF rotate + mirror + exact downscale in a single draw,
         // mutable result (no immutable→mutable copy). FULL is capped at the FULL collage size.
-        val maxLong = min(quality.maxSingleDim, MAX_SINGLE_LONG_SIDE)
+        val picture = if (frameId == "none") null else pictureOf(jpegBytes, frameId, frameText, min(quality.maxSingleDim, MAX_SINGLE_LONG_SIDE))
+        val maxLong = picture?.photoLong ?: min(quality.maxSingleDim, MAX_SINGLE_LONG_SIDE)
         var photoBmp = BitmapCodec.decodeUpright(jpegBytes, maxLong, mirror) ?: return jpegBytes
 
         if (photoLook != PhotoLook.NONE) {
@@ -217,11 +250,44 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         }
 
         return try {
-            GainMaps.drawOnto(photoBmp) { canvas, w, h -> applyOverlayOnRect(canvas, Rect(0, 0, w, h), frameId, frameText) }
+            if (picture != null) {
+                val whole = placeInPicture(photoBmp, picture)
+                photoBmp.recycle()
+                photoBmp = whole
+            }
+            GainMaps.drawOnto(photoBmp) { canvas, w, h -> applyOverlayOnRect(canvas, Rect(0, 0, w, h), frameId, frameText, date) }
             BitmapCodec.compressBitmapOptimized(photoBmp, outputFormat, quality.jpegQuality, maxFileSizeBytes)
         } finally {
             photoBmp.recycle()
         }
+    }
+
+    /** A picture of its own format around the photo: [photo] is the opening, [photoLong] the size that fills it. */
+    private class Picture(val w: Int, val h: Int, val photo: RectF, val photoLong: Int)
+
+    /** Null: the frame lies on the whole photo. */
+    private fun pictureOf(jpegBytes: ByteArray, frameId: String, frameText: String, maxLong: Int): Picture? {
+        val (srcW, srcH) = BitmapCodec.orientedSize(jpegBytes) ?: return null
+        val aspect = srcW / srcH.toFloat()
+        val plan = framePlan(frameId, aspect, frameText)
+        if (plan == FramePlan.over(aspect)) return null
+        val scale = min(1f, maxLong / max(srcW, srcH).toFloat())
+        val (w, h) = plan.pictureSize((srcW * scale).roundToInt(), (srcH * scale).roundToInt())
+        val (l, t, r, b) = plan.photoRect(0f, 0f, w.toFloat(), h.toFloat())
+        val cover = max((r - l) / srcW, (b - t) / srcH)
+        return Picture(w, h, RectF(l, t, r, b), ceil(max(srcW, srcH) * cover).toInt() + 1)
+    }
+
+    private fun placeInPicture(photo: Bitmap, picture: Picture): Bitmap {
+        val out = Bitmap.createBitmap(picture.w, picture.h, Bitmap.Config.ARGB_8888)
+        val scale = max(picture.photo.width() / photo.width, picture.photo.height() / photo.height)
+        val m = Matrix().apply {
+            postScale(scale, scale)
+            postTranslate(picture.photo.centerX() - photo.width * scale / 2f, picture.photo.centerY() - photo.height * scale / 2f)
+        }
+        Canvas(out).drawBitmap(photo, m, Paint(Paint.FILTER_BITMAP_FLAG))
+        GainMaps.carryOver(photo, m, out)
+        return out
     }
 
     fun buildCollage(
@@ -292,7 +358,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
                 frameText = frameText,
                 outputFormat = config.outputFormat,
                 maxFileSizeBytes = config.maxFileSizeBytes,
-                photoLook = config.photoLook
+                photoLook = config.photoLook,
+                date = config.date
             )
         }
         return collageRenderer.buildEditableCollage(
@@ -315,10 +382,17 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
         maxFileSizeBytes: Int
     ): ByteArray = BitmapCodec.compressBitmapOptimized(bitmap, format, baseQuality, maxFileSizeBytes)
 
-    private fun applyOverlayOnRect(canvas: Canvas, dst: Rect, frameId: String, frameText: String) {
-        if (frameId == "none" || frameId == FrameStore.RANDOM_FRAME_ID) return
-        val frame = frameStore.loadAdaptiveFrame(frameId, frameText) ?: return
-        drawAdaptiveFrame(canvas, frameId, frame, RectF(dst))
+    /** False: there is no such frame. [dst] has the format of [framePlan]. */
+    private fun applyOverlayOnRect(canvas: Canvas, dst: Rect, frameId: String, frameText: String, date: LocalDate = EventDate.today()): Boolean {
+        if (frameId == "none" || frameId == FrameStore.RANDOM_FRAME_ID) return false
+        val id = RetiredFrames.current(frameId)
+        val design = frameStore.designs.find(id)
+        if (design != null) {
+            frameStore.designs.draw(canvas, design, RectF(dst), frameText, date)
+        } else {
+            drawAdaptiveFrame(canvas, id, frameStore.loadAdaptiveFrame(id, frameText) ?: return false, RectF(dst))
+        }
+        return true
     }
 
     data class SlotRect(
@@ -348,6 +422,8 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
     }
 
     companion object {
+        private const val DESIGN_PREVIEW_W = 480
+
         /** Default title/frame text; the year follows the current date (no hard-coded year). */
         val DEFAULT_FRAME_TEXT: String
             get() = defaultFrameText()
