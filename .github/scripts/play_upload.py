@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Uploads a release bundle to a Google Play testing track (Android Publisher API v3).
+"""Uploads a release bundle to one or more Google Play testing tracks (Android Publisher API v3).
 
-Usage: PLAY_ACCESS_TOKEN=... play_upload.py AAB VERSION_NAME [--track internal]
+Usage: PLAY_ACCESS_TOKEN=... play_upload.py AAB VERSION_NAME [--track internal ...]
 
 Everything happens in one Play "edit", which only takes effect when it is committed: a failed run
 leaves nothing behind and can be repeated. Release notes come from fastlane/metadata/android/<locale>/.
@@ -12,6 +12,7 @@ import os
 import pathlib
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PACKAGE = "de.optibooth"
@@ -64,13 +65,14 @@ def release_notes():
     return notes
 
 
-def upload(token, bundle, name, track, status, notes):
+def upload(token, bundle, name, tracks, status, notes):
     edit = call(token, "POST", f"{APP}/edits", b"{}")["id"]
     code = call(token, "POST", f"/upload{APP}/edits/{edit}/bundles?uploadType=media", bundle,
                 "application/octet-stream", timeout=600)["versionCode"]
     release = {"name": name, "versionCodes": [str(code)], "status": status, "releaseNotes": notes}
-    call(token, "PUT", f"{APP}/edits/{edit}/tracks/{track}",
-         json.dumps({"track": track, "releases": [release]}).encode())
+    for track in tracks:
+        call(token, "PUT", f"{APP}/edits/{edit}/tracks/{urllib.parse.quote(track, safe='')}",
+             json.dumps({"track": track, "releases": [release]}).encode())
     call(token, "POST", f"{APP}/edits/{edit}:commit", b"")
     return code
 
@@ -79,8 +81,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("aab", type=pathlib.Path)
     parser.add_argument("version_name")
-    parser.add_argument("--track", default="internal")
+    parser.add_argument("--track", nargs="+", default=["internal"])
     args = parser.parse_args()
+    if "production" in args.track:
+        sys.exit("::error::This script serves tests only, production is released in the Play Console.")
+    where = " and ".join(f"'{track}'" for track in args.track)
     token = os.environ.get("PLAY_ACCESS_TOKEN") or sys.exit("::error::PLAY_ACCESS_TOKEN is empty.")
     bundle, notes = args.aab.read_bytes(), release_notes()
 
@@ -90,13 +95,13 @@ def main():
     try:
         try:
             code = attempt("completed")
-            print(f"::notice::{args.version_name} ({code}) is live on the '{args.track}' track.")
+            print(f"::notice::{args.version_name} ({code}) is handed over to {where}.")
         except PlayError as error:
             # Google accepts only draft releases for an app that is not set up completely yet.
             if "draft app" not in error.message.lower():
                 raise
             code = attempt("draft")
-            print(f"::warning::{args.version_name} ({code}) is on the '{args.track}' track as a draft, because the app "
+            print(f"::warning::{args.version_name} ({code}) is in {where} as a draft, because the app "
                   "itself is still a draft: start the rollout once in the Play Console.")
     except PlayError as error:
         sys.exit(f"::error::{error} {HINTS.get(error.status, '')}".rstrip())
