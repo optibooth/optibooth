@@ -42,6 +42,7 @@ import de.optibooth.render.frame.FrameOption
 import de.optibooth.render.frame.FrameStore
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
+import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.BoothMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -67,13 +68,14 @@ internal fun FramedLiveView(
     standIn: Boolean = false
 ) {
     val live = liveViewBitmapFlow.collectAsStateWithLifecycle()
-    val aspect by remember(standIn) {
-        derivedStateOf { live.value?.takeUnless { standIn }?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: STAND_IN_ASPECT }
+    val liveAspect by remember(standIn) {
+        derivedStateOf { live.value?.takeUnless { standIn }?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } }
     }
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val stageW = constraints.maxWidth.toFloat()
         val stageH = constraints.maxHeight.toFloat()
         if (stageW < 1f || stageH < 1f) return@BoxWithConstraints
+        val aspect = liveAspect ?: if (stageH > stageW) 3f / 4f else 3f / 2f
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val target = remember(stageW, stageH, aspect, frameId != null, clear, density, direction) {
@@ -112,6 +114,7 @@ internal fun FramedLiveView(
                     val placeable = measurable.measure(Constraints.fixed(target.width.roundToInt().coerceAtLeast(1), target.height.roundToInt().coerceAtLeast(1)))
                     layout(constraints.maxWidth, constraints.maxHeight) {
                         placeable.placeWithLayer(0, 0) {
+                            clip = true // looks that glow reach beyond the picture
                             transformOrigin = TransformOrigin(0f, 0f)
                             translationX = shown.left
                             translationY = shown.top
@@ -135,14 +138,14 @@ internal fun FramedLiveView(
 @Composable
 private fun StandInPicture() {
     Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFC49470), Color(0xFF70483A))))
-        val figure = Color(0x96FFF4E8)
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF4A4233), Color(0xFF1B1A1C))))
+        val figure = AccentChampagne.copy(alpha = 0.42f)
         val unit = size.minDimension
-        for ((dx, s) in listOf(-0.18f to 1f, 0.18f to 0.9f)) {
-            val head = unit * 0.13f * s
-            val c = Offset(size.width * (0.5f + dx), size.height * 0.48f)
+        for ((dx, s) in listOf(-0.15f to 1f, 0.15f to 0.9f)) {
+            val head = unit * 0.095f * s
+            val c = Offset(size.width / 2f + unit * dx, size.height * 0.42f)
             drawCircle(figure, head, c)
-            drawRoundRect(figure, Offset(c.x - head * 1.9f, c.y + head * 1.25f), Size(head * 3.8f, size.height), CornerRadius(head * 1.4f))
+            drawRoundRect(figure, Offset(c.x - head * 1.9f, c.y + head * 1.25f), Size(head * 3.8f, size.height), CornerRadius(head * 1.7f))
         }
     }
 }
@@ -181,6 +184,5 @@ internal fun framesOnShow(settings: OptiboothSettings, available: List<FrameOpti
 
 private fun FloatArray.toRect() = Rect(this[0], this[1], this[2], this[3])
 
-private const val STAND_IN_ASPECT = 3f / 2f
 private const val FRAME_TURN_MS = 2_600L
 private const val TYPING_MS = 300L

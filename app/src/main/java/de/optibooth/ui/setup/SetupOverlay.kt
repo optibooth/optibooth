@@ -171,7 +171,7 @@ internal fun SetupOverlay(
         val isWide = maxWidth > maxHeight && maxWidth >= WIDE_MIN
         var panelHeight by remember { mutableIntStateOf(0) }
         val clear = if (isWide) {
-            PaddingValues(start = 24.dp, top = 24.dp, bottom = 24.dp, end = PANEL_WIDTH + 48.dp)
+            PaddingValues(start = 24.dp, top = 52.dp, bottom = 24.dp, end = PANEL_WIDTH + 48.dp)
         } else {
             PaddingValues(start = 16.dp, end = 16.dp, top = TOP_BAR, bottom = with(density) { panelHeight.toDp() } + 24.dp)
         }
