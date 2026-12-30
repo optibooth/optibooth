@@ -15,8 +15,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import de.optibooth.settings.CollageChoice
 import de.optibooth.settings.CollageLook
+import de.optibooth.settings.isMosaic
 import de.optibooth.settings.isSingleFrame
 import de.optibooth.ui.components.CollageColorChoice
+import de.optibooth.ui.components.MosaicTilesChoice
 import de.optibooth.ui.components.CollageStyleChoice
 import de.optibooth.ui.components.TemplateLoader
 import androidx.compose.animation.AnimatedVisibility
@@ -559,6 +561,7 @@ internal fun TemplatePicker(
     if (!selected.isSingleFrame) {
         CollageStyleChoice(look, { onSelectLook(look.copy(style = it)) }, Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp)
         CollageColorChoice(look, { onSelectLook(look.copy(color = it)) }, Modifier.horizontalScroll(rememberScrollState()))
+        if (selected.isMosaic) MosaicTilesChoice(look.mosaicColumns, { onSelectLook(look.copy(mosaicColumns = it)) }, Modifier.padding(top = 6.dp))
         Spacer(modifier = Modifier.height(10.dp))
     }
     AdaptiveTileGrid(

@@ -88,6 +88,7 @@ data class CaptureUiState(
 /** Review of a collage: its style can still be changed. */
 @Immutable
 data class CollageReview(
+    val mode: CaptureMode,
     val look: CollageLook,
     /** How long it stays without a touch. */
     val totalSec: Int,

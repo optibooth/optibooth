@@ -519,6 +519,11 @@
     <string name="mode_mosaic_tree">Baum-Mosaik</string>
     <string name="mode_mosaic_bauble">Kugel-Mosaik</string>
     <string name="mode_mosaic_star">Stern-Mosaik</string>
+    <string name="tiles_title">Kacheln</string>
+    <plurals name="cd_mosaic_tiles">
+        <item quantity="one">%d Kachel nebeneinander</item>
+        <item quantity="other">%d Kacheln nebeneinander</item>
+    </plurals>
     <string name="color_title">Farbe</string>
     <string name="color_cream">Creme</string>
     <string name="color_sand">Sand</string>

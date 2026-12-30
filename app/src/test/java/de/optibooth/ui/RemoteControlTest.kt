@@ -86,6 +86,10 @@ class RemoteControlTest {
         assertEquals(CollageStyle.ANALOG, screen.settings.collageStyle)
         assertTrue(select(RemoteStyleKind.COLLAGE_COLOR, CollageColor.NIGHT.name))
         assertEquals(CollageColor.NIGHT, screen.settings.collageColor)
+        assertFalse("only a mosaic has tiles", select(RemoteStyleKind.MOSAIC_TILES, "4"))
+        set { it.copy(captureMode = CaptureMode.MOSAIC_HEART) }
+        assertTrue(select(RemoteStyleKind.MOSAIC_TILES, "4"))
+        assertEquals(4, screen.settings.mosaicGrid)
         assertTrue(select(RemoteStyleKind.FRAME, "random"))
         assertEquals("random", screen.settings.selectedFrameId)
     }

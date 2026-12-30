@@ -65,6 +65,7 @@ sealed interface OptiboothAction {
     data class SelectCollageStyle(val style: CollageStyle) : OptiboothAction
 
     data class SelectCollageColor(val color: CollageColor?) : OptiboothAction
+    data class SelectMosaicColumns(val columns: Int) : OptiboothAction
 
     /** The collage on the review screen in another look. */
     data class RestyleCollage(val look: CollageLook) : OptiboothAction
@@ -417,6 +418,7 @@ fun OptiboothScreen(
                 onSelectMode = { onAction(OptiboothAction.SelectCaptureMode(it)) },
                 onSelectStyle = { onAction(OptiboothAction.SelectCollageStyle(it)) },
                 onSelectColor = { onAction(OptiboothAction.SelectCollageColor(it)) },
+                onSelectColumns = { onAction(OptiboothAction.SelectMosaicColumns(it)) },
                 onShoot = {
                     modeExpanded = false
                     onAction(OptiboothAction.ShutterClick)

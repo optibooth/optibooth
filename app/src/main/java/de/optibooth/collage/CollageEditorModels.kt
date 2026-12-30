@@ -4,8 +4,8 @@ import de.optibooth.settings.isSingleFrame
 
 import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageLook
-import de.optibooth.render.MOSAIC_COLUMNS
 import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.MOSAIC_COLUMNS
 import de.optibooth.settings.Occasion
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.FrameAssignment
@@ -42,8 +42,6 @@ data class CollageEditorConfig(
     val quality: PhotoQuality = PhotoQuality.MEDIUM,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizeBytes: Int = 0,
-    /** Tiles across a mosaic; other templates ignore it. */
-    val mosaicColumns: Int = MOSAIC_COLUMNS,
     /** Day of the photos, printed under the title; null = today. */
     val date: LocalDate? = null
 ) {
@@ -60,8 +58,7 @@ data class CollageEditorConfig(
         smartCropEnabled = smartCropEnabled,
         photoLook = photoLook,
         shotFrames = slotFrames,
-        date = date,
-        mosaicColumns = mosaicColumns
+        date = date
     )
 
     companion object {

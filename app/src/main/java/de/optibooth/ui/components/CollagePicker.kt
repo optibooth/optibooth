@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -101,6 +102,7 @@ import de.optibooth.settings.CollageLook
 import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
+import de.optibooth.settings.isMosaic
 import de.optibooth.settings.isSingleFrame
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.BoothMotion
@@ -132,6 +134,7 @@ internal fun CollagePicker(
     onSelectMode: (CaptureMode) -> Unit,
     onSelectStyle: (CollageStyle) -> Unit,
     onSelectColor: (CollageColor?) -> Unit,
+    onSelectColumns: (Int) -> Unit,
     onShoot: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -167,7 +170,7 @@ internal fun CollagePicker(
             val sideways = maxWidth > maxHeight
             val side = maxWidth * 0.46f
             val pages: @Composable (Modifier) -> Unit = { modifier ->
-                TemplatePages(pager, modes, look, title, settings.photoLook, hasLiveView, liveViewBitmapFlow, isMirrored, onLoadStage, onLoadPrint, modifier) { page ->
+                TemplatePages(pager, modes, look, title, settings.photoLook, hasLiveView, liveViewBitmapFlow, isMirrored, onLoadStage, onLoadPrint, onSelectColumns, modifier) { page ->
                     scope.launch { pager.animateScrollToPage(page) }
                 }
             }
@@ -239,6 +242,7 @@ private fun TemplatePages(
     isMirrored: Boolean,
     onLoadStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult?,
     onLoadPrint: TemplateLoader,
+    onSelectColumns: (Int) -> Unit,
     modifier: Modifier,
     onTapPage: (Int) -> Unit
 ) {
@@ -252,6 +256,7 @@ private fun TemplatePages(
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val mode = modes[page]
+            val shownLook = look.on(mode)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -268,11 +273,13 @@ private fun TemplatePages(
                     ) { onTapPage(page) },
                 contentAlignment = Alignment.Center
             ) {
+                val tiles: @Composable (Modifier) -> Unit = { MosaicTilesChoice(look.mosaicColumns, onSelectColumns, it, TILES_BAR) }
+                val belowPicture = tiles.takeIf { mode.isMosaic && page == pager.currentPage }
                 if (hasLiveView) {
                     if (mode.isSingleFrame) LiveSingle(mode, liveViewBitmapFlow, isMirrored, photoLook)
-                    else LiveCollage(mode, look, title, liveViewBitmapFlow, isMirrored, photoLook, onLoadStage)
+                    else LiveCollage(mode, shownLook, title, liveViewBitmapFlow, isMirrored, photoLook, onLoadStage, belowPicture)
                 } else {
-                    PrintedTemplate(mode, look, title, onLoadPrint)
+                    PrintedTemplate(mode, shownLook, title, onLoadPrint, belowPicture)
                 }
             }
         }
@@ -281,10 +288,12 @@ private fun TemplatePages(
 
 /** Largest box of [aspect] in the space there is. */
 @Composable
-private fun PictureBox(aspect: Float, content: @Composable () -> Unit) {
-    BoxWithConstraints(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(vertical = 6.dp)) {
+private fun PictureBox(aspect: Float, hasBar: Boolean = false, bar: (@Composable (Modifier) -> Unit)? = null, content: @Composable () -> Unit) {
+    // The bar sits half on the lower edge of the picture.
+    BoxWithConstraints(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(vertical = if (hasBar) TILES_BAR / 2 + 2.dp else 6.dp)) {
         val w = min(maxWidth, maxHeight * aspect)
         Box(Modifier.size(w, w / aspect).shadow(18.dp, RoundedCornerShape(PICTURE_CORNER)).clip(RoundedCornerShape(PICTURE_CORNER))) { content() }
+        bar?.invoke(Modifier.offset(y = w / aspect / 2))
     }
 }
 
@@ -296,13 +305,14 @@ private fun LiveCollage(
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     isMirrored: Boolean,
     photoLook: PhotoLook,
-    onLoadStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult?
+    onLoadStage: suspend (mode: CaptureMode, look: CollageLook, title: String) -> CollagePreviewResult?,
+    bar: (@Composable (Modifier) -> Unit)?
 ) {
     // The old style stays until the new one is there.
     var stage by remember(mode) { mutableStateOf<CollagePreviewResult?>(null) }
     LaunchedEffect(mode, look, title) { onLoadStage(mode, look, title)?.let { stage = it } }
     val first = stage ?: return
-    PictureBox(first.canvasWidth / first.canvasHeight.toFloat()) {
+    PictureBox(first.canvasWidth / first.canvasHeight.toFloat(), mode.isMosaic, bar) {
         Crossfade(first, animationSpec = BoothMotion.standard(), label = "collageStyle") { shown ->
             LiveUnder(shown, liveViewBitmapFlow, isMirrored, photoLook)
         }
@@ -349,11 +359,11 @@ private fun LiveSingle(mode: CaptureMode, liveViewBitmapFlow: StateFlow<Bitmap?>
 }
 
 @Composable
-private fun PrintedTemplate(mode: CaptureMode, look: CollageLook, title: String, onLoadPrint: TemplateLoader) {
+private fun PrintedTemplate(mode: CaptureMode, look: CollageLook, title: String, onLoadPrint: TemplateLoader, bar: (@Composable (Modifier) -> Unit)?) {
     var picture by remember(mode) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(mode, look, title) { onLoadPrint(mode, look, title)?.let { picture = it } }
     val shown = picture ?: return
-    PictureBox(shown.width / shown.height.toFloat()) {
+    PictureBox(shown.width / shown.height.toFloat(), mode.isMosaic, bar) {
         Crossfade(shown, animationSpec = BoothMotion.standard(), label = "collagePrint") {
             Image(remember(it) { it.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         }
@@ -388,7 +398,8 @@ private fun Thumbnails(
         itemsIndexed(modes, key = { _, mode -> mode }) { i, mode ->
             val isSelected = i == selected
             var picture by remember { mutableStateOf<Bitmap?>(null) }
-            LaunchedEffect(look, title) { onLoadThumbnail(mode, look, title)?.let { picture = it } }
+            val shownLook = look.on(mode)
+            LaunchedEffect(shownLook, title) { onLoadThumbnail(mode, shownLook, title)?.let { picture = it } }
             val photos = pluralStringResource(R.plurals.settings_photo_count, mode.photoCount, mode.photoCount)
             val description = stringResource(R.string.cd_settings_template, stringResource(mode.labelRes), photos)
             Column(
@@ -443,4 +454,5 @@ private fun ShootButton(mode: CaptureMode, low: Boolean, onClick: () -> Unit) {
 }
 
 private val PICTURE_CORNER = 14.dp
+internal val TILES_BAR = 44.dp
 private val EMPTY = Color(0xFF14171D)

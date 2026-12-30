@@ -116,4 +116,13 @@ class OptiboothSettingsTest {
     }
 
     private fun EventSettings.collageLookOfEvent() = collageStyle to occasion
+
+    @Test
+    fun theNumberOfTilesBelongsToTheLookOfAMosaic() {
+        val fine = OptiboothSettings(captureMode = CaptureMode.MOSAIC_HEART, mosaicGrid = 5)
+        assertEquals(5, fine.collageLook.mosaicColumns)
+        assertEquals("stored by an old version, no longer on offer", 3, OptiboothSettings(mosaicGrid = 1).collageLook.mosaicColumns)
+        assertEquals("other templates are not drawn again", CollageLook(), CollageLook(mosaicColumns = 5).on(CaptureMode.STRIP_3))
+        assertEquals("the start of the operator comes back", 3, BoothStyle.of(OptiboothSettings()).applyTo(fine).mosaicGrid)
+    }
 }

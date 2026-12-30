@@ -104,7 +104,7 @@ class PhotoSourceStoreRecipeTest {
         }
         val old = load("OLD", "")
         assertEquals("up to 1.11 the name meant the mosaic", CaptureMode.MOSAIC_HEART, old.config.mode)
-        assertEquals("as fine as it was made", 4, old.config.mosaicColumns)
+        assertEquals("as fine as it was made", 4, old.config.look.mosaicColumns)
         assertEquals("every photo keeps its place", old.slots.size, old.config.photoCount)
         assertEquals(CaptureMode.SHAPE_HEART, load("NEW", ""","captureDate":"2026-12-30"""").config.mode)
     }

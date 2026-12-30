@@ -36,8 +36,7 @@ import java.util.zip.ZipOutputStream
 @Serializable
 data class EventSettings(
     val captureMode: CaptureMode = CaptureMode.SINGLE,
-    /** Unused, see [OptiboothSettings.mosaicGrid]. */
-    val mosaicGrid: Int = 3,
+    val mosaicGrid: Int = MOSAIC_COLUMNS,
     val selectedFrameId: String = "none",
     val collageFramePool: Set<String> = emptySet(),
     val framesOnCollages: Boolean = false,

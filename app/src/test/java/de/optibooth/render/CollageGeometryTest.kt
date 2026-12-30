@@ -3,6 +3,7 @@ package de.optibooth.render
 import de.optibooth.render.OverlayRenderer.SlotRect
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.MOSAIC_COLUMNS_RANGE
 import de.optibooth.settings.PhotoQuality
 import de.optibooth.settings.isComposite
 import kotlin.math.cos
@@ -114,6 +115,30 @@ class CollageGeometryTest {
                 val beside = a.top == b.top && b.left > a.left && b.left - a.right < a.width / 2
                 val below = a.left == b.left && b.top > a.top && b.top - a.bottom < a.height / 2
                 if (beside || below) assertTrue("$mode/$columns: photo ${a.shotIndex} twice side by side", a.shotIndex != b.shotIndex)
+            }
+        }
+    }
+
+    @Test
+    fun noTileIsJustASliver() {
+        for (mode in mosaics) for (columns in MOSAIC_COLUMNS_RANGE) {
+            for (slot in CollageLayout.slots(mode, CollageStyle.MAGAZINE, 2400, 2400, hasTitle = true, mosaicColumns = columns)) {
+                val corners = slot.outline()
+                val share = ShapeOutline.area(corners) / (slot.width * slot.height)
+                assertTrue("$mode with $columns columns: a tile shows only ${"%.1f".format(share * 100)} % of its photo, drop it in mosaic()", share > 0.025f)
+            }
+        }
+    }
+
+    @Test
+    fun everyPhotoAppearsWithEveryNumberOfTiles() {
+        for (mode in mosaics) for (columns in MOSAIC_COLUMNS_RANGE) {
+            val slots = CollageLayout.slots(mode, CollageStyle.MAGAZINE, 2400, 2400, hasTitle = true, mosaicColumns = columns)
+            for (shot in 0 until mode.photoCount) {
+                val main = slots.mainSlot(shot)
+                assertTrue("$mode with $columns columns never shows photo $shot", main != null)
+                val share = ShapeOutline.area(main!!.outline()) / (main.width * main.height)
+                assertTrue("$mode with $columns columns: the best tile of photo $shot shows only ${(share * 100).toInt()} %", share > 0.4f)
             }
         }
     }
