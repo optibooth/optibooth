@@ -525,6 +525,12 @@
         <item quantity="one">%d tile across</item>
         <item quantity="other">%d tiles across</item>
     </plurals>
+    <string name="boomerang_length_title">Length</string>
+    <string name="boomerang_seconds">%1$d s</string>
+    <plurals name="cd_boomerang_length">
+        <item quantity="one">%d second of recording</item>
+        <item quantity="other">%d seconds of recording</item>
+    </plurals>
     <string name="color_original">Original colors</string>
     <string name="color_frame_title">Frame color</string>
     <string name="look_frame_not_on_motif">Photos in a motif go without a frame</string>
@@ -547,6 +553,7 @@
     <string name="style_analog">Analog</string>
     <string name="style_festive">Festive</string>
     <string name="style_forest">Winter forest</string>
+    <string name="picker_title_clip">Your clip</string>
     <string name="picker_title_single">Your photo</string>
     <string name="picker_title">Your collage</string>
     <string name="picker_shoot_one">Take photo</string>

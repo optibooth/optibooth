@@ -3,6 +3,7 @@ package de.optibooth.ui
 import android.graphics.Bitmap
 import de.optibooth.R
 import de.optibooth.core.DispatcherProvider
+import de.optibooth.settings.BOOMERANG_SEC_RANGE
 import de.optibooth.settings.CameraLook
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageColor
@@ -108,6 +109,7 @@ internal object RemoteStyles {
             RemoteStyleSection(RemoteStyleKind.COLLAGE_STYLE, collageStyles(s)).takeIf { s.boothSettings.captureMode.isComposite },
             RemoteStyleSection(RemoteStyleKind.COLLAGE_COLOR, collageColors(s)).takeIf { s.boothSettings.captureMode.isComposite },
             RemoteStyleSection(RemoteStyleKind.MOSAIC_TILES, mosaicTiles(s)).takeIf { s.boothSettings.captureMode.isMosaic },
+            RemoteStyleSection(RemoteStyleKind.BOOMERANG_LENGTH, lengths(s)).takeIf { s.boothSettings.captureMode == CaptureMode.BOOMERANG },
             RemoteStyleSection(RemoteStyleKind.FRAME, frames(s)),
             RemoteStyleSection(RemoteStyleKind.FRAME_COLOR, frameColors(s)).takeIf { FrameChoice.wearsColor(FrameChoice.shown(s.boothSettings), s.availableFrames) },
             RemoteStyleSection(RemoteStyleKind.LOOK, looks(s)),
@@ -121,6 +123,7 @@ internal object RemoteStyles {
         RemoteStyleKind.COLLAGE_STYLE -> { s -> s.copy(collageStyle = CollageStyle.valueOf(id)) }
         RemoteStyleKind.COLLAGE_COLOR -> { s -> s.copy(collageColor = s.collageLook.colorFor(CollageColor.valueOf(id))) }
         RemoteStyleKind.MOSAIC_TILES -> { s -> s.copy(mosaicGrid = id.toInt()) }
+        RemoteStyleKind.BOOMERANG_LENGTH -> { s -> s.copy(boomerangSec = id.toInt()) }
         RemoteStyleKind.FRAME -> { s -> FrameChoice.select(s, id) }
         RemoteStyleKind.FRAME_COLOR -> { s -> s.copy(frameColor = CollageColor.entries.firstOrNull { it.name == id }) }
         RemoteStyleKind.LOOK -> { s ->
@@ -156,6 +159,9 @@ internal object RemoteStyles {
 
     private fun mosaicTiles(s: OptiboothUiState): List<RemoteStyleOption> =
         MOSAIC_COLUMNS_RANGE.map { RemoteStyleOption(id = it.toString(), selected = it == s.settings.collageLook.mosaicColumns, name = "$it × $it") }
+
+    private fun lengths(s: OptiboothUiState): List<RemoteStyleOption> =
+        BOOMERANG_SEC_RANGE.map { RemoteStyleOption(id = it.toString(), selected = it == s.settings.boomerangSec, name = "$it s") }
 
     private fun frames(s: OptiboothUiState): List<RemoteStyleOption> =
         LookQuickControlState.quickControlFrames(s.availableFrames, s.settings, noneLabel = "", randomLabel = "").map { frame ->

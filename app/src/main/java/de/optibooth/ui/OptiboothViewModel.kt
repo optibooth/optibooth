@@ -360,6 +360,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.SelectCollageColor -> settings.mutate { it.copy(collageColor = action.color) }
             is OptiboothAction.SelectFrame -> settings.mutate { FrameChoice.select(it, action.frameId) }
             is OptiboothAction.SelectFrameColor -> settings.mutate { it.copy(frameColor = action.color) }
+            is OptiboothAction.SelectBoomerangLength -> settings.mutate { it.copy(boomerangSec = action.seconds) }
             is OptiboothAction.SelectMosaicColumns -> settings.mutate { it.copy(mosaicGrid = action.columns) }
             OptiboothAction.HoldReview -> capture.holdReview()
             OptiboothAction.DismissReview -> capture.dismissReview()

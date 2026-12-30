@@ -210,7 +210,8 @@ internal class CaptureSessionController(
                 maxFileSizeBytes = settings.maxFileSizePreset.maxBytes,
                 interShotSec = settings.interShotSec,
                 collageBaseMaxPx = if (renderer != null) IMMERSIVE_BASE_MAX_PX else 0,
-                burstBoomerang = settings.burstBoomerang
+                burstBoomerang = settings.burstBoomerang,
+                boomerangMs = settings.boomerangMs
                     )
                 ).collect { event ->
                     if (event is CaptureEvent.Completed) report(event.result.getOrNull())

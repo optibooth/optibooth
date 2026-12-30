@@ -31,7 +31,7 @@ Nothing to do for the built-in camera. For a Sony Alpha follow [Set up a Sony Al
 
 *Settings → Frame* shows the frames that suit the event; they print your title and the date. *One frame* puts the same frame on every photo, *Random* a different one each time, from the frames you mark. Frames with a paper of their own can wear nine other colors.
 
-Guests choose the frame and its color where they choose the template. Collages start without frames; picking one there puts it on every photo of the collage, except in motifs like hearts and stars.
+Guests choose the frame and its color where they choose the template, for a boomerang also its length (1 to 3 seconds). Collages start without frames; picking one there puts it on every photo of the collage, except in motifs like hearts and stars.
 
 Own frames (PNG or SVG with transparency) go there as well. Leave the place for the photo transparent. If the frame closes around it, the photo is fitted into that opening; the live image shows the same crop. On photos of a very different format its corners stay as they are and the sides become shorter or longer. Anything else, like motifs in the corners, lies on the photo and is adapted to every format; *Adapt to formats* corrects what the app got wrong.
 

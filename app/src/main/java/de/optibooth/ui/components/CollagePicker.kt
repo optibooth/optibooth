@@ -155,6 +155,7 @@ internal fun CollagePicker(
     onSelectColor: (CollageColor?) -> Unit,
     onSelectFrame: (String) -> Unit,
     onSelectFrameColor: (CollageColor?) -> Unit,
+    onSelectLength: (Int) -> Unit,
     onSelectColumns: (Int) -> Unit,
     onShoot: () -> Unit,
     onDismiss: () -> Unit
@@ -200,10 +201,17 @@ internal fun CollagePicker(
             val side = maxWidth * 0.46f
             val pages: @Composable (Modifier) -> Unit = { modifier ->
                 TemplatePages(
-                    pager, modes, look, title, frames, settings.photoLook, hasLiveView, liveViewBitmapFlow, isMirrored, onLoadStage, onLoadPrint, onSelectColumns, modifier,
-                    single = { mode ->
+                    pager, modes, look, title, frames, settings.photoLook, hasLiveView, liveViewBitmapFlow, isMirrored, onLoadStage, onLoadPrint, modifier,
+                    bar = { mode ->
+                        when {
+                            mode.isMosaic -> { m -> MosaicTilesChoice(look.mosaicColumns, onSelectColumns, m, TILES_BAR) }
+                            mode == CaptureMode.BOOMERANG -> { m -> BoomerangLengthChoice(settings.boomerangSec, onSelectLength, m, TILES_BAR) }
+                            else -> null
+                        }
+                    },
+                    single = { mode, bar ->
                         val frameId = nextFrameId(settings, availableFrames, mode, frameSeed, 0)
-                        LiveSingle(mode, liveViewBitmapFlow, isMirrored, settings.photoLook, frameId, settings.frameText, frameRevision, liveFrames)
+                        LiveSingle(mode, liveViewBitmapFlow, isMirrored, settings.photoLook, frameId, settings.frameText, frameRevision, liveFrames, bar)
                     }
                 ) { page ->
                     scope.launch { pager.animateScrollToPage(page) }
@@ -267,7 +275,7 @@ internal fun CollagePicker(
                         Modifier.width(side), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(if (low) 8.dp else 24.dp)
                     ) {
-                        if (!low) Text(stringResource(if (shown.isSingleFrame) R.string.picker_title_single else R.string.picker_title), color = Color.White, fontFamily = displayFont(), fontSize = 36.sp)
+                        if (!low) Text(stringResource(shown.pickerTitle), color = Color.White, fontFamily = displayFont(), fontSize = 36.sp)
                         choice()
                     }
                 }
@@ -277,7 +285,7 @@ internal fun CollagePicker(
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        stringResource(if (shown.isSingleFrame) R.string.picker_title_single else R.string.picker_title), color = Color.White, fontFamily = displayFont(), fontSize = 32.sp,
+                        stringResource(shown.pickerTitle), color = Color.White, fontFamily = displayFont(), fontSize = 32.sp,
                         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, top = 18.dp)
                     )
                     pages(Modifier.weight(1f).fillMaxWidth())
@@ -312,9 +320,10 @@ private fun TemplatePages(
     isMirrored: Boolean,
     onLoadStage: TemplateStageLoader,
     onLoadPrint: FramedTemplateLoader,
-    onSelectColumns: (Int) -> Unit,
     modifier: Modifier,
-    single: @Composable (CaptureMode) -> Unit,
+    /** What sits on the lower edge of the picture in front. */
+    bar: (CaptureMode) -> (@Composable (Modifier) -> Unit)?,
+    single: @Composable (CaptureMode, bar: (@Composable (Modifier) -> Unit)?) -> Unit,
     onTapPage: (Int) -> Unit
 ) {
     BoxWithConstraints(modifier) {
@@ -344,10 +353,9 @@ private fun TemplatePages(
                     ) { onTapPage(page) },
                 contentAlignment = Alignment.Center
             ) {
-                val tiles: @Composable (Modifier) -> Unit = { MosaicTilesChoice(look.mosaicColumns, onSelectColumns, it, TILES_BAR) }
-                val belowPicture = tiles.takeIf { mode.isMosaic && page == pager.currentPage }
+                val belowPicture = bar(mode).takeIf { page == pager.currentPage }
                 if (hasLiveView) {
-                    if (mode.isSingleFrame) single(mode)
+                    if (mode.isSingleFrame) single(mode, belowPicture)
                     else LiveCollage(mode, shownLook, title, frames, liveViewBitmapFlow, isMirrored, photoLook, onLoadStage, belowPicture)
                 } else {
                     PrintedTemplate(mode, shownLook, title, frames, onLoadPrint, belowPicture)
@@ -384,7 +392,7 @@ private fun LiveCollage(
     var stage by remember(mode) { mutableStateOf<CollagePreviewResult?>(null) }
     LaunchedEffect(mode, look, title, frames) { onLoadStage(mode, look, title, frames)?.let { stage = it } }
     val first = stage ?: return
-    PictureBox(first.canvasWidth / first.canvasHeight.toFloat(), mode.isMosaic, bar) {
+    PictureBox(first.canvasWidth / first.canvasHeight.toFloat(), mode.hasBar, bar) {
         Crossfade(first, animationSpec = BoothMotion.standard(), label = "collageStyle") { shown ->
             LiveUnder(shown, liveViewBitmapFlow, isMirrored, photoLook)
         }
@@ -427,7 +435,8 @@ private fun LiveSingle(
     frameId: String?,
     frameText: String,
     frameRevision: Int,
-    frames: LiveFrames
+    frames: LiveFrames,
+    bar: (@Composable (Modifier) -> Unit)?
 ) {
     val live = liveViewBitmapFlow.collectAsStateWithLifecycle()
     val liveAspect by remember { derivedStateOf { live.value?.let { it.width / it.height.coerceAtLeast(1).toFloat() } ?: 1.5f } }
@@ -441,7 +450,7 @@ private fun LiveSingle(
             }
         )
         val aspect by animateFloatAsState(frame.shown?.plan?.aspect ?: liveAspect, BoothMotion.standard(), label = "framedAspect")
-        PictureBox(aspect) {
+        PictureBox(aspect, mode.hasBar, bar) {
             Box(Modifier.fillMaxSize().background(EMPTY), contentAlignment = Alignment.Center) {
                 LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook, frame) { it?.plan?.photoRect(0f, 0f, width, height) }
                 FrameOverlay(frame) { floatArrayOf(0f, 0f, width, height) }
@@ -458,7 +467,7 @@ private fun PrintedTemplate(
     var picture by remember(mode) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(mode, look, title, frames) { onLoadPrint(mode, look, title, frames)?.let { picture = it } }
     val shown = picture ?: return
-    PictureBox(shown.width / shown.height.toFloat(), mode.isMosaic, bar) {
+    PictureBox(shown.width / shown.height.toFloat(), mode.hasBar, bar) {
         Crossfade(shown, animationSpec = BoothMotion.standard(), label = "collagePrint") {
             Image(remember(it) { it.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         }
@@ -551,6 +560,16 @@ private fun ShootButton(mode: CaptureMode, low: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+/** Leaves room for the bar, also while the page is not in front. */
+private val CaptureMode.hasBar: Boolean get() = isMosaic || this == CaptureMode.BOOMERANG
+
+private val CaptureMode.pickerTitle: Int
+    get() = when {
+        this == CaptureMode.BOOMERANG -> R.string.picker_title_clip
+        isSingleFrame -> R.string.picker_title_single
+        else -> R.string.picker_title
+    }
 
 private val PICTURE_CORNER = 14.dp
 internal val TILES_BAR = 44.dp

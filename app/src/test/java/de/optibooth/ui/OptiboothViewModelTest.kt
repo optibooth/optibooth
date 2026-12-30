@@ -1787,7 +1787,8 @@ class OptiboothViewModelTest {
             maxFileSizeBytes: Int,
             interShotSec: Int,
             collageBaseMaxPx: Int,
-            burstBoomerang: Boolean
+            burstBoomerang: Boolean,
+            boomerangMs: Long
         ): Flow<CaptureEvent> {
             captureCalls++
             lastCollageBaseMaxPx = collageBaseMaxPx

@@ -61,7 +61,8 @@ data class EventSettings(
     val occasion: Occasion = Occasion.PARTY,
     val collageColor: CollageColor? = null,
     val collageReviewSec: Int = COLLAGE_REVIEW_DEFAULT_SEC,
-    val frameColor: CollageColor? = null
+    val frameColor: CollageColor? = null,
+    val boomerangSec: Int = BOOMERANG_SEC
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
@@ -91,7 +92,8 @@ data class EventSettings(
         occasion = occasion,
         collageColor = collageColor,
         collageReviewSec = collageReviewSec.coerceIn(COLLAGE_REVIEW_RANGE_SEC),
-        frameColor = frameColor
+        frameColor = frameColor,
+        boomerangSec = boomerangSec.coerceIn(BOOMERANG_SEC_RANGE)
     )
 
     /**
@@ -141,6 +143,7 @@ data class EventSettings(
             occasion = s.occasion,
             collageColor = s.collageColor,
             frameColor = s.frameColor,
+            boomerangSec = s.boomerangSec,
             collageReviewSec = s.collageReviewSec
         )
 

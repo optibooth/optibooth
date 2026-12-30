@@ -113,6 +113,15 @@ class RemoteControlTest {
     }
 
     @Test
+    fun onlyABoomerangHasALength() {
+        assertFalse(select(RemoteStyleKind.BOOMERANG_LENGTH, "3"))
+        set { it.copy(captureMode = CaptureMode.BOOMERANG) }
+        assertTrue(select(RemoteStyleKind.BOOMERANG_LENGTH, "3"))
+        assertEquals(3, screen.settings.boomerangSec)
+        assertFalse(select(RemoteStyleKind.BOOMERANG_LENGTH, "60"))
+    }
+
+    @Test
     fun onlyOfferedChoicesAreAccepted() {
         assertFalse(select(RemoteStyleKind.TEMPLATE, "NO_SUCH_TEMPLATE"))
         assertFalse("a template of another event", select(RemoteStyleKind.TEMPLATE, CaptureMode.SHAPE_RINGS.name))

@@ -522,6 +522,12 @@
         <item quantity="one">%d Kachel nebeneinander</item>
         <item quantity="other">%d Kacheln nebeneinander</item>
     </plurals>
+    <string name="boomerang_length_title">Länge</string>
+    <string name="boomerang_seconds">%1$d s</string>
+    <plurals name="cd_boomerang_length">
+        <item quantity="one">%d Sekunde Aufnahme</item>
+        <item quantity="other">%d Sekunden Aufnahme</item>
+    </plurals>
     <string name="color_original">Originalfarben</string>
     <string name="color_frame_title">Rahmenfarbe</string>
     <string name="look_frame_not_on_motif">Fotos in einem Motiv bleiben ohne Rahmen</string>
@@ -544,6 +550,7 @@
     <string name="style_analog">Analog</string>
     <string name="style_festive">Festlich</string>
     <string name="style_forest">Winterwald</string>
+    <string name="picker_title_clip">Euer Clip</string>
     <string name="picker_title_single">Euer Foto</string>
     <string name="picker_title">Eure Collage</string>
     <string name="picker_shoot_one">Foto aufnehmen</string>

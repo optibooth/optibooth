@@ -112,6 +112,13 @@ class OptiboothSettingsTest {
     private fun EventSettings.collageLookOfEvent() = collageStyle to occasion
 
     @Test
+    fun theLengthOfABoomerangStaysOnOffer() {
+        assertEquals(2_000L, OptiboothSettings().boomerangMs)
+        assertEquals("a burst cannot take longer", 3_000L, OptiboothSettings(boomerangSec = 60).boomerangMs)
+        assertEquals("the start of the operator comes back", 2, BoothStyle.of(OptiboothSettings()).applyTo(OptiboothSettings(boomerangSec = 3)).boomerangSec)
+    }
+
+    @Test
     fun theNumberOfTilesBelongsToTheLookOfAMosaic() {
         val fine = OptiboothSettings(captureMode = CaptureMode.MOSAIC_HEART, mosaicGrid = 5)
         assertEquals(5, fine.collageLook.mosaicColumns)

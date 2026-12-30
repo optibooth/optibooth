@@ -13,6 +13,7 @@ enum class RemoteStyleKind(val wire: String, @param:StringRes val titleRes: Int)
     COLLAGE_STYLE("style", R.string.style_title),
     COLLAGE_COLOR("color", R.string.color_title),
     MOSAIC_TILES("tiles", R.string.tiles_title),
+    BOOMERANG_LENGTH("length", R.string.boomerang_length_title),
     FRAME("frame", R.string.common_frame),
     FRAME_COLOR("framecolor", R.string.color_frame_title),
     LOOK("look", R.string.common_photo_look),

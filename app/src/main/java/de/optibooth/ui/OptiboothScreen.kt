@@ -76,6 +76,7 @@ sealed interface OptiboothAction {
     /** Of the template at hand, see [FrameChoice.select]. */
     data class SelectFrame(val frameId: String) : OptiboothAction
     data class SelectFrameColor(val color: CollageColor?) : OptiboothAction
+    data class SelectBoomerangLength(val seconds: Int) : OptiboothAction
     data class SelectMosaicColumns(val columns: Int) : OptiboothAction
 
     /** The collage on the review screen in another look. */
@@ -448,6 +449,7 @@ fun OptiboothScreen(
                 onSelectColor = { onAction(OptiboothAction.SelectCollageColor(it)) },
                 onSelectFrame = { onAction(OptiboothAction.SelectFrame(it)) },
                 onSelectFrameColor = { onAction(OptiboothAction.SelectFrameColor(it)) },
+                onSelectLength = { onAction(OptiboothAction.SelectBoomerangLength(it)) },
                 onSelectColumns = { onAction(OptiboothAction.SelectMosaicColumns(it)) },
                 onShoot = {
                     modeExpanded = false
