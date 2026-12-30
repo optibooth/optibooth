@@ -1,10 +1,7 @@
 package de.optibooth.ui
 
 import de.optibooth.camera.CameraRepository
-import de.optibooth.render.CollageLayout
-import de.optibooth.render.SlotLayout
 import de.optibooth.render.OverlayRenderer.SlotRect
-import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.INTER_SHOT_RANGE_SEC
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,55 +46,6 @@ class ImmersiveCameraTest {
     }
 
     @Test
-    fun repeatedShotFramesTheUnionUnrotated() {
-        val strips = listOf(SlotRect(0, 0, 400, 300, 0, rotationDeg = 3f), SlotRect(2600, 0, 3000, 300, 0, rotationDeg = 3f))
-        val p = ImmersiveCamera.focus(strips, 0, canvasW, canvasH, viewW, viewH)
-        assertEquals(1500f, p.cx, 0.01f)
-        assertEquals(0f, p.rotationDeg, 0f)
-    }
-
-    @Test
-    fun mosaicFramesTheCentralTileOfAShotNotTheWholeShape() {
-        // 4×4 tiles, shot = (c + 2r) % 4 like ShapeGeometry: every shot is spread over the shape
-        val tiles = (0 until 16).map { i ->
-            val c = i % 4
-            val r = i / 4
-            SlotRect(c * 500, r * 500, c * 500 + 480, r * 500 + 480, (c + 2 * r) % 4)
-        }
-        for (shot in 0 until 4) {
-            val hero = ImmersiveCamera.heroSlot(tiles, shot)!!
-            assertEquals(shot, hero.shotIndex)
-            // central 2×2 block holds one tile of every shot
-            assertTrue("shot $shot hero must be central", hero.left in 500..1000 && hero.top in 500..1000)
-            val p = ImmersiveCamera.focus(tiles, shot, 2000f, 2000f, viewW, viewH, heroOnly = true)
-            assertEquals((hero.left + hero.right) / 2f, p.cx, 0.01f)
-            assertEquals("same zoom for every shot", ImmersiveCamera.focus(tiles, 0, 2000f, 2000f, viewW, viewH, heroOnly = true).scale, p.scale, 0.001f)
-        }
-    }
-
-    @Test
-    fun mosaicHeroPrefersTilesFullyInsideTheShape() {
-        // two tiles of one shot: the central one only half inside, the outer one fully
-        val half = SlotRect(900, 900, 1100, 1100, 0)
-        val full = SlotRect(100, 100, 300, 300, 0)
-        val cov = mapOf(half to 0.5f, full to 1f)
-        assertEquals(full, ImmersiveCamera.heroSlot(listOf(half, full), 0) { cov.getValue(it) })
-        assertEquals("without coverage the central one wins", half, ImmersiveCamera.heroSlot(listOf(half, full, SlotRect(1800, 1800, 2000, 2000, 1)), 0))
-    }
-
-    @Test
-    fun baubleEdgeTilesHaveLowCoverage() {
-        val shape = de.optibooth.render.ShapeGeometry.Shape.BAUBLE
-        val box = de.optibooth.render.ShapeGeometry.shapeBox(2000, 2000)
-        val cx = ((box[0] + box[2]) / 2f).toInt()
-        val cy = (box[1] + 0.56f * (box[3] - box[1])).toInt()
-        val center = SlotRect(cx - 100, cy - 100, cx + 100, cy + 100, 0)
-        val corner = SlotRect(box[0].toInt(), box[1].toInt(), box[0].toInt() + 200, box[1].toInt() + 200, 0)
-        assertEquals(1f, de.optibooth.render.ShapeGeometry.coverage(shape, 2000, 2000, center), 0f)
-        assertEquals(0f, de.optibooth.render.ShapeGeometry.coverage(shape, 2000, 2000, corner), 0f)
-    }
-
-    @Test
     fun spotlightIsGoneExactlyAtMidFlight() {
         assertEquals(1f, ImmersiveCamera.spotlightFade(0f), 1e-4f)
         assertEquals(0f, ImmersiveCamera.spotlightFade(0.5f), 1e-4f)
@@ -134,19 +82,6 @@ class ImmersiveCameraTest {
         val (x, y) = ImmersiveCamera.toView(p, 700f, 300f, viewW, viewH)
         assertEquals(viewW / 2f, x, 0.001f)
         assertEquals(viewH / 2f, y, 0.001f)
-    }
-
-    @Test
-    fun filmstripVisualSlotsCarryTheStripTilt() {
-        val slots = listOf(SlotRect(400, 100, 600, 250, 0), SlotRect(400, 750, 600, 900, 1))
-        val visual = CollageLayout.visualSlots(CaptureMode.FILMSTRIP_3, slots, 1000, 1000)
-        assertEquals(SlotLayout.Filmstrip.TILT_DEG, visual[0].rotationDeg, 0f)
-        assertEquals(200, visual[0].width)
-        assertEquals(150, visual[0].height)
-        // above the pivot, a negative (counter-clockwise) tilt moves the slot to the left
-        assertTrue((visual[0].left + visual[0].right) / 2f < 500f)
-        assertTrue((visual[1].left + visual[1].right) / 2f > 500f)
-        assertEquals(slots, CollageLayout.visualSlots(CaptureMode.COLLAGE_4, slots, 1000, 1000))
     }
 
     @Test

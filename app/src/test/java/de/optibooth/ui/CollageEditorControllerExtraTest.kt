@@ -227,6 +227,8 @@ class CollageEditorControllerExtraTest {
             previewFrames += slotFrames
             return CollagePreviewResult(null, maxW, maxH, rects ?: listOf(OverlayRenderer.SlotRect(0, 0, maxW / 2, maxH, 0)))
         }
+        override fun previewInStyle(photoFile: File, style: de.optibooth.settings.CollageStyle, maxPx: Int): android.graphics.Bitmap? = null
+        override fun saveInStyle(photoFile: File, style: de.optibooth.settings.CollageStyle): Result<File> = Result.success(photoFile)
         override fun saveEditedCollage(
             slots: List<CollageSlotData?>,
             slotStates: List<CollageSlotState>,

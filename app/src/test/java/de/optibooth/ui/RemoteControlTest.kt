@@ -5,6 +5,7 @@ import de.optibooth.camera.CameraState
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CameraLook
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.RemoteTriggerAccess
@@ -70,16 +71,18 @@ class RemoteControlTest {
         assertTrue(runBlocking { remote.wake() })
         assertEquals(1, wakes)
         assertNull(remote.style())
-        assertFalse(select(RemoteStyleKind.TEMPLATE, CaptureMode.COLLAGE_4.name))
+        assertFalse(select(RemoteStyleKind.TEMPLATE, CaptureMode.STORY_3.name))
     }
 
     @Test
     fun aChoiceReachesTheBoothAndWakesIt() {
         val before = remote.style()!!.revision
-        assertTrue(select(RemoteStyleKind.TEMPLATE, CaptureMode.COLLAGE_4.name))
-        assertEquals(CaptureMode.COLLAGE_4, screen.settings.captureMode)
+        assertTrue(select(RemoteStyleKind.TEMPLATE, CaptureMode.STORY_3.name))
+        assertEquals(CaptureMode.STORY_3, screen.settings.captureMode)
         assertEquals(1, wakes)
         assertNotEquals("other phones must notice the change", before, remote.style()!!.revision)
+        assertTrue("a collage has a style", select(RemoteStyleKind.COLLAGE_STYLE, CollageStyle.ANALOG.name))
+        assertEquals(CollageStyle.ANALOG, screen.settings.collageStyle)
         assertTrue(select(RemoteStyleKind.FRAME, "random"))
         assertEquals("random", screen.settings.selectedFrameId)
     }
@@ -87,6 +90,8 @@ class RemoteControlTest {
     @Test
     fun onlyOfferedChoicesAreAccepted() {
         assertFalse(select(RemoteStyleKind.TEMPLATE, "NO_SUCH_TEMPLATE"))
+        assertFalse("retired", select(RemoteStyleKind.TEMPLATE, CaptureMode.RECAP_GRID_9.name))
+        assertFalse("a single photo has no style", select(RemoteStyleKind.COLLAGE_STYLE, CollageStyle.ANALOG.name))
         assertFalse(select(RemoteStyleKind.FRAME, "../secret"))
         val look = CameraLook.entries.first { it != CameraLook.STANDARD }
         assertFalse("camera without looks", select(RemoteStyleKind.LOOK, "camera:${look.name}"))
@@ -99,7 +104,7 @@ class RemoteControlTest {
     fun aRunningSessionKeepsItsStyle() {
         screen = screen.copy(capture = CaptureUiState(isCaptureActive = true))
         assertNotNull(remote.style())
-        assertFalse(select(RemoteStyleKind.TEMPLATE, CaptureMode.COLLAGE_4.name))
+        assertFalse(select(RemoteStyleKind.TEMPLATE, CaptureMode.STORY_3.name))
         assertFalse(runBlocking { remote.trigger {} })
         assertEquals(0, wakes + captures)
     }

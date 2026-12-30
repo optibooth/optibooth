@@ -3,8 +3,11 @@ package de.optibooth.ui.settings
 import androidx.compose.material3.TextButton
 import de.optibooth.settings.BoothStyle
 import de.optibooth.ui.captureModeIcon
-import de.optibooth.ui.MosaicGridSelector
-import de.optibooth.settings.isMosaic
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import de.optibooth.settings.CollageChoice
+import de.optibooth.ui.SettingsSubLabel
+import de.optibooth.ui.components.CollageStyleChoice
 import de.optibooth.settings.CaptureMode
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -364,15 +367,17 @@ internal fun GuestStartSection(
     SettingsSectionCard(icon = Icons.Rounded.Groups, title = stringResource(R.string.settings_guest_start_section)) {
         OptionDropdownRow(
             title = stringResource(R.string.common_template),
-            options = CaptureMode.entries,
+            options = CollageChoice.forGuests(settings.occasion, settings.captureMode),
             selected = settings.captureMode,
             optionLabel = { stringResource(it.labelRes) },
             onSelect = { onUpdate { s -> s.copy(captureMode = it) } },
             optionIcon = ::captureModeIcon
         )
-        if (settings.captureMode.isMosaic) {
-            MosaicGridSelector(count = settings.mosaicGrid, onChange = { onUpdate { s -> s.copy(mosaicGrid = it) } })
-        }
+        SettingsSubLabel(stringResource(R.string.style_title))
+        CollageStyleChoice(
+            settings.collageStyle, settings.occasion, { onUpdate { s -> s.copy(collageStyle = it) } },
+            Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp
+        )
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
         SettingsSwitchRow(
             title = stringResource(R.string.settings_guest_reset),

@@ -48,7 +48,8 @@ internal class EventProfileController(
     private var canSave = false
     private val saveMutex = Mutex()
 
-    fun load() {
+    /** [takeStyleOfEvent]: the settings are from a version without collage styles. */
+    fun load(takeStyleOfEvent: Boolean = false) {
         scope.launch {
             val loaded = loadRetrying()
             if (loaded == null) {
@@ -59,6 +60,9 @@ internal class EventProfileController(
             val kept = if (loaded.state.hasFrameMixes) loaded.state else withFramesOfRandom(loaded.state)
             state.update { kept }
             canSave = true
+            if (takeStyleOfEvent) kept.active?.takeIf { it.builtIn }?.settings?.let { event ->
+                updateSettings { it.copy(collageStyle = event.collageStyle, occasion = event.occasion) }
+            }
             if (kept.custom != loaded.state.custom || kept.edited != loaded.state.edited) persist(kept)
             if (loaded.incomplete) onBanner(UiText.Res(R.string.banner_profiles_incomplete), true)
         }

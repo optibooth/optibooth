@@ -1,6 +1,8 @@
 package de.optibooth.camera
 
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.Occasion
 import de.optibooth.settings.GuestWifiMode
 import de.optibooth.settings.LiveViewQuality
 import de.optibooth.settings.MaxFileSizePreset
@@ -35,9 +37,16 @@ class EnumPersistenceTest {
             "SINGLE", "FILMSTRIP_3", "GRID_4_GOLD", "HERO_POLAROIDS_4", "POLAROID_FAN_3",
             "SHAPE_HEART", "SHAPE_TREE", "SHAPE_BAUBLE", "SHAPE_STAR", "COLLAGE_4", "POLAROID_4",
             "STRIP_3", "COLLAGE_2", "STORY_3", "COLLAGE_3", "STRIP_DOUBLE", "COLLAGE_5",
-            "RECAP_HERO_4", "RECAP_YEAR_6", "RECAP_GRID_9", "BOOMERANG"
+            "NEW_YEAR_4", "RECAP_HERO_4", "RECAP_YEAR_6", "RECAP_GRID_9", "BOOMERANG",
+            "SHAPE_RINGS", "SHAPE_BALLOONS", "COUNTDOWN_3"
         )
         assertTrue("CaptureMode entries renamed/removed", names(CaptureMode.values()).containsAll(pinned))
+    }
+
+    @Test
+    fun collageStyleAndOccasionNamesArePinned() {
+        assertTrue("CollageStyle entries renamed/removed", names(CollageStyle.values()).containsAll(listOf("MAGAZINE", "ANALOG", "FESTIVE", "FOREST")))
+        assertTrue("Occasion entries renamed/removed", names(Occasion.values()).containsAll(listOf("PARTY", "CHRISTMAS", "NEW_YEAR", "WEDDING", "BIRTHDAY")))
     }
 
     @Test
@@ -103,7 +112,7 @@ class EnumPersistenceTest {
         val pinnedEnums = setOf(
             "CaptureMode", "PhotoLook", "OutputFormat", "MaxFileSizePreset", "PhotoQuality", "LiveViewQuality",
             "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit",
-            "CameraLook", "SkinSmoothing"
+            "CameraLook", "SkinSmoothing", "CollageStyle", "Occasion"
         )
         val unpinned = reachable - pinnedEnums
         assertTrue("persisted enums $unpinned are not pinned in EnumPersistenceTest – add their entry names", unpinned.isEmpty())

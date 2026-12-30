@@ -112,7 +112,7 @@ import de.optibooth.R
 import de.optibooth.camera.CameraErrorReason
 import de.optibooth.camera.CameraState
 import de.optibooth.settings.BuiltInProfiles
-import de.optibooth.settings.CaptureMode
+import de.optibooth.ui.components.TemplateLoader
 import de.optibooth.settings.EventProfile
 import de.optibooth.settings.GuestWifiMode
 import de.optibooth.settings.PhotoLook
@@ -151,7 +151,7 @@ internal fun SetupOverlay(
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     onAction: (OptiboothAction) -> Unit,
     onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null },
-    onLoadTemplatePrint: suspend (mode: CaptureMode, frameText: String) -> Bitmap? = { _, _ -> null }
+    onLoadTemplatePrint: TemplateLoader = { _, _, _ -> null }
 ) {
     val step = state.setup.step
     fun go(to: SetupStep) = onAction(OptiboothAction.GoToSetupStep(to))
@@ -248,7 +248,7 @@ private fun Stage(
     liveViewBitmapFlow: StateFlow<Bitmap?>,
     clear: PaddingValues,
     onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
-    onLoadTemplatePrint: suspend (mode: CaptureMode, frameText: String) -> Bitmap?
+    onLoadTemplatePrint: TemplateLoader
 ) {
     val step = state.setup.step
     val live = liveViewBitmapFlow.collectAsStateWithLifecycle()

@@ -70,30 +70,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.optibooth.R
 import de.optibooth.settings.CaptureMode
-import de.optibooth.settings.EventDate
-import de.optibooth.settings.isMosaic
-import java.time.LocalDate
+import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.Occasion
+import de.optibooth.settings.isSingleFrame
 
 /** Diameter of the centered shutter button; neighbours keep clear of it. */
 internal val SHUTTER_SIZE = 96.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AnimatedShutterControl(
-    currentMode: CaptureMode,
-    hasLiveView: Boolean,
-    modeExpanded: Boolean,
-    /** The templates open as a sheet over the whole window instead of a menu above the shutter. */
-    asSheet: Boolean,
-    onToggleModeMenu: () -> Unit,
-    onDismissModeMenu: () -> Unit,
-    onSelectMode: (CaptureMode) -> Unit,
-    frameText: String,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
-    mosaicGrid: Int,
-    onMosaicGridChange: (Int) -> Unit,
-    onClick: () -> Unit
-) {
+internal fun AnimatedShutterControl(currentMode: CaptureMode, onOpenPicker: () -> Unit, onClick: () -> Unit) {
     // State objects (not delegated values): read inside graphicsLayer only, so the endless pulse
     // invalidates the draw layer instead of recomposing the whole control 60× per second.
     val infiniteTransition = rememberInfiniteTransition(label = "shutterPulse")
@@ -110,79 +95,11 @@ internal fun AnimatedShutterControl(
         label = "press"
     )
 
-    if (asSheet && modeExpanded) {
-        val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-        ModalBottomSheet(
-            onDismissRequest = onDismissModeMenu,
-            sheetState = sheetState,
-            containerColor = SurfaceCard,
-            contentColor = Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .reportsTouches()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.shutter_pick_template),
-                    color = AccentChampagne,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                CaptureModePickerGroups(
-                    minTileWidth = TEMPLATE_TILE_MIN_WIDTH_COMPACT,
-                    currentMode = currentMode,
-                    hasLiveView = hasLiveView,
-                    frameText = frameText,
-                    onLoadTemplatePreview = onLoadTemplatePreview,
-                    onSelectMode = onSelectMode,
-                    mosaicGrid = mosaicGrid,
-                    onMosaicGridChange = onMosaicGridChange
-                )
-            }
-        }
-    }
-
     val modeDescription = stringResource(R.string.cd_shutter_template, stringResource(currentMode.labelRes))
     val shutterDescription = stringResource(R.string.cd_shutter_capture, stringResource(currentMode.labelRes))
     val shutterActionLabel = stringResource(R.string.shutter_action_capture)
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        AnimatedVisibility(
-            visible = !asSheet && modeExpanded,
-            enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.9f),
-            exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.92f),
-            // short windows: the picker shrinks, the shutter below it stays
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xEB14161D),
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 10.dp)
-                    .widthIn(max = 680.dp) // four columns: the size of most groups
-                    .heightIn(max = 640.dp)
-                    .border(1.dp, glassBorderBrush(highlighted = true), RoundedCornerShape(24.dp))
-            ) {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
-                    CaptureModePickerGroups(
-                        minTileWidth = TEMPLATE_TILE_MIN_WIDTH,
-                        currentMode = currentMode,
-                        hasLiveView = hasLiveView,
-                        frameText = frameText,
-                        onLoadTemplatePreview = onLoadTemplatePreview,
-                        onSelectMode = onSelectMode,
-                        mosaicGrid = mosaicGrid,
-                        onMosaicGridChange = onMosaicGridChange
-                    )
-                }
-            }
-        }
-
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = GlassBg,
@@ -190,7 +107,7 @@ internal fun AnimatedShutterControl(
                 .heightIn(min = 48.dp)
                 .border(1.dp, glassBorderBrush(highlighted = true), RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
-                .clickable { onToggleModeMenu() }
+                .clickable { onOpenPicker() }
                 .semantics {
                     role = Role.Button
                     contentDescription = modeDescription
@@ -216,7 +133,7 @@ internal fun AnimatedShutterControl(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                    imageVector = if (modeExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = null,
                     tint = AccentChampagne,
                     modifier = Modifier.size(18.dp)
@@ -290,53 +207,13 @@ internal fun AnimatedShutterControl(
     }
 }
 
-/** Templates by group title, in picker order (booth screen and web remote). Out of season, Christmas comes last. */
-internal fun captureModeGroups(today: LocalDate = EventDate.today()): List<Pair<Int, List<CaptureMode>>> {
-    val featured = listOf(CaptureMode.FILMSTRIP_3, CaptureMode.GRID_4_GOLD, CaptureMode.HERO_POLAROIDS_4, CaptureMode.POLAROID_FAN_3)
-    val mosaics = CaptureMode.entries.filter { it.isMosaic }
-    val recap = listOf(CaptureMode.RECAP_HERO_4, CaptureMode.RECAP_YEAR_6, CaptureMode.RECAP_GRID_9)
-    val single = listOf(CaptureMode.SINGLE, CaptureMode.BOOMERANG)
-    val christmas = R.string.shutter_group_christmas to featured
-    val inSeason = today.monthValue >= 11 || today.monthValue == 1 && today.dayOfMonth <= 6
-    return listOfNotNull(
+/** Templates by group title for the web remote: what fits the event first. */
+internal fun captureModeGroups(occasion: Occasion, current: CaptureMode): List<Pair<Int, List<CaptureMode>>> {
+    val offered = CollageChoice.forGuests(occasion, current)
+    val single = offered.filter { it.isSingleFrame }
+    return listOf(
         R.string.shutter_group_single to single,
-        christmas.takeIf { inSeason },
-        R.string.shutter_group_mosaics to mosaics,
-        R.string.shutter_group_collages to CaptureMode.entries - (featured + mosaics + recap + single).toSet(),
-        R.string.shutter_group_recap to recap,
-        christmas.takeUnless { inSeason }
+        R.string.shutter_group_motifs to occasion.motifs,
+        R.string.shutter_group_collages to offered - (single + occasion.motifs).toSet()
     )
-}
-
-@Composable
-private fun CaptureModePickerGroups(
-    minTileWidth: Dp,
-    currentMode: CaptureMode,
-    hasLiveView: Boolean,
-    frameText: String,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
-    onSelectMode: (CaptureMode) -> Unit,
-    mosaicGrid: Int,
-    onMosaicGridChange: (Int) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        remember { captureModeGroups() }.forEach { (groupTitleRes, modes) ->
-            Text(text = stringResource(groupTitleRes), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            AdaptiveTileGrid(items = modes, minTileWidth = minTileWidth, modifier = Modifier.selectableGroup()) { mode, tileModifier ->
-                TemplatePreviewTile(
-                    mode = mode,
-                    selected = currentMode == mode,
-                    frameText = frameText,
-                    onLoadPreview = onLoadTemplatePreview,
-                    onClick = { onSelectMode(mode) },
-                    mosaicGrid = mosaicGrid,
-                    enabled = mode.isAvailable(hasLiveView),
-                    modifier = tileModifier
-                )
-            }
-            if (currentMode.isMosaic && currentMode in modes) {
-                MosaicGridSelector(count = mosaicGrid, onChange = onMosaicGridChange)
-            }
-        }
-    }
 }

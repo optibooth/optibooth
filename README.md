@@ -27,13 +27,13 @@ https://github.com/user-attachments/assets/91507a4d-3483-4bb0-ad6d-f5e581a55d29
 
 | 1 · Pick a template | 2 · Pose | 3 · Look at the collage | 4 · Scan and keep |
 | :---: | :---: | :---: | :---: |
-| ![Template picker with collages and strips](docs/images/screen-templates.webp) | ![Countdown inside the collage](docs/images/screen-immersive.webp) | ![Finished collage with the button "Get photo"](docs/images/screen-finished.webp) | ![QR codes for the Wi-Fi and the photo](docs/images/screen-qr.webp) |
+| ![The collage with the live image in it, thumbnails of the other templates and four styles](docs/images/screen-templates.webp) | ![Countdown inside the collage](docs/images/screen-immersive.webp) | ![Finished collage with the choice of another style](docs/images/screen-finished.webp) | ![QR codes for the Wi-Fi and the photo](docs/images/screen-qr.webp) |
 
 ## What guests take home
 
-20 templates: photo strips, polaroids, mosaics and magazine pages, with your title on them. These are files the app saved, only scaled down.
+Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and baubles, rings, hearts, balloons, a countdown. Each in four styles (magazine, analog, festive, winter forest), with your title on them. Guests pick the style before the photo and can still change it afterwards. These are files the app saved, only scaled down.
 
-![Seven finished collages: polaroids in a winter forest, recap with polaroids, heart mosaic, double strip, New Year's grid, story and magazine page](docs/images/prints.webp)
+![Seven finished collages: three polaroids with tape, stars on plum with confetti, a large picture with three small ones, a story, golden rings, a film strip and baubles in a winter forest](docs/images/prints.webp)
 
 <sub>The people in the pictures are AI-generated.</sub>
 

@@ -87,14 +87,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.R
 import de.optibooth.camera.FocusArea
-import de.optibooth.render.CollageLayout
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.render.OverlayRenderer
-import de.optibooth.render.ShapeGeometry
+import de.optibooth.render.PhotoShape
+import de.optibooth.render.area
 import de.optibooth.render.ViewfinderCrop
 import de.optibooth.settings.PhotoLook
-import de.optibooth.settings.isMosaic
 import de.optibooth.ui.AccentChampagne
 import de.optibooth.ui.AfStatus
 import de.optibooth.ui.BoothMotion
@@ -118,7 +117,7 @@ private const val RESULT_FADE_MS = 520
  * current shot (under the template's frames and decoration, so viewfinder == print), empty slots
  * show a dimmed live view with their number. Shutter → the still snaps into its slot → the view
  * travels to the next slot; after the last shot it pulls back to the whole collage, which then
- * becomes the review (tap = QR / gallery).
+ * becomes the review ([CollageReviewOverlay]).
  */
 @Composable
 fun ImmersiveCollageLayer(
@@ -128,12 +127,7 @@ fun ImmersiveCollageLayer(
     afStatus: AfStatus?,
     focusAreas: ImmutableList<FocusArea>,
     isMirrored: Boolean,
-    photoLook: PhotoLook,
-    reviewInteractive: Boolean,
-    canDownload: Boolean,
-    reviewRemainingSec: Int,
-    reviewSec: Int,
-    onOpenResult: () -> Unit
+    photoLook: PhotoLook
 ) {
     // keeps drawing the last state while fading out (immersive turns null on dismiss)
     var last by remember { mutableStateOf<ImmersiveCaptureState?>(null) }
@@ -151,12 +145,7 @@ fun ImmersiveCollageLayer(
                 afStatus = afStatus,
                 focusAreas = focusAreas,
                 isMirrored = isMirrored,
-                photoLook = photoLook,
-                reviewInteractive = reviewInteractive && immersive != null,
-                canDownload = canDownload,
-                reviewRemainingSec = reviewRemainingSec,
-                reviewSec = reviewSec,
-                onOpenResult = onOpenResult
+                photoLook = photoLook
             )
         }
     }
@@ -170,12 +159,7 @@ private fun ImmersiveCollageStage(
     afStatus: AfStatus?,
     focusAreas: ImmutableList<FocusArea>,
     isMirrored: Boolean,
-    photoLook: PhotoLook,
-    reviewInteractive: Boolean,
-    canDownload: Boolean,
-    reviewRemainingSec: Int,
-    reviewSec: Int,
-    onOpenResult: () -> Unit
+    photoLook: PhotoLook
 ) {
     val base = immersive.base ?: return
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -184,7 +168,7 @@ private fun ImmersiveCollageStage(
         val canvasW = base.canvasWidth.toFloat()
         val canvasH = base.canvasHeight.toFloat()
         val slots = base.slotRects
-        val paintOrder = remember(slots, immersive.mode) { CollageLayout.paintOrder(immersive.mode, slots) }
+        val areas = remember(slots) { slots.associateWith { it.area().asComposePath() } }
 
         val lvState = liveViewBitmapFlow.collectAsStateWithLifecycle()
         val liveAspect by remember {
@@ -192,51 +176,27 @@ private fun ImmersiveCollageStage(
         }
 
         // ---- camera ----
-        // mosaics repeat a shot over tiles spread across the shape: frame one (calm, like a slot)
-        val heroOnly = immersive.mode.isMosaic
-        val coverage: (OverlayRenderer.SlotRect) -> Float = remember(slots, immersive.mode, base.canvasWidth, base.canvasHeight) {
-            val shape = ShapeGeometry.shapeFor(immersive.mode)
-            if (shape == null) {
-                { 1f }
-            } else {
-                val cache = HashMap<OverlayRenderer.SlotRect, Float>()
-                val fn: (OverlayRenderer.SlotRect) -> Float = { t ->
-                    cache.getOrPut(t) { ShapeGeometry.coverage(shape, base.canvasWidth, base.canvasHeight, t) }
-                }
-                fn
-            }
-        }
         val target = remember(immersive.focusShot, immersive.isRevealed, slots, viewW, viewH, canvasW, canvasH) {
             if (immersive.isRevealed) {
                 ImmersiveCamera.overview(canvasW, canvasH, viewW, viewH)
             } else {
-                ImmersiveCamera.focus(slots, immersive.focusShot, canvasW, canvasH, viewW, viewH, heroOnly, coverage)
+                ImmersiveCamera.focus(slots, immersive.focusShot, canvasW, canvasH, viewW, viewH)
             }
         }
-        /** Slots the spotlight and ring single out for [shot] (-1 = none). */
-        fun spotSlots(shot: Int): List<OverlayRenderer.SlotRect> = when {
-            shot < 0 -> emptyList()
-            heroOnly -> listOfNotNull(ImmersiveCamera.heroSlot(slots, shot, coverage))
-            else -> slots.filter { it.shotIndex == shot }
-        }
-        // mosaic tiles end at the shape's outline: spotlight and ring follow it
-        val shapeOutline = remember(immersive.mode, base.canvasWidth, base.canvasHeight) {
-            ShapeGeometry.shapeFor(immersive.mode)?.let {
-                ShapeGeometry.path(it, ShapeGeometry.shapeBox(base.canvasWidth, base.canvasHeight))
-            }
-        }
-        val cutouts = remember(slots, shapeOutline) { HashMap<OverlayRenderer.SlotRect, android.graphics.Path>() }
-        fun cutoutOf(s: OverlayRenderer.SlotRect) = cutouts.getOrPut(s) { cutout(s, shapeOutline) }
+        /** Slot the spotlight and ring single out for [shot] (-1 = none). */
+        fun spotSlots(shot: Int): List<OverlayRenderer.SlotRect> = slots.filter { it.shotIndex == shot }
+        val cutouts = remember(slots) { HashMap<OverlayRenderer.SlotRect, android.graphics.Path>() }
+        fun cutoutOf(s: OverlayRenderer.SlotRect) = cutouts.getOrPut(s) { s.area(card = true) }
         // one spotlight mask per shot: a fresh complex path every frame would be re-tessellated
-        val scrims = remember(slots, shapeOutline, canvasW, canvasH) { HashMap<Int, androidx.compose.ui.graphics.Path>() }
+        val scrims = remember(slots, canvasW, canvasH) { HashMap<Int, androidx.compose.ui.graphics.Path>() }
         val liveShot = if (immersive.isRevealed) -1 else immersive.focusShot
         // Where the live photo is seen: its frame is there from the first moment, like in the viewfinder
         // before, while the rest of the template fades in around it.
-        val liveHole = remember(slots, paintOrder, shapeOutline, liveShot) {
+        val liveHole = remember(slots, liveShot) {
             android.graphics.Path().apply {
                 for (s in spotSlots(liveShot)) {
-                    addPath(photoArea(s, shapeOutline).apply {
-                        for (above in paintOrder.drop(paintOrder.indexOf(s) + 1)) op(cutoutOf(above), android.graphics.Path.Op.DIFFERENCE)
+                    addPath(s.area().apply {
+                        for (above in slots.drop(slots.indexOf(s) + 1)) op(cutoutOf(above), android.graphics.Path.Op.DIFFERENCE)
                     })
                 }
             }.asComposePath()
@@ -245,7 +205,7 @@ private fun ImmersiveCollageStage(
         var spotFrom by remember { mutableIntStateOf(liveShot) }
         var spotTo by remember { mutableIntStateOf(liveShot) }
         var from by remember {
-            mutableStateOf(ImmersiveCamera.intro(slots, immersive.focusShot, liveAspect, canvasW, canvasH, viewW, viewH, coverage))
+            mutableStateOf(ImmersiveCamera.intro(slots, immersive.focusShot, liveAspect, canvasW, canvasH, viewW, viewH))
         }
         var to by remember { mutableStateOf(from) }
         var dip by remember { mutableFloatStateOf(0f) }
@@ -367,22 +327,22 @@ private fun ImmersiveCollageStage(
             val live = lvState.value?.takeIf { !it.isRecycled }
             val pose = currentPose()
             withPose(pose) {
-                for (s in paintOrder) {
+                for (s in slots) {
                     val k = s.shotIndex
                     val frozen = immersive.frozen[k]?.takeIf { !it.isRecycled }
                     when {
                         k < shownFilled && previousBase == null -> Unit // baked into the base
                         frozen != null -> {
                             val snapping = k == snapShot && snap.value > 0f
-                            drawCover(frozen, s, false, alpha = 1f, zoom = if (snapping) 1f + 0.06f * snap.value else 1f)
+                            drawCover(frozen, s, areas.getValue(s), false, zoom = if (snapping) 1f + 0.06f * snap.value else 1f)
                             // flash of the still snapping in (under the template: clipped by its hole)
-                            if (snapping) drawSlotFill(s, Color.White.copy(alpha = 0.55f * snap.value))
+                            if (snapping) drawPath(areas.getValue(s), Color.White.copy(alpha = 0.55f * snap.value))
                         }
-                        live == null -> drawSlotFill(s, Color.Black.copy(alpha = 0.6f * reveal.value))
-                        k == immersive.focusShot && !immersive.isRevealed -> drawCover(live, s, isMirrored, alpha = 1f)
+                        live == null -> drawPath(areas.getValue(s), Color.Black.copy(alpha = 0.6f * reveal.value))
+                        k == immersive.focusShot && !immersive.isRevealed -> drawCover(live, s, areas.getValue(s), isMirrored)
                         else -> {
-                            drawCover(live, s, isMirrored, alpha = reveal.value)
-                            drawSlotFill(s, Color(0xFF0B0D11).copy(alpha = 0.62f * reveal.value))
+                            drawCover(live, s, areas.getValue(s), isMirrored, alpha = reveal.value)
+                            drawPath(areas.getValue(s), Color(0xFF0B0D11).copy(alpha = 0.62f * reveal.value))
                         }
                     }
                 }
@@ -392,7 +352,6 @@ private fun ImmersiveCollageStage(
         // 3) the template (holes over the photos), focus ring, snap glow, final result
         val textMeasurer = rememberTextMeasurer()
         val badgeStyle = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        val multiSlotShots = remember(slots) { slots.groupingBy { it.shotIndex }.eachCount().any { it.value > 1 } }
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -431,13 +390,13 @@ private fun ImmersiveCollageStage(
                     drawPath(scrim, Color(0xFF05060A).copy(alpha = SPOTLIGHT_ALPHA * spotAlpha))
                     // focus ring around the live frame (the polaroid card, if any)
                     for (s in spot) {
-                        if (shapeOutline != null) {
+                        if (s.shape != PhotoShape.RECT) {
                             val outline = cutoutOf(s).asComposePath()
                             drawPath(outline, ringColor.copy(alpha = 0.32f * pulseAlpha * spotAlpha), style = Stroke(width = 10.dp.toPx() * px))
                             drawPath(outline, ringColor.copy(alpha = 0.95f * spotAlpha), style = Stroke(width = 3.dp.toPx() * px))
                             continue
                         }
-                        val b = frameBounds(s)
+                        val b = s.cardBounds()
                         rotate(s.rotationDeg, pivot = Offset((s.left + s.right) / 2f, (s.top + s.bottom) / 2f)) {
                             val inset = 5.dp.toPx() * px
                             val topLeft = Offset(b[0] - inset, b[1] - inset)
@@ -479,7 +438,7 @@ private fun ImmersiveCollageStage(
                 }
             }
             // numbers of the slots still to come (fixed size, upright)
-            if (!immersive.isRevealed && !multiSlotShots) {
+            if (!immersive.isRevealed) {
                 val r = 22.dp.toPx()
                 for (s in slots) {
                     val k = s.shotIndex
@@ -496,96 +455,11 @@ private fun ImmersiveCollageStage(
                 }
             }
         }
-
-        // 4) review: tap the collage for its QR code
-        if (reviewInteractive && immersive.result != null) {
-            ReviewHint(
-                canDownload = canDownload,
-                remainingSec = reviewRemainingSec,
-                totalSec = reviewSec,
-                onClick = onOpenResult
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReviewHint(canDownload: Boolean, remainingSec: Int, totalSec: Int, onClick: () -> Unit) {
-    val progress by animateFloatAsState(
-        targetValue = (remainingSec / totalSec.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
-        animationSpec = tween(BoothMotion.SECOND_BAR_MS, easing = LinearEasing),
-        label = "immersiveReviewBar"
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = AccentChampagne,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .safeDrawingPadding()
-                .padding(bottom = 18.dp)
-                .widthIn(min = 180.dp)
-                .clip(RoundedCornerShape(18.dp))
-        ) {
-            Column(modifier = Modifier.width(IntrinsicSize.Max)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                ) {
-                    Icon(if (canDownload) Icons.Rounded.QrCode2 else Icons.Rounded.ZoomIn, contentDescription = null, tint = Color.Black, modifier = Modifier.size(28.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(if (canDownload) R.string.preview_get_photo else R.string.preview_view_photo),
-                        color = Color.Black,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .background(Color.Black.copy(alpha = 0.25f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress)
-                            .height(3.dp)
-                            .background(Color.Black)
-                    )
-                }
-            }
-        }
     }
 }
 
 /** Darkness of everything outside the live frame. */
 private const val SPOTLIGHT_ALPHA = 0.46f
-
-/** Visible frame of slot [s] (unrotated): the polaroid card around the photo, else the photo. */
-private fun frameBounds(s: OverlayRenderer.SlotRect): FloatArray =
-    if (s.polaroidStyle) CollageLayout.polaroidCard(s.left, s.top, s.right, s.bottom)
-    else floatArrayOf(s.left.toFloat(), s.top.toFloat(), s.right.toFloat(), s.bottom.toFloat())
-
-/** Spotlight cut-out for slot [s]: its frame, rotated like the slot, clipped to a mosaic [outline]. */
-private fun cutout(s: OverlayRenderer.SlotRect, outline: android.graphics.Path?): android.graphics.Path {
-    val b = frameBounds(s)
-    return android.graphics.Path().apply {
-        addRect(b[0], b[1], b[2], b[3], android.graphics.Path.Direction.CW)
-        if (s.rotationDeg != 0f) {
-            transform(android.graphics.Matrix().apply { setRotate(s.rotationDeg, (s.left + s.right) / 2f, (s.top + s.bottom) / 2f) })
-        }
-        if (outline != null) op(outline, android.graphics.Path.Op.INTERSECT)
-    }
-}
-
-/** The photo of slot [s] without its polaroid card, rotated like the slot, clipped to a mosaic [outline]. */
-private fun photoArea(s: OverlayRenderer.SlotRect, outline: android.graphics.Path?): android.graphics.Path =
-    cutout(s.copy(polaroidStyle = false), outline)
 
 /** View transform of [pose]: canvas point (cx, cy) to the view center, rotated, scaled. */
 private inline fun DrawScope.withPose(pose: CameraPose, block: DrawScope.() -> Unit) {
@@ -595,38 +469,4 @@ private inline fun DrawScope.withPose(pose: CameraPose, block: DrawScope.() -> U
         scale(pose.scale, pose.scale, pivot = Offset.Zero)
         translate(-pose.cx, -pose.cy)
     }, block)
-}
-
-private fun DrawScope.drawSlotFill(s: OverlayRenderer.SlotRect, color: Color) {
-    rotate(s.rotationDeg, pivot = Offset((s.left + s.right) / 2f, (s.top + s.bottom) / 2f)) {
-        drawRect(color, topLeft = Offset(s.left.toFloat(), s.top.toFloat()), size = Size(s.width.toFloat(), s.height.toFloat()))
-    }
-}
-
-/** [bmp] fill-cropped into slot [s] (its rotation, mirrored like the viewfinder), [zoom] ≥ 1 pops it. */
-private fun DrawScope.drawCover(bmp: Bitmap, s: OverlayRenderer.SlotRect, mirrored: Boolean, alpha: Float, zoom: Float = 1f) {
-    val bw = bmp.width.toFloat()
-    val bh = bmp.height.toFloat()
-    if (bw < 1f || bh < 1f || s.width < 1 || s.height < 1) return
-    val cover = max(s.width / bw, s.height / bh)
-    val srcW = (s.width / cover).roundToInt().coerceIn(1, bmp.width)
-    val srcH = (s.height / cover).roundToInt().coerceIn(1, bmp.height)
-    val srcX = ((bmp.width - srcW) / 2).coerceAtLeast(0)
-    val srcY = ((bmp.height - srcH) / 2).coerceAtLeast(0)
-    val pivot = Offset((s.left + s.right) / 2f, (s.top + s.bottom) / 2f)
-    rotate(s.rotationDeg, pivot = pivot) {
-        clipRect(s.left.toFloat(), s.top.toFloat(), s.right.toFloat(), s.bottom.toFloat()) {
-            scale(if (mirrored) -zoom else zoom, zoom, pivot = pivot) {
-                drawImage(
-                    image = bmp.asImageBitmap(),
-                    srcOffset = IntOffset(srcX, srcY),
-                    srcSize = IntSize(srcW, srcH),
-                    dstOffset = IntOffset(s.left, s.top),
-                    dstSize = IntSize(s.width, s.height),
-                    alpha = alpha,
-                    filterQuality = FilterQuality.Low
-                )
-            }
-        }
-    }
 }

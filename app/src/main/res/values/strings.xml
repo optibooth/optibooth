@@ -37,7 +37,6 @@
     <string name="detail_boomerang_badge">Boomerang</string>
     <string name="detail_delete_clip">Delete boomerang</string>
     <string name="template_clip_label">Clip · 2 s</string>
-    <string name="template_no_live_view">No live view</string>
     <!-- Exposure -->
     <string name="settings_exposure_section">Exposure</string>
     <string name="settings_exposure_unavailable">Connect a camera to control the exposure</string>
@@ -203,13 +202,10 @@
     <string name="main_share_failed">Sharing failed</string>
     <string name="powersave_tap_to_wake">Tap to wake</string>
     <string name="cd_powersave_blackout">Power saving active – tap to wake</string>
-    <string name="shutter_pick_template">Choose template</string>
     <string name="shutter_action_capture">Take photo</string>
     <string name="shutter_group_single">Single photo</string>
-    <string name="shutter_group_christmas">Christmas templates</string>
-    <string name="shutter_group_mosaics">Photo mosaics</string>
-    <string name="shutter_group_collages">Collages &amp; strips</string>
-    <string name="shutter_group_recap">Recap · Magazine</string>
+    <string name="shutter_group_motifs">For this event</string>
+    <string name="shutter_group_collages">For any event</string>
     <string name="cd_shutter_template">Template: %1$s</string>
     <string name="cd_shutter_capture">Take photo (%1$s)</string>
     <string name="af_focusing">Focusing…</string>
@@ -350,7 +346,7 @@
     <string name="editor_file_format">File format</string>
     <string name="editor_frame_overlay">Frame (overlay)</string>
     <string name="editor_frames_on_collages">Frames on collage photos</string>
-    <string name="editor_frames_on_collages_desc">One frame per photo – adapts to every format (mosaics stay frameless)</string>
+    <string name="editor_frames_on_collages_desc">One frame per photo, adapts to every format (motifs stay frameless)</string>
     <string name="editor_show_footer_desc">The template sets the text in its own style</string>
     <string name="editor_frame_text">Title / event text</string>
     <string name="editor_frame_target_slot">Picture %1$d</string>
@@ -373,11 +369,6 @@
     <string name="cd_settings_decrease">Decrease %1$s</string>
     <string name="cd_settings_increase">Increase %1$s</string>
     <string name="cd_settings_template">Template %1$s, %2$s</string>
-    <string name="settings_mosaic_grid">Grid</string>
-    <string name="cd_settings_mosaic_grid_option">Grid %1$d</string>
-    <string name="settings_mosaic_grid_hint_1">Coarse: one photo fills the whole shape · 1 photo</string>
-    <string name="settings_mosaic_grid_hint_2">Four large tiles, each with its own photo · 4 photos</string>
-    <string name="settings_mosaic_grid_hint_n">%1$d columns – higher is finer · 4 photos, never the same side by side</string>
     <string name="settings_camera_none_connected">No camera connected</string>
     <string name="settings_camera_live_quality">Live view quality</string>
     <string name="settings_camera_photo_quality">Photo &amp; collage quality</string>
@@ -434,7 +425,7 @@
     <string name="settings_frames_remove">Remove</string>
     <string name="settings_frames_text_label">Title / event text (empty = no text)</string>
     <string name="settings_frames_on_collages">Frames on collages</string>
-    <string name="settings_frames_on_collages_hint">Every collage photo gets the frame (except mosaics)</string>
+    <string name="settings_frames_on_collages_hint">Every rectangular collage photo gets the frame</string>
     <string name="settings_frames_mix_label">Random picks from</string>
     <string name="settings_frames_mix_own">All your own frames</string>
     <string name="settings_frames_mix_empty">Nothing chosen: photos get no frame</string>
@@ -513,27 +504,35 @@
 
     <!-- Template names (CaptureMode) -->
     <string name="mode_single">Single photo</string>
-    <string name="mode_filmstrip_3">Film strip · Merry Christmas</string>
-    <string name="mode_grid_4_gold">2×2 borderless · Gold title</string>
-    <string name="mode_hero_polaroids_4">Large picture + 3 polaroids</string>
-    <string name="mode_polaroid_fan_3">3 polaroids · Winter forest</string>
-    <string name="mode_shape_heart">Heart mosaic</string>
-    <string name="mode_shape_tree">Christmas tree mosaic</string>
-    <string name="mode_shape_bauble">Bauble mosaic</string>
-    <string name="mode_shape_star">Star mosaic</string>
-    <string name="mode_collage_4">Grid of 4 · Fir green &amp; gold</string>
-    <string name="mode_polaroid_4">Polaroid mix · Festive red</string>
-    <string name="mode_strip_3">Photo strip · Ice blue</string>
-    <string name="mode_collage_2">Duo · Fir green</string>
-    <string name="mode_story_3">Story 9:16 · Winter night</string>
-    <string name="mode_collage_3">Trio · Classic white</string>
-    <string name="mode_strip_double">Double strip · Classic</string>
-    <string name="mode_collage_5">Mosaic of 5 · Champagne</string>
-    <string name="mode_new_year_4">Grid of 4 · New Year\'s night</string>
-    <string name="mode_recap_hero_4">Recap · Magazine hero</string>
-    <string name="mode_recap_year_6">Recap · Looking back</string>
-    <string name="mode_recap_grid_9">Recap · Year in review</string>
-    <string name="mode_boomerang">Boomerang · Endless loop</string>
+    <string name="mode_hero_polaroids_4">Large + 3</string>
+    <string name="mode_polaroid_fan_3">3 polaroids</string>
+    <string name="mode_shape_heart">Hearts</string>
+    <string name="mode_shape_tree">Tree</string>
+    <string name="mode_shape_bauble">Baubles</string>
+    <string name="mode_shape_star">Stars</string>
+    <string name="mode_polaroid_4">Polaroid mix</string>
+    <string name="mode_strip_3">Photo strip</string>
+    <string name="mode_story_3">Story</string>
+    <string name="mode_boomerang">Boomerang</string>
+    <string name="mode_shape_rings">Rings</string>
+    <string name="mode_shape_balloons">Balloons</string>
+    <string name="mode_countdown_3">3 – 2 – 1</string>
+    <string name="mode_tiles">Photo grid</string>
+    <string name="style_title">Style</string>
+    <string name="style_magazine">Magazine</string>
+    <string name="style_analog">Analog</string>
+    <string name="style_festive">Festive</string>
+    <string name="style_forest">Winter forest</string>
+    <string name="picker_title">Your collage</string>
+    <string name="picker_shoot_one">Take photo</string>
+    <string name="picker_shoot_clip">Record clip</string>
+    <string name="review_title">Done!</string>
+    <string name="review_other_style">Another style?</string>
+    <string name="review_again">Again</string>
+    <plurals name="picker_shoot">
+        <item quantity="one">Take %d photo</item>
+        <item quantity="other">Take %d photos</item>
+    </plurals>
 
     <!-- Looks, formats and quality levels -->
     <string name="look_none">Original</string>
@@ -648,9 +647,6 @@
     <string name="editor_tab_look">Look &amp; FX</string>
     <string name="settings_status_crash_time_pattern">MMM d, HH:mm</string>
 
-    <!-- Printed on the recap template -->
-    <string name="recap_kicker">— RECAP —</string>
-    <string name="recap_title">The best moments</string>
 
     <!-- First steps -->
     <string name="setup_title">First steps</string>

@@ -26,20 +26,6 @@ class OptiboothSettingsTest {
     }
 
     @Test
-    fun captureModesHavePositivePhotoCounts() {
-        CaptureMode.entries.forEach { mode ->
-            for (grid in MOSAIC_GRID_MIN..MOSAIC_GRID_MAX) {
-                assertTrue("${mode.name} photoCount($grid) > 0", mode.photoCount(grid) > 0)
-            }
-        }
-        assertEquals(1, CaptureMode.SINGLE.photoCount(MOSAIC_GRID_DEFAULT))
-        assertEquals(3, CaptureMode.STRIP_3.photoCount(MOSAIC_GRID_DEFAULT))
-        assertEquals(5, CaptureMode.COLLAGE_5.photoCount(MOSAIC_GRID_DEFAULT))
-        assertEquals(1, CaptureMode.SHAPE_HEART.photoCount(1))
-        assertEquals(MOSAIC_PHOTOS, CaptureMode.SHAPE_HEART.photoCount(3))
-    }
-
-    @Test
     fun settingsJsonRoundtripPreservesAllFields() {
         val original = OptiboothSettings(
             countdownSec = 5,
@@ -87,14 +73,6 @@ class OptiboothSettingsTest {
     }
 
     @Test
-    fun framesOnCollagesDefaultsToTrueForOldSettingsJson() {
-        val legacy = """{"countdownSec":3,"captureMode":"COLLAGE_4","collageTheme":"XMAS_PINE"}"""
-        val decoded = SettingsStore.json.decodeFromString<OptiboothSettings>(legacy)
-        assertTrue(decoded.framesOnCollages)
-        assertEquals(CaptureMode.COLLAGE_4, decoded.captureMode)
-    }
-
-    @Test
     fun faceCroppingIsOffByDefaultButStaysAsItWasSet() {
         assertFalse("crops that jump to faces confuse guests: only on request", OptiboothSettings().smartCropEnabled)
         assertFalse("applying a built-in profile must not switch it on", BuiltInProfiles.all().any { it.settings.smartCropEnabled })
@@ -111,25 +89,31 @@ class OptiboothSettingsTest {
     }
 
     @Test
-    fun mosaicGridPersistsAndDefaultsToThree() {
-        val original = OptiboothSettings(captureMode = CaptureMode.SHAPE_STAR, mosaicGrid = 1)
-        val decoded = SettingsStore.json.decodeFromString<OptiboothSettings>(SettingsStore.json.encodeToString(original))
-        assertEquals(1, decoded.mosaicGrid)
-        assertEquals(1, decoded.photoCount())
-        // settings saved by the previous build (photo-count field) fall back to the default grid
-        val legacy = SettingsStore.json.decodeFromString<OptiboothSettings>("""{"captureMode":"SHAPE_STAR","mosaicPhotoCount":2}""")
-        assertEquals(3, legacy.mosaicGrid)
-        assertEquals(4, legacy.photoCount())
+    fun templatesOfOlderVersionsAreReplacedOnLoad() {
+        val raw = """{"captureMode":"RECAP_GRID_9","framesOnCollages":true,"operatorStyle":{"captureMode":"FILMSTRIP_3"}}"""
+        val loaded = SettingsCodec.decode(raw)
+        assertFalse("nothing was lost", loaded.corrupt)
+        assertEquals(CaptureMode.POLAROID_4, loaded.settings.captureMode)
+        assertEquals(CaptureMode.STRIP_3, loaded.settings.operatorStyle?.captureMode)
+        assertTrue("a booth that frames its collages keeps doing so", loaded.settings.framesOnCollages)
+        assertTrue("the style comes from the active event", SettingsCodec.predatesStyles(raw))
+        assertFalse(SettingsCodec.predatesStyles(SettingsCodec.encode(OptiboothSettings())))
     }
 
     @Test
-    fun everyTemplateExceptSingleIsCompositeEvenWithOnePhoto() {
-        assertFalse(CaptureMode.SINGLE.isComposite)
-        for (mode in CaptureMode.entries.filter { it.isMosaic }) {
-            assertEquals(1, mode.photoCount(1))
-            assertTrue("$mode grid 1 must still render the mosaic", mode.isComposite)
-        }
-        assertFalse("a boomerang is one clip, not a collage", CaptureMode.BOOMERANG.isComposite)
-        assertTrue(CaptureMode.entries.filter { !it.isSingleFrame }.all { it.isComposite })
+    fun onlyWholePicturesAreNoCollages() {
+        assertEquals(setOf(CaptureMode.SINGLE, CaptureMode.BOOMERANG), CaptureMode.entries.filterNot { it.isComposite }.toSet())
+        assertTrue(CaptureMode.entries.all { it.photoCount > 0 && it.isSingleFrame != it.isComposite })
     }
+
+    @Test
+    fun everyEventBringsItsStyle() {
+        val styles = BuiltInProfiles.all().associate { it.id to it.settings.collageLookOfEvent() }
+        assertEquals(CollageStyle.MAGAZINE to Occasion.PARTY, styles[BuiltInProfiles.PARTY_ID])
+        assertEquals(CollageStyle.FOREST to Occasion.CHRISTMAS, styles[BuiltInProfiles.CHRISTMAS_ID])
+        assertEquals(CollageStyle.MAGAZINE to Occasion.WEDDING, styles[BuiltInProfiles.WEDDING_ID])
+        assertEquals("every occasion has its event", Occasion.entries.toSet(), styles.values.map { it.second }.toSet())
+    }
+
+    private fun EventSettings.collageLookOfEvent() = collageStyle to occasion
 }

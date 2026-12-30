@@ -11,10 +11,14 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.foundation.layout.widthIn
-import de.optibooth.settings.MOSAIC_GRID_DEFAULT
-import de.optibooth.settings.MOSAIC_GRID_MAX
-import de.optibooth.settings.MOSAIC_GRID_MIN
-import de.optibooth.settings.isMosaic
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import de.optibooth.settings.CollageChoice
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.isSingleFrame
+import de.optibooth.ui.components.CollageStyleChoice
+import de.optibooth.ui.components.TemplateLoader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.selection.selectable
@@ -435,20 +439,15 @@ private fun SelectedBadge(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Collage template card: real mini thumbnail (rendered by the template renderer with
- * placeholder photos), name and photo count. Acts as a radio option.
- */
+/** Collage template card: picture from the real renderer, name and photo count. Acts as a radio option. */
 @Composable
 internal fun TemplatePreviewTile(
     mode: CaptureMode,
+    look: CollageLook,
     selected: Boolean,
     frameText: String,
-    onLoadPreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
+    onLoadPreview: TemplateLoader,
     onClick: () -> Unit,
-    mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
-    /** False: the connected camera has no live view and this template needs one. */
-    enabled: Boolean = true,
     /** Width of the tile; grids pass their computed column width (see [AdaptiveTileGrid]). */
     modifier: Modifier = Modifier.width(TEMPLATE_TILE_MIN_WIDTH)
 ) {
@@ -460,16 +459,13 @@ internal fun TemplatePreviewTile(
         }
     }
     var previewBmp by remember(mode) { mutableStateOf<Bitmap?>(null) }
-    // mosaics re-render when their photo count changes (thumbnail shows the real distribution)
-    val previewCount = if (mode.isMosaic) mosaicGrid else 0
-    LaunchedEffect(mode, debouncedText, previewCount) {
-        previewBmp = onLoadPreview(mode, mosaicGrid, debouncedText)
+    LaunchedEffect(mode, look, debouncedText) {
+        onLoadPreview(mode, look, debouncedText)?.let { previewBmp = it }
     }
     val shape = RoundedCornerShape(14.dp)
-    val photos = mode.photoCount(mosaicGrid)
+    val photos = mode.photoCount
     val isClip = mode == CaptureMode.BOOMERANG
     val photosLabel = when {
-        !enabled -> stringResource(R.string.template_no_live_view)
         isClip -> stringResource(R.string.template_clip_label)
         else -> pluralStringResource(R.plurals.settings_photo_count, photos, photos)
     }
@@ -477,11 +473,10 @@ internal fun TemplatePreviewTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .then(if (enabled) Modifier else Modifier.alpha(0.45f))
             .clip(shape)
             .background(if (selected) AccentChampagne.copy(alpha = 0.14f) else SurfaceElevated)
             .border(width = if (selected) 2.dp else 1.dp, color = if (selected) AccentChampagne else GlassBorder, shape = shape)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = tileDescription }
             .padding(6.dp)
     ) {
@@ -538,7 +533,6 @@ internal fun TemplatePreviewTile(
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             val photosIcon = when {
-                !enabled -> Icons.Rounded.VideocamOff
                 isClip -> Icons.Rounded.Videocam
                 else -> Icons.Rounded.PhotoCamera
             }
@@ -549,80 +543,27 @@ internal fun TemplatePreviewTile(
     }
 }
 
-/** Template chooser with mini thumbnails as a wrapping grid (collage editor). */
+/** Template and style chooser (collage editor). */
 @Composable
 internal fun TemplatePicker(
     selected: CaptureMode,
+    look: CollageLook,
     frameText: String,
-    onLoadPreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
+    onLoadPreview: TemplateLoader,
     onSelect: (CaptureMode) -> Unit,
-    modifier: Modifier = Modifier,
-    mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
-    /** When set and a mosaic is selected, the 1..5 photo selector is shown below the picker. */
-    onMosaicGridChange: ((Int) -> Unit)? = null
+    onSelectStyle: (CollageStyle) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    if (!selected.isSingleFrame) {
+        CollageStyleChoice(look.style, look.occasion, onSelectStyle, Modifier.horizontalScroll(rememberScrollState()), dotSize = 48.dp)
+        Spacer(modifier = Modifier.height(10.dp))
+    }
     AdaptiveTileGrid(
-        items = CaptureMode.entries.filterNot { it.needsLiveView }, // clips cannot be made from photos
+        items = CollageChoice.forEditor(look.occasion, selected),
         minTileWidth = TEMPLATE_TILE_MIN_WIDTH,
         modifier = modifier.selectableGroup()
     ) { mode, tileModifier ->
-        TemplatePreviewTile(
-            mode, mode == selected, frameText, onLoadPreview, { onSelect(mode) },
-            mosaicGrid = mosaicGrid,
-            modifier = tileModifier
-        )
-    }
-    if (onMosaicGridChange != null && selected.isMosaic) {
-        Spacer(modifier = Modifier.height(10.dp))
-        MosaicGridSelector(count = mosaicGrid, onChange = onMosaicGridChange)
-    }
-}
-
-/**
- * Grid level 1..5 for photo mosaics (= tile columns). The photo count follows automatically:
- * level 1 = one photo fills the shape, level ≥ 2 = 4 photos (repeated, never side by side).
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun MosaicGridSelector(count: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val level = count.coerceIn(MOSAIC_GRID_MIN, MOSAIC_GRID_MAX)
-    Column(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.GridView, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(stringResource(R.string.settings_mosaic_grid), color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
-            val options = (MOSAIC_GRID_MIN..MOSAIC_GRID_MAX).toList()
-            options.forEachIndexed { idx, n ->
-                val optionDescription = stringResource(R.string.cd_settings_mosaic_grid_option, n)
-                SegmentedButton(
-                    selected = n == level,
-                    onClick = { onChange(n) },
-                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = options.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = AccentChampagne,
-                        activeContentColor = Color.Black,
-                        inactiveContainerColor = SurfaceElevated,
-                        inactiveContentColor = Color.White
-                    ),
-                    modifier = Modifier.semantics { contentDescription = optionDescription }
-                ) {
-                    Text("$n")
-                }
-            }
-        }
-        Text(
-            text = when (level) {
-                1 -> stringResource(R.string.settings_mosaic_grid_hint_1)
-                2 -> stringResource(R.string.settings_mosaic_grid_hint_2)
-                else -> stringResource(R.string.settings_mosaic_grid_hint_n, level)
-            },
-            color = TextSecondary,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        TemplatePreviewTile(mode, look, mode == selected, frameText, onLoadPreview, { onSelect(mode) }, modifier = tileModifier)
     }
 }
 

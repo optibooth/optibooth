@@ -30,7 +30,11 @@ internal object SettingsCodec {
     /** `resetGuestStyle` came with the same version (1.9) and is always written. */
     fun predatesFrameMix(raw: String): Boolean = "\"resetGuestStyle\"" !in raw
 
-    fun decode(raw: String): Decoded {
+    fun predatesStyles(raw: String): Boolean = "\"collageStyle\"" !in raw
+
+    fun decode(raw: String): Decoded = decodeStored(raw).let { Decoded(it.settings.withOfferedTemplates(), it.droppedFields, it.corrupt) }
+
+    private fun decodeStored(raw: String): Decoded {
         val json = SettingsStore.json
         runCatching { json.decodeFromString<OptiboothSettings>(raw) }
             .getOrNull()

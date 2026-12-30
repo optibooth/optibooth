@@ -4,6 +4,10 @@ import de.optibooth.render.CollageConfig
 import de.optibooth.render.FrameAssignment
 import de.optibooth.render.ImageMath
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.settings.Occasion
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -26,7 +30,9 @@ class PhotoSourceStoreRecipeTest {
         val a = File(base, "sources").apply { mkdirs() }.let { File(it, store.saveRawSource(byteArrayOf(1, 1))) }
         val c = File(base, "sources").let { File(it, store.saveRawSource(byteArrayOf(3, 3, 3))) }
         val out = File(base, "EDIT_1.jpg")
-        val config = CollageEditorConfig(mode = CaptureMode.COLLAGE_4, captureYear = 2025)
+        val config = CollageEditorConfig(
+            mode = CaptureMode.COLLAGE_4, look = CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING), date = LocalDate.of(2025, 6, 14)
+        )
 
         store.saveEditorRecipe(
             out, config,
@@ -47,7 +53,8 @@ class PhotoSourceStoreRecipeTest {
         assertNull(session.slots[3].file)
         assertEquals((0..3).toList(), session.slots.map { it.index })
         assertEquals("fixed frame per slot, empty slots included", listOf("custom_a", "custom_b", "none", "none"), session.slots.map { it.frameId })
-        assertEquals(2025, session.config.captureYear)
+        assertEquals(LocalDate.of(2025, 6, 14), session.config.date)
+        assertEquals(CollageLook(CollageStyle.FESTIVE, Occasion.WEDDING), session.config.look)
     }
 
     @Test
@@ -98,7 +105,7 @@ class PhotoSourceStoreRecipeTest {
         // exactly what the renderer drew (seed from the first shot)
         val drawn = FrameAssignment.assign(3, "custom_a", pool, FrameAssignment.seedFor(shots.first()))
         assertEquals(drawn, session.slots.map { it.frameId })
-        assertNotNull(session.config.captureYear)
+        assertNotNull(session.config.date)
 
         // re-saving from the editor keeps them even if the template gets more slots later
         store.saveEditorRecipe(out, session.config, session.slots)

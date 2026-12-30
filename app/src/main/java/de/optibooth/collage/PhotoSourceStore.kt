@@ -15,7 +15,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
-import java.time.Year
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.EventDate
 
 /**
  * Non-destructive Source-First persistence:
@@ -115,7 +119,6 @@ class PhotoSourceStore(
                 frameText = frameText,
                 showFooter = config.showFooter,
                 framesOnCollages = config.framesOnCollages,
-                mosaicGrid = config.mosaicGrid,
                 photoLook = config.photoLook,
                 smartCropEnabled = config.smartCropEnabled,
                 framePool = config.framePool.toList(),
@@ -124,8 +127,10 @@ class PhotoSourceStore(
                 slots = slots,
                 slotCount = rawShots.size,
                 frameSeed = seed,
-                captureYear = config.captureYear ?: Year.now().value,
-                slotFrames = slotFrames
+                slotFrames = slotFrames,
+                collageStyle = config.look.style,
+                occasion = config.look.occasion,
+                captureDate = (config.date ?: EventDate.today()).toString()
             )
             writeRecipe(outputFile, recipe)
         }.onFailure {
@@ -151,15 +156,16 @@ class PhotoSourceStore(
                 frameText = config.frameText,
                 showFooter = config.showFooter,
                 framesOnCollages = config.framesOnCollages,
-                mosaicGrid = config.mosaicGrid,
                 photoLook = config.photoLook,
                 smartCropEnabled = config.smartCropEnabled,
                 quality = config.quality,
                 outputFormat = config.outputFormat,
                 slots = recipeSlots,
                 slotCount = slots.size,
-                captureYear = config.captureYear,
-                slotFrames = slots.map { FrameAssignment.fixed(it.frameId) }
+                slotFrames = slots.map { FrameAssignment.fixed(it.frameId) },
+                collageStyle = config.look.style,
+                occasion = config.look.occasion,
+                captureDate = (config.date ?: EventDate.today()).toString()
             )
             writeRecipe(outputFile, recipe)
         }.onFailure {
@@ -195,12 +201,14 @@ class PhotoSourceStore(
             frameText = recipe.frameText,
             showFooter = recipe.showFooter,
             framesOnCollages = recipe.framesOnCollages,
-            mosaicGrid = recipe.mosaicGrid,
+            look = CollageLook(recipe.collageStyle, recipe.occasion),
             photoLook = recipe.photoLook,
             smartCropEnabled = recipe.smartCropEnabled,
             quality = recipe.quality,
             outputFormat = recipe.outputFormat,
-            captureYear = recipe.captureYear
+            // Recipes of older versions do not know their day; the file does.
+            date = recipe.captureDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: outputFile.lastModified().takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
         )
         return CollageEditorSnapshot(
             config = config,

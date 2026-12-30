@@ -101,7 +101,6 @@ import de.optibooth.ui.glassBorderBrush
 @Composable
 fun BoxScope.CaptureAndCountdownOverlays(
     cameraState: CameraState,
-    hasLiveView: Boolean,
     capture: CaptureUiState,
     settings: OptiboothSettings,
     cameraPicker: CameraPickerState,
@@ -109,13 +108,7 @@ fun BoxScope.CaptureAndCountdownOverlays(
     showGallery: Boolean,
     showSettings: Boolean,
     isCompactWidth: Boolean,
-    isCompactHeight: Boolean,
-    modeExpanded: Boolean,
-    onToggleModeMenu: () -> Unit,
-    onDismissModeMenu: () -> Unit,
-    onSelectCaptureMode: (CaptureMode) -> Unit,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
-    onSetMosaicGrid: (Int) -> Unit,
+    onOpenPicker: () -> Unit,
     onShutterClick: () -> Unit,
     onCancelCountdown: () -> Unit,
     onToggleCapturePause: () -> Unit,
@@ -129,8 +122,8 @@ fun BoxScope.CaptureAndCountdownOverlays(
     val canShoot = cameraState is CameraState.Ready &&
         !capture.isCaptureActive &&
         capture.countdown == null &&
-        capture.immersive == null && // the full-screen immersive review owns the screen
-
+        capture.immersive == null && // a full-screen collage owns the screen
+        capture.collageReview == null &&
         !showGallery &&
         !showSettings
 
@@ -139,17 +132,8 @@ fun BoxScope.CaptureAndCountdownOverlays(
     ShutterOverlay(
         visible = canShoot,
         captureMode = settings.captureMode,
-        hasLiveView = hasLiveView,
-        frameText = settings.frameText,
-        mosaicGrid = settings.mosaicGrid,
-        modeExpanded = modeExpanded,
         isCompactWidth = isCompactWidth,
-        isCompactHeight = isCompactHeight,
-        onToggleModeMenu = onToggleModeMenu,
-        onDismissModeMenu = onDismissModeMenu,
-        onSelectCaptureMode = onSelectCaptureMode,
-        onLoadTemplatePreview = onLoadTemplatePreview,
-        onSetMosaicGrid = onSetMosaicGrid,
+        onOpenPicker = onOpenPicker,
         onShutterClick = onShutterClick
     )
 
@@ -201,17 +185,8 @@ fun BoxScope.CaptureAndCountdownOverlays(
 private fun BoxScope.ShutterOverlay(
     visible: Boolean,
     captureMode: CaptureMode,
-    hasLiveView: Boolean,
-    frameText: String,
-    mosaicGrid: Int,
-    modeExpanded: Boolean,
     isCompactWidth: Boolean,
-    isCompactHeight: Boolean,
-    onToggleModeMenu: () -> Unit,
-    onDismissModeMenu: () -> Unit,
-    onSelectCaptureMode: (CaptureMode) -> Unit,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
-    onSetMosaicGrid: (Int) -> Unit,
+    onOpenPicker: () -> Unit,
     onShutterClick: () -> Unit
 ) {
     AnimatedVisibility(
@@ -223,20 +198,7 @@ private fun BoxScope.ShutterOverlay(
             .safeDrawingPadding()
             .padding(bottom = if (isCompactWidth) 18.dp else 22.dp)
     ) {
-        AnimatedShutterControl(
-            currentMode = captureMode,
-            hasLiveView = hasLiveView,
-            modeExpanded = modeExpanded,
-            asSheet = isCompactWidth || isCompactHeight,
-            onToggleModeMenu = onToggleModeMenu,
-            onDismissModeMenu = onDismissModeMenu,
-            onSelectMode = onSelectCaptureMode,
-            frameText = frameText,
-            onLoadTemplatePreview = onLoadTemplatePreview,
-            mosaicGrid = mosaicGrid,
-            onMosaicGridChange = onSetMosaicGrid,
-            onClick = onShutterClick
-        )
+        AnimatedShutterControl(currentMode = captureMode, onOpenPicker = onOpenPicker, onClick = onShutterClick)
     }
 }
 

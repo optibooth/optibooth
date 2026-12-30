@@ -1,0 +1,165 @@
+package de.optibooth.ui.components
+
+import android.graphics.Bitmap
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import de.optibooth.R
+import de.optibooth.settings.CollageStyle
+import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.BoothMotion
+import de.optibooth.ui.CollageReview
+import de.optibooth.ui.SurfaceDark
+
+/** The finished collage: look at it, take it along, try it in another style. */
+@Composable
+internal fun CollageReviewOverlay(
+    picture: Bitmap,
+    review: CollageReview,
+    remainingSec: Int,
+    /** The code that leads to the photo; with a guest Wi-Fi the way into the network comes first. */
+    code: @Composable (review: CollageReview, sizeDp: Int) -> Unit,
+    onStyle: (CollageStyle) -> Unit,
+    onOpen: () -> Unit,
+    onAgain: () -> Unit,
+    onDone: () -> Unit
+) {
+    val arrive = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { arrive.animateTo(1f, BoothMotion.drop()) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(SurfaceDark.copy(alpha = 0.94f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
+            val sideways = maxWidth > maxHeight
+            val codeSize = (min(maxWidth, maxHeight) * 0.24f).coerceIn(96.dp, 180.dp)
+            val paper: @Composable (Modifier) -> Unit = { modifier ->
+                BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+                    val aspect = picture.width / picture.height.coerceAtLeast(1).toFloat()
+                    val w = min(maxWidth, maxHeight * aspect)
+                    Box(
+                        Modifier
+                            .size(w, w / aspect)
+                            .graphicsLayer {
+                                val s = 0.9f + 0.1f * arrive.value
+                                scaleX = s
+                                scaleY = s
+                                rotationZ = (1f - arrive.value) * -4f
+                            }
+                            .shadow(20.dp, RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClickLabel = stringResource(R.string.preview_view_photo), onClick = onOpen)
+                    ) {
+                        Crossfade(picture, animationSpec = BoothMotion.standard(), label = "collageReview") {
+                            Image(
+                                remember(it) { it.asImageBitmap() }, contentDescription = stringResource(R.string.cd_capture_preview),
+                                contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        if (review.isRendering) {
+                            CircularProgressIndicator(color = AccentChampagne, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(26.dp), strokeWidth = 3.dp)
+                        }
+                    }
+                }
+            }
+            val controls: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.review_other_style), color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
+                    CollageStyleChoice(review.look.style, review.look.occasion, onStyle, dotSize = 52.dp)
+                }
+                code(review, codeSize.value.toInt())
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Button(
+                        onClick = onAgain, shape = CircleShape, modifier = Modifier.heightIn(min = 60.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentChampagne, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.review_again), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    DoneButton(remainingSec / review.totalSec.coerceAtLeast(1).toFloat(), onDone)
+                }
+            }
+            if (sideways) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    paper(Modifier.weight(1f).fillMaxHeight())
+                    Column(
+                        Modifier.width(360.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) { controls() }
+                }
+            } else {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Text(stringResource(R.string.review_title), color = Color.White, fontFamily = displayFont(), fontSize = 40.sp, modifier = Modifier.padding(top = 8.dp))
+                    paper(Modifier.weight(1f).fillMaxWidth())
+                    controls()
+                }
+            }
+        }
+    }
+}
+
+/** The button fills up while time runs: at the end it presses itself. */
+@Composable
+private fun DoneButton(remaining: Float, onClick: () -> Unit) {
+    val passed by animateFloatAsState((1f - remaining).coerceIn(0f, 1f), tween(BoothMotion.SECOND_BAR_MS, easing = LinearEasing), label = "reviewTime")
+    Button(
+        onClick = onClick, shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.12f), contentColor = Color.White),
+        modifier = Modifier.heightIn(min = 60.dp).clip(CircleShape).drawBehind { drawRect(Color.White.copy(alpha = 0.16f), size = Size(size.width * passed, size.height)) }
+    ) {
+        Text(stringResource(R.string.common_done), fontSize = 19.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp))
+    }
+}

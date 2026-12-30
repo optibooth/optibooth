@@ -1,5 +1,6 @@
 package de.optibooth.ui
 
+import de.optibooth.ui.components.TemplateLoader
 import androidx.compose.foundation.layout.Box
 import de.optibooth.ui.components.reportsTouches
 import android.graphics.Bitmap
@@ -51,7 +52,7 @@ internal fun CollageEditorOverlay(
     onImportPhoto: () -> Unit,
     onPickCustomOverlay: () -> Unit,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
-    onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?
+    onLoadTemplatePreview: TemplateLoader
 ) {
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var showSaveChoiceDialog by remember { mutableStateOf(false) }

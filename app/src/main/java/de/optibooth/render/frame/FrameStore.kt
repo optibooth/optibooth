@@ -31,7 +31,6 @@ internal class FrameStore(private val context: Context) {
 
     private val overlaysDir = File(context.filesDir, "overlays").apply { if (!exists()) mkdirs() }
     private val labelsFile = File(overlaysDir, "custom_labels.json")
-    private val stickerCache = ConcurrentHashMap<String, SVG>()
     private val typefaceCache = ConcurrentHashMap<String, Typeface>()
 
     /** Guards the one-time copy of the bundled frames (listFrames may run on several threads). */
@@ -116,31 +115,6 @@ internal class FrameStore(private val context: Context) {
     /** Only user-uploaded frames (`custom_*`) have an overlay file. */
     fun resolveOverlayFile(frameId: String): File? =
         if (isCustomFrameId(frameId)) File(overlaysDir, frameId) else null
-
-    /**
-     * Loads a vector sticker from `assets/stickers/<name>`, applies a hex color mapping
-     * (e.g. "#000000" -> "#FFFFFF") and caches the parsed SVG per (name, palette).
-     */
-    fun loadSticker(name: String, recolor: Map<String, String> = emptyMap()): SVG? {
-        val key = name + recolor.entries.joinToString(prefix = "|") { "${it.key}>${it.value}" }
-        stickerCache[key]?.let { return it }
-        val svg = runCatching {
-            var text = context.assets.open("stickers/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            recolor.forEach { (from, to) -> text = text.replace(from, to, ignoreCase = true) }
-            SVG.getFromString(text).apply {
-                if (documentViewBox == null && documentWidth > 0f && documentHeight > 0f) {
-                    setDocumentViewBox(0f, 0f, documentWidth, documentHeight)
-                }
-                setDocumentWidth("100%")
-                setDocumentHeight("100%")
-                setDocumentPreserveAspectRatio(PreserveAspectRatio.LETTERBOX)
-            }
-        }.onFailure {
-            Log.w(LogTags.APP, "STICKER_LOAD_ERR $name: ${it.message}")
-        }.getOrNull() ?: return null
-        stickerCache[key] = svg
-        return svg
-    }
 
     fun loadAssetTypeface(fontAssetPath: String): Typeface? {
         typefaceCache[fontAssetPath]?.let { return it }

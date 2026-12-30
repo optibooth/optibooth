@@ -62,9 +62,9 @@ class EventProfilesTest {
             kioskModeEnabled = true,
             photoQuality = PhotoQuality.FULL
         )
-        val event = EventSettings(captureMode = CaptureMode.FILMSTRIP_3, frameText = "Silvester", photoLook = PhotoLook.VINTAGE_FILM)
+        val event = EventSettings(captureMode = CaptureMode.STRIP_3, frameText = "Silvester", photoLook = PhotoLook.VINTAGE_FILM)
         val applied = event.applyTo(device)
-        assertEquals(CaptureMode.FILMSTRIP_3, applied.captureMode)
+        assertEquals(CaptureMode.STRIP_3, applied.captureMode)
         assertEquals("Silvester", applied.frameText)
         assertEquals("onboard_front", applied.cameraProviderId)
         assertEquals("hash", applied.adminPinHash)
@@ -97,11 +97,12 @@ class EventProfilesTest {
         // Non-default value for every event field: a field missing in of()/applyTo() would come back as default.
         val event = EventSettings(
             captureMode = CaptureMode.STRIP_3, mosaicGrid = 2, selectedFrameId = "custom_a", collageFramePool = setOf("custom_b"),
-            framesOnCollages = false, frameText = "X", collageShowFooter = false, photoLook = PhotoLook.SOFT_GLOW,
+            framesOnCollages = true, frameText = "X", collageShowFooter = false, photoLook = PhotoLook.SOFT_GLOW,
             smartCropEnabled = true, countdownSec = 7, reviewSec = 9, interShotSec = 4, soundEnabled = false,
             afBeforeShutter = false, outputFormat = OutputFormat.WEBP, maxFileSizePreset = MaxFileSizePreset.MB_2,
             attractModeEnabled = false, attractIdleSec = 99, attractShowPhotos = false, immersiveCollage = true,
-            cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.LOW
+            cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.LOW,
+            collageStyle = CollageStyle.ANALOG, occasion = Occasion.WEDDING
         )
         val defaults = EventSettings()
         val sameAsDefault = EventSettings.serializer().descriptor.elementNames.filter { name ->
@@ -131,10 +132,9 @@ class EventProfilesTest {
 
     @Test
     fun applyClampsOutOfRangeValuesFromForeignFiles() {
-        val applied = EventSettings(countdownSec = 99, reviewSec = 0, mosaicGrid = 42, attractIdleSec = 1).applyTo(OptiboothSettings())
+        val applied = EventSettings(countdownSec = 99, reviewSec = 0, attractIdleSec = 1).applyTo(OptiboothSettings())
         assertEquals(10, applied.countdownSec)
         assertEquals(2, applied.reviewSec)
-        assertEquals(MOSAIC_GRID_MAX, applied.mosaicGrid)
         assertEquals(ATTRACT_IDLE_MIN_SEC, applied.attractIdleSec)
     }
 

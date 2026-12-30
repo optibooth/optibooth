@@ -5,7 +5,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.settings.PhotoLook
-import de.optibooth.settings.isMosaic
 import android.graphics.Bitmap
 import android.net.Uri
 import de.optibooth.render.frame.AdaptiveFrame
@@ -16,6 +15,7 @@ import de.optibooth.core.DispatcherProvider
 import de.optibooth.render.CollageConfig
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
 import de.optibooth.settings.OptiboothSettings
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,29 +79,42 @@ class FramePreviewCoordinator @Inject constructor(
 
     private val templateMutex = Mutex()
     private val templateCache = object : LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean = size > 48
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean = size > 64
     }
 
-    /**
-     * Mini thumbnail of a collage template (real renderer, placeholder photos). Rendered
-     * sequentially off the main thread and cached per (template, title text).
-     */
-    suspend fun loadTemplatePreview(mode: CaptureMode, footerText: String, mosaicGrid: Int): Bitmap? =
-        withContext(dispatchers.io) {
-            // mosaics differ per grid level; other templates ignore it
-            val grid = if (mode.isMosaic) mosaicGrid else 0
-            val key = "${mode.name}|g$grid|$footerText"
+    /** Thumbnail of a template with the sample photos. Rendered sequentially off the main thread and cached. */
+    suspend fun loadTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? =
+        withContext(dispatchers.default) {
+            val key = "$mode|$look|$title"
             templateMutex.withLock {
                 templateCache[key]?.takeIf { !it.isRecycled }?.let { return@withLock it }
-                runCatching { store.buildTemplatePreview(mode, footerText, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, mosaicGrid) }
+                runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H) }
                     .getOrNull()
                     ?.also { templateCache[key] = it }
             }
         }
 
-    /** A template large enough to be looked at, with placeholders. Not cached: only the setup shows them. */
-    suspend fun renderTemplatePrint(mode: CaptureMode, footerText: String): Bitmap? = withContext(dispatchers.default) {
-        runCatching { store.buildTemplatePreview(mode, footerText, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX) }.getOrNull()
+    /** A template large enough to be looked at, with the sample photos. Not cached. */
+    suspend fun renderTemplatePrint(mode: CaptureMode, look: CollageLook, title: String): Bitmap? = withContext(dispatchers.default) {
+        runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX) }.getOrNull()
+    }
+
+    private val stageMutex = Mutex()
+    private val stageCache = object : LinkedHashMap<String, CollagePreviewResult>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CollagePreviewResult>): Boolean = size > 8
+    }
+
+    /** A template with holes for the live image, for the choice of the guests. */
+    suspend fun loadTemplateStage(mode: CaptureMode, look: CollageLook, title: String): CollagePreviewResult? = withContext(dispatchers.default) {
+        val key = "$mode|$look|$title"
+        stageMutex.withLock {
+            stageCache[key] ?: runCatching {
+                store.buildCollageBase(
+                    emptyList(), mode, TEMPLATE_PRINT_PX, TEMPLATE_PRINT_PX, false, "none", title,
+                    CollageConfig(footerText = title, showFooter = title.isNotBlank(), look = look)
+                )
+            }.getOrNull()?.also { stageCache[key] = it }
+        }
     }
 
     /** Newest live picture for the thumbnails and what was rendered with it. */
@@ -109,7 +122,7 @@ class FramePreviewCoordinator @Inject constructor(
     private var livePhoto: Bitmap? = null
     private val liveCache = HashMap<String, Bitmap>()
 
-    /** [frame] fills the template thumbnails from now on, seen through [look]; null: placeholders again. */
+    /** [frame] fills the template thumbnails from now on, seen through [look]; null: the sample photos again. */
     suspend fun setTemplatePhoto(frame: Bitmap?, look: PhotoLook) = withContext(dispatchers.default) {
         val photo = frame?.let { runCatching { stillOf(it, look) }.getOrNull() }
         liveMutex.withLock {
@@ -128,17 +141,17 @@ class FramePreviewCoordinator @Inject constructor(
     }
 
     /** Like [loadTemplatePreview], with the people in front of the camera. */
-    suspend fun loadLiveTemplatePreview(mode: CaptureMode, footerText: String, mosaicGrid: Int): Bitmap? {
+    suspend fun loadLiveTemplatePreview(mode: CaptureMode, look: CollageLook, title: String): Bitmap? {
         val live = withContext(dispatchers.default) {
             liveMutex.withLock {
                 val photo = livePhoto ?: return@withLock null
-                val key = "${mode.name}|${if (mode.isMosaic) mosaicGrid else 0}|$footerText"
-                liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, footerText, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, mosaicGrid, photo) }
+                val key = "$mode|$look|$title"
+                liveCache[key] ?: runCatching { store.buildTemplatePreview(mode, look, title, TEMPLATE_THUMB_W, TEMPLATE_THUMB_H, photo) }
                     .getOrNull()
                     ?.also { liveCache[key] = it }
             }
         }
-        return live ?: loadTemplatePreview(mode, footerText, mosaicGrid)
+        return live ?: loadTemplatePreview(mode, look, title)
     }
 
     // ------------------------------------------------------------------ adaptive frames

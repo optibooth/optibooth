@@ -32,6 +32,8 @@ import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoServerFactory
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.LiveViewQuality
 import de.optibooth.settings.OutputFormat
 import de.optibooth.settings.OptiboothSettings
@@ -607,7 +609,7 @@ class OptiboothViewModelTest {
         viewModel.onAction(OptiboothAction.CloseSettings)
         assertNull("what was set when the settings were closed counts", state().idleReturnMs)
 
-        viewModel.setCaptureMode(CaptureMode.RECAP_GRID_9)
+        viewModel.setCaptureMode(CaptureMode.STORY_3)
         viewModel.updateSettings { it.copy(photoLook = PhotoLook.BW_HIGH_CONTRAST, countdownSec = 9) }
         assertEquals(state().settings.attractIdleSec * 1000L, state().idleReturnMs)
         viewModel.onIdle()
@@ -616,7 +618,7 @@ class OptiboothViewModelTest {
         assertEquals("only what guests can change", 9, state().settings.countdownSec)
         assertNull(state().idleReturnMs)
 
-        viewModel.updateSettings { it.copy(resetGuestStyle = false, captureMode = CaptureMode.RECAP_GRID_9) }
+        viewModel.updateSettings { it.copy(resetGuestStyle = false, captureMode = CaptureMode.STORY_3) }
         assertNull("the operator may switch it off", state().idleReturnMs)
     }
 
@@ -631,14 +633,14 @@ class OptiboothViewModelTest {
         viewModel.updateSettings { it.copy(captureMode = CaptureMode.STRIP_3, framesOnCollages = true) }
         viewModel.onAction(OptiboothAction.CloseSettings)
 
-        viewModel.updateSettings { it.copy(captureMode = CaptureMode.RECAP_GRID_9, photoLook = PhotoLook.BW_HIGH_CONTRAST, framesOnCollages = false) }
+        viewModel.updateSettings { it.copy(captureMode = CaptureMode.STORY_3, photoLook = PhotoLook.BW_HIGH_CONTRAST, framesOnCollages = false) }
         viewModel.forceReconnect()
         assertEquals("reconnecting is not closing the settings", CaptureMode.STRIP_3, start().captureMode)
 
         viewModel.onAction(OptiboothAction.OpenSettings)
         assertEquals("profiles and settings work on the start", CaptureMode.STRIP_3, state().settings.captureMode)
-        viewModel.updateSettings { it.copy(mosaicGrid = 4) }
-        assertEquals("counts at once: the app may end with the settings open", 4, start().mosaicGrid)
+        viewModel.updateSettings { it.copy(collageStyle = CollageStyle.ANALOG) }
+        assertEquals("counts at once: the app may end with the settings open", CollageStyle.ANALOG, start().collageStyle)
         viewModel.onAction(OptiboothAction.CloseSettings)
         assertEquals(CaptureMode.STRIP_3, start().captureMode)
         assertEquals(PhotoLook.NONE, start().photoLook)
@@ -1025,6 +1027,68 @@ class OptiboothViewModelTest {
 
         fakeRepo.captureEventFlow.emit(CaptureEvent.Completed(Result.failure(IllegalStateException("x"))))
         advanceUntilIdle()
+    }
+
+    /** `launch` runs up to the first wait before it returns, like on the main thread of the app. */
+    @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
+    private class AtOnce(test: kotlinx.coroutines.CoroutineDispatcher) : kotlinx.coroutines.CoroutineDispatcher(), kotlinx.coroutines.Delay by (test as kotlinx.coroutines.Delay) {
+        override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) = block.run()
+    }
+
+    /** The capture session on its own: pictures cannot be decoded in these tests. */
+    private inner class Session(settings: OptiboothSettings) {
+        var ui = OptiboothUiState(cameraState = CameraState.Ready("TestCam"), settings = settings)
+        val changed = mutableListOf<File>()
+        val controller = CaptureSessionController(
+            camera = fakeRepo, library = fakeRepo, sound = fakeSound,
+            // Starts at once like the main thread of the app: jobs that start each other showed a bug only there.
+            scope = kotlinx.coroutines.CoroutineScope(AtOnce(testDispatcher)), dispatchers = testDispatchers,
+            state = SubState({ ui.capture }, { change -> ui = ui.copy(capture = change(ui.capture)) }),
+            screen = { ui }, onBanner = { _, _ -> }, onClearBanner = {}, onOpenInGallery = {},
+            collages = fakeRepo, onPhotoChanged = { changed += it },
+            decode = { _, _ -> Bitmap::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance() }
+        )
+
+        fun takePhoto() {
+            fakeRepo.emitCompletedOnCapture = true
+            assertTrue(controller.start())
+            testDispatcher.scheduler.advanceTimeBy(1_100) // countdown
+            testDispatcher.scheduler.runCurrent()
+        }
+    }
+
+    @Test
+    fun aFinishedCollageFillsTheScreenAndCanChangeItsStyle() = runTest {
+        advanceUntilIdle()
+        val session = Session(OptiboothSettings(countdownSec = 1, reviewSec = 2, captureMode = CaptureMode.STRIP_3))
+        session.takePhoto()
+        fun review() = session.ui.capture.collageReview
+
+        assertEquals(CollageStyle.MAGAZINE, review()?.look?.style)
+        testDispatcher.scheduler.advanceTimeBy(CaptureSessionController.COLLAGE_REVIEW_SEC * 1000L - 2_000)
+        assertNotNull("time to scan the code, whatever is set for single photos", review())
+
+        session.controller.restyle(CollageStyle.ANALOG)
+        testDispatcher.scheduler.advanceTimeBy(10_000)
+        assertEquals("a touch starts the time again", CollageStyle.ANALOG, review()?.look?.style)
+        assertFalse(review()!!.isRendering)
+        assertEquals("the file follows", listOf(CollageStyle.ANALOG), fakeRepo.restyled)
+        assertEquals(listOf("captured.jpg"), session.changed.map { it.name })
+
+        testDispatcher.scheduler.advanceTimeBy(8_000)
+        assertNull("nobody touched it", review())
+        assertNull(session.ui.capture.miniPreviewBitmap)
+    }
+
+    @Test
+    fun aSinglePhotoIsReviewedInTheCorner() = runTest {
+        advanceUntilIdle()
+        val session = Session(OptiboothSettings(countdownSec = 1, reviewSec = 2, captureMode = CaptureMode.SINGLE))
+        session.takePhoto()
+        assertNotNull(session.ui.capture.miniPreviewBitmap)
+        assertNull(session.ui.capture.collageReview)
+        testDispatcher.scheduler.advanceTimeBy(5_000)
+        assertNull(session.ui.capture.miniPreviewBitmap)
     }
 
     @Test
@@ -1563,7 +1627,7 @@ class OptiboothViewModelTest {
             override fun importCustomOverlayBytes(bytes: ByteArray, label: String?): FrameOption? = null
             override fun deleteCustomOverlay(frameId: String) {}
             override fun getFrameBitmap(frameId: String, maxDim: Int, frameText: String): Bitmap? = null
-            override fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int): Bitmap = throw UnsupportedOperationException()
+            override fun buildTemplatePreview(mode: CaptureMode, look: CollageLook, footerText: String, maxW: Int, maxH: Int, photo: Bitmap?): Bitmap = throw UnsupportedOperationException()
             override fun importCustomOverlay(uri: Uri): FrameOption? = null
             override fun buildCollageBase(
                 shots: List<ByteArray>,
@@ -1614,6 +1678,12 @@ class OptiboothViewModelTest {
             maxW: Int,
             maxH: Int
         ): CollagePreviewResult = throw UnsupportedOperationException()
+        val restyled = mutableListOf<CollageStyle>()
+        override fun previewInStyle(photoFile: File, style: CollageStyle, maxPx: Int): Bitmap? = null
+        override fun saveInStyle(photoFile: File, style: CollageStyle): Result<File> {
+            restyled += style
+            return Result.success(photoFile)
+        }
         override fun saveEditedCollage(
             slots: List<CollageSlotData?>,
             slotStates: List<CollageSlotState>,

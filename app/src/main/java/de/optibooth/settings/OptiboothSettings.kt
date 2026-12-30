@@ -24,58 +24,50 @@ internal val Context.optiboothDataStore: DataStore<Preferences> by preferencesDa
 )
 
 /**
- * Collage templates. Every entry is a self-contained, named design (layout + decoration +
- * typography); there is no separate theme. Enum names are persisted — never rename or remove
- * an entry (unknown names are coerced to the default on load). Declaration order = picker order.
+ * Templates: where the photos of a collage go. Paper, lettering and decoration come from [CollageStyle].
+ * Enum names are persisted: never rename or remove an entry (unknown names are coerced to the default on load).
  */
 @Serializable
 enum class CaptureMode(
     @param:StringRes val labelRes: Int,
-    /**
-     * Photos of the template's default layout. Private on purpose: mosaics take a grid-dependent
-     * number of photos, so capture code must ask [photoCount] (or [OptiboothSettings.photoCount]).
-     */
-    private val fixedShotCount: Int
+    /** Photos this template needs: capture flow, viewfinder counter, editor slots, thumbnails and renderer ask here. */
+    val photoCount: Int,
+    /** Name of the template offered instead; set for templates of older versions. */
+    private val successor: String? = null
 ) {
     SINGLE(R.string.mode_single, 1),
-    FILMSTRIP_3(R.string.mode_filmstrip_3, 3),
-    GRID_4_GOLD(R.string.mode_grid_4_gold, 4),
+    FILMSTRIP_3(R.string.mode_strip_3, 3, "STRIP_3"),
+    GRID_4_GOLD(R.string.mode_tiles, 4, "POLAROID_4"),
     HERO_POLAROIDS_4(R.string.mode_hero_polaroids_4, 4),
     POLAROID_FAN_3(R.string.mode_polaroid_fan_3, 3),
-    SHAPE_HEART(R.string.mode_shape_heart, 4),
+    SHAPE_HEART(R.string.mode_shape_heart, 3),
     SHAPE_TREE(R.string.mode_shape_tree, 4),
-    SHAPE_BAUBLE(R.string.mode_shape_bauble, 4),
-    SHAPE_STAR(R.string.mode_shape_star, 4),
-    COLLAGE_4(R.string.mode_collage_4, 4),
+    SHAPE_BAUBLE(R.string.mode_shape_bauble, 3),
+    SHAPE_STAR(R.string.mode_shape_star, 3),
+    COLLAGE_4(R.string.mode_tiles, 4, "POLAROID_4"),
     POLAROID_4(R.string.mode_polaroid_4, 4),
     STRIP_3(R.string.mode_strip_3, 3),
-    COLLAGE_2(R.string.mode_collage_2, 2),
+    COLLAGE_2(R.string.mode_tiles, 2, "POLAROID_FAN_3"),
     STORY_3(R.string.mode_story_3, 3),
-    COLLAGE_3(R.string.mode_collage_3, 3),
-    STRIP_DOUBLE(R.string.mode_strip_double, 3),
-    COLLAGE_5(R.string.mode_collage_5, 5),
-    NEW_YEAR_4(R.string.mode_new_year_4, 4),
-    RECAP_HERO_4(R.string.mode_recap_hero_4, 4),
-    RECAP_YEAR_6(R.string.mode_recap_year_6, 6),
-    RECAP_GRID_9(R.string.mode_recap_grid_9, 9),
+    COLLAGE_3(R.string.mode_tiles, 3, "POLAROID_FAN_3"),
+    STRIP_DOUBLE(R.string.mode_strip_3, 3, "STRIP_3"),
+    COLLAGE_5(R.string.mode_tiles, 5, "HERO_POLAROIDS_4"),
+    NEW_YEAR_4(R.string.mode_tiles, 4, "POLAROID_4"),
+    RECAP_HERO_4(R.string.mode_hero_polaroids_4, 4, "HERO_POLAROIDS_4"),
+    RECAP_YEAR_6(R.string.mode_tiles, 6, "HERO_POLAROIDS_4"),
+    RECAP_GRID_9(R.string.mode_tiles, 9, "POLAROID_4"),
     /** Short looping clip (forward + backward) from the live view, saved as MP4. */
-    BOOMERANG(R.string.mode_boomerang, 1);
+    BOOMERANG(R.string.mode_boomerang, 1),
+    SHAPE_RINGS(R.string.mode_shape_rings, 2),
+    SHAPE_BALLOONS(R.string.mode_shape_balloons, 3),
+    COUNTDOWN_3(R.string.mode_countdown_3, 3);
 
-    /**
-     * Number of photos this template needs. Single source of truth for capture flow, viewfinder
-     * counter, editor slots, thumbnails and renderer – mosaics derive it from the grid level.
-     */
-    fun photoCount(mosaicGrid: Int): Int =
-        if (isMosaic) mosaicPhotosForGrid(mosaicGrid) else fixedShotCount
+    /** No longer offered. Collages made with it still open in the editor, with all their photos. */
+    val isRetired: Boolean get() = successor != null
+
+    /** The template to shoot with: itself, or what replaced it. */
+    val offered: CaptureMode get() = successor?.let { valueOf(it) } ?: this
 }
-
-/**
- * Photo mosaics (heart, tree, bauble, star): grid level 1..5 = number of tile columns.
- * Level 3 matches the reference proportions (bauble 3×3, star/tree ~3 columns).
- */
-const val MOSAIC_GRID_MIN = 1
-const val MOSAIC_GRID_MAX = 5
-const val MOSAIC_GRID_DEFAULT = 3
 
 /** Pause between the photos of a collage: time to change places or props. */
 val INTER_SHOT_RANGE_SEC = 1..20
@@ -84,12 +76,8 @@ const val ATTRACT_IDLE_MIN_SEC = 10
 const val ATTRACT_IDLE_MAX_SEC = 300
 const val ATTRACT_IDLE_DEFAULT_SEC = 30
 
-/** Photos captured for a mosaic: grid 1 → one photo fills the shape; grid ≥ 2 → 4 photos. */
-const val MOSAIC_PHOTOS = 4
-
 /**
- * True for every template that renders a composed collage, independent of how many photos it needs.
- * A mosaic with grid 1 takes one photo but is still a mosaic. Branch on this, never on `photoCount == 1`.
+ * True for every template that renders a composed collage. Branch on this, never on `photoCount == 1`.
  */
 val CaptureMode.isComposite: Boolean
     get() = this != CaptureMode.SINGLE && this != CaptureMode.BOOMERANG
@@ -101,15 +89,6 @@ val CaptureMode.isSingleFrame: Boolean
 /** Recorded from the viewfinder stream: impossible with a camera that has none. */
 val CaptureMode.needsLiveView: Boolean
     get() = this == CaptureMode.BOOMERANG
-
-val CaptureMode.isMosaic: Boolean
-    get() = this == CaptureMode.SHAPE_HEART || this == CaptureMode.SHAPE_TREE ||
-        this == CaptureMode.SHAPE_BAUBLE || this == CaptureMode.SHAPE_STAR
-
-fun mosaicColumns(mosaicGrid: Int): Int = mosaicGrid.coerceIn(MOSAIC_GRID_MIN, MOSAIC_GRID_MAX)
-
-fun mosaicPhotosForGrid(mosaicGrid: Int): Int = if (mosaicColumns(mosaicGrid) <= 1) 1 else MOSAIC_PHOTOS
-
 
 @Serializable
 enum class PhotoLook(@param:StringRes val labelRes: Int) {
@@ -244,10 +223,12 @@ data class OptiboothSettings(
      */
     val cameraProviderId: String = "",
     val collageShowFooter: Boolean = true,
-    /** Apply the selected frame to every collage photo (all templates except photo mosaics). */
-    val framesOnCollages: Boolean = true,
-    /** Mosaic grid level 1..5 (= tile columns); photo count follows ([mosaicPhotosForGrid]). */
-    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    /** Apply the selected frame to every rectangular collage photo. Off: the [collageStyle] speaks for itself. */
+    val framesOnCollages: Boolean = false,
+    /** Unused since the photo mosaics are gone; the name is persisted. */
+    val mosaicGrid: Int = 3,
+    val collageStyle: CollageStyle = CollageStyle.MAGAZINE,
+    val occasion: Occasion = Occasion.PARTY,
     val outputFormat: OutputFormat = OutputFormat.JPEG,
     val maxFileSizePreset: MaxFileSizePreset = MaxFileSizePreset.UNLIMITED,
     val interShotSec: Int = 2,
@@ -304,8 +285,16 @@ data class OptiboothSettings(
     /** Fresh install whose setup was not finished or skipped yet. Off by default: existing installs never see it. */
     val setupPending: Boolean = false
 ) {
-    /** Photos the given template needs with these settings (see [CaptureMode.photoCount]). */
-    fun photoCount(mode: CaptureMode = captureMode): Int = mode.photoCount(mosaicGrid)
+    /** Printed on collages; empty = none. */
+    val collageTitle: String get() = if (collageShowFooter) frameText.trim() else ""
+
+    val collageLook: CollageLook get() = CollageLook(collageStyle, occasion)
+
+    /** Templates of older versions are replaced where settings come in. */
+    fun withOfferedTemplates(): OptiboothSettings = copy(
+        captureMode = captureMode.offered,
+        operatorStyle = operatorStyle?.let { it.copy(captureMode = it.captureMode.offered) }
+    )
 
     /** Something else is chosen on the booth screen than the operator set up as the start. */
     val hasGuestStyle: Boolean
@@ -319,29 +308,32 @@ data class OptiboothSettings(
 @Serializable
 data class BoothStyle(
     val captureMode: CaptureMode = CaptureMode.SINGLE,
-    val mosaicGrid: Int = MOSAIC_GRID_DEFAULT,
+    /** Unused, see [OptiboothSettings.mosaicGrid]. */
+    val mosaicGrid: Int = 3,
     val selectedFrameId: String = "none",
     val photoLook: PhotoLook = PhotoLook.NONE,
     val cameraLook: CameraLook? = null,
     val skinSmoothing: SkinSmoothing? = null,
     /** null: stored before this belonged to the style. */
-    val framesOnCollages: Boolean? = null
+    val framesOnCollages: Boolean? = null,
+    /** null: stored before there were styles. */
+    val collageStyle: CollageStyle? = null
 ) {
     fun applyTo(s: OptiboothSettings): OptiboothSettings = s.copy(
         captureMode = captureMode,
-        mosaicGrid = mosaicGrid,
         selectedFrameId = selectedFrameId,
         photoLook = photoLook,
         // null: not touched by the operator. Once a guest changed the camera, its standard brings it back.
         cameraLook = cameraLook ?: s.cameraLook?.let { CameraLook.STANDARD },
         skinSmoothing = skinSmoothing ?: s.skinSmoothing?.let { SkinSmoothing.OFF },
-        framesOnCollages = framesOnCollages ?: s.framesOnCollages
+        framesOnCollages = framesOnCollages ?: s.framesOnCollages,
+        collageStyle = collageStyle ?: s.collageStyle
     )
 
     companion object {
         fun of(s: OptiboothSettings) = BoothStyle(
             s.captureMode, s.mosaicGrid, s.selectedFrameId, s.photoLook, s.cameraLook, s.skinSmoothing,
-            s.framesOnCollages
+            s.framesOnCollages, s.collageStyle
         )
     }
 }
@@ -352,6 +344,9 @@ interface SettingsRepository {
 
     /** The loaded settings come from a version in which "random" always included the Christmas frames. */
     val predatesFrameMix: Boolean get() = false
+
+    /** The loaded settings come from a version without [CollageStyle]: the active event decides. */
+    val predatesStyles: Boolean get() = false
     suspend fun save(settings: OptiboothSettings)
 
     /** Camera that last reached Ready; own key, so the debounced settings save never touches it. */
@@ -396,6 +391,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
     override var predatesFrameMix: Boolean = false
         private set
 
+    @Volatile
+    override var predatesStyles: Boolean = false
+        private set
+
     override suspend fun load(): OptiboothSettings {
         val prefs = dataStore.data.first()
         if (KEY_REMOVED_AI_PRESETS in prefs) removeAiPresets()
@@ -404,6 +403,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) : SettingsRep
             val decoded = SettingsCodec.decode(raw)
             if (decoded.corrupt) keepCorruptBackup(raw, decoded.droppedFields)
             predatesFrameMix = SettingsCodec.predatesFrameMix(raw)
+            predatesStyles = SettingsCodec.predatesStyles(raw)
             return decoded.settings
         }
         // Saved right away: the default event title keeps the language of the first start.

@@ -81,6 +81,7 @@ import de.optibooth.camera.FocusArea
 import de.optibooth.render.CollageLayout
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageStyle
 import de.optibooth.settings.PhotoLook
 import de.optibooth.ui.AfBracket
 import de.optibooth.ui.AfIndicatorState
@@ -163,10 +164,10 @@ fun BoxScope.LiveViewStage(
     focusAreas: ImmutableList<FocusArea>,
     captureMode: CaptureMode = CaptureMode.SINGLE,
     collageShotIndex: Int = 0,
-    /** Photos of the current template: `OptiboothSettings.photoCount()` (mosaics depend on the grid). */
+    /** Photos of the current template: `CaptureMode.photoCount`. */
     photoTotal: Int,
     /** Mosaic grid level (tile size → crop ratio of the current photo). */
-    mosaicGrid: Int = 3,
+    collageStyle: CollageStyle = CollageStyle.MAGAZINE,
     modeExpanded: Boolean,
     statusMenuExpanded: Boolean,
     fxExpanded: Boolean = false,
@@ -260,7 +261,7 @@ fun BoxScope.LiveViewStage(
     // Also while it exposes: the frame must not vanish in the moment of the photo.
     if ((cameraState is CameraState.Ready || cameraState is CameraState.Capturing) && hasLiveView) {
         val shotIdx = (collageShotIndex - 1).coerceAtLeast(0)
-        val slotAspect = remember(captureMode, shotIdx, mosaicGrid) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, mosaicGrid) }
+        val slotAspect = remember(captureMode, shotIdx, collageStyle) { CollageLayout.slotAspectRatioForShot(captureMode, shotIdx, collageStyle) }
         val lvState = liveViewBitmapFlow.collectAsStateWithLifecycle()
         val imageAspect by remember {
             derivedStateOf { lvState.value?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (3f / 2f) }

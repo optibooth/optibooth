@@ -31,17 +31,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.zIndex
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageLook
+import de.optibooth.settings.CollageStyle
+import de.optibooth.ui.components.TemplateLoader
 import de.optibooth.ui.BoothMotion
 import kotlin.math.min
 import kotlinx.coroutines.delay
 
+private class Showcase(val mode: CaptureMode, val style: CollageStyle, val angle: Float)
+
 /** Templates that fit any event, and how their print lies on the pile. */
 private val PRINTS = listOf(
-    CaptureMode.COLLAGE_3 to -7f,
-    CaptureMode.STRIP_DOUBLE to 5f,
-    CaptureMode.SHAPE_HEART to -3f,
-    CaptureMode.RECAP_HERO_4 to 8f,
-    CaptureMode.COLLAGE_5 to 2f
+    Showcase(CaptureMode.POLAROID_FAN_3, CollageStyle.ANALOG, -7f),
+    Showcase(CaptureMode.STRIP_3, CollageStyle.MAGAZINE, 5f),
+    Showcase(CaptureMode.SHAPE_STAR, CollageStyle.FESTIVE, -3f),
+    Showcase(CaptureMode.HERO_POLAROIDS_4, CollageStyle.MAGAZINE, 8f),
+    Showcase(CaptureMode.STORY_3, CollageStyle.FESTIVE, 2f)
 )
 private const val FIRST_DROP_MS = 150L
 private const val NEXT_DROP_MS = 1_500L
@@ -53,14 +58,14 @@ private const val NEXT_DROP_MS = 1_500L
 @Composable
 internal fun PrintShowcase(
     title: String,
-    onLoadTemplatePrint: suspend (mode: CaptureMode, frameText: String) -> Bitmap?,
+    onLoadTemplatePrint: TemplateLoader,
     modifier: Modifier = Modifier
 ) {
     val prints = remember { mutableStateMapOf<Int, Bitmap>() }
     /** The print on top; all before it lie below. */
     var top by remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) {
-        PRINTS.forEachIndexed { i, (mode, _) -> onLoadTemplatePrint(mode, title)?.let { prints[i] = it } }
+        PRINTS.forEachIndexed { i, p -> onLoadTemplatePrint(p.mode, CollageLook(p.style), title)?.let { prints[i] = it } }
     }
     LaunchedEffect(Unit) {
         delay(FIRST_DROP_MS)
@@ -76,7 +81,7 @@ internal fun PrintShowcase(
         for (n in (top - PRINTS.size + 1).coerceAtLeast(0)..top) {
             androidx.compose.runtime.key(n) {
                 val i = n % PRINTS.size
-                prints[i]?.let { Print(it, PRINTS[i].second, side, Modifier.zIndex(n.toFloat()).graphicsLayer { if (n == top) rotationZ = sway.value * 0.6f }) }
+                prints[i]?.let { Print(it, PRINTS[i].angle, side, Modifier.zIndex(n.toFloat()).graphicsLayer { if (n == top) rotationZ = sway.value * 0.6f }) }
             }
         }
     }
