@@ -17,7 +17,6 @@ import de.optibooth.settings.MOSAIC_GRID_MIN
 import de.optibooth.settings.isMosaic
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.rounded.Check
@@ -495,7 +494,7 @@ internal fun TemplatePreviewTile(
             contentAlignment = Alignment.Center
         ) {
             val bmp = previewBmp
-            Crossfade(targetState = bmp, animationSpec = tween(220), label = "templateThumb") { b ->
+            Crossfade(targetState = bmp, animationSpec = BoothMotion.standard(), label = "templateThumb") { b ->
                 if (b != null) {
                     val img = remember(b) { b.asImageBitmap() }
                     Image(

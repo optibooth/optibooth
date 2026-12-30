@@ -159,6 +159,91 @@ class OptiboothViewModelTest {
     }
 
     @Test
+    fun theSetupTakesARealPhotoAndLeadsToItsCode() = runTest {
+        fakeSettings.currentSettings = OptiboothSettings(setupPending = true)
+        viewModel = newViewModel()
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("Cam")
+        fakeRepo.emitCompletedOnCapture = true
+        viewModel.onAction(OptiboothAction.GoToSetupStep(SetupStep.PHOTO))
+        testDispatcher.scheduler.runCurrent()
+        assertTrue(viewModel.uiState.value.isSetupInFront)
+
+        viewModel.onAction(OptiboothAction.TakeSetupPhoto)
+        testDispatcher.scheduler.runCurrent()
+        assertNotNull(viewModel.uiState.value.countdown)
+        assertFalse("the photo is taken on the real booth screen", viewModel.uiState.value.isSetupInFront)
+        assertFalse("still no guests", viewModel.uiState.value.isLiveViewInFront)
+
+        advanceUntilIdle()
+        val setup = viewModel.uiState.value.setup
+        assertTrue(viewModel.uiState.value.isSetupInFront)
+        assertEquals(SetupStep.GUESTS, setup.step)
+        assertEquals("captured.jpg", setup.photo?.name)
+    }
+
+    @Test
+    fun aCancelledSetupPhotoLeadsBackToItsStep() = runTest {
+        fakeSettings.currentSettings = OptiboothSettings(setupPending = true)
+        viewModel = newViewModel()
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("Cam")
+        viewModel.onAction(OptiboothAction.GoToSetupStep(SetupStep.PHOTO))
+        viewModel.onAction(OptiboothAction.TakeSetupPhoto)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.cancelCountdown()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isSetupInFront)
+        assertEquals(SetupStep.PHOTO, viewModel.uiState.value.setup.step)
+        assertNull(viewModel.uiState.value.setup.photo)
+    }
+
+    @Test
+    fun aCameraOnTheCableIsUsedOnceTheSessionIsOver() = runTest {
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("Cam")
+        testDispatcher.scheduler.runCurrent()
+        viewModel.startCountdownAndCapture()
+        testDispatcher.scheduler.runCurrent()
+        fakeRepo.connectedProviderIds.value = setOf("fake", "usb")
+        testDispatcher.scheduler.runCurrent()
+        assertNull("never in the middle of a session", fakeRepo.lastSetProvider)
+        viewModel.cancelCountdown()
+        advanceUntilIdle()
+        assertEquals("usb", fakeRepo.lastSetProvider)
+    }
+
+    @Test
+    fun whatTurnsOutToBeNoCameraGivesTheOldOneBack() = runTest {
+        advanceUntilIdle()
+        fakeRepo.connectedProviderIds.value = setOf("fake", "usb")
+        advanceUntilIdle()
+        assertEquals("usb", fakeRepo.lastSetProvider)
+        fakeRepo.connectedProviderIds.value = setOf("fake")
+        advanceUntilIdle()
+        assertEquals("a phone on the cable must not leave the booth dark", "fake", fakeRepo.lastSetProvider)
+
+        fakeRepo.connectedProviderIds.value = setOf("fake", "usb")
+        advanceUntilIdle()
+        fakeRepo._cameraState.value = CameraState.Ready("UsbCam")
+        advanceUntilIdle()
+        fakeRepo.connectedProviderIds.value = setOf("fake")
+        advanceUntilIdle()
+        assertEquals("a cable that slips is waited for", "usb", fakeRepo.lastSetProvider)
+    }
+
+    @Test
+    fun theLaunchScreenWaitsForThePictureNotForALostCamera() {
+        val starting = OptiboothUiState()
+        assertFalse(starting.hasSomethingToShow(hasPicture = false))
+        val ready = starting.withCamera(CameraState.Ready("Cam", CameraTraits(hasLiveView = true)))
+        assertFalse(ready.hasSomethingToShow(hasPicture = false))
+        assertTrue(ready.hasSomethingToShow(hasPicture = true))
+        assertTrue(starting.withCamera(CameraState.Ready("Cam", CameraTraits(hasLiveView = false))).hasSomethingToShow(hasPicture = false))
+        assertTrue(starting.withCamera(CameraState.Error("gone")).hasSomethingToShow(hasPicture = false))
+    }
+
+    @Test
     fun afterACrashTheReportIsOneTapAway() = runTest {
         crash = de.optibooth.diagnostics.CrashReport(1L, "boom", "stack trace")
         viewModel = newViewModel()
@@ -219,7 +304,7 @@ class OptiboothViewModelTest {
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals(fakeSettings.currentSettings, state.settings)
-        assertEquals(1, state.availableProviders.size)
+        assertEquals(2, state.availableProviders.size)
 
         fakeRepo._cameraState.value = CameraState.Ready("TestCam")
         advanceUntilIdle()
@@ -1447,17 +1532,18 @@ class OptiboothViewModelTest {
 
     private class FakeCameraRepository(private val dir: File) : CameraController, PhotoLibrary, CollageService {
         private val providerInfo = CameraProviderInfo("fake", "FakeCam", requiresUsb = false, requiresCameraPermission = false, kind = CameraKind.USB_PTP, priority = 0)
-        override val availableProviders = listOf(providerInfo)
+        val usbInfo = CameraProviderInfo("usb", "UsbCam", requiresUsb = true, requiresCameraPermission = false, kind = CameraKind.USB_PTP, priority = 0)
+        override val availableProviders = listOf(providerInfo, usbInfo)
         val _cameraState = MutableStateFlow<CameraState>(CameraState.Disconnected)
         override val cameraState: StateFlow<CameraState> = _cameraState
         var freeBytes = Long.MAX_VALUE
         override fun freeStorageBytes(): Long = freeBytes
-        override val connectedProviderIds: StateFlow<Set<String>> = MutableStateFlow(setOf("fake"))
+        override val connectedProviderIds = MutableStateFlow(setOf("fake"))
         override val liveViewBitmap: StateFlow<Bitmap?> = MutableStateFlow(null)
         val _savedPhotoCount = MutableStateFlow(0)
         override val savedPhotoCount: StateFlow<Int> = _savedPhotoCount
         override val exposureSummary: StateFlow<String?> = MutableStateFlow(null)
-        override val activeProviderInfo: StateFlow<CameraProviderInfo> = MutableStateFlow(providerInfo)
+        override val activeProviderInfo = MutableStateFlow(providerInfo)
         private val _capturePaused = MutableStateFlow(false)
         override val capturePaused: StateFlow<Boolean> = _capturePaused
         override fun setCapturePaused(paused: Boolean) { _capturePaused.value = paused }
@@ -1498,7 +1584,10 @@ class OptiboothViewModelTest {
         override fun start(initialProviderId: String) { startedWith = initialProviderId }
         override fun stop() {}
         var lastSetProvider: String? = null
-        override fun setProvider(providerId: String) { lastSetProvider = providerId }
+        override fun setProvider(providerId: String) {
+            lastSetProvider = providerId
+            availableProviders.firstOrNull { it.id == providerId }?.let { activeProviderInfo.value = it }
+        }
         override fun setDownloadQuality(original: Boolean) {}
         override fun setLiveViewQuality(quality: LiveViewQuality) {}
         var nextFocusResult: FocusResult = FocusResult.SUCCESS

@@ -306,6 +306,9 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
     override fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int): Bitmap =
         collageRenderer.buildTemplatePreview(mode, footerText, maxW, maxH, mosaicGrid)
 
+    override fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int, photo: Bitmap): Bitmap =
+        collageRenderer.buildTemplatePreview(mode, footerText, maxW, maxH, mosaicGrid, photo)
+
     fun compressBitmapOptimized(
         bitmap: Bitmap,
         format: OutputFormat,

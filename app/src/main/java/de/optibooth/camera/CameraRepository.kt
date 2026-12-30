@@ -1,5 +1,6 @@
 package de.optibooth.camera
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import de.optibooth.core.LocalizedException
@@ -589,6 +590,10 @@ class CameraRepository(
 
     override fun expectPhotoSoon() = activeProvider.expectPhotoSoon()
 
+    private val keepShots = AtomicBoolean(false)
+
+    override fun keepShotsWhenCancelled() = keepShots.set(true)
+
     override fun capturePhoto(
         frameId: String,
         frameText: String,
@@ -615,6 +620,7 @@ class CameraRepository(
         val provider = activeProvider
         val totalShots = mode.photoCount(collageConfig.mosaicGrid)
         retakeRequested.set(false)
+        keepShots.set(false)
 
         if (mode == CaptureMode.BOOMERANG) {
             try {
@@ -632,6 +638,12 @@ class CameraRepository(
             return@channelFlow
         }
 
+        /** Photos of a collage that is not saved yet. */
+        val unsaved = mutableListOf<ByteArray>()
+        suspend fun saveUnsaved(): Int {
+            val shots = unsaved.toList().also { unsaved.clear() }
+            return withContext(NonCancellable) { shots.count { saveSingleShot(it, mirrorPhoto, quality, outputFormat, maxFileSizeBytes, collageConfig) } }
+        }
         try {
             val result = runCatchingCancellable {
                 var capturedShotsForSession: List<ByteArray> = emptyList()
@@ -649,7 +661,7 @@ class CameraRepository(
                         photoLook = collageConfig.photoLook
                     )
                 } else {
-                    val shots = mutableListOf<ByteArray>()
+                    val shots = unsaved
                     val interShotMax = interShotSec.coerceIn(INTER_SHOT_RANGE_SEC)
                     var baseJob: Job? = null
                     var idx = 1
@@ -734,13 +746,14 @@ class CameraRepository(
                         }
                         idx++
                     }
-                    capturedShotsForSession = shots
+                    capturedShotsForSession = shots.toList()
                     overlayRenderer.buildCollage(shots, mode, quality, mirrorPhoto, frameId, frameText, collageConfig)
                 }
 
                 val prefix = if (mode.isComposite) "${mode.name}_" else "IMG_"
                 val outFile = storage.newOutputFile(prefix, outputFormat.extension)
                 storage.publish(outFile, finalBytes, outputFormat.mimeType)
+                unsaved.clear()
                 if (capturedShotsForSession.isNotEmpty()) {
                     photoSourceStore.saveCaptureRecipe(
                         outputFile = outFile,
@@ -763,12 +776,38 @@ class CameraRepository(
                 )
                 outFile
             }
+            if (result.isFailure && unsaved.isNotEmpty()) send(CaptureEvent.ShotsKept(saveUnsaved()))
             send(CaptureEvent.Completed(result))
+        } catch (e: CancellationException) {
+            if (keepShots.get()) saveUnsaved()
+            throw e
         } finally {
             provider.clearFocusPoint() // a tap counts for all photos of its session, not for the next guests
             endCapture()
         }
     }.flowOn(captureDispatcher)
+
+    /** A photo of a collage that will not be finished becomes one of its own; with its source, the editor can still make a collage. */
+    private fun saveSingleShot(
+        raw: ByteArray,
+        mirror: Boolean,
+        quality: PhotoQuality,
+        outputFormat: OutputFormat,
+        maxFileSizeBytes: Int,
+        config: CollageConfig
+    ): Boolean = runCatching {
+        val bytes = overlayRenderer.processSinglePhoto(
+            raw, mirror, "none", quality, "",
+            outputFormat = outputFormat, maxFileSizeBytes = maxFileSizeBytes, photoLook = config.photoLook
+        )
+        val outFile = storage.newOutputFile("IMG_", outputFormat.extension)
+        storage.publish(outFile, bytes, outputFormat.mimeType)
+        photoSourceStore.saveCaptureRecipe(
+            outputFile = outFile, rawShots = listOf(raw), mirror = mirror, mode = CaptureMode.SINGLE,
+            frameId = "none", frameText = "", config = config, quality = quality, outputFormat = outputFormat
+        )
+        Log.i(TAG, "COLLAGE_SHOT_KEPT file=${outFile.name}")
+    }.onFailure { Log.w(TAG, "COLLAGE_SHOT_LOST", it) }.isSuccess
 
     /** Recorded frames of a boomerang, not yet turned into a video. */
     private class Clip(

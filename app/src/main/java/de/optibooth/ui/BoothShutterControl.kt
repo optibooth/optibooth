@@ -1,18 +1,16 @@
 package de.optibooth.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import de.optibooth.ui.components.reportsTouches
 import androidx.compose.ui.unit.Dp
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -102,10 +100,7 @@ internal fun AnimatedShutterControl(
     val pulseScale = infiniteTransition.animateFloat(
         initialValue = 1.0f,
         targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
+        animationSpec = BoothMotion.breath(),
         label = "pulse"
     )
     var pressed by remember { mutableStateOf(false) }
@@ -159,8 +154,8 @@ internal fun AnimatedShutterControl(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(
             visible = !asSheet && modeExpanded,
-            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f),
+            enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.9f),
+            exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.92f),
             // short windows: the picker shrinks, the shutter below it stays
             modifier = Modifier.weight(1f, fill = false)
         ) {
@@ -247,7 +242,11 @@ internal fun AnimatedShutterControl(
                     }
                     .border(2.dp, AccentChampagne.copy(alpha = 0.45f), CircleShape)
             )
-            val latestOnClick by rememberUpdatedState(onClick)
+            val haptics = LocalHapticFeedback.current
+            val latestOnClick by rememberUpdatedState {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onClick()
+            }
             Box(
                 modifier = Modifier
                     .size(88.dp)

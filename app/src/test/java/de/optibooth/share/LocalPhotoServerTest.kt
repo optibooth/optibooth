@@ -167,6 +167,18 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun tellsWhenAPhoneOpensAPhotoButNotWhenItMayNot() {
+        withServer(photoShare = true, files = listOf(PHOTO_A, PHOTO_B)) { env ->
+            val opened = java.util.concurrent.LinkedBlockingQueue<String>()
+            env.server.onPhotoOpened { opened += it }
+            assertEquals(401, open(env.port, "/share/$PHOTO_A").responseCode)
+            assertEquals(200, open(env.port, "/share/$PHOTO_B?t=${env.t(PHOTO_B)}").responseCode)
+            assertEquals(PHOTO_B, opened.poll(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue("only the page that was allowed", opened.isEmpty())
+        }
+    }
+
+    @Test
     fun pagesFollowTheGuestsBrowserLanguage() {
         withServer(photoShare = true) { env ->
             fun page(lang: String?) = open(

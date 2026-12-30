@@ -39,7 +39,7 @@ internal fun AfBracket(status: AfStatus) {
             AfStatus.FAILED -> StatusRed
             AfStatus.FIXED_FOCUS -> AccentChampagne
         },
-        animationSpec = tween(180),
+        animationSpec = BoothMotion.quick(),
         label = "afColor"
     )
     val afPulseTransition = rememberInfiniteTransition(label = "afPulse")
@@ -47,7 +47,7 @@ internal fun AfBracket(status: AfStatus) {
         initialValue = 1.0f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(480, easing = FastOutSlowInEasing),
+            animation = tween(BoothMotion.SCENE_MS, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "afPulseScale"

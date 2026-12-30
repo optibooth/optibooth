@@ -9,6 +9,8 @@ import de.optibooth.settings.EventDate
 import de.optibooth.settings.OptiboothSettings
 import de.optibooth.ui.BoothTheme
 import de.optibooth.ui.OptiboothUiState
+import de.optibooth.ui.SetupStep
+import de.optibooth.ui.SetupUiState
 import de.optibooth.ui.setup.SetupOverlay
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -39,31 +41,31 @@ class SetupScreenshotTest {
         EventDate.today = LocalDate::now
     }
 
-    private fun snap(name: String, step: Int) {
+    private fun snap(name: String, step: SetupStep) {
         val state = OptiboothUiState(
-            showSetup = true,
+            setup = SetupUiState(isOpen = true, step = step),
             cameraState = CameraState.Error("camera permission required", CameraErrorReason.CAMERA_PERMISSION),
             settings = OptiboothSettings(setupPending = true)
         )
         compose.setContent {
-            BoothTheme { SetupOverlay(state, MutableStateFlow(null), onAction = {}, initialStep = step) }
+            BoothTheme { SetupOverlay(state, MutableStateFlow(null), onAction = {}) }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w392dp-h850dp-xhdpi")
-    fun cameraOnPhone() = snap("setup_camera_phone", 0)
+    fun cameraOnPhone() = snap("setup_camera_phone", SetupStep.CAMERA)
 
     @Test
     @Config(qualifiers = "de-rDE-w392dp-h850dp-xhdpi")
-    fun eventOnPhone() = snap("setup_event_phone", 1)
+    fun eventOnPhone() = snap("setup_event_phone", SetupStep.EVENT)
 
     @Test
     @Config(qualifiers = "de-rDE-w392dp-h850dp-xhdpi")
-    fun guestsOnPhone() = snap("setup_guests_phone", 2)
+    fun guestsOnPhone() = snap("setup_guests_phone", SetupStep.GUESTS)
 
     @Test
     @Config(qualifiers = "en-rUS-w800dp-h1280dp-xhdpi")
-    fun eventOnTablet() = snap("setup_event_tablet", 1)
+    fun eventOnTablet() = snap("setup_event_tablet", SetupStep.EVENT)
 }

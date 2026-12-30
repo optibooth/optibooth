@@ -168,7 +168,7 @@ private fun WifiModeRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ManualWifiFields(
+internal fun ManualWifiFields(
     settings: OptiboothSettings,
     textFieldColors: TextFieldColors,
     onUpdate: (SettingsTransform) -> Unit
@@ -248,7 +248,7 @@ private fun ManualWifiFields(
 }
 
 @Composable
-private fun HotspotStatus(state: AppHotspotState, onRetry: () -> Unit) {
+internal fun HotspotStatus(state: AppHotspotState, onRetry: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically

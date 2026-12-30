@@ -2,14 +2,11 @@ package de.optibooth.ui.components
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.text
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -95,8 +92,8 @@ internal fun CameraUnavailableOverlay(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(200))
+        enter = fadeIn(BoothMotion.standard()),
+        exit = fadeOut(BoothMotion.standard())
     ) {
         val activeProviderInfo = picker.active
         val providerName = activeProviderInfo?.displayName ?: stringResource(R.string.common_camera)
@@ -105,10 +102,7 @@ internal fun CameraUnavailableOverlay(
         val iconAlpha = idlePulse.animateFloat(
             initialValue = 0.55f,
             targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1400, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
+            animationSpec = BoothMotion.breath(),
             label = "iconAlpha"
         )
 
@@ -189,8 +183,8 @@ internal fun CameraUnavailableOverlay(
                 }
                 AnimatedVisibility(
                     visible = offerAlternatives && alternatives.isNotEmpty(),
-                    enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                    exit = fadeOut(tween(160)) + shrinkVertically(tween(160))
+                    enter = fadeIn(BoothMotion.standard()) + expandVertically(BoothMotion.standard()),
+                    exit = fadeOut(BoothMotion.quick()) + shrinkVertically(BoothMotion.quick())
                 ) {
                     AvailableCameraList(
                         cameras = alternatives,

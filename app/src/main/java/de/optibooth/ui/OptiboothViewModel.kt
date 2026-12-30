@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -168,6 +169,17 @@ class OptiboothViewModel @Inject constructor(
         }
     )
 
+    private val setup = SetupController(
+        scope = viewModelScope,
+        dispatchers = dispatchers,
+        state = SubState({ _uiState.value.setup }, { tr -> _uiState.update { it.copy(setup = tr(it.setup)) } }),
+        takePhoto = { onFinished -> capture.start(onFinished) },
+        endReview = capture::endReview,
+        isSharing = { _uiState.value.settings.httpShareEnabled },
+        shareInfo = { photo -> shareCoordinator.buildPhotoShareInfo(photo.name, _uiState.value.settings.httpShareEnabled) },
+        deletePhoto = { photo -> withContext(dispatchers.io) { library.deletePhoto(photo) } }
+    )
+
     private val frameEditor = FrameEditorController(
         frameCoordinator = frameCoordinator,
         scope = viewModelScope,
@@ -234,6 +246,7 @@ class OptiboothViewModel @Inject constructor(
                 if (hs is de.optibooth.share.AppHotspotState.Active || hs == de.optibooth.share.AppHotspotState.Off) {
                     if (settings.isLoaded) shareLinks.refreshAll(settings.value)
                     gallery.refreshShareLink()
+                    setup.loadShareLink()
                 }
             }
         }
@@ -241,10 +254,14 @@ class OptiboothViewModel @Inject constructor(
             shareLinks.followNetwork(
                 addresses = lanNetwork.addresses,
                 settings = { settings.value.takeIf { settings.isLoaded } },
-                onRefreshed = gallery::refreshShareLink
+                onRefreshed = {
+                    gallery.refreshShareLink()
+                    setup.loadShareLink()
+                }
             )
         }
         shareCoordinator.registerRemoteShutter(remoteShutter)
+        shareCoordinator.onPhotoOpened(setup::onPhotoOpened)
         viewModelScope.launch {
             val loaded = settings.load()
             if (settings.isReadOnly) showBanner(UiText.Res(R.string.banner_settings_load_failed), isError = true)
@@ -261,7 +278,7 @@ class OptiboothViewModel @Inject constructor(
             library.setSystemGalleryExport(loaded.exportToSystemGallery)
             camera.start(initialProviderId)
             // The setup explains what the camera is for before Android asks.
-            if (loaded.setupPending) _uiState.update { it.copy(showSetup = true) }
+            if (loaded.setupPending) setup.open()
             else requestCameraPermissionIfNeeded(initialProviderId, userInitiated = false)
             hasStarted = true
 
@@ -281,15 +298,21 @@ class OptiboothViewModel @Inject constructor(
             camera.activeProviderInfo.collect { info -> _uiState.update { it.copy(activeProviderInfo = info) } }
         }
         viewModelScope.launch {
+            var before = camera.connectedProviderIds.value
             camera.connectedProviderIds.collect { ids ->
                 _uiState.update { it.copy(connectedProviderIds = ids.toImmutableSet()) }
+                onCamerasPlugged(added = ids - before, removed = before - ids)
+                before = ids
             }
         }
         viewModelScope.launch {
             camera.cameraState.collect { state ->
                 _uiState.update { it.withCamera(state) }
                 // Remembered only once it really works, so a camera that never came up is not "last connected".
-                if (state is CameraState.Ready) settings.rememberConnectedCamera(camera.activeProviderInfo.value.id)
+                if (state is CameraState.Ready) {
+                    settings.rememberConnectedCamera(camera.activeProviderInfo.value.id)
+                    pickedUpFrom = null
+                }
             }
         }
         viewModelScope.launch {
@@ -324,7 +347,8 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.SelectCaptureMode -> setCaptureMode(action.mode)
             is OptiboothAction.LiveViewTap -> onLiveViewTap(action.xNorm, action.yNorm)
             OptiboothAction.ToggleMirror -> toggleMirror()
-            OptiboothAction.MiniPreviewClick -> capture.openReviewInGallery()
+            // During the setup the photo leads on to its QR code by itself.
+            OptiboothAction.MiniPreviewClick -> if (!_uiState.value.showSetup) capture.openReviewInGallery()
             OptiboothAction.OpenSettings -> adminPin.request(::openSettings)
             is OptiboothAction.SubmitAdminPin -> adminPin.submit(action.pin)
             OptiboothAction.DismissAdminPin -> adminPin.dismiss()
@@ -332,9 +356,11 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.CloseSettings -> closeSettings()
             OptiboothAction.OpenSetup -> {
                 closeSettings()
-                _uiState.update { it.copy(showSetup = true) }
+                setup.open()
             }
             is OptiboothAction.FinishSetup -> finishSetup(action.completed)
+            is OptiboothAction.GoToSetupStep -> setup.go(action.step)
+            OptiboothAction.TakeSetupPhoto -> setup.shoot()
             OptiboothAction.SendCrashReport -> operatorOnly(::sendCrashReport)
             OptiboothAction.AllowNetwork -> _events.trySend(OptiboothEvent.RequestLocalNetworkPermission)
             OptiboothAction.OpenGuide -> _events.trySend(OptiboothEvent.OpenGuide)
@@ -521,7 +547,7 @@ class OptiboothViewModel @Inject constructor(
     private fun endWaitingSession() {
         val s = _uiState.value
         val cameraLost = s.cameraState !is CameraState.Ready && s.cameraState !is CameraState.Capturing
-        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangRecorded) capture.cancel()
+        if (cameraLost && s.isCaptureActive && !s.capture.isRendering && !s.capture.boomerangRecorded) capture.cancel(keepShots = true)
     }
 
     /** After every photo and deletion, and when space may have been freed elsewhere: the operator learns of a full tablet before the guests do. */
@@ -548,7 +574,7 @@ class OptiboothViewModel @Inject constructor(
         if (s.idleReturnMs == null) return
         Log.i(TAG, "IDLE_RETURN settings=${s.showSettings} gallery=${s.gallery.isOpen} editor=${s.collageEditor.isOpen} paused=${s.capture.isCapturePaused}")
         if (s.isLiveViewInFront) {
-            if (s.capture.countdown != null) capture.cancel()
+            if (s.capture.countdown != null) capture.cancel(keepShots = true)
             else settings.mutate { it.operatorStyle?.applyTo(it) ?: it }
             return
         }
@@ -557,7 +583,8 @@ class OptiboothViewModel @Inject constructor(
         if (s.collageEditor.isOpen) collageEditorController.onAction(CollageEditorAction.Close)
         if (s.showSettings) closeSettings()
         if (s.gallery.isOpen) gallery.close()
-        _uiState.update { it.copy(showSetup = false, showSupportedDevices = false, showLicenses = false, appLog = null) }
+        if (s.showSetup) finishSetup(completed = false)
+        _uiState.update { it.copy(showSupportedDevices = false, showLicenses = false, appLog = null) }
     }
 
     fun closeSettings() {
@@ -581,7 +608,7 @@ class OptiboothViewModel @Inject constructor(
     private fun finishSetup(completed: Boolean) {
         val first = settings.value.setupPending
         settings.mutate { it.copy(setupPending = false, operatorStyle = BoothStyle.of(it)) }
-        _uiState.update { it.copy(showSetup = false) }
+        setup.close()
         if (first) requestCameraPermissionIfNeeded(camera.activeProviderInfo.value.id, userInitiated = false)
         // The last step told what it is for; skipped, the first QR code asks.
         if (completed && settings.value.httpShareEnabled) _events.trySend(OptiboothEvent.RequestLocalNetworkPermission)
@@ -594,10 +621,39 @@ class OptiboothViewModel @Inject constructor(
         if (needsCameraPermission) _events.trySend(OptiboothEvent.RequestCameraPermission(userInitiated))
     }
 
+    /** The camera in use before one on the cable was picked up, until that one has worked. */
+    private var pickedUpFrom: String? = null
+    private var pickUpJob: Job? = null
+
+    /** A camera on the cable is there to be used; what turns out to be none (a phone) must not leave the booth dark. */
+    private fun onCamerasPlugged(added: Set<String>, removed: Set<String>) {
+        if (!hasStarted) return // the start chooses itself
+        val active = camera.activeProviderInfo.value.id
+        val back = pickedUpFrom
+        if (back != null && active in removed) {
+            pickedUpFrom = null
+            camera.setProvider(back)
+            return
+        }
+        if (added.isEmpty()) return
+        pickUpJob?.cancel()
+        pickUpJob = viewModelScope.launch {
+            // Never in the middle of a session.
+            _uiState.first { !it.capture.keepsScreenAwake }
+            val target = cameraToPickUp(settings.value.cameraProviderId, camera.activeProviderInfo.value.id, camera.availableProviders, added)
+            if (target == null || target !in camera.connectedProviderIds.value) return@launch
+            Log.i(TAG, "CAMERA_PICKED_UP id=$target")
+            pickedUpFrom = camera.activeProviderInfo.value.id
+            camera.setProvider(target)
+        }
+    }
+
     /** Explicit operator choice: switch now and prefer this camera on later starts. */
     private fun selectCamera(providerId: String) {
         if (camera.availableProviders.none { it.id == providerId }) return
         settings.mutate { it.copy(cameraProviderId = providerId) }
+        pickUpJob?.cancel()
+        pickedUpFrom = null
         camera.setProvider(providerId)
         requestCameraPermissionIfNeeded(providerId, userInitiated = true)
     }
@@ -709,6 +765,16 @@ class OptiboothViewModel @Inject constructor(
     suspend fun loadTemplatePreview(mode: CaptureMode, mosaicGrid: Int, frameText: String? = null): Bitmap? =
         frameCoordinator.loadTemplatePreview(mode, frameText ?: _uiState.value.settings.frameText, mosaicGrid)
 
+    suspend fun loadTemplatePrint(mode: CaptureMode, frameText: String): Bitmap? = frameCoordinator.renderTemplatePrint(mode, frameText)
+
+    /** Template thumbnails for the guests, showing themselves; the settings and phones get placeholders. */
+    suspend fun loadLiveTemplatePreview(mode: CaptureMode, mosaicGrid: Int, frameText: String): Bitmap? =
+        frameCoordinator.loadLiveTemplatePreview(mode, frameText, mosaicGrid)
+
+    /** The template picker opened or closed; afterwards nobody's picture is kept. */
+    suspend fun setTemplatePickerOpen(open: Boolean) =
+        frameCoordinator.setTemplatePhoto(camera.liveViewBitmap.value.takeIf { open }, _uiState.value.settings.photoLook)
+
     // ------------------------------------------------------------------ camera / platform
 
     /** A USB device was attached while the app is running (launch/new intent from the system). */
@@ -764,7 +830,7 @@ class OptiboothViewModel @Inject constructor(
     fun onAppBackground() {
         // No more pictures of whoever stands there. One that is only being rendered needs no camera any more.
         val c = _uiState.value.capture
-        if ((c.isCaptureActive || c.countdown != null) && !c.isRendering && !c.boomerangRecorded) capture.cancel()
+        if ((c.isCaptureActive || c.countdown != null) && !c.isRendering && !c.boomerangRecorded) capture.cancel(keepShots = true)
         camera.setInForeground(false)
     }
 

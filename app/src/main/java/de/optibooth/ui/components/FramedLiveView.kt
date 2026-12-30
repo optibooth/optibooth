@@ -1,0 +1,188 @@
+package de.optibooth.ui.components
+
+import android.graphics.Bitmap
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateRectAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.optibooth.render.CollageTemplates
+import de.optibooth.render.ViewfinderCrop
+import de.optibooth.render.frame.FrameOption
+import de.optibooth.render.frame.FrameStore
+import de.optibooth.settings.OptiboothSettings
+import de.optibooth.settings.PhotoLook
+import de.optibooth.ui.AccentChampagne
+import de.optibooth.ui.BoothMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.roundToInt
+
+/**
+ * The live image as a picture of the event: with its look and its frame, without any controls. Without
+ * a frame it fills the stage; with one it moves into the area that [clear] leaves free, so that the
+ * whole frame can be seen.
+ */
+@Composable
+internal fun FramedLiveView(
+    liveViewBitmapFlow: StateFlow<Bitmap?>,
+    isMirrored: Boolean,
+    photoLook: PhotoLook,
+    frameId: String?,
+    frameText: String,
+    frameRevision: Int,
+    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap?,
+    modifier: Modifier = Modifier,
+    clear: PaddingValues = PaddingValues(),
+    /** No live image to expect: a drawn picture takes its place. */
+    standIn: Boolean = false
+) {
+    val live = liveViewBitmapFlow.collectAsStateWithLifecycle()
+    val liveAspect by remember(standIn) {
+        derivedStateOf { live.value?.takeUnless { standIn }?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } }
+    }
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
+        val stageW = constraints.maxWidth.toFloat()
+        val stageH = constraints.maxHeight.toFloat()
+        if (stageW < 1f || stageH < 1f) return@BoxWithConstraints
+        val aspect = liveAspect ?: if (stageH > stageW) 3f / 4f else 3f / 2f
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val target = remember(stageW, stageH, aspect, frameId != null, clear, density, direction) {
+            if (frameId == null) {
+                // A panel on one side: the middle of the picture moves to the middle of what stays free.
+                val covered = with(density) { (clear.calculateEndPadding(direction) - clear.calculateStartPadding(direction)).toPx() }.coerceAtLeast(0f)
+                ViewfinderCrop.imageRect(stageW + covered, stageH, aspect).toRect().translate(-covered, 0f)
+            } else {
+                with(density) {
+                    val left = clear.calculateStartPadding(direction).toPx()
+                    val top = clear.calculateTopPadding().toPx()
+                    val freeW = (stageW - left - clear.calculateEndPadding(direction).toPx()).coerceAtLeast(stageW * 0.2f)
+                    val freeH = (stageH - top - clear.calculateBottomPadding().toPx()).coerceAtLeast(stageH * 0.2f)
+                    ViewfinderCrop.fitRect(freeW, freeH, aspect).toRect().translate(left, top)
+                }
+            }
+        }
+        val shown by animateRectAsState(target, BoothMotion.scene(), label = "framedLiveView")
+
+        // Rendered like the photo, at most 1600 px on the long side.
+        var overlay by remember { mutableStateOf<Bitmap?>(null) }
+        var textSeen by remember { mutableStateOf(frameText) }
+        val scale = minOf(1f, 1600f / maxOf(target.width, target.height))
+        val renderW = (target.width * scale).roundToInt()
+        val renderH = (target.height * scale).roundToInt()
+        LaunchedEffect(frameId, frameText, frameRevision, renderW, renderH) {
+            if (textSeen != frameText) delay(TYPING_MS)
+            textSeen = frameText
+            overlay = if (frameId != null) onLoadFrameOverlay(frameId, renderW, renderH) else null
+        }
+
+        Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    // Laid out at its final size, moved by the layer: neither look nor frame is made anew on the way.
+                    val placeable = measurable.measure(Constraints.fixed(target.width.roundToInt().coerceAtLeast(1), target.height.roundToInt().coerceAtLeast(1)))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.placeWithLayer(0, 0) {
+                            clip = true // looks that glow reach beyond the picture
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            translationX = shown.left
+                            translationY = shown.top
+                            scaleX = shown.width / target.width
+                            scaleY = shown.height / target.height
+                        }
+                    }
+                }
+        ) {
+            if (standIn) StandInPicture() else LiveViewBackground(liveViewBitmapFlow, isMirrored, photoLook)
+            Crossfade(overlay, animationSpec = BoothMotion.standard(), label = "framedOverlay") { bmp ->
+                if (bmp != null) {
+                    Image(remember(bmp) { bmp.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+}
+
+/** Two guests, drawn: for a camera without a live image, or none at all. */
+@Composable
+private fun StandInPicture() {
+    Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF4A4233), Color(0xFF1B1A1C))))
+        val figure = AccentChampagne.copy(alpha = 0.42f)
+        val unit = size.minDimension
+        for ((dx, s) in listOf(-0.15f to 1f, 0.15f to 0.9f)) {
+            val head = unit * 0.095f * s
+            val c = Offset(size.width / 2f + unit * dx, size.height * 0.42f)
+            drawCircle(figure, head, c)
+            drawRoundRect(figure, Offset(c.x - head * 1.9f, c.y + head * 1.25f), Size(head * 3.8f, size.height), CornerRadius(head * 1.7f))
+        }
+    }
+}
+
+/**
+ * The frame to show for these settings. "Random" and mixes have none of their own: their frames take
+ * turns, so that the operator sees what the guests will get.
+ */
+@Composable
+internal fun rememberFrameOnShow(settings: OptiboothSettings, available: List<FrameOption>): String? {
+    val frames = remember(settings.selectedFrameId, settings.collageFramePool, settings.captureMode, settings.framesOnCollages, available) {
+        framesOnShow(settings, available)
+    }
+    var turn by remember(frames) { mutableIntStateOf(0) }
+    LaunchedEffect(frames) {
+        while (frames.size > 1) {
+            delay(FRAME_TURN_MS)
+            turn++
+        }
+    }
+    return frames.getOrNull(turn % frames.size.coerceAtLeast(1))
+}
+
+internal fun framesOnShow(settings: OptiboothSettings, available: List<FrameOption>): List<String> {
+    if (!CollageTemplates.framesApply(settings.captureMode, settings.framesOnCollages)) return emptyList()
+    val real = available.filter { it.file != null }
+    return when (val id = settings.selectedFrameId) {
+        "none" -> emptyList()
+        FrameStore.RANDOM_FRAME_ID -> {
+            val mix = real.filter { it.id in settings.collageFramePool }
+            mix.ifEmpty { real.filter { it.inRandom } }.map { it.id }
+        }
+        else -> real.filter { it.id == id }.map { it.id }
+    }
+}
+
+private fun FloatArray.toRect() = Rect(this[0], this[1], this[2], this[3])
+
+private const val FRAME_TURN_MS = 2_600L
+private const val TYPING_MS = 300L

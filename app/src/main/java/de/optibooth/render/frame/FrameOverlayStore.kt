@@ -29,6 +29,10 @@ interface FramePreviewStore : FrameOverlayStore {
     fun getFrameBitmap(frameId: String, maxDim: Int = 1280, frameText: String): Bitmap?
     /** Mini thumbnail of a collage template rendered with placeholder photos (real renderer). */
     fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int = 360, maxH: Int = 270, mosaicGrid: Int = 3): Bitmap
+
+    /** The same with [photo] in every slot. */
+    fun buildTemplatePreview(mode: CaptureMode, footerText: String, maxW: Int, maxH: Int, mosaicGrid: Int, photo: Bitmap): Bitmap =
+        buildTemplatePreview(mode, footerText, maxW, maxH, mosaicGrid)
     fun importCustomOverlay(uri: Uri): FrameOption?
 
     /** Transparent overlay of the frame composed for exactly [width]x[height] (shared FrameLayout). */

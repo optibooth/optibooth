@@ -28,6 +28,8 @@ sealed interface CaptureEvent {
     data class ShotRetaken(val index: Int) : CaptureEvent
     /** Photo [index] of a collage failed and is taken again; the earlier ones are kept. */
     data class ShotFailed(val index: Int) : CaptureEvent
+    /** The collage was not finished; its first [count] photos are now photos of their own. */
+    data class ShotsKept(val count: Int) : CaptureEvent
     data class Completed(val result: Result<File>) : CaptureEvent
     /** Boomerang: recording progress 0..1, or null once recording ended and the clip is encoded. */
     data class Recording(val progress: Float?) : CaptureEvent
@@ -107,6 +109,9 @@ interface CameraController {
 
     /** From the start of the countdown to the last photo: no restart of the camera that can wait. */
     fun setSessionRunning(running: Boolean) {}
+
+    /** Should the running collage be broken off: keep its photos. A guest who cancels does not want them. */
+    fun keepShotsWhenCancelled() {}
 
     /** A photo follows in about half a second: a chance to get the exposure ready. Never a promise. */
     fun expectPhotoSoon() {}

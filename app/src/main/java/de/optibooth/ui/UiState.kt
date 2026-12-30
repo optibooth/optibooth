@@ -134,8 +134,8 @@ data class OptiboothUiState(
     val bannerMessage: BannerMessage? = null,
     val settings: OptiboothSettings = OptiboothSettings(),
     val showSettings: Boolean = false,
-    /** First steps after the installation, or reopened from the settings. */
-    val showSetup: Boolean = false,
+    /** First steps after the installation, or reopened from the settings ([SetupController]). */
+    val setup: SetupUiState = SetupUiState(),
     /** False: Android keeps phones from reaching the booth, a QR code would lead nowhere (Android 17 and later). */
     val isNetworkAllowed: Boolean = true,
     /** Share server address and operator links ([ShareLinksController]). */
@@ -180,6 +180,18 @@ data class OptiboothUiState(
     val boothSettings: OptiboothSettings get() = settings.servedBy(cameraTraits)
 
     val isMirrored: Boolean get() = settings.mirrorPhotos
+
+    /** The launch screen may open: before that a camera that is still starting would look like a lost one. */
+    fun hasSomethingToShow(hasPicture: Boolean): Boolean = when (cameraState) {
+        is CameraState.Ready -> hasPicture || !cameraTraits.hasLiveView
+        is CameraState.Error -> true
+        else -> false
+    }
+
+    val showSetup: Boolean get() = setup.isOpen
+
+    /** The first photo is taken on the real booth screen: the setup makes way until it is there. */
+    val isSetupInFront: Boolean get() = showSetup && !capture.keepsScreenAwake
 
     /** The diagnostics have arrived (not the "reading" placeholder). */
     val canShareDiagnostics: Boolean get() = ptpDiagnostics is UiText.Plain

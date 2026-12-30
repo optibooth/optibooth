@@ -47,9 +47,10 @@ fun cameraPicker(
 /**
  * Camera to open on app start:
  * 1. the operator's explicit choice, if plugged in;
- * 2. the camera that was last connected (Ready), if plugged in;
- * 3. the first plugged-in camera by priority;
- * 4. nothing plugged in: the explicit choice, else the last connected, else the top-priority
+ * 2. a camera on the cable, unless that is the last one anyway: nobody plugs one in to use the tablet's own;
+ * 3. the camera that was last connected (Ready), if plugged in;
+ * 4. the first plugged-in camera by priority;
+ * 5. nothing plugged in: the explicit choice, else the last connected, else the top-priority
  *    camera, so the booth waits for the camera it is meant to use and offers the picker.
  */
 fun startupCamera(
@@ -62,10 +63,23 @@ fun startupCamera(
     val known = ordered.mapTo(HashSet()) { it.id }
     val explicit = explicitId.takeIf { it.isNotBlank() && it in known }
     val last = lastConnectedId?.takeIf { it.isNotBlank() && it in known }
+    val onCable = ordered.filter { it.requiresUsb && it.id in connectedIds }.map { it.id }
     return explicit?.takeIf { it in connectedIds }
+        ?: last?.takeIf { it in onCable }
+        ?: onCable.firstOrNull()
         ?: last?.takeIf { it in connectedIds }
         ?: ordered.firstOrNull { it.id in connectedIds }?.id
         ?: explicit
         ?: last
         ?: ordered.firstOrNull()?.id
+}
+
+/**
+ * A camera was just plugged in ([added]): the one to change to, or null to stay. An explicit choice of
+ * another camera stands, and so does a camera on the cable that is already in use.
+ */
+fun cameraToPickUp(explicitId: String, activeId: String?, available: List<CameraProviderInfo>, added: Set<String>): String? {
+    if (available.firstOrNull { it.id == activeId }?.requiresUsb == true) return null
+    val new = available.filter { it.requiresUsb && it.id in added }.minByOrNull { it.priority } ?: return null
+    return new.id.takeIf { explicitId.isBlank() || explicitId == it }
 }

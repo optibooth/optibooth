@@ -25,13 +25,25 @@ class CameraPickerTest {
         // Fresh install: first plugged-in camera by priority.
         assertEquals("sony_ptp", start(connected = everything))
         assertEquals("onboard_front", start(connected = setOf("onboard_front", "onboard_back")))
-        // Last connected wins over priority while it is plugged in ...
-        assertEquals("onboard_back", start(last = "onboard_back", connected = everything))
-        // ... the explicit choice wins over both.
+        // A camera on the cable wins over the last one used: nobody plugs one in to use the tablet's own ...
+        assertEquals("sony_ptp", start(last = "onboard_back", connected = everything))
+        // ... without one the last connected wins over priority ...
+        assertEquals("onboard_back", start(last = "onboard_back", connected = setOf("onboard_front", "onboard_back")))
+        // ... the explicit choice wins over all.
         assertEquals("onboard_front", start(explicit = "onboard_front", last = "onboard_back", connected = everything))
         // Explicit camera unplugged: fall back to a plugged-in one, do not wait for it.
         assertEquals("onboard_back", start(explicit = "sony_ptp", last = "onboard_back", connected = setOf("onboard_front", "onboard_back")))
         assertEquals("onboard_front", start(explicit = "sony_ptp", connected = setOf("onboard_front", "onboard_back")))
+    }
+
+    @Test
+    fun aCameraPluggedInLaterIsPickedUpUnlessAnotherWasChosen() {
+        val added = setOf("sony_ptp")
+        assertEquals("sony_ptp", cameraToPickUp("", "onboard_front", all, added))
+        assertEquals("sony_ptp", cameraToPickUp("sony_ptp", "onboard_front", all, added))
+        assertNull("the operator chose the front camera", cameraToPickUp("onboard_front", "onboard_front", all, added))
+        assertNull("already in use", cameraToPickUp("", "sony_ptp", all, added))
+        assertNull(cameraToPickUp("", "onboard_front", all, setOf("onboard_back")))
     }
 
     @Test

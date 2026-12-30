@@ -17,7 +17,7 @@ Beim Deinstallieren verschwinden die Fotos in der App; die Kopien in *Pictures/O
 
 ## 2. Erster Start
 
-Drei kurze Schritte: Kamera erlauben, Anlass wählen, festlegen, wie Gäste an ihre Fotos kommen. Du kannst sie überspringen und alles später ändern; *Einstellungen → System → Hilfe & Feedback → Erste Schritte* öffnet sie wieder.
+Vier kurze Schritte auf dem Live-Bild: Kamera starten, Anlass wählen, das erste Foto machen und es aufs Handy laden. So siehst du, was deine Gäste sehen werden. Du kannst sie überspringen und alles später ändern; *Einstellungen → System → Hilfe & Feedback → Erste Schritte* öffnet sie wieder.
 
 Ab Android 17 fragt das System auch nach Geräten in der Nähe. So erreichen die Handys das Tablet beim Herunterladen: bitte erlauben. Wenn du die Schritte überspringst, kommt die Frage mit dem ersten QR-Code.
 

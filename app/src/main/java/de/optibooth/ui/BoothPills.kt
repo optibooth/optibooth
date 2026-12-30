@@ -4,7 +4,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,7 +114,7 @@ internal fun StatusPill(
     }
     val arrowRotation by animateFloatAsState(
         targetValue = if (highlighted) 180f else 0f,
-        animationSpec = tween(180),
+        animationSpec = BoothMotion.quick(),
         label = "statusPillArrow"
     )
     Surface(

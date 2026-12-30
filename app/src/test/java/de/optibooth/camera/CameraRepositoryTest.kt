@@ -218,9 +218,39 @@ class CameraRepositoryTest {
         assertEquals("two more tries", listOf(1, 2, 2, 2), keepsFailing.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
         assertEquals(broken, (keepsFailing.last() as CaptureEvent.Completed).result.exceptionOrNull())
 
+        assertEquals("the photo that worked is not lost", listOf(CaptureEvent.ShotsKept(1)), keepsFailing.filterIsInstance<CaptureEvent.ShotsKept>())
+        assertEquals(1, repo.listPhotos().size)
+
         val first = collage()
         assertEquals("nothing to lose yet: the reason is told right away", listOf(1), first.filterIsInstance<CaptureEvent.ShotProgress>().map { it.index })
         assertEquals(broken, (first.last() as CaptureEvent.Completed).result.exceptionOrNull())
+        repo.stop()
+    }
+
+    @Test
+    fun aCollageBrokenOffKeepsItsPhotosOnlyIfNobodyCancelledIt() = runTest {
+        val repo = createRepo(StandardTestDispatcher(testScheduler))
+        primaryProvider.cameraState.value = CameraState.Ready("Sony A7IV")
+        primaryProvider.delayPauseBetweenShots = true
+        repo.start("sony_ptp")
+        advanceUntilIdle()
+
+        suspend fun breakOffAtTheSecondPhoto(keep: Boolean) {
+            val job = launch {
+                repo.capturePhoto(frameId = "none", mode = CaptureMode.COLLAGE_3, quality = PhotoQuality.LOW, interShotSec = 1).collect {
+                    if (it is CaptureEvent.InterShotCountdown && it.seconds != null) {
+                        if (keep) repo.keepShotsWhenCancelled()
+                        throw kotlinx.coroutines.CancellationException("left")
+                    }
+                }
+            }
+            job.join()
+            advanceUntilIdle()
+        }
+        breakOffAtTheSecondPhoto(keep = false)
+        assertEquals("a guest who cancels does not want the photos", 0, repo.listPhotos().size)
+        breakOffAtTheSecondPhoto(keep = true)
+        assertEquals("the guests were only interrupted", 1, repo.listPhotos().size)
         repo.stop()
     }
 

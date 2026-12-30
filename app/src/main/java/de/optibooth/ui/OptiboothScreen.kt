@@ -1,11 +1,11 @@
 package de.optibooth.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import de.optibooth.settings.isMosaic
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -48,6 +48,7 @@ import de.optibooth.ui.setup.SetupOverlay
 import java.io.File
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 sealed interface OptiboothAction {
     data object ShutterClick : OptiboothAction
@@ -64,6 +65,9 @@ sealed interface OptiboothAction {
     data object OpenSetup : OptiboothAction
     /** [completed]: went through to the end instead of skipping. */
     data class FinishSetup(val completed: Boolean) : OptiboothAction
+    data class GoToSetupStep(val step: SetupStep) : OptiboothAction
+    /** The first photo, taken during the setup. */
+    data object TakeSetupPhoto : OptiboothAction
     data object OpenGuide : OptiboothAction
     data object SendFeedback : OptiboothAction
     data object SendCrashReport : OptiboothAction
@@ -140,7 +144,10 @@ fun OptiboothScreen(
     onAction: (OptiboothAction) -> Unit,
     onLoadFramePreview: suspend (frameId: String, frameText: String) -> Bitmap?,
     onLoadTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap?,
-    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null }
+    onLoadFrameOverlay: suspend (frameId: String, width: Int, height: Int) -> Bitmap? = { _, _, _ -> null },
+    onLoadLiveTemplatePreview: suspend (mode: CaptureMode, mosaicGrid: Int, frameText: String) -> Bitmap? = onLoadTemplatePreview,
+    onLoadTemplatePrint: suspend (mode: CaptureMode, frameText: String) -> Bitmap? = { mode, text -> onLoadTemplatePreview(mode, 3, text) },
+    onTemplatePicker: suspend (open: Boolean) -> Unit = {}
 ) {
     var rootW by remember { mutableFloatStateOf(1920f) }
     var rootH by remember { mutableFloatStateOf(1080f) }
@@ -151,6 +158,13 @@ fun OptiboothScreen(
     var modeExpanded by remember { mutableStateOf(false) }
     var statusMenuExpanded by remember { mutableStateOf(false) }
     var fxExpanded by remember { mutableStateOf(false) }
+
+    // The picker shows its thumbnails once the picture for them is there.
+    var pickerReady by remember { mutableStateOf(false) }
+    LaunchedEffect(modeExpanded) {
+        if (modeExpanded || pickerReady) onTemplatePicker(modeExpanded)
+        pickerReady = modeExpanded
+    }
 
     val density = LocalDensity.current
     val isCompactWidth = with(density) { rootW < 600.dp.toPx() }
@@ -181,7 +195,7 @@ fun OptiboothScreen(
     val aboveSettings = frameEditorOpen || state.showSupportedDevices || state.showLicenses || state.appLog != null
     val aboveEditors = state.showSettings || aboveSettings
     val aboveGallery = state.collageEditor.isOpen || aboveEditors
-    val aboveLiveView = state.showSetup || state.showGallery || aboveGallery
+    val aboveLiveView = state.isSetupInFront || state.showGallery || aboveGallery
 
     Box(
         modifier = Modifier
@@ -312,7 +326,10 @@ fun OptiboothScreen(
                     onAction(OptiboothAction.SelectCaptureMode(it))
                     modeExpanded = it.isMosaic // the grid level is set next
                 },
-                onLoadTemplatePreview = onLoadTemplatePreview,
+                onLoadTemplatePreview = { mode, grid, text ->
+                    snapshotFlow { pickerReady }.first { it }
+                    onLoadLiveTemplatePreview(mode, grid, text)
+                },
                 onSetMosaicGrid = { onAction(OptiboothAction.UpdateSettings { s -> s.copy(mosaicGrid = it) }) },
                 onShutterClick = {
                     modeExpanded = false
@@ -380,18 +397,27 @@ fun OptiboothScreen(
         }
 
         AnimatedVisibility(
-            visible = state.showSetup,
-            enter = EnterTransition.None, // the first thing to see after the installation
-            exit = fadeOut(tween(220)),
+            visible = state.isSetupInFront,
+            enter = fadeIn(BoothMotion.standard()),
+            exit = fadeOut(BoothMotion.scene()),
             modifier = Modifier.inertUnderModal(aboveGallery)
         ) {
-            SetupOverlay(state = state, liveViewBitmapFlow = liveViewBitmapFlow, onAction = onAction)
+            // Going away it shows the step it was on, not a setup that has already been reset.
+            var shown by remember { mutableStateOf(state) }
+            if (state.isSetupInFront) shown = state
+            SetupOverlay(
+                state = shown,
+                liveViewBitmapFlow = liveViewBitmapFlow,
+                onAction = onAction,
+                onLoadFrameOverlay = onLoadFrameOverlay,
+                onLoadTemplatePrint = onLoadTemplatePrint
+            )
         }
 
         AnimatedVisibility(
             visible = state.showGallery,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(180)),
+            enter = fadeIn(BoothMotion.standard()),
+            exit = fadeOut(BoothMotion.quick()),
             modifier = Modifier.inertUnderModal(aboveGallery)
         ) {
             GalleryOverlay(
@@ -415,8 +441,8 @@ fun OptiboothScreen(
 
         AnimatedVisibility(
             visible = state.collageEditor.isOpen,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(180)),
+            enter = fadeIn(BoothMotion.standard()),
+            exit = fadeOut(BoothMotion.quick()),
             modifier = Modifier.inertUnderModal(aboveEditors)
         ) {
             CollageEditorOverlay(
@@ -432,8 +458,8 @@ fun OptiboothScreen(
 
         AnimatedVisibility(
             visible = state.showSettings,
-            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = tween(200)),
-            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.95f),
+            enter = fadeIn(BoothMotion.quick()) + scaleIn(initialScale = 0.94f, animationSpec = BoothMotion.standard()),
+            exit = fadeOut(BoothMotion.quick()) + scaleOut(targetScale = 0.95f),
             modifier = Modifier.inertUnderModal(aboveSettings)
         ) {
             SettingsOverlay(
@@ -486,8 +512,8 @@ fun OptiboothScreen(
 
         AnimatedVisibility(
             visible = frameEditorOpen,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(150)),
+            enter = fadeIn(BoothMotion.quick()),
+            exit = fadeOut(BoothMotion.quick()),
             modifier = Modifier.inertUnderModal(state.showSupportedDevices || state.showLicenses || state.appLog != null)
         ) {
             state.frameEditor?.let { editor ->
@@ -514,8 +540,8 @@ fun OptiboothScreen(
 
         AnimatedVisibility(
             visible = state.showSupportedDevices,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(140))
+            enter = fadeIn(BoothMotion.quick()),
+            exit = fadeOut(BoothMotion.quick())
         ) {
             SupportedDevicesDialog(
                 providers = state.availableProviders,
@@ -526,16 +552,16 @@ fun OptiboothScreen(
 
         AnimatedVisibility(
             visible = state.showLicenses,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(140))
+            enter = fadeIn(BoothMotion.quick()),
+            exit = fadeOut(BoothMotion.quick())
         ) {
             LicensesDialog(onClose = { onAction(OptiboothAction.CloseLicenses) })
         }
 
         AnimatedVisibility(
             visible = state.appLog != null,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(140))
+            enter = fadeIn(BoothMotion.quick()),
+            exit = fadeOut(BoothMotion.quick())
         ) {
             AppLogDialog(lines = state.appLog ?: persistentListOf(), onAction = onAction)
         }
