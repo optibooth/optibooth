@@ -104,16 +104,9 @@ data class EventSettings(
     fun referencedFrameIds(): Set<String> =
         (collageFramePool + selectedFrameId).filterTo(linkedSetOf()) { it.startsWith(CUSTOM_FRAME_PREFIX) }
 
-    /** With the frames of this version, see [RetiredFrames]. */
-    fun withCurrentFrames(): EventSettings = copy(
-        selectedFrameId = RetiredFrames.current(selectedFrameId),
-        collageFramePool = collageFramePool.mapTo(linkedSetOf(), RetiredFrames::current)
-    )
-
     fun remapFrames(ids: Map<String, String>): EventSettings {
-        val s = withCurrentFrames()
         fun here(id: String) = ids[id] ?: id.takeUnless { it.startsWith(CUSTOM_FRAME_PREFIX) }
-        return s.copy(selectedFrameId = here(s.selectedFrameId) ?: "none", collageFramePool = s.collageFramePool.mapNotNullTo(linkedSetOf(), ::here))
+        return copy(selectedFrameId = here(selectedFrameId) ?: "none", collageFramePool = collageFramePool.mapNotNullTo(linkedSetOf(), ::here))
     }
 
     companion object {
@@ -175,24 +168,6 @@ data class EventProfile(
     /** Shipped with the app: can be applied and exported, not renamed or deleted. */
     val builtIn: Boolean = false
 )
-
-/**
- * Up to version 1.13 the frames of the app were pictures, copied into the user's own. They are gone; settings,
- * profiles and recipes that name one get the design that took its place.
- */
-object RetiredFrames {
-    const val FILE_PREFIX = "custom_bundled_"
-
-    private val SUCCESSORS = mapOf(
-        "gingerbread" to "kugeln", "santa" to "weihnacht", "reindeer" to "winterwald", "penguin" to "eiskristall",
-        "presents" to "geschenkband", "christmas_trees" to "winterwald", "fireworks" to "feuerwerk", "midnight" to "mitternacht",
-        "leaves" to "hochzeit", "balloons" to "geburtstag"
-    ).entries.associate { (old, new) -> "$FILE_PREFIX$old.png" to designId(new) }
-
-    val ids: Set<String> get() = SUCCESSORS.keys
-
-    fun current(id: String): String = SUCCESSORS[id] ?: id
-}
 
 /** Id of a frame that ships with the app, see `assets/frames/designs.json`. */
 internal fun designId(name: String): String = "design_$name"
@@ -273,11 +248,6 @@ data class EventProfilesState(
     val all: List<EventProfile> get() = BuiltInProfiles.all() + custom
     val active: EventProfile? get() = all.firstOrNull { it.id == activeId }
 
-    fun withCurrentFrames() = copy(
-        custom = custom.map { it.copy(settings = it.settings.withCurrentFrames()) },
-        edited = edited.mapValues { (_, s) -> s.withCurrentFrames() }
-    )
-
     /** Titles of the app in unsaved changes follow the calendar; otherwise every event would count as changed from January on. */
     fun withCurrentYear() = copy(
         edited = edited.mapValues { (id, s) -> if (custom.any { it.id == id }) s else s.copy(frameText = EventTexts.renewed(s.frameText)) }
@@ -336,7 +306,7 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
         /** One damaged profile must not take the others with it. */
         fun decode(raw: String): LoadedProfiles {
             val json = SettingsStore.json
-            runCatching { json.decodeFromString<EventProfilesState>(raw) }.onSuccess { return LoadedProfiles(it.withCurrentFrames()) }
+            runCatching { json.decodeFromString<EventProfilesState>(raw) }.onSuccess { return LoadedProfiles(it) }
             val root = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
                 ?: return LoadedProfiles(EventProfilesState(), incomplete = true)
             val custom = (root["custom"] as? JsonArray).orEmpty()
@@ -345,7 +315,7 @@ class EventProfileStore(private val context: Context) : EventProfileRepository {
                 .mapNotNull { (id, s) -> runCatching { id to json.decodeFromJsonElement<EventSettings>(s) }.getOrNull() }.toMap()
             val activeId = (root["activeId"] as? JsonPrimitive)?.contentOrNull
             val hasFrameMixes = (root["hasFrameMixes"] as? JsonPrimitive)?.contentOrNull == "true"
-            return LoadedProfiles(EventProfilesState(custom, activeId, edited, hasFrameMixes).withCurrentFrames(), incomplete = true)
+            return LoadedProfiles(EventProfilesState(custom, activeId, edited, hasFrameMixes), incomplete = true)
         }
     }
 }

@@ -25,7 +25,6 @@ import java.io.File
 import java.time.LocalDate
 import android.graphics.Matrix
 import de.optibooth.settings.EventDate
-import de.optibooth.settings.RetiredFrames
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -388,12 +387,11 @@ class OverlayRenderer(context: Context) : FramePreviewStore {
     /** False: there is no such frame. [dst] has the format of [framePlan]. */
     private fun applyOverlayOnRect(canvas: Canvas, dst: Rect, frameId: String, frameText: String, date: LocalDate = EventDate.today()): Boolean {
         if (frameId == "none" || frameId == FrameStore.RANDOM_FRAME_ID) return false
-        val id = RetiredFrames.current(frameId)
-        val design = frameStore.designs.find(id)
+        val design = frameStore.designs.find(frameId)
         if (design != null) {
             frameStore.designs.draw(canvas, design, RectF(dst), frameText, date)
         } else {
-            drawAdaptiveFrame(canvas, id, frameStore.loadAdaptiveFrame(id, frameText) ?: return false, RectF(dst))
+            drawAdaptiveFrame(canvas, frameId, frameStore.loadAdaptiveFrame(frameId, frameText) ?: return false, RectF(dst))
         }
         return true
     }

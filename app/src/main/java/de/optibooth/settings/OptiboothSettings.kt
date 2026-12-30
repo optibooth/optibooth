@@ -285,13 +285,6 @@ data class OptiboothSettings(
 
     val collageLook: CollageLook get() = CollageLook(collageStyle, occasion, collageColor, mosaicGrid.coerceIn(MOSAIC_COLUMNS_RANGE))
 
-    /** With the frames of this version, see [RetiredFrames]. */
-    fun withCurrentFrames(): OptiboothSettings = copy(
-        selectedFrameId = RetiredFrames.current(selectedFrameId),
-        collageFramePool = collageFramePool.mapTo(linkedSetOf(), RetiredFrames::current),
-        operatorStyle = operatorStyle?.let { it.copy(selectedFrameId = RetiredFrames.current(it.selectedFrameId)) }
-    )
-
     /** Something else is chosen on the booth screen than the operator set up as the start. */
     val hasGuestStyle: Boolean
         get() = resetGuestStyle && operatorStyle?.let { it.applyTo(this) != this } == true

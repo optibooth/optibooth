@@ -12,6 +12,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
 import de.optibooth.MainActivity
 import de.optibooth.settings.PhotoLook
+import de.optibooth.settings.designId
 import de.optibooth.settings.PhotoQuality
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -93,11 +94,11 @@ class UltraHdrPhotoTest {
 
     @Test
     fun aFrameDoesNotShine() {
-        val frame = renderer.listFrames().firstOrNull { it.id == "custom_bundled_christmas_trees.png" }
-        assumeTrue("the frame was deleted on this device", frame != null)
+        val frame = designId("winterwald")
+        assertTrue("$frame is gone, take another one that covers the lower edge", renderer.listFrames().any { it.id == frame })
         fun gains(frameId: String) = process(photo(ExifInterface.ORIENTATION_ROTATE_180), mirror = false, frame = frameId).gainmap!!.gainmapContents
             .let { map -> (0 until map.width).sumOf { x -> Color.green(map.getPixel(x, map.height - map.height / 12)) } }
-        assertTrue("trees in front of a light must darken it", gains(frame!!.id) < gains("none") * 0.95)
+        assertTrue("trees in front of a light must darken it", gains(frame) < gains("none") * 0.95)
     }
 
     @Test

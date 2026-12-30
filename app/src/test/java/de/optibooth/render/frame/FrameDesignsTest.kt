@@ -2,7 +2,6 @@ package de.optibooth.render.frame
 
 import de.optibooth.settings.BuiltInProfiles
 import de.optibooth.settings.Occasion
-import de.optibooth.settings.RetiredFrames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,9 +47,8 @@ class FrameDesignsTest {
     }
 
     @Test
-    fun storedFramesKeepAFrame() {
+    fun everyProfileNamesAFrameThatExists() {
         val ids = designs.map { it.id }.toSet()
-        for (old in RetiredFrames.ids) assertTrue("$old leads to the missing ${RetiredFrames.current(old)}", RetiredFrames.current(old) in ids)
         for (p in BuiltInProfiles.all()) {
             val id = p.settings.selectedFrameId
             assertTrue("profile ${p.name} names the missing $id", id in setOf("none", "random") || id in ids)
