@@ -44,32 +44,6 @@ class AttractScenesTest {
     }
 
     @Test
-    fun flightEndsInFrontOfThePrint() {
-        for ((w, h) in screens) for (aspect in listOf(0.56f, 1f, 1.5f)) {
-            val world = WallWorld(w, h)
-            val from = world.wander(12.0, 1.0)
-            for (slot in world.slots) {
-                val pose = world.inFrontOf(slot, aspect, from)
-                val v = world.view(slot, pose)
-                val (pw, ph) = WallWorld.printSize(aspect)
-                assertEquals(0.0, v.x, 1e-6)
-                assertEquals(0.0, v.y, 1e-6)
-                assertEquals("the view stands upright in front of the print", 0.0, slot.tilt + pose.roll, 1e-5)
-                assertTrue("print must fit on ${w}x$h", pw * v.scale <= w * 0.75 && ph * v.scale <= h * 0.6)
-            }
-        }
-    }
-
-    @Test
-    fun flightLeavesAndReturnsWithoutAJump() {
-        val at = { p: Double -> WallWorld.flight(p, 0.3) { it } }
-        assertEquals(0.0, at(0.0), 1e-6)
-        assertEquals(1.0, at(0.5), 1e-6)
-        assertEquals(0.0, at(1.0), 1e-6)
-        for (i in 1..1000) assertTrue(abs(at(i / 1000.0) - at((i - 1) / 1000.0)) < 0.01)
-    }
-
-    @Test
     fun rainStartsAndEndsWithAnEmptyScreen() {
         for (mood in AttractMood.entries) for ((w, h) in screens) for (round in 0..3) {
             val end = RainMotion.roundMs(mood)

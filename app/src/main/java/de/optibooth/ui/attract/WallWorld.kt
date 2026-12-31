@@ -1,6 +1,7 @@
 package de.optibooth.ui.attract
 
-import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -27,6 +28,10 @@ internal class WallView(val x: Double, val y: Double, val distance: Double) {
 internal class WallWorld(private val viewW: Double, private val viewH: Double, seed: Int = 7) {
 
     val slots: List<WallSlot>
+
+    /** Period of the middle layer: far enough to be a flight, with others still behind it. */
+    private val middleW = viewW * MIDDLE_Z + MARGIN
+    private val middleH = viewH * MIDDLE_Z + MARGIN
 
     init {
         val random = Random(seed)
@@ -64,44 +69,86 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
 
     /** Not in sight: what hangs there can be exchanged unseen. */
     fun isHidden(slot: WallSlot, from: WallPose): Boolean = view(slot, from).let { v ->
-        v.distance <= 0 || kotlin.math.abs(v.x) * v.scale > viewW / 2 + PRINT_SIDE * v.scale * 0.75 ||
-            kotlin.math.abs(v.y) * v.scale > viewH / 2 + PRINT_SIDE * v.scale * 0.75
+        v.distance <= 0 || abs(v.x) * v.scale > viewW / 2 + PRINT_SIDE * v.scale * 0.75 ||
+            abs(v.y) * v.scale > viewH / 2 + PRINT_SIDE * v.scale * 0.75
     }
 
-    /** From where the print in [slot] fills the free part of the screen, upright; the nearest of its repetitions. */
-    fun inFrontOf(slot: WallSlot, aspect: Float, from: WallPose): WallPose {
-        val (w, h) = printSize(aspect)
-        val distance = max(h / (FOCUS_H * viewH), w / (FOCUS_W * viewW))
+    /** From where the print in [slot] takes the part [fill] of the screen, upright; the nearest of its repetitions. */
+    fun inFrontOf(slot: WallSlot, aspect: Float, from: WallPose, fill: Double): WallPose {
         val v = view(slot, from)
-        return WallPose(from.x + v.x, from.y + v.y, slot.z - distance, -slot.tilt.toDouble())
+        return WallPose(from.x + v.x, from.y + v.y, slot.z - distance(aspect, fill), -slot.tilt.toDouble())
+    }
+
+    /** From here width or height of a print, whatever meets the edge first, takes the part [fill] of the screen. */
+    private fun distance(aspect: Float, fill: Double): Double {
+        val (w, h) = printSize(aspect)
+        return max(h / viewH, w / viewW) / fill
+    }
+
+    /** Long side of a print in its close-up, in short sides of the screen. */
+    fun closeUpSide(aspect: Float): Double = PRINT_SIDE / distance(aspect, FILL_TO)
+
+    /** How far a close-up rests above the middle, part of the height: room for the button below, as far as there is any. */
+    fun lift(aspect: Float): Double {
+        val height = printSize(aspect).second / distance(aspect, FILL_TO) / viewH
+        return ((1 - height) / 2 - EDGE).coerceIn(0.0, MAX_LIFT)
+    }
+
+    /** Places to be seen together, in the order of a short way past them; [x], [y]: their middle. */
+    class Group(val slots: List<Int>, val x: Double, val y: Double)
+
+    /**
+     * Up to [count] places of the middle layer for which [isFree], close to each other: right in front
+     * of the view [from] ([isHere]) or half around the wall, where it shows other prints.
+     */
+    fun group(from: WallPose, isHere: Boolean, count: Int, isFree: (Int) -> Boolean): Group {
+        val isWide = viewW >= viewH
+        val at = when {
+            isHere -> from
+            isWide -> from.copy(x = from.x + middleW / 2)
+            else -> from.copy(y = from.y + middleH / 2)
+        }
+        // As far from the middle as the screen allows in each direction.
+        fun off(v: WallView) = max(abs(v.x) / viewW, abs(v.y) / viewH)
+        val rest = slots.indices.filter { abs(slots[it].z - MIDDLE_Z) < 0.2 && isFree(it) }
+            .map { it to view(slots[it], at) }.sortedBy { off(it.second) }.take(count).toMutableList()
+        if (rest.isEmpty()) return Group(emptyList(), at.x, at.y)
+        val x = at.x + rest.minOf { it.second.x } / 2 + rest.maxOf { it.second.x } / 2
+        val y = at.y + rest.minOf { it.second.y } / 2 + rest.maxOf { it.second.y } / 2
+        // It begins where the view comes from and always goes on to the nearest.
+        val way = mutableListOf(rest.minBy { if (isWide) it.second.x else it.second.y })
+        rest.remove(way[0])
+        while (rest.isNotEmpty()) {
+            val last = way.last().second
+            way += rest.minBy { hypot(it.second.x - last.x, it.second.y - last.y) }.also { rest.remove(it) }
+        }
+        return Group(way.map { it.first }, x, y)
     }
 
     companion object {
         /** Long side of a print. */
         const val PRINT_SIDE = 0.46
 
+        /** What a close-up takes of the screen when the view arrives and when it leaves. */
+        const val FILL_FROM = 0.87
+        const val FILL_TO = 0.91
+
+        /** The layer with the prints that get a close-up. */
+        const val MIDDLE_Z = 1.65
+
         /** Depth and spacing of the layers, near to far. */
-        private val LAYERS = listOf(1.0 to 0.98, 1.65 to 0.82, 2.5 to 0.86)
+        private val LAYERS = listOf(1.0 to 0.98, MIDDLE_Z to 0.82, 2.5 to 0.86)
         private const val MARGIN = 1.12
         private const val JITTER = 0.17
-        private const val FOCUS_H = 0.5
-        private const val FOCUS_W = 0.72
+        private const val MAX_LIFT = 0.055
+
+        /** Stays free above a close-up, part of the height. */
+        private const val EDGE = 0.02
 
         fun printSize(aspect: Float): Pair<Double, Double> =
             if (aspect >= 1f) PRINT_SIDE to PRINT_SIDE / aspect else PRINT_SIDE * aspect to PRINT_SIDE
 
         /** [d] as the shortest way on a ring of length [period]. */
         fun wrap(d: Double, period: Double): Double = d - period * Math.round(d / period)
-
-        /** Nearness 0..1 of a flight that goes there, stays and comes back; [p] 0..1 of the whole time. */
-        fun flight(p: Double, travel: Double, ease: (Float) -> Float): Double = when {
-            p <= 0 || p >= 1 -> 0.0
-            p < travel -> ease((p / travel).toFloat()).toDouble()
-            p > 1 - travel -> 1.0 - ease(((p - 1 + travel) / travel).toFloat())
-            else -> 1.0
-        }
-
-        /** While the view rests on a print it still comes a little closer. */
-        fun breath(p: Double): Double = 0.03 * sin(PI * p.coerceIn(0.0, 1.0))
     }
 }

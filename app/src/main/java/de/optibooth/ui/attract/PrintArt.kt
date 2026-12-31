@@ -28,8 +28,8 @@ internal object PrintArt {
     private const val SOFT_PX = 120
     private const val SOFT_RADIUS = 3
 
-    /** [photo] on paper whose long side has [longSide] pixels. */
-    fun bake(photo: Bitmap, longSide: Int): ImageBitmap {
+    /** [photo] on paper whose long side has [longSide] pixels. [forGpu]: for one that is drawn in about this size, without a copy in main memory. */
+    fun bake(photo: Bitmap, longSide: Int, forGpu: Boolean = false): ImageBitmap {
         val scale = longSide / max(photo.width, photo.height).toFloat()
         val w = photo.width * scale
         val h = photo.height * scale
@@ -46,6 +46,11 @@ internal object PrintArt {
             photo, null, RectF(room + border, room + border, room + w - border, room + h - border),
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         )
+        // Uploaded here and now: the first frame that shows it does not have to wait for it.
+        if (forGpu) out.copy(Bitmap.Config.HARDWARE, false)?.let {
+            out.recycle()
+            return it.asImageBitmap()
+        }
         // Drawn much smaller than it is: without these it glitters while it moves.
         out.setHasMipMap(true)
         out.prepareToDraw()
