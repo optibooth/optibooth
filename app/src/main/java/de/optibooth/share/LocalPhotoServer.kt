@@ -91,7 +91,8 @@ private typealias ServerEngine = EmbeddedServer<CIOApplicationEngine, CIOApplica
  *   this class only authorizes and builds capability URLs.
  */
 class LocalPhotoServer(
-    private val photosDir: File,
+    /** Asked every time: the photos can move while the server runs. */
+    private val photosDir: () -> File,
     private val overlayRenderer: FrameOverlayStore,
     private val port: Int = 8080,
     thumbCacheDir: File? = null,
@@ -104,10 +105,12 @@ class LocalPhotoServer(
     /** Null: the booth is only reachable by address (tests). */
     private val boothName: LocalNameResponder? = null,
     /** Single shots without frame or collage (`src_*.jpg`); null: the galleries do not offer them. */
-    private val singlesDir: (() -> File)? = null
+    private val singlesDir: (() -> File)? = null,
+    /** Whether the guest gallery lists a single shot: those of a deleted collage are only in the booth. A link to one works. */
+    private val isSingleListed: (name: String) -> Boolean = { true }
 ) {
     constructor(
-        photosDir: File,
+        photosDir: () -> File,
         overlayRenderer: FrameOverlayStore,
         onFramesUpdated: suspend (activateFrameId: String?) -> Unit,
         getActiveFrameId: () -> String,
@@ -151,7 +154,7 @@ class LocalPhotoServer(
     internal var thumbEncoder: (File) -> ByteArray? = ::encodeThumbJpeg
 
     private val thumbCache = ThumbnailCache(
-        cacheDir = thumbCacheDir ?: ShareThumbnails.dirFor(photosDir),
+        cacheDir = thumbCacheDir ?: ShareThumbnails.dirFor(photosDir()),
         encoder = { thumbEncoder(it) },
         maxConcurrentDecodes = MAX_CONCURRENT_THUMB_DECODES
     )
@@ -161,7 +164,7 @@ class LocalPhotoServer(
 
     /** For looking and zooming on a phone; next to the thumbnails, so deleting a photo removes it as well. */
     private val viewCache = ThumbnailCache(
-        cacheDir = thumbCacheDir ?: ShareThumbnails.dirFor(photosDir),
+        cacheDir = thumbCacheDir ?: ShareThumbnails.dirFor(photosDir()),
         encoder = { viewEncoder(it) },
         maxConcurrentDecodes = 1,
         suffix = ".view.jpg"
@@ -1072,12 +1075,12 @@ class LocalPhotoServer(
             RemoteTickets.Outcome.Failed -> RemoteResultDto(state = "failed")
             is RemoteTickets.Outcome.Done -> {
                 val name = outcome.fileName
-                val linkable = photoShareEnabled && isSupportedPhotoName(name) && File(photosDir, name).isFile
+                val linkable = photoShareEnabled && isSupportedPhotoName(name) && File(photosDir(), name).isFile
                 val enc = urlEncodeSegment(name)
                 RemoteResultDto(
                     state = "done",
                     share = if (linkable) "/share/$enc?${photoQuery(name)}" else null,
-                    thumb = if (linkable) "/thumb/$enc?${versionedQuery(File(photosDir, name))}" else null
+                    thumb = if (linkable) "/thumb/$enc?${versionedQuery(File(photosDir(), name))}" else null
                 )
             }
         }
@@ -1180,16 +1183,16 @@ class LocalPhotoServer(
 
     private fun isSingle(name: String): Boolean = singlesDir != null && SINGLE_NAME.matches(name)
 
-    private fun photoFile(name: String): File = if (isSingle(name)) File(singlesDir!!(), name) else File(photosDir, name)
+    private fun photoFile(name: String): File = if (isSingle(name)) File(singlesDir!!(), name) else File(photosDir(), name)
 
     private fun wantsSingles(call: ApplicationCall): Boolean = singlesDir != null && call.request.queryParameters[SET_PARAM] == SET_SINGLES
 
     private fun galleryPhotos(singles: Boolean): List<File> =
-        (if (singles) singlesDir!!().listFiles { f -> f.isFile && isSingle(f.name) }.orEmpty().sortedByDescending { it.lastModified() } else listPhotosNewestFirst())
+        (if (singles) singlesDir!!().listFiles { f -> isSingle(f.name) && f.isFile && isSingleListed(f.name) }.orEmpty().sortedByDescending { it.lastModified() } else listPhotosNewestFirst())
             .take(guestGalleryLimit)
 
     private fun listPhotosNewestFirst(): List<File> =
-        photosDir.listFiles { f -> f.isFile && isSupportedPhotoName(f.name) }.orEmpty()
+        photosDir().listFiles { f -> f.isFile && isSupportedPhotoName(f.name) }.orEmpty()
             .map { it to it.lastModified() } // read once: a photo deleted while sorting would change its key
             .sortedByDescending { it.second }
             .map { it.first }

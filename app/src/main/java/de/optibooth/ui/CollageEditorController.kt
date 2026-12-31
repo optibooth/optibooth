@@ -13,6 +13,7 @@ import de.optibooth.render.CollageSlotData
 import de.optibooth.render.FrameAssignment
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.core.DispatcherProvider
+import de.optibooth.settings.CollageChoice
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.OptiboothSettings
 import kotlinx.collections.immutable.ImmutableList
@@ -110,13 +111,19 @@ internal class CollageEditorController(
     private var lastUndoKey: String? = null
     private var lastUndoAt: Long = 0L
 
-    fun openFromGallery(settings: OptiboothSettings, galleryFiles: List<File>, initialPhoto: File? = null) {
+    fun openFromGallery(settings: OptiboothSettings, galleryFiles: List<File>) = openFresh(settings, galleryFiles, emptyList())
+
+    /** A new collage of [photos], in this order, in a template with room for all of them. */
+    fun openWithPhotos(photos: List<File>, settings: OptiboothSettings, galleryFiles: List<File>) =
+        openFresh(settings.copy(captureMode = CollageChoice.templateFor(photos.size, settings)), galleryFiles, photos)
+
+    private fun openFresh(settings: OptiboothSettings, galleryFiles: List<File>, photos: List<File>) {
         undoStack.clear()
         lastUndoKey = null
         scope.launch {
             // disk IO (source listing, recipe lookups) off the main thread
             val (sources, initialSlots) = withContext(dispatchers.io) {
-                buildInitialSlots(settings, galleryFiles, initialPhoto)
+                buildInitialSlots(settings, galleryFiles, photos)
             }
             showFreshSession(settings, galleryFiles, sources, initialSlots)
         }
@@ -125,30 +132,20 @@ internal class CollageEditorController(
     private fun buildInitialSlots(
         settings: OptiboothSettings,
         galleryFiles: List<File>,
-        initialPhoto: File?
+        photos: List<File>
     ): Pair<List<File>, List<CollageSlotState>> {
         val initialConfig = CollageEditorConfig.fromSettings(settings, forceMultiMode = true)
         val shotCount = initialConfig.photoCount
         val frame = initialConfig.frameId
         val sources = collages.listSourcePhotos()
-        val initialSlots = if (initialPhoto != null) {
-            val resolved = collages.resolveCleanSource(initialPhoto)
-            List(shotCount) { idx ->
-                CollageSlotState(
-                    index = idx,
-                    file = if (idx == 0) resolved.file else null,
-                    mirrored = if (idx == 0) resolved.mirrored else false,
-                    frameId = frame
-                )
-            }
+        val pool = if (photos.isNotEmpty()) {
+            photos.map { collages.resolveCleanSource(it) }
         } else {
-            val pool = sources.map { ResolvedSource(it, false) }
-                .ifEmpty { galleryFiles.map { collages.resolveCleanSource(it) } }
-            val prefill = pool.take(shotCount)
-            List(shotCount) { idx ->
-                val item = prefill.getOrNull(idx)
-                CollageSlotState(index = idx, file = item?.file, mirrored = item?.mirrored ?: false, frameId = frame)
-            }
+            sources.map { ResolvedSource(it, false) }.ifEmpty { galleryFiles.map { collages.resolveCleanSource(it) } }
+        }
+        val initialSlots = List(shotCount) { idx ->
+            val item = pool.getOrNull(idx)
+            CollageSlotState(index = idx, file = item?.file, mirrored = item?.mirrored ?: false, frameId = frame)
         }
         return sources to initialSlots
     }
@@ -215,7 +212,7 @@ internal class CollageEditorController(
                 schedulePreviewRender(immediate = true)
             } else {
                 val (fresh, initialSlots) = withContext(dispatchers.io) {
-                    buildInitialSlots(settings, galleryFiles, photoFile)
+                    buildInitialSlots(settings, galleryFiles, listOf(photoFile))
                 }
                 showFreshSession(settings, galleryFiles, fresh, initialSlots)
             }

@@ -20,10 +20,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +73,7 @@ internal fun SystemSettingsTab(
     systemStatus: SystemStatus?,
     savedCount: Int,
     storageUsageBytes: Long?,
+    photosBusy: Boolean,
     onUpdate: (SettingsTransform) -> Unit,
     onSetAdminPin: (String?) -> Unit,
     onDeleteAllPhotos: () -> Unit,
@@ -78,7 +81,7 @@ internal fun SystemSettingsTab(
 ) {
     AccessSection(settings, onUpdate, onSetAdminPin)
     SystemStatusSection(status = systemStatus, savedCount = savedCount, onAction = onAction)
-    StorageSection(settings, savedCount, storageUsageBytes, onUpdate, onDeleteAllPhotos)
+    StorageSection(settings, savedCount, storageUsageBytes, photosBusy, onUpdate, onDeleteAllPhotos, onRestorePhotos = { onAction(OptiboothAction.RestorePhotos) })
     PowerSavingSection(settings, onUpdate)
     HelpSection(onAction = onAction)
     AboutSection(onAction = onAction)
@@ -218,12 +221,46 @@ private fun StorageSection(
     settings: OptiboothSettings,
     savedCount: Int,
     storageUsageBytes: Long?,
+    photosBusy: Boolean,
     onUpdate: (SettingsTransform) -> Unit,
-    onDeleteAllPhotos: () -> Unit
+    onDeleteAllPhotos: () -> Unit,
+    onRestorePhotos: () -> Unit
 ) {
     var showConfirmClearDialog by remember { mutableStateOf(false) }
     SettingsSectionCard(icon = Icons.Rounded.Storage, title = stringResource(R.string.settings_share_section_storage)) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_share_public_folder),
+                subtitle = stringResource(R.string.settings_share_public_folder_hint),
+                checked = settings.exportToSystemGallery,
+                onCheckedChange = { onUpdate { s -> s.copy(exportToSystemGallery = it) } }
+            )
+            HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(if (photosBusy) R.string.settings_share_photos_busy else R.string.settings_share_restore_hint),
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(onClick = onRestorePhotos, enabled = !photosBusy) {
+                    if (photosBusy) {
+                        CircularProgressIndicator(color = AccentChampagne, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    } else {
+                        Icon(Icons.Rounded.SettingsBackupRestore, contentDescription = null, tint = AccentChampagne, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.settings_share_restore), color = AccentChampagne)
+                }
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_share_system_gallery),
                 subtitle = stringResource(R.string.settings_share_system_gallery_hint),

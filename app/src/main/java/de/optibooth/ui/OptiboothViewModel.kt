@@ -232,6 +232,18 @@ class OptiboothViewModel @Inject constructor(
         onBanner = ::showBanner
     )
 
+    private val photoPlace = PhotoPlaceController(
+        library = library,
+        scope = viewModelScope,
+        dispatchers = dispatchers,
+        busy = SubState({ _uiState.value.photosBusy }, { tr -> _uiState.update { it.copy(photosBusy = tr(it.photosBusy)) } }),
+        onPhotosChanged = {
+            gallery.refreshFiles()
+            viewModelScope.launch { refreshStorage() }
+        },
+        onBanner = ::showBanner
+    )
+
     /** Web remote (`/remote`). */
     internal val remoteShutter = RemoteControl(
         screen = { _uiState.value },
@@ -283,7 +295,7 @@ class OptiboothViewModel @Inject constructor(
             camera.setDownloadQuality(loaded.photoQuality.cameraOriginal)
             camera.setLiveViewQuality(loaded.liveViewQuality)
             camera.setCameraLook(loaded.cameraLook, loaded.skinSmoothing)
-            library.setSystemGalleryExport(loaded.exportToSystemGallery)
+            library.setPublicFolder(loaded.exportToSystemGallery)
             camera.start(initialProviderId)
             // The setup explains what the camera is for before Android asks.
             if (loaded.setupPending) setup.open()
@@ -407,6 +419,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.RenameProfile -> profiles.rename(action.id, action.name)
             is OptiboothAction.DeleteProfile -> profiles.delete(action.id)
             is OptiboothAction.ExportProfile -> profiles.requestExport(action.id)
+            OptiboothAction.RestorePhotos -> _events.trySend(OptiboothEvent.PickPhotoFolder)
             OptiboothAction.ImportProfile -> profiles.requestImport()
             OptiboothAction.ShareCrashReport -> _uiState.value.systemStatus?.lastCrash?.let {
                 _events.trySend(OptiboothEvent.ShareText(UiText.Res(R.string.crash_report_subject), it.text))
@@ -444,11 +457,20 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.CloseGallery -> gallery.close()
             OptiboothAction.DismissBanner -> dismissBanner()
             OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
+            is OptiboothAction.ShowOriginals -> gallery.showOriginals(action.originals)
             is OptiboothAction.SelectGalleryPhoto -> gallery.select(action.file)
-            is OptiboothAction.DeletePhoto -> operatorOnly { gallery.delete(action.file) }
-            is OptiboothAction.SharePhoto -> operatorOnly { _events.trySend(OptiboothEvent.SharePhoto(action.file)) }
+            is OptiboothAction.MarkPhotos -> gallery.mark(action.on)
+            is OptiboothAction.ToggleMarked -> gallery.toggleMarked(action.files)
+            is OptiboothAction.AskToDelete -> gallery.askToDelete(action.files)
+            OptiboothAction.CancelDelete -> gallery.cancelDelete()
+            is OptiboothAction.DeletePhotos -> {
+                gallery.cancelDelete()
+                operatorOnly { gallery.delete(action.files, action.withShots) }
+            }
+            is OptiboothAction.SharePhotos -> operatorOnly { _events.trySend(OptiboothEvent.SharePhotos(action.files)) }
+            is OptiboothAction.CollageOf -> openCollageEditor(action.files)
             OptiboothAction.DeleteAllPhotos -> gallery.deleteAll()
-            is OptiboothAction.OpenCollageEditor -> openCollageEditor(action.initialPhoto)
+            is OptiboothAction.OpenCollageEditor -> openCollageEditor(listOfNotNull(action.initialPhoto))
             is OptiboothAction.CollageEditor -> {
                 val edit = action.action
                 val replacesPhoto = edit is CollageEditorAction.SaveCollage && edit.overwrite
@@ -502,8 +524,7 @@ class OptiboothViewModel @Inject constructor(
             }
             val editorState = collageEditorController.state.value
             if (editorState.isOpen) {
-                val updated = gallery.refreshFilesNow()
-                collageEditorController.refreshGalleryFiles(updated.filterNot { de.optibooth.io.MediaFiles.isVideo(it) })
+                collageEditorController.refreshGalleryFiles(stills())
                 val targetSlot = editorState.showPhotoPickerForSlot ?: editorState.selectedSlotIndex
                 if (targetSlot != null) {
                     collageEditorController.onAction(CollageEditorAction.AssignPhotoToSlot(targetSlot, imported))
@@ -516,18 +537,21 @@ class OptiboothViewModel @Inject constructor(
         }
     }
 
-    private fun openCollageEditor(initialPhoto: File?) {
-        if (initialPhoto != null && de.optibooth.io.MediaFiles.isVideo(initialPhoto)) return
+    /** Collages are made of stills; boomerang clips stay out of the photo picker. */
+    private suspend fun stills(): List<File> =
+        withContext(dispatchers.io) { library.listPhotos() }.filterNot { de.optibooth.io.MediaFiles.isVideo(it) }
+
+    private fun openCollageEditor(photos: List<File>) {
+        if (photos.any { de.optibooth.io.MediaFiles.isVideo(it) }) return
         viewModelScope.launch {
-            // Collages are made of stills; boomerang clips stay out of the photo picker.
-            val files = gallery.refreshFilesNow().filterNot { de.optibooth.io.MediaFiles.isVideo(it) }
+            val files = stills()
             val frames = frameCoordinator.listFrames()
             _uiState.update { it.copy(availableFrames = frames.toImmutableList()) }
             val currentSettings = _uiState.value.settings
-            if (initialPhoto != null) {
-                collageEditorController.openFromPhoto(initialPhoto, currentSettings, files)
-            } else {
-                collageEditorController.openFromGallery(currentSettings, files)
+            when (photos.size) {
+                0 -> collageEditorController.openFromGallery(currentSettings, files)
+                1 -> collageEditorController.openFromPhoto(photos.single(), currentSettings, files)
+                else -> collageEditorController.openWithPhotos(photos, currentSettings, files)
             }
         }
     }
@@ -696,7 +720,7 @@ class OptiboothViewModel @Inject constructor(
             camera.setCameraLook(newSettings.cameraLook, newSettings.skinSmoothing)
         }
         if (newSettings.exportToSystemGallery != prev.exportToSystemGallery) {
-            library.setSystemGalleryExport(newSettings.exportToSystemGallery)
+            library.setPublicFolder(newSettings.exportToSystemGallery)
         }
         guestWifi.apply(newSettings)
         if (shareLinks.affectsServer(prev, newSettings)) {
@@ -713,6 +737,8 @@ class OptiboothViewModel @Inject constructor(
     fun onProfileExportTarget(uri: Uri) = profiles.exportTo(uri)
 
     fun onProfileImportSource(uri: Uri) = profiles.importFrom(uri)
+
+    fun onPhotoFolderPicked(folder: Uri) = photoPlace.restoreFrom(folder)
 
     /** Newest photos for the attract slideshow. */
     suspend fun recentPhotos(limit: Int = ATTRACT_PHOTO_LIMIT): List<File> =

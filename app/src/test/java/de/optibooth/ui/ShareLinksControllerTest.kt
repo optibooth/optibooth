@@ -44,7 +44,7 @@ class ShareLinksControllerTest {
         // Never started: links are null, only the address comes from the machine.
         val share = PhotoShareCoordinator(
             photoServerFactory = PhotoServerFactory { onFramesUpdated, getActiveFrameId ->
-                LocalPhotoServer(File("unused"), NoFrames, onFramesUpdated, getActiveFrameId, port = 8080)
+                LocalPhotoServer({ File("unused") }, NoFrames, onFramesUpdated, getActiveFrameId, port = 8080)
             },
             onFramesUpdated = {},
             getActiveFrameId = { "none" },

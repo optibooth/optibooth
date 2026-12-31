@@ -63,6 +63,7 @@ class LocalPhotoServerTest {
         files: List<String> = listOf(PHOTO_A),
         keyStore: ShareKeyStore? = null,
         singles: List<String>? = null,
+        hiddenSingles: Set<String> = emptySet(),
         block: (Env) -> Unit
     ) {
         val tempDir = Files.createTempDirectory("optibooth_srv_test").toFile()
@@ -70,7 +71,7 @@ class LocalPhotoServerTest {
         files.forEach { File(photosDir, it).writeBytes(jpegStub) }
         val store = FakeOverlayStore()
         val server = LocalPhotoServer(
-            photosDir = photosDir,
+            photosDir = { photosDir },
             overlayRenderer = store,
             port = 0,
             webAssets = WebAssets.fromDirectory(WEB_ASSETS_DIR),
@@ -79,7 +80,8 @@ class LocalPhotoServerTest {
                 val dir = File(tempDir, "sources").apply { mkdirs() }
                 names.forEach { File(dir, it).writeBytes(jpegStub) };
                 { dir }
-            }
+            },
+            isSingleListed = { it !in hiddenSingles }
         )
         runBlocking {
             server.configure(
@@ -915,6 +917,16 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun theGuestGalleryLeavesOutTheShotsOfADeletedCollage() {
+        val kept = "src_0123456789abcdef01234567.jpg"
+        withServer(guestGallery = true, singles = listOf(kept), hiddenSingles = setOf(kept)) { env ->
+            assertFalse(open(env.port, "/gallery?g=${env.guest}&set=singles").bodyText().contains(kept))
+            assertFalse(open(env.port, "/gallery/feed?g=${env.guest}&set=singles").bodyText().contains(kept))
+            assertEquals("the QR code the booth shows for it works", 200, open(env.port, "/photo/$kept?t=${env.t(kept)}").responseCode)
+        }
+    }
+
+    @Test
     fun viewSizeIsCachedNextToTheThumbnailAndNeedsThePhotoToken() {
         withServer { env ->
             val small = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 7)
@@ -1070,7 +1082,7 @@ class LocalPhotoServerTest {
         val tempDir = Files.createTempDirectory("optibooth_cb_test").toFile()
         try {
             val photosDir = File(tempDir, "photos").apply { mkdirs() }
-            val server = LocalPhotoServer(photosDir = photosDir, overlayRenderer = FakeOverlayStore(), port = 0)
+            val server = LocalPhotoServer(photosDir = { photosDir }, overlayRenderer = FakeOverlayStore(), port = 0)
             var seen: String? = null
             server.registerCallbacks(onFramesUpdated = { seen = it ?: "<null>" }, getActiveFrameId = { "frame-A" })
             server.registerCallbacks(onFramesUpdated = { seen = "second-$it" }, getActiveFrameId = { "frame-B" })
@@ -1086,7 +1098,7 @@ class LocalPhotoServerTest {
         val tempDir = Files.createTempDirectory("optibooth_prio_test").toFile()
         try {
             val server = LocalPhotoServer(
-                photosDir = tempDir,
+                photosDir = { tempDir },
                 overlayRenderer = FakeOverlayStore(),
                 onFramesUpdated = {},
                 getActiveFrameId = { "none" },

@@ -113,6 +113,7 @@ internal fun PhotoDetailOverlay(
     openQrRightAway: Boolean = false,
     actionLabel: String,
     onSelectPhoto: (File?) -> Unit,
+    /** Asks before it deletes. */
     onDelete: ((File) -> Unit)? = null,
     onShare: ((File) -> Unit)? = null,
     onOpenCollageEditor: ((File) -> Unit)? = null,
@@ -126,14 +127,12 @@ internal fun PhotoDetailOverlay(
 
     var showControls by remember { mutableStateOf(true) }
     var showQrSheet by remember { mutableStateOf(openQrRightAway) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     var currentZoom by remember { mutableFloatStateOf(1f) }
 
     // On a wide screen the code stands beside the photo, there is no sheet to close.
     var isSheetOnShow by remember { mutableStateOf(false) }
     BackHandler {
         when {
-            showDeleteConfirm -> showDeleteConfirm = false
             isSheetOnShow -> showQrSheet = false
             else -> onDismiss()
         }
@@ -166,7 +165,6 @@ internal fun PhotoDetailOverlay(
     val currentFile = files.getOrNull(pagerState.currentPage) ?: selectedFile
     // The QR is generated for the VM selection; only show it when it belongs to the visible photo.
     val qrBitmap = qrBitmap.takeIf { currentFile.absolutePath == selectedFile.absolutePath }
-    var pendingDelete by remember { mutableStateOf<File?>(null) }
     val datePattern = stringResource(R.string.detail_date_pattern)
     val detailDateFormatter = remember(datePattern) {
         DateTimeFormatter.ofPattern(datePattern).withZone(ZoneId.systemDefault())
@@ -188,12 +186,7 @@ internal fun PhotoDetailOverlay(
         onShare = onShare?.let { share -> { share(currentFile) } },
         onOpenCollage = if (isClip) null else onOpenCollageEditor?.let { open -> { open(currentFile) } },
         isClip = isClip,
-        onDelete = onDelete?.let {
-            {
-                pendingDelete = currentFile
-                showDeleteConfirm = true
-            }
-        },
+        onDelete = onDelete?.let { delete -> { delete(currentFile) } },
         onDone = onDismiss
     )
 
@@ -216,7 +209,7 @@ internal fun PhotoDetailOverlay(
                 HorizontalPager(
                     state = pagerState,
                     key = { page -> files.getOrNull(page)?.absolutePath ?: page },
-                    userScrollEnabled = currentZoom <= 1.03f && !showDeleteConfirm,
+                    userScrollEnabled = currentZoom <= 1.03f,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
                     val pageFile = files.getOrNull(page) ?: selectedFile
@@ -486,33 +479,6 @@ internal fun PhotoDetailOverlay(
         }
 
         // Delete Confirmation Dialog
-        if (showDeleteConfirm && onDelete != null) {
-            AlertDialog(
-                onDismissRequest = { showDeleteConfirm = false },
-                containerColor = SurfaceCard,
-                titleContentColor = Color.White,
-                textContentColor = TextSecondary,
-                title = { Text(stringResource(R.string.detail_delete_confirm_title)) },
-                text = { Text(stringResource(R.string.detail_delete_confirm_body)) },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showDeleteConfirm = false
-                            pendingDelete?.let(onDelete)
-                            pendingDelete = null
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = StatusRed, contentColor = Color.White)
-                    ) {
-                        Text(stringResource(R.string.common_delete), fontWeight = FontWeight.SemiBold)
-                    }
-                },
-                dismissButton = {
-                    OutlinedButton(onClick = { showDeleteConfirm = false }) {
-                        Text(stringResource(R.string.common_cancel), color = Color.White)
-                    }
-                }
-            )
-        }
     }
 }
 

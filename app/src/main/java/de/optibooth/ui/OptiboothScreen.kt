@@ -130,6 +130,7 @@ sealed interface OptiboothAction {
     data class DeleteProfile(val id: String) : OptiboothAction
     data class ExportProfile(val id: String) : OptiboothAction
     data object ImportProfile : OptiboothAction
+    data object RestorePhotos : OptiboothAction
     data object ShareCrashReport : OptiboothAction
     data object DismissCrashReport : OptiboothAction
 
@@ -150,9 +151,16 @@ sealed interface OptiboothAction {
     data object CloseGallery : OptiboothAction
     data object DismissBanner : OptiboothAction
     data object ImportGalleryPhoto : OptiboothAction
+    data class ShowOriginals(val originals: Boolean) : OptiboothAction
     data class SelectGalleryPhoto(val file: File?) : OptiboothAction
-    data class DeletePhoto(val file: File) : OptiboothAction
-    data class SharePhoto(val file: File) : OptiboothAction
+    data class MarkPhotos(val on: Boolean) : OptiboothAction
+    data class ToggleMarked(val files: List<File>) : OptiboothAction
+    /** Leads to a question first; [DeletePhotos] is the answer. */
+    data class AskToDelete(val files: List<File>) : OptiboothAction
+    data object CancelDelete : OptiboothAction
+    data class DeletePhotos(val files: List<File>, val withShots: Boolean = false) : OptiboothAction
+    data class SharePhotos(val files: List<File>) : OptiboothAction
+    data class CollageOf(val files: List<File>) : OptiboothAction
     data class SubmitAdminPin(val pin: String) : OptiboothAction
     data object DismissAdminPin : OptiboothAction
     /** null removes the PIN. */
@@ -523,6 +531,8 @@ fun OptiboothScreen(
         ) {
             GalleryOverlay(
                 files = state.galleryFiles,
+                showsOriginals = state.gallery.showsOriginals,
+                onShowOriginals = { onAction(OptiboothAction.ShowOriginals(it)) },
                 selectedFile = state.selectedGalleryFile,
                 selectedQr = state.selectedGalleryQr,
                 isOffline = state.gallery.isOffline,
@@ -532,8 +542,9 @@ fun OptiboothScreen(
                 wifiSsid = state.guestWifi.credentials?.ssid,
                 onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
                 onSelectPhoto = { onAction(OptiboothAction.SelectGalleryPhoto(it)) },
-                onDeletePhoto = { onAction(OptiboothAction.DeletePhoto(it)) },
-                onSharePhoto = { onAction(OptiboothAction.SharePhoto(it)) },
+                marked = state.gallery.marked,
+                deleteRequest = state.gallery.deleteRequest,
+                onAction = onAction,
                 versions = state.galleryVersions,
                 onOpenCollageEditor = { file -> onAction(OptiboothAction.OpenCollageEditor(file)) },
                 onClose = { onAction(OptiboothAction.CloseGallery) }
@@ -578,6 +589,7 @@ fun OptiboothScreen(
                 exposureSummary = state.exposureSummary,
                 savedCount = state.savedCount,
                 storageUsageBytes = state.storageUsageBytes,
+                photosBusy = state.photosBusy,
                 ptpDiagnosticsText = state.ptpDiagnostics?.asString(),
                 canShareDiagnostics = state.canShareDiagnostics,
                 onUpdate = { onAction(OptiboothAction.UpdateSettings(it)) },

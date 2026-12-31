@@ -192,6 +192,10 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) viewModel.onProfileImportSource(uri) }
 
+    private val pickPhotoFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) viewModel.onPhotoFolderPicked(uri) }
+
     private val requestWifiPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -346,7 +350,7 @@ class MainActivity : ComponentActivity() {
                                         pickOverlayLauncher.launch(arrayOf("image/png", "image/svg+xml"))
                                     OptiboothEvent.PickGalleryPhoto ->
                                         pickGalleryPhotoLauncher.launch(arrayOf("image/*"))
-                                    is OptiboothEvent.SharePhoto -> sharePhoto(event.file)
+                                    is OptiboothEvent.SharePhotos -> sharePhotos(event.files)
                                     OptiboothEvent.RequestWifiPermission -> ensureWifiPermission()
                                     OptiboothEvent.RequestLocalNetworkPermission -> ensureLocalNetworkPermission()
                                     OptiboothEvent.OpenAppSettings -> openAppSettings()
@@ -354,6 +358,8 @@ class MainActivity : ComponentActivity() {
                                     is OptiboothEvent.SendFeedback -> sendFeedback(event.camera, event.crash)
                                     is OptiboothEvent.ShareText -> shareText(event.subject.asString(this@MainActivity), event.text)
                                     is OptiboothEvent.CreateProfileDocument -> exportProfileLauncher.launch(event.suggestedName)
+                                    OptiboothEvent.PickPhotoFolder ->
+                                        pickPhotoFolderLauncher.launch(de.optibooth.storage.PhotoStorage.publicFolderUri())
                                     OptiboothEvent.OpenProfileDocument ->
                                         importProfileLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                                 }
@@ -584,13 +590,15 @@ class MainActivity : ComponentActivity() {
             .onFailure { Toast.makeText(this, getString(R.string.main_open_failed, address), Toast.LENGTH_LONG).show() }
     }
 
-    private fun sharePhoto(file: File) {
+    private fun sharePhotos(files: List<File>) {
         runCatching {
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-            val mime = de.optibooth.io.MediaFiles.mimeOf(file)
-            ShareCompat.IntentBuilder(this)
-                .setType(mime)
-                .setStream(uri)
+            // Several kinds: the common part, "image/*" or "*/*", decides which apps are offered.
+            val mimes = files.map { de.optibooth.io.MediaFiles.mimeOf(it) }.distinct()
+            val families = mimes.map { it.substringBefore('/') }.distinct()
+            val mime = mimes.singleOrNull() ?: "${families.singleOrNull() ?: "*"}/*"
+            val share = ShareCompat.IntentBuilder(this).setType(mime)
+            files.forEach { share.addStream(FileProvider.getUriForFile(this, "${packageName}.fileprovider", it)) }
+            share
                 .setChooserTitle(getString(R.string.main_share_photo_chooser))
                 .createChooserIntent()
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

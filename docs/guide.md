@@ -13,7 +13,7 @@ From Google Play the app installs and updates itself. With the APK for private u
 
 This version does not update itself. A newer APK installs over the old one and keeps photos and settings.
 
-Uninstalling removes the photos inside the app; the copies in *Pictures/Optibooth* (Android 10 and later) stay.
+Uninstalling keeps the photos in *Documents/Optibooth* (Android 11 and later). After reinstalling, *Settings → System → Restore photos* brings them back: choose that folder. Android 10 keeps copies in *Pictures/Optibooth*; Android 8 and 9 lose the photos.
 
 ## 2. First start
 
@@ -99,4 +99,8 @@ Still stuck? *Settings → System → Help & feedback* writes a mail to us, with
 
 ## After the party
 
-The photos are in *Pictures/Optibooth*, clips in *Movies/Optibooth*. On Android 8 and 9 they stay in the app only: share them from there. Copy them to a computer over USB before you use *Delete all*, which removes these copies, too.
+Photos and clips are in *Documents/Optibooth*, the unedited single shots in *Singles* inside it. Android 10: *Pictures/Optibooth* and *Movies/Optibooth*. On Android 8 and 9 they stay in the app only: share them from there. Copy them to a computer over USB before you use *Delete all*, which removes them there, too.
+
+Deleting a photo with a file manager or the gallery app deletes it in the booth as well. If you delete only a collage in the app, its single shots stay in *Singles* and under *Gallery → Originals*.
+
+To tidy up, hold a photo in the gallery or tap *Select*: mark single photos, a whole day or all, then share, delete or make a collage of up to four. When you delete collages, you can let their single shots go as well.

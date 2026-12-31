@@ -164,8 +164,10 @@ object AppModule {
         storage: PhotoStorage,
         overlayRenderer: OverlayRenderer
     ): LocalPhotoServer = LocalPhotoServer(
-        photosDir = storage.photosDir,
+        photosDir = storage::photosDir,
         singlesDir = storage.sources::sourcesDir,
+        isSingleListed = storage.sources::isInUse,
+        thumbCacheDir = storage.shareThumbsDir,
         overlayRenderer = overlayRenderer,
         webAssets = WebAssets.fromAssetManager(context.assets),
         keyStore = ShareKeyStore(File(context.noBackupFilesDir, "share_keys.json")),

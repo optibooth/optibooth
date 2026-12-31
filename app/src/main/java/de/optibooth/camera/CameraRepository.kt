@@ -21,8 +21,11 @@ import de.optibooth.collage.CollageEditorSnapshot
 import de.optibooth.collage.CollageService
 import de.optibooth.render.CollagePreviewResult
 import de.optibooth.collage.CollageSlotState
+import de.optibooth.storage.MoveResult
 import de.optibooth.storage.PhotoLibrary
 import de.optibooth.storage.PhotoStorage
+import de.optibooth.storage.PickedTree
+import de.optibooth.storage.RestoreResult
 import de.optibooth.collage.ResolvedSource
 import de.optibooth.core.DefaultDispatcherProvider
 import de.optibooth.core.DispatcherProvider
@@ -47,9 +50,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
@@ -60,6 +68,7 @@ import java.io.File
 import java.util.stream.Collectors
 import kotlin.coroutines.resume
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import de.optibooth.io.AtomicFiles
 import de.optibooth.io.MediaFiles
 import de.optibooth.render.BitmapCodec
@@ -89,6 +98,9 @@ class CameraRepository(
     }
 
     companion object {
+        /** After the photos have moved: a picture on screen or a download may still read the old file. */
+        private const val OLD_FILES_GRACE_MS = 60_000L
+
         /** How often a photo of a collage is tried again before the session ends. */
         private const val MAX_SHOT_RETRIES = 2
         /** Time for the camera to come back (reconnecting takes a few seconds). */
@@ -211,8 +223,39 @@ class CameraRepository(
 
     private val photoSourceStore get() = storage.sources
 
-    override fun setSystemGalleryExport(enabled: Boolean) {
+    private val wantsPublicFolder = MutableStateFlow<Boolean?>(null)
+    private val photoWork = AtomicInteger()
+    private val _isBusy = MutableStateFlow(false)
+    override val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+    private val _moves = MutableSharedFlow<MoveResult>(extraBufferCapacity = 4)
+    override val moves: SharedFlow<MoveResult> = _moves.asSharedFlow()
+
+    override fun setPublicFolder(enabled: Boolean) {
         storage.systemGalleryExportEnabled = enabled
+        wantsPublicFolder.value = enabled
+    }
+
+    private inline fun <T> photoWork(work: () -> T): T {
+        photoWork.incrementAndGet()
+        _isBusy.value = true
+        return try { work() } finally { _isBusy.value = photoWork.decrementAndGet() > 0 }
+    }
+
+    /** Runs as long as the booth: the operator may switch the place at any time. */
+    private suspend fun keepPhotosInPlace() = wantsPublicFolder.filterNotNull().collectLatest { publicFolder ->
+        val result = photoWork { storage.moveTo(publicFolder).also { if (publicFolder) storage.replaceOldCopies() } }
+        if (result == MoveResult.UNCHANGED) return@collectLatest
+        _moves.emit(result)
+        if (result == MoveResult.MOVED) {
+            delay(OLD_FILES_GRACE_MS)
+            storage.cleanUpAfterMove()
+        }
+    }
+
+    override fun restorePhotos(folder: Uri): RestoreResult? {
+        val picked = PickedTree(context, folder)
+        if (!picked.isBoothFolder) return null
+        return photoWork { storage.restore(picked.files()) }
     }
 
     override fun setLiveViewPaused(paused: Boolean) {
@@ -232,7 +275,13 @@ class CameraRepository(
 
     override fun listPhotos(): List<File> = storage.list()
 
+    override fun listOriginals(): List<File> = photoSourceStore.listAllSources()
+
     override fun deletePhoto(file: File): Boolean = storage.delete(file)
+
+    override fun deletePhotos(files: List<File>, withShots: Boolean): Int = storage.delete(files, withShots)
+
+    override fun shotsLeftBy(files: List<File>): Int = photoSourceStore.shotsLeftBy(files)
 
     override fun deleteAllPhotos() = storage.deleteAll()
 
@@ -279,10 +328,10 @@ class CameraRepository(
         require(bytes.isNotEmpty()) { "collage could not be rendered (no pictures)" }
         val ext = config.outputFormat.extension
         val overwriteTarget = storage.overwriteTarget(overwriteFile, ext)
-        val outFile = overwriteTarget
+        val target = overwriteTarget
             ?: storage.newOutputFile(if (config.mode.isComposite) "${config.mode.name}_EDIT_" else "EDIT_", ext)
         // The new version must be durable before the previous one (other format) goes away.
-        storage.publish(outFile, bytes, config.outputFormat.mimeType, replaces = overwriteFile.takeIf { overwriteTarget != null })
+        val outFile = storage.publish(target, bytes, config.outputFormat.mimeType, replaces = overwriteFile.takeIf { overwriteTarget != null })
         photoSourceStore.saveEditorRecipe(outFile, config, slotStates)
         Log.i(
             TAG,
@@ -314,13 +363,12 @@ class CameraRepository(
             } ?: return null
             // Untrusted input (the picker offers files of any app): never decode at full resolution.
             val bmp = BitmapCodec.decodeUpright(rawInput, MAX_IMPORT_DIM, mirror = false) ?: return null
-            val outFile = storage.newOutputFile("IMPORT_", "jpg")
             try {
                 val bytes = java.io.ByteArrayOutputStream().use { baos ->
                     check(bmp.compress(Bitmap.CompressFormat.JPEG, 94, baos)) { "import could not be encoded" }
                     baos.toByteArray()
                 }
-                storage.publish(outFile, bytes, "image/jpeg", exportToGallery = false)
+                val outFile = storage.publish(storage.newOutputFile("IMPORT_", "jpg"), bytes, "image/jpeg", exportToGallery = false)
                 photoSourceStore.saveCaptureRecipe(
                     outputFile = outFile,
                     rawShots = listOf(bytes),
@@ -330,10 +378,10 @@ class CameraRepository(
                     frameText = "",
                     config = CollageConfig(footerText = "")
                 )
+                outFile
             } finally {
                 bmp.recycle()
             }
-            outFile
         }.onFailure {
             Log.w(TAG, "IMPORT_PHOTO_FAIL: ${it.message}")
         }.getOrNull()
@@ -548,6 +596,7 @@ class CameraRepository(
         scope.launch(dispatchers.io) {
             storage.prepare()
             storage.sweepOrphans()
+            keepPhotosInPlace()
         }
         deviceAvailability.start()
         val target = providers.firstOrNull { it.info.id == initialProviderId } ?: providers.first()
@@ -780,8 +829,7 @@ class CameraRepository(
                 }
 
                 val prefix = if (mode.isComposite) "${mode.name}_" else "IMG_"
-                val outFile = storage.newOutputFile(prefix, outputFormat.extension)
-                storage.publish(outFile, finalBytes, outputFormat.mimeType)
+                val outFile = storage.publish(storage.newOutputFile(prefix, outputFormat.extension), finalBytes, outputFormat.mimeType)
                 unsaved.clear()
                 if (capturedShotsForSession.isNotEmpty()) {
                     photoSourceStore.saveCaptureRecipe(
@@ -837,8 +885,7 @@ class CameraRepository(
         }.onFailure { Log.w(TAG, "SHOT_KEPT_UNEDITED", it) }.getOrNull()
         // Better the picture of the camera than none.
         val format = if (rendered != null) outputFormat else OutputFormat.JPEG
-        val outFile = storage.newOutputFile("IMG_", format.extension)
-        storage.publish(outFile, rendered ?: raw, format.mimeType)
+        val outFile = storage.publish(storage.newOutputFile("IMG_", format.extension), rendered ?: raw, format.mimeType)
         photoSourceStore.saveCaptureRecipe(
             outputFile = outFile, rawShots = listOf(raw), mirror = mirror, mode = CaptureMode.SINGLE,
             frameId = "none", frameText = "", config = config, quality = quality, outputFormat = outputFormat
@@ -961,16 +1008,16 @@ class CameraRepository(
         var tmp: File? = null
         try {
             overlay = runCatching { overlayRenderer.renderFrameOverlay(frameId, w, h, frameText) }.getOrNull()
-            val outFile = storage.newOutputFile("BOOM_", MediaFiles.VIDEO_EXTENSION)
+            val target = storage.newOutputFile("BOOM_", MediaFiles.VIDEO_EXTENSION)
             // Temp next to the target (AtomicFiles naming): swept by PhotoStorage.prepare() after a crash.
-            val temp = storage.newTempFile(outFile).also { tmp = it }
+            val temp = storage.newTempFile(target).also { tmp = it }
             val job = currentCoroutineContext()[Job]
             BoomerangEncoder(w, h, fps, RectF(left, top, right, bottom)).encode(clip.frames, mirror, temp, clip.singleUse, checkpoint = { job?.ensureActive() }) { composed ->
                 val looked = GpuEffectsRenderer.applyPhotoLook(composed, look)
                 overlay?.let { android.graphics.Canvas(looked).drawBitmap(it, 0f, 0f, null) }
                 looked
             }
-            storage.publishFile(temp, outFile, MediaFiles.VIDEO_MIME)
+            val outFile = storage.publishFile(temp, target, MediaFiles.VIDEO_MIME)
             Log.i(
                 TAG,
                 "BOOMERANG_SAVED file=${outFile.name} source=${clip.source} frames=${clip.count} durationMs=${clip.durationMs} fps=$fps " +

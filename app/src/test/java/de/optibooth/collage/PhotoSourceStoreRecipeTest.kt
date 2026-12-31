@@ -135,8 +135,7 @@ class PhotoSourceStoreRecipeTest {
         f.writeBytes(bytes.copyOf(100)) // simulate a crash mid-write of the old non-atomic code
         assertEquals(id, store.saveRawSource(bytes))
         assertEquals(bytes.size.toLong(), f.length())
-        assertTrue(File(base, "sources").listFiles()!!.none { it.name.startsWith(".") })
-        assertEquals(1, store.listAllSources().size)
+        assertEquals(listOf(id), File(base, "sources").list()!!.toList())
     }
 
     @Test

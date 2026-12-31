@@ -127,12 +127,23 @@ data class ImmersiveCaptureState(
     val isRevealed: Boolean get() = focusShot >= shotTotal
 }
 
+/** [shotsLeft]: originals that stay behind unless they are to go as well. */
+@Immutable
+data class DeleteRequest(val files: ImmutableList<File>, val areOriginals: Boolean, val shotsLeft: Int)
+
 @Immutable
 data class GalleryUiState(
     val isOpen: Boolean = false,
+    /** The unedited shots are on show instead of the finished photos. */
+    val showsOriginals: Boolean = false,
+    /** What is on show: finished photos or originals. */
     val files: ImmutableList<File> = persistentListOf(),
     /** lastModified per path, read on IO with the listing: image caches key on it after re-saves. */
     val versions: Map<String, Long> = emptyMap(),
+    /** Marked for a common action, in the order they were tapped; null: a tap opens the photo. */
+    val marked: ImmutableSet<File>? = null,
+    /** Waits for the operator to confirm. */
+    val deleteRequest: DeleteRequest? = null,
     val selectedFile: File? = null,
     val selectedQr: Bitmap? = null,
     val selectedUrl: String? = null,
@@ -192,6 +203,8 @@ data class OptiboothUiState(
     val freeBytes: Long? = null,
     /** App storage in use; loaded when settings open. */
     val storageUsageBytes: Long? = null,
+    /** The photos are moving to another place or being restored. */
+    val photosBusy: Boolean = false,
     /** Non-null while the operator PIN is requested before opening settings. */
     val pinPrompt: PinPromptState? = null,
     /** Chosen on the booth screen when the settings opened, if it was not the start: they offer to keep it. */
@@ -338,8 +351,8 @@ sealed interface OptiboothEvent {
     /** A phone ended blackout and slideshow. */
     data object WakeScreen : OptiboothEvent
     data object PickGalleryPhoto : OptiboothEvent
-    /** Plain system share sheet for one photo. */
-    data class SharePhoto(val file: File) : OptiboothEvent
+    /** Plain system share sheet for one photo or several. */
+    data class SharePhotos(val files: List<File>) : OptiboothEvent
     /** Android's permission to be reached by phones in the network (Android 17 and later). */
     data object RequestLocalNetworkPermission : OptiboothEvent
     /** Android's page of the app, to allow what was denied for good. */
@@ -354,6 +367,8 @@ sealed interface OptiboothEvent {
     data class CreateProfileDocument(val suggestedName: String) : OptiboothEvent
     /** SAF "open document" for a profile import. */
     data object OpenProfileDocument : OptiboothEvent
+    /** Folder picker for the photos of an earlier installation. */
+    data object PickPhotoFolder : OptiboothEvent
     /** Plain-text share (crash report to the operator's messenger/mail). */
     data class ShareText(val subject: UiText, val text: String) : OptiboothEvent
 }

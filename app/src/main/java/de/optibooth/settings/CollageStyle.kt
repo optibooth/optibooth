@@ -85,6 +85,17 @@ object CollageChoice {
     fun forGuests(occasion: Occasion, current: CaptureMode? = null): List<CaptureMode> =
         (SINGLE + occasion.motifs + ANY_EVENT).let { if (current == null || current in it) it else it + current }
 
+    /** The most photos one template takes. */
+    val MAX_PHOTOS = CaptureMode.entries.maxOf { it.photoCount }
+
+    /** For [photos] chosen in the gallery: the template of the event with the fewest gaps, preferably the one in use. */
+    fun templateFor(photos: Int, settings: OptiboothSettings): CaptureMode {
+        val offered = forGuests(settings.collageLook.occasion).filter { it.isComposite && it.photoCount >= photos }
+        val inUse = settings.captureMode.takeIf { it.isComposite && it.photoCount >= photos }
+        val gaps = { mode: CaptureMode -> mode.photoCount - photos }
+        return (listOfNotNull(inUse) + offered).minByOrNull(gaps) ?: settings.captureMode
+    }
+
     /** For photos that exist already: every motif, whatever the event. */
     fun forEditor(occasion: Occasion, current: CaptureMode? = null): List<CaptureMode> =
         (listOf(CaptureMode.SINGLE) + occasion.motifs + ANY_EVENT + Occasion.entries.flatMap { it.motifs } + listOfNotNull(current)).distinct()

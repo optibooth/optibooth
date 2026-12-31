@@ -25,13 +25,14 @@ OptiboothViewModel ── orchestrator; each controller owns a slice of Optiboot
   ├─ CollageEditorController    collage editor
   ├─ FrameEditorController      adaptive frame corrections
   ├─ EventProfileController     profiles, export/import
+  ├─ PhotoPlaceController       photos moving between app and public folder, restore after a reinstall
   └─ GuestWifiController        manual network / app hotspot → WIFI: QR
       │
 CameraController · PhotoLibrary · CollageService   (one CameraRepository behind all three)
   ├─ camera/ ptp/ usb/   UsbCameraProvider (PTP over USB) · driver/ (camera plugins) · OnboardCameraProvider (CameraX) · BoomerangEncoder
   ├─ render/             OverlayRenderer / CollageRenderer / GpuEffectsRenderer; render/frame/ frames of the app (data) and adaptive uploads
   ├─ collage/            editor models, clean sources + recipes
-  └─ storage/ io/        PhotoStorage (photos, sources, thumbnails, MediaStore copy – deleted together), AtomicFiles
+  └─ storage/ io/        PhotoStorage (photos, sources, recipes in Documents/Optibooth or in the app, thumbnails – deleted together; move and restore), AtomicFiles
 share/   LocalPhotoServer (Ktor CIO): /share /photo /thumb /gallery /wall /remote /frames
 ```
 
