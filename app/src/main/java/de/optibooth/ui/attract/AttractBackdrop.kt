@@ -75,7 +75,7 @@ internal fun AttractBackdrop(colors: PhotoColors, mood: AttractMood, clock: Scen
     ) {
         // All speeds are multiples of 1/100: after this time everything is back where it was.
         val t = (clock.ms / 1000.0 * (if (isParty) 2 else 1) % (200 * PI)).toFloat()
-        if (flow != null) drawRect(flow.brush(size, t, a.value, b.value, c.value, if (isParty) 1f else 0f))
+        if (flow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) drawRect(flow.brush(size, t, a.value, b.value, c.value, if (isParty) 1f else 0f))
         else drawGlow(t, a.value, b.value, c.value)
     }
 }
