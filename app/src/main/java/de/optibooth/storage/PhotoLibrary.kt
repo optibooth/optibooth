@@ -40,6 +40,15 @@ interface PhotoLibrary {
     /** The shots as the camera took them, newest first; [deletePhoto] takes them, too. */
     fun listOriginals(): List<File> = emptyList()
     fun deletePhoto(file: File): Boolean
+
+    /**
+     * @param withShots also the shots of collages, which otherwise stay ([shotsLeftBy])
+     * @return how many of [files] could not be deleted
+     */
+    fun deletePhotos(files: List<File>, withShots: Boolean): Int = files.count { !deletePhoto(it) }
+
+    /** How many originals stay behind when [files] are deleted. */
+    fun shotsLeftBy(files: List<File>): Int = 0
     fun deleteAllPhotos()
     fun importPhotoFromUri(uri: Uri): File?
 }

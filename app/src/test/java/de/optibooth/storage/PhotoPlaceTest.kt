@@ -188,6 +188,23 @@ class PhotoPlaceTest {
     }
 
     @Test
+    fun theShotsOfCollagesGoAlongOnRequest() {
+        storage.moveTo(publicFolder = true)
+        val collage = capture(COLLAGE, byteArrayOf(1), byteArrayOf(2))
+        val single = capture(PHOTO, byteArrayOf(2)) // shares a shot
+        val other = capture(OTHER, byteArrayOf(3))
+
+        assertEquals("the shared one is still in use", 1, storage.sources.shotsLeftBy(listOf(collage)))
+        assertEquals("the shot of a single photo never stays", 0, storage.sources.shotsLeftBy(listOf(other)))
+        assertEquals(2, storage.sources.shotsLeftBy(listOf(collage, single)))
+
+        assertEquals(0, storage.delete(listOf(collage, other), withShots = true))
+
+        assertEquals(setOf(PHOTO, "$BASE.json", shot(2)), publicFiles())
+        assertEquals(1, storage.savedCount.value)
+    }
+
+    @Test
     fun deletingAnOriginalKeepsThePhotoMadeOfIt() {
         storage.moveTo(publicFolder = true)
         val collage = capture(COLLAGE, byteArrayOf(1), byteArrayOf(2))

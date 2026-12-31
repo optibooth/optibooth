@@ -459,10 +459,18 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
             is OptiboothAction.ShowOriginals -> gallery.showOriginals(action.originals)
             is OptiboothAction.SelectGalleryPhoto -> gallery.select(action.file)
-            is OptiboothAction.DeletePhoto -> operatorOnly { gallery.delete(action.file) }
-            is OptiboothAction.SharePhoto -> operatorOnly { _events.trySend(OptiboothEvent.SharePhoto(action.file)) }
+            is OptiboothAction.MarkPhotos -> gallery.mark(action.on)
+            is OptiboothAction.ToggleMarked -> gallery.toggleMarked(action.files)
+            is OptiboothAction.AskToDelete -> gallery.askToDelete(action.files)
+            OptiboothAction.CancelDelete -> gallery.cancelDelete()
+            is OptiboothAction.DeletePhotos -> {
+                gallery.cancelDelete()
+                operatorOnly { gallery.delete(action.files, action.withShots) }
+            }
+            is OptiboothAction.SharePhotos -> operatorOnly { _events.trySend(OptiboothEvent.SharePhotos(action.files)) }
+            is OptiboothAction.CollageOf -> openCollageEditor(action.files)
             OptiboothAction.DeleteAllPhotos -> gallery.deleteAll()
-            is OptiboothAction.OpenCollageEditor -> openCollageEditor(action.initialPhoto)
+            is OptiboothAction.OpenCollageEditor -> openCollageEditor(listOfNotNull(action.initialPhoto))
             is OptiboothAction.CollageEditor -> {
                 val edit = action.action
                 val replacesPhoto = edit is CollageEditorAction.SaveCollage && edit.overwrite
@@ -533,17 +541,17 @@ class OptiboothViewModel @Inject constructor(
     private suspend fun stills(): List<File> =
         withContext(dispatchers.io) { library.listPhotos() }.filterNot { de.optibooth.io.MediaFiles.isVideo(it) }
 
-    private fun openCollageEditor(initialPhoto: File?) {
-        if (initialPhoto != null && de.optibooth.io.MediaFiles.isVideo(initialPhoto)) return
+    private fun openCollageEditor(photos: List<File>) {
+        if (photos.any { de.optibooth.io.MediaFiles.isVideo(it) }) return
         viewModelScope.launch {
             val files = stills()
             val frames = frameCoordinator.listFrames()
             _uiState.update { it.copy(availableFrames = frames.toImmutableList()) }
             val currentSettings = _uiState.value.settings
-            if (initialPhoto != null) {
-                collageEditorController.openFromPhoto(initialPhoto, currentSettings, files)
-            } else {
-                collageEditorController.openFromGallery(currentSettings, files)
+            when (photos.size) {
+                0 -> collageEditorController.openFromGallery(currentSettings, files)
+                1 -> collageEditorController.openFromPhoto(photos.single(), currentSettings, files)
+                else -> collageEditorController.openWithPhotos(photos, currentSettings, files)
             }
         }
     }

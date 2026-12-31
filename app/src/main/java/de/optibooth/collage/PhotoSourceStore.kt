@@ -285,15 +285,25 @@ class PhotoSourceStore(
 
     fun resolveCleanSourceFile(galleryFile: File): File = resolveCleanSource(galleryFile).file
 
-    fun deleteRecipeFor(outputFile: File) {
+    /** @param withShots also the shots that would stay after a collage */
+    fun deleteRecipeFor(outputFile: File, withShots: Boolean = false) {
         synchronized(lock) {
             val recipeFile = recipeFileFor(outputFile)
             if (!recipeFile.exists()) return
             val refs = index()
             val gone = recipeRefs.remove(recipeFile.name)
             recipeFile.delete()
-            if (gone != null) release(gone.sourceIds, recipeFile.name, refs, wasCollage = gone.isCollage)
+            if (gone != null) release(gone.sourceIds, recipeFile.name, refs, wasCollage = gone.isCollage && !withShots)
         }
+    }
+
+    /** How many shots stay behind if all of [outputFiles] are deleted: those of collages that nothing else uses. */
+    fun shotsLeftBy(outputFiles: List<File>): Int = synchronized(lock) {
+        if (!keepsCollageShots()) return 0
+        val refs = index()
+        val names = outputFiles.mapTo(HashSet()) { recipeFileFor(it).name }
+        names.mapNotNull { recipeRefs[it] }.filter { it.isCollage }.flatMapTo(HashSet()) { it.sourceIds }
+            .count { id -> sourceFile(id).exists() && names.containsAll(refs[id].orEmpty()) }
     }
 
     /** [recipeName] no longer needs [ids]: a source without any other recipe goes. Caller holds [lock]. */

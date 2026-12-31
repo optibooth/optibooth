@@ -424,8 +424,8 @@ class OptiboothViewModelTest {
 
         viewModel.events.test {
             listOf(
-                OptiboothAction.DeletePhoto(photo),
-                OptiboothAction.SharePhoto(photo),
+                OptiboothAction.DeletePhotos(listOf(photo)),
+                OptiboothAction.SharePhotos(listOf(photo)),
                 OptiboothAction.ImportGalleryPhoto,
                 OptiboothAction.PickCustomOverlay,
                 OptiboothAction.SelectCamera("fake"),
@@ -452,9 +452,9 @@ class OptiboothViewModelTest {
         val kept = File(tempDir, "kept.jpg").apply { writeBytes(byteArrayOf(1)) }
         val deleted = File(tempDir, "deleted.jpg").apply { writeBytes(byteArrayOf(1)) }
 
-        viewModel.onAction(OptiboothAction.DeletePhoto(kept))
+        viewModel.onAction(OptiboothAction.DeletePhotos(listOf(kept)))
         viewModel.onAction(OptiboothAction.DismissAdminPin)
-        viewModel.onAction(OptiboothAction.DeletePhoto(deleted))
+        viewModel.onAction(OptiboothAction.DeletePhotos(listOf(deleted)))
         viewModel.onAction(OptiboothAction.SubmitAdminPin("123456"))
         advanceUntilIdle()
 
@@ -1277,7 +1277,7 @@ class OptiboothViewModelTest {
         advanceUntilIdle()
 
         // The pager shows A while the VM selection is still B (swipe back without a new select).
-        viewModel.onAction(OptiboothAction.DeletePhoto(a))
+        viewModel.onAction(OptiboothAction.DeletePhotos(listOf(a)))
         advanceUntilIdle()
 
         assertFalse(a.exists())

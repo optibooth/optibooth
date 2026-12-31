@@ -4,6 +4,7 @@ import de.optibooth.render.CollageSlotData
 import de.optibooth.render.OverlayRenderer
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.settings.CaptureMode
+import de.optibooth.settings.CollageChoice
 import de.optibooth.settings.OptiboothSettings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +42,14 @@ class CollageEditorControllerExtraTest {
     }
 
     private fun files(dir: File, n: Int) = (1..n).map { File(dir, "$it.jpg").apply { writeBytes(byteArrayOf(it.toByte())) } }
+
+    @Test
+    fun aTemplateIsChosenThatTakesAllMarkedPhotos() {
+        val party = OptiboothSettings(captureMode = CaptureMode.SINGLE)
+        for (n in 2..CollageChoice.MAX_PHOTOS) assertTrue("$n photos", CollageChoice.templateFor(n, party).photoCount >= n)
+        assertEquals("the template in use fits", CaptureMode.STRIP_3, CollageChoice.templateFor(3, party.copy(captureMode = CaptureMode.STRIP_3)))
+        assertEquals("none may be left out", 4, CollageChoice.templateFor(4, party.copy(captureMode = CaptureMode.STRIP_3)).photoCount)
+    }
 
     @Test
     fun `cleared slot stays cleared after shrinking and growing the template`() = runTest {

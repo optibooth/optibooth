@@ -191,6 +191,8 @@
     <string name="banner_restore_nothing">Keine weiteren Fotos in diesem Ordner</string>
     <string name="banner_restore_failed">Ordner nicht lesbar</string>
     <string name="banner_restore_wrong_folder">Bitte den Ordner „Optibooth“ wählen</string>
+    <string name="banner_photos_deleted">Gelöscht: %1$d</string>
+    <string name="banner_photos_delete_failed">%1$d von %2$d ließen sich nicht löschen</string>
     <string name="banner_admin_pin_removed">Admin-PIN entfernt</string>
     <string name="banner_admin_pin_saved">Admin-PIN gespeichert</string>
     <string name="banner_frame_import_failed">Rahmen konnte nicht geladen werden. Nötig ist ein PNG oder SVG mit durchsichtiger Fläche für das Foto.</string>
@@ -275,9 +277,30 @@
     <string name="cd_gallery_open_collage_studio">Collage Studio öffnen</string>
     <string name="gallery_set_photos">Fotos</string>
     <string name="gallery_set_originals">Originale</string>
+    <string name="gallery_mark">Auswählen</string>
+    <string name="cd_gallery_mark">Fotos auswählen</string>
+    <string name="cd_gallery_mark_end">Auswahl beenden</string>
+    <string name="gallery_mark_all">Alle</string>
+    <string name="gallery_mark_none">Keine</string>
+    <string name="cd_gallery_collage_of_marked">Collage aus den ausgewählten Fotos</string>
+    <plurals name="gallery_marked">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
+    </plurals>
+    <plurals name="gallery_delete_title">
+        <item quantity="one">Foto wirklich löschen?</item>
+        <item quantity="other">%d Fotos wirklich löschen?</item>
+    </plurals>
+    <plurals name="gallery_delete_originals_title">
+        <item quantity="one">Original wirklich löschen?</item>
+        <item quantity="other">%d Originale wirklich löschen?</item>
+    </plurals>
+    <plurals name="gallery_delete_shots">
+        <item quantity="one">Auch das Original der Collage löschen</item>
+        <item quantity="other">Auch die %d Originale der Collagen löschen</item>
+    </plurals>
     <string name="gallery_empty_title">Noch keine Fotos</string>
     <string name="gallery_empty_body">Mach ein Foto oder importiere ein Bild von diesem Gerät.</string>
-    <string name="gallery_day_time_pattern">dd.MM. HH:mm</string>
     <string name="detail_qr_stay_connected">Verbunden bleiben, auch ohne Internet.</string>
     <string name="detail_date_pattern">dd.MM.yyyy • HH:mm \'Uhr\'</string>
     <string name="detail_page_counter">%1$d / %2$d</string>
@@ -292,7 +315,6 @@
     <string name="detail_edit_in_collage">In Collage bearbeiten</string>
     <string name="detail_delete_photo">Foto löschen</string>
     <string name="detail_qr_sheet_title">Foto mitnehmen</string>
-    <string name="detail_delete_confirm_title">Foto wirklich löschen?</string>
     <string name="detail_delete_original_body">Die unbearbeitete Aufnahme wird dauerhaft vom Gerät entfernt. Fotos und Collagen daraus bleiben, lassen sich aber nicht mehr bearbeiten.</string>
     <string name="detail_delete_confirm_body">Das Bild wird dauerhaft vom Gerät entfernt.</string>
     <string name="cd_detail_qr_download">QR-Code Download</string>

@@ -153,8 +153,14 @@ sealed interface OptiboothAction {
     data object ImportGalleryPhoto : OptiboothAction
     data class ShowOriginals(val originals: Boolean) : OptiboothAction
     data class SelectGalleryPhoto(val file: File?) : OptiboothAction
-    data class DeletePhoto(val file: File) : OptiboothAction
-    data class SharePhoto(val file: File) : OptiboothAction
+    data class MarkPhotos(val on: Boolean) : OptiboothAction
+    data class ToggleMarked(val files: List<File>) : OptiboothAction
+    /** Leads to a question first; [DeletePhotos] is the answer. */
+    data class AskToDelete(val files: List<File>) : OptiboothAction
+    data object CancelDelete : OptiboothAction
+    data class DeletePhotos(val files: List<File>, val withShots: Boolean = false) : OptiboothAction
+    data class SharePhotos(val files: List<File>) : OptiboothAction
+    data class CollageOf(val files: List<File>) : OptiboothAction
     data class SubmitAdminPin(val pin: String) : OptiboothAction
     data object DismissAdminPin : OptiboothAction
     /** null removes the PIN. */
@@ -536,8 +542,9 @@ fun OptiboothScreen(
                 wifiSsid = state.guestWifi.credentials?.ssid,
                 onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
                 onSelectPhoto = { onAction(OptiboothAction.SelectGalleryPhoto(it)) },
-                onDeletePhoto = { onAction(OptiboothAction.DeletePhoto(it)) },
-                onSharePhoto = { onAction(OptiboothAction.SharePhoto(it)) },
+                marked = state.gallery.marked,
+                deleteRequest = state.gallery.deleteRequest,
+                onAction = onAction,
                 versions = state.galleryVersions,
                 onOpenCollageEditor = { file -> onAction(OptiboothAction.OpenCollageEditor(file)) },
                 onClose = { onAction(OptiboothAction.CloseGallery) }

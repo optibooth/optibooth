@@ -193,6 +193,8 @@
     <string name="banner_restore_nothing">No further photos in this folder</string>
     <string name="banner_restore_failed">Could not read this folder</string>
     <string name="banner_restore_wrong_folder">Please choose the folder “Optibooth”</string>
+    <string name="banner_photos_deleted">Deleted: %1$d</string>
+    <string name="banner_photos_delete_failed">Could not delete %1$d of %2$d</string>
     <string name="banner_admin_pin_removed">Admin PIN removed</string>
     <string name="banner_admin_pin_saved">Admin PIN saved</string>
     <string name="banner_frame_import_failed">Could not load the frame. It has to be a PNG or SVG with a see-through area for the photo.</string>
@@ -278,9 +280,30 @@
     <string name="cd_gallery_open_collage_studio">Open Collage Studio</string>
     <string name="gallery_set_photos">Photos</string>
     <string name="gallery_set_originals">Originals</string>
+    <string name="gallery_mark">Select</string>
+    <string name="cd_gallery_mark">Select photos</string>
+    <string name="cd_gallery_mark_end">End selection</string>
+    <string name="gallery_mark_all">All</string>
+    <string name="gallery_mark_none">None</string>
+    <string name="cd_gallery_collage_of_marked">Collage of the selected photos</string>
+    <plurals name="gallery_marked">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="gallery_delete_title">
+        <item quantity="one">Delete this photo?</item>
+        <item quantity="other">Delete %d photos?</item>
+    </plurals>
+    <plurals name="gallery_delete_originals_title">
+        <item quantity="one">Delete this original?</item>
+        <item quantity="other">Delete %d originals?</item>
+    </plurals>
+    <plurals name="gallery_delete_shots">
+        <item quantity="one">Also delete the original of the collage</item>
+        <item quantity="other">Also delete the %d originals of the collages</item>
+    </plurals>
     <string name="gallery_empty_title">No photos yet</string>
     <string name="gallery_empty_body">Take a photo or import a picture from this device.</string>
-    <string name="gallery_day_time_pattern">MMM d, HH:mm</string>
     <string name="detail_qr_stay_connected">Stay connected, even without internet.</string>
     <string name="detail_date_pattern">MMM d, yyyy • HH:mm</string>
     <string name="detail_page_counter">%1$d / %2$d</string>
@@ -295,7 +318,6 @@
     <string name="detail_edit_in_collage">Edit in collage</string>
     <string name="detail_delete_photo">Delete photo</string>
     <string name="detail_qr_sheet_title">Take the photo with you</string>
-    <string name="detail_delete_confirm_title">Delete this photo?</string>
     <string name="detail_delete_original_body">The unedited shot is permanently removed from the device. Photos and collages made of it stay, but can no longer be edited.</string>
     <string name="detail_delete_confirm_body">The picture is permanently removed from the device.</string>
     <string name="cd_detail_qr_download">Download QR code</string>

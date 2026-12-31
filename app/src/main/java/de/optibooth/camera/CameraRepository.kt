@@ -279,6 +279,10 @@ class CameraRepository(
 
     override fun deletePhoto(file: File): Boolean = storage.delete(file)
 
+    override fun deletePhotos(files: List<File>, withShots: Boolean): Int = storage.delete(files, withShots)
+
+    override fun shotsLeftBy(files: List<File>): Int = photoSourceStore.shotsLeftBy(files)
+
     override fun deleteAllPhotos() = storage.deleteAll()
 
     override fun loadCollageSession(photoFile: File): CollageEditorSnapshot? =

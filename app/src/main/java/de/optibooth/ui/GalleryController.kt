@@ -6,7 +6,9 @@ import de.optibooth.core.DispatcherProvider
 import de.optibooth.share.PhotoShareCoordinator
 import de.optibooth.storage.PhotoLibrary
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -28,20 +30,20 @@ internal class GalleryController(
 
     fun open() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = true, showsOriginals = false, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
+        state.update { it.copy(isOpen = true, showsOriginals = false, marked = null, deleteRequest = null, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
         refreshFiles()
     }
 
     /** Finished photos or the unedited shots. */
     fun showOriginals(originals: Boolean) {
         if (state.value.showsOriginals == originals) return
-        state.update { it.copy(showsOriginals = originals) }
+        state.update { it.copy(showsOriginals = originals, marked = null) }
         refreshFiles()
     }
 
     /** Opens the gallery directly on [file] (review preview tap, saved collage, import). */
     fun openWith(file: File, fromReview: Boolean = false) {
-        state.update { it.copy(isOpen = true, showsOriginals = false, fromReview = fromReview) }
+        state.update { it.copy(isOpen = true, showsOriginals = false, marked = null, fromReview = fromReview) }
         scope.launch {
             val files = refreshFilesNow()
             select(files.firstOrNull { it.name == file.name } ?: file)
@@ -50,7 +52,7 @@ internal class GalleryController(
 
     fun close() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = false, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
+        state.update { it.copy(isOpen = false, marked = null, deleteRequest = null, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
         // Heavy bitmap work during gallery browsing can starve the USB bulk-transfer loop and
         // kick the Sony session into a reconnecting state. Nudge the stack back to Ready.
         camera.wakeUpIfStale()
@@ -71,7 +73,8 @@ internal class GalleryController(
             if (it.showsOriginals != originals) return@update it // switched meanwhile, the other list is on its way
             // The photos may have moved: the one on screen stays, at its new place.
             val selected = it.selectedFile?.let { old -> files.firstOrNull { f -> f.name == old.name } ?: old }
-            it.copy(files = files.toImmutableList(), versions = versions, selectedFile = selected)
+            val marked = it.marked?.mapNotNull { old -> files.firstOrNull { f -> f.name == old.name } }?.toImmutableSet()
+            it.copy(files = files.toImmutableList(), versions = versions, selectedFile = selected, marked = marked)
         }
         return files
     }
@@ -101,24 +104,48 @@ internal class GalleryController(
         }
     }
 
-    /** Deletes exactly [file] (the photo on screen), then selects its neighbour. */
-    fun delete(file: File) {
-        val oldIdx = state.value.files.indexOfFirst { it.name == file.name }
+    /** Starts or ends marking photos. */
+    fun mark(on: Boolean) = state.update { it.copy(marked = if (on) it.marked ?: persistentSetOf() else null) }
+
+    /** Marks [files], or none of them if all were marked already. Starts marking if necessary. */
+    fun toggleMarked(files: List<File>) = state.update {
+        val marked = it.marked.orEmpty()
+        // LinkedHashSet: a collage takes the photos in the order they were tapped.
+        it.copy(marked = LinkedHashSet(marked).apply { if (marked.containsAll(files)) removeAll(files.toSet()) else addAll(files) }.toImmutableSet())
+    }
+
+    /** Asks first, see [GalleryUiState.deleteRequest]. */
+    fun askToDelete(files: List<File>) {
+        if (files.isEmpty()) return
+        val originals = state.value.showsOriginals
         scope.launch {
-            val deleted = withContext(dispatchers.io) { library.deletePhoto(file) }
-            val updated = if (deleted) refreshFilesNow() else null
-            if (updated == null) {
-                onBanner(UiText.Res(R.string.banner_photo_delete_failed), true)
-                return@launch
+            val left = if (originals) 0 else withContext(dispatchers.io) { library.shotsLeftBy(files) }
+            state.update { if (it.isOpen) it.copy(deleteRequest = DeleteRequest(files.toImmutableList(), originals, left)) else it }
+        }
+    }
+
+    fun cancelDelete() = state.update { it.copy(deleteRequest = null) }
+
+    /** Deletes exactly [files]. A photo on screen makes way for its neighbour. */
+    fun delete(files: List<File>, withShots: Boolean = false) {
+        val isPhotoOpen = state.value.selectedFile != null
+        val oldIdx = state.value.files.indexOfFirst { it.name == files.firstOrNull()?.name }
+        scope.launch {
+            val failed = withContext(dispatchers.io) { library.deletePhotos(files, withShots) }
+            val updated = refreshFilesNow()
+            state.update { it.copy(marked = null) }
+            when {
+                failed > 0 && files.size == 1 -> onBanner(UiText.Res(R.string.banner_photo_delete_failed), true)
+                failed > 0 -> onBanner(UiText.Res(R.string.banner_photos_delete_failed, failed, files.size), true)
+                files.size > 1 -> onBanner(UiText.Res(R.string.banner_photos_deleted, files.size), false)
             }
-            val next = if (updated.isEmpty()) null else updated[oldIdx.coerceIn(0, updated.lastIndex)]
-            select(next)
+            if (isPhotoOpen && failed == 0) select(if (updated.isEmpty()) null else updated[oldIdx.coerceIn(0, updated.lastIndex)])
         }
     }
 
     fun deleteAll() {
         selectJob?.cancel()
-        state.update { it.copy(files = persistentListOf(), versions = emptyMap(), selectedFile = null, selectedQr = null, selectedUrl = null) }
+        state.update { it.copy(files = persistentListOf(), marked = null, versions = emptyMap(), selectedFile = null, selectedQr = null, selectedUrl = null) }
         scope.launch { withContext(dispatchers.io) { library.deleteAllPhotos() } }
     }
 }

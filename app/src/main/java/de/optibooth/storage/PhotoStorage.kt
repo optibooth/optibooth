@@ -247,20 +247,26 @@ class PhotoStorage(
      *
      * @return true if the photo no longer exists.
      */
-    fun delete(file: File): Boolean = synchronized(lock) {
+    fun delete(file: File): Boolean = deleteOne(file, withShots = false).also { refreshCount() }
+
+    /**
+     * Like [delete] for several files. The lock is free in between, so that a photo being taken does not wait.
+     *
+     * @param withShots also the shots of collages, which otherwise stay
+     * @return how many could not be deleted
+     */
+    fun delete(files: List<File>, withShots: Boolean): Int = files.count { !deleteOne(it, withShots) }.also { refreshCount() }
+
+    private fun deleteOne(file: File, withShots: Boolean): Boolean = synchronized(lock) {
         val photo = current(file)
-        if (photo.exists() && !photo.delete()) {
-            refreshCount()
-            return false
-        }
+        if (photo.exists() && !photo.delete()) return false
         // An interrupted move may have left a copy, which the next one would take for the photo.
         places.filter { it !== place }.forEach { other ->
             place.counterpart(photo, other).delete()
             File(other.recipes, "${photo.nameWithoutExtension}.json").delete()
         }
-        sources.deleteRecipeFor(photo)
+        sources.deleteRecipeFor(photo, withShots)
         removeDerived(photo)
-        refreshCount()
         Log.i(TAG, "PHOTO_DELETED file=${photo.name}")
         true
     }
