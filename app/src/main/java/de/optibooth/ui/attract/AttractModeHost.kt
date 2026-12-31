@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.R
+import de.optibooth.render.CollageShot
 import de.optibooth.settings.AttractMood
 import de.optibooth.settings.AttractScene
 import de.optibooth.settings.PhotoLook
@@ -58,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 import java.io.File
 
 private const val TICK_MS = 500L
@@ -80,6 +82,8 @@ internal data class AttractShow(
 /** Where its pictures come from. */
 internal class AttractSources(
     val photos: suspend () -> List<File>,
+    /** The photos in a collage; empty for others. */
+    val shotsOf: suspend (File) -> List<CollageShot>,
     /** Prints of the templates, as long as there are few photos. */
     val samples: suspend () -> List<Bitmap>,
     val liveView: StateFlow<Bitmap?>
@@ -240,7 +244,7 @@ private fun Show(
     onStart: () -> Unit
 ) {
     val clock = rememberSceneClock()
-    val prints = rememberAttractPrints(isActive, show.showPhotos, sources.photos, sources.samples)
+    val prints = rememberAttractPrints(isActive, show.showPhotos, sources.photos, sources.shotsOf, sources.samples)
     var colors by remember { mutableStateOf(PhotoColors.DEFAULT) }
     var mirrorStyle by remember { mutableIntStateOf(0) }
     val styles = remember(show.look, show.frames) { MirrorStyles(show.look, show.frames, canLook = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) }
@@ -342,9 +346,14 @@ private fun rememberTurn(
             }
             if (scenes.size == 1) awaitCancellation()
             val holdMs = AttractPlan.holdMs(next, mood)
+            val start = TimeSource.Monotonic.markNow()
+            val before = wallTurn.groupsShown
             if (next == AttractScene.FLOATING_PRINTS) {
                 // Never in the middle of a close-up; the limit is for a wall that has nothing to show.
-                withTimeoutOrNull(holdMs * 3 / 2) { snapshotFlow { wallTurn.groupsShown }.first { it >= groups } }
+                withTimeoutOrNull(holdMs + WallPace.of(mood).longestGroupMs) {
+                    // Collages take longer: then one group is enough.
+                    snapshotFlow { wallTurn.groupsShown }.first { it >= groups || (it > before && start.elapsedNow().inWholeMilliseconds >= holdMs) }
+                }
                 wallTurn.isLeaving = true
             } else delay(holdMs)
         }

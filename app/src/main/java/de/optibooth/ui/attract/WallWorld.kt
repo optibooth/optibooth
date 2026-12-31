@@ -1,6 +1,8 @@
 package de.optibooth.ui.attract
 
+import de.optibooth.render.CollageShot
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -74,9 +76,9 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
     }
 
     /** From where the print in [slot] takes the part [fill] of the screen, upright; the nearest of its repetitions. */
-    fun inFrontOf(slot: WallSlot, aspect: Float, from: WallPose, fill: Double): WallPose {
+    fun inFrontOf(slot: WallSlot, aspect: Float, from: WallPose, fill: Double, side: Double = PRINT_SIDE): WallPose {
         val v = view(slot, from)
-        return WallPose(from.x + v.x, from.y + v.y, slot.z - distance(aspect, fill), -slot.tilt.toDouble())
+        return WallPose(from.x + v.x, from.y + v.y, slot.z - distance(aspect, fill) * side / PRINT_SIDE, -slot.tilt.toDouble())
     }
 
     /** From here width or height of a print, whatever meets the edge first, takes the part [fill] of the screen. */
@@ -92,6 +94,28 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
     fun lift(aspect: Float): Double {
         val height = printSize(aspect).second / distance(aspect, FILL_TO) / viewH
         return ((1 - height) / 2 - EDGE).coerceIn(0.0, MAX_LIFT)
+    }
+
+    /** A photo in a print: its place on the wall and the long side it has there. */
+    class Inset(val place: WallSlot, val side: Double)
+
+    /**
+     * Where [shot] is when the collage of [aspect] hangs in [slot]. The whole photo ([photoAspect]) lies on the part
+     * the collage shows of it, so that it seems to come out of there.
+     */
+    fun inset(slot: WallSlot, aspect: Float, shot: CollageShot, photoAspect: Float): Inset {
+        val (w, h) = printSize(aspect)
+        val border = 2 * PrintArt.BORDER * PRINT_SIDE
+        val dx = (shot.x - 0.5) * (w - border)
+        val dy = (shot.y - 0.5) * (h - border)
+        val a = Math.toRadians(slot.tilt.toDouble())
+        val width = max(shot.w * (w - border), shot.h * (h - border) * photoAspect)
+        // A tile of a mosaic is tiny: the view would have to rush at it.
+        val side = max(max(width, width / photoAspect), MIN_INSET * PRINT_SIDE)
+        val place = WallSlot(
+            slot.x + dx * cos(a) - dy * sin(a), slot.y + dx * sin(a) + dy * cos(a), slot.z, slot.tilt + shot.degrees, slot.periodX, slot.periodY
+        )
+        return Inset(place, side)
     }
 
     /** Places to be seen together, in the order of a short way past them; [x], [y]: their middle. */
@@ -140,6 +164,7 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
         private val LAYERS = listOf(1.0 to 0.98, MIDDLE_Z to 0.82, 2.5 to 0.86)
         private const val MARGIN = 1.12
         private const val JITTER = 0.17
+        private const val MIN_INSET = 0.4
         private const val MAX_LIFT = 0.055
 
         /** Stays free above a close-up, part of the height. */

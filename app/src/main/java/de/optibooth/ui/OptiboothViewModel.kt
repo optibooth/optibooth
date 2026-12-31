@@ -65,7 +65,7 @@ import javax.inject.Inject
 class OptiboothViewModel @Inject constructor(
     private val camera: CameraController,
     private val library: PhotoLibrary,
-    collages: CollageService,
+    private val collages: CollageService,
     frames: FramePreviewStore,
     settingsStore: SettingsRepository,
     photoServerFactory: PhotoServerFactory,
@@ -745,6 +745,9 @@ class OptiboothViewModel @Inject constructor(
     /** Newest photos for the attract slideshow. */
     suspend fun recentPhotos(limit: Int = ATTRACT_PHOTO_LIMIT): List<File> =
         withContext(dispatchers.io) { library.listPhotos().take(limit) }
+
+    /** The photos in a collage, for the attract mode. */
+    suspend fun shotsOf(photo: File): List<de.optibooth.render.CollageShot> = withContext(dispatchers.io) { collages.shotsOf(photo) }
 
     /** Runtime permission for the app hotspot was granted. */
     fun onWifiPermissionGranted() = guestWifi.onPermissionGranted()

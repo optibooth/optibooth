@@ -24,12 +24,12 @@ import kotlin.math.roundToInt
 internal object PrintArt {
     /** Transparent room for the shadow around the paper, part of its long side. */
     private const val ROOM = 0.07f
-    private const val BORDER = 0.022f
+    const val BORDER = 0.022f
     private const val SOFT_PX = 120
     private const val SOFT_RADIUS = 3
 
     /** [photo] on paper whose long side has [longSide] pixels. [forGpu]: for one that is drawn in about this size, without a copy in main memory. */
-    fun bake(photo: Bitmap, longSide: Int, forGpu: Boolean = false): ImageBitmap {
+    fun bake(photo: Bitmap, longSide: Int, forGpu: Boolean = false, mirrored: Boolean = false): ImageBitmap {
         val scale = longSide / max(photo.width, photo.height).toFloat()
         val w = photo.width * scale
         val h = photo.height * scale
@@ -42,6 +42,7 @@ internal object PrintArt {
             setShadowLayer(room * 0.62f, 0f, room * 0.26f, Color.argb(150, 0, 0, 0))
         }
         canvas.drawRect(room, room, room + w, room + h, paper)
+        if (mirrored) canvas.scale(-1f, 1f, room + w / 2, 0f)
         canvas.drawBitmap(
             photo, null, RectF(room + border, room + border, room + w - border, room + h - border),
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)

@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalWindowInfo
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.render.BitmapCodec
+import de.optibooth.render.CollageShot
+import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.ui.LocalDispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -35,7 +37,7 @@ internal class AttractPrint(
 
 /** The prints of the attract mode, newest first; [shortSide] of the screen in px decides how large they are kept. */
 @Stable
-internal class AttractPrints(private val dispatchers: DispatcherProvider, shortSide: Int) : WallPhotos {
+internal class AttractPrints(private val dispatchers: DispatcherProvider, shortSide: Int, private val shotsOf: suspend (File) -> List<CollageShot> = { emptyList() }) : WallPhotos {
     private val printPx = (shortSide * 0.42f).toInt().coerceIn(320, 800)
     private val largePx = (shortSide * 0.78f).toInt().coerceIn(560, 1_500)
 
@@ -105,6 +107,26 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
         }
     }
 
+    override suspend fun inside(print: AttractPrint): List<CollageShot> {
+        val file = print.file ?: return emptyList()
+        return runCatching { shotsOf(file) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
+    }
+
+    override suspend fun closeUp(shot: CollageShot, longSide: (aspect: Float) -> Int): LargePhoto? = withContext(dispatchers.default) {
+        runCatching {
+            BitmapCodec.decodeSampledBitmap(shot.file, 2 * MAX_CLOSE_UP_PX)?.let { photo ->
+                val aspect = photo.width / photo.height.coerceAtLeast(1).toFloat()
+                val side = longSide(aspect).coerceAtMost(MAX_CLOSE_UP_PX).coerceAtMost(maxOf(photo.width, photo.height))
+                // The look of the collage, or the photo would change its colors when it comes out of it.
+                val looked = GpuEffectsRenderer.applyPhotoLook(photo, shot.look)
+                val image = PrintArt.bake(looked, side, forGpu = true, mirrored = shot.mirrored)
+                if (looked !== photo) looked.recycle()
+                photo.recycle()
+                LargePhoto(image, aspect)
+            }
+        }.getOrNull()
+    }
+
     private suspend fun load(file: File): AttractPrint? = withContext(dispatchers.default) {
         runCatching {
             BitmapCodec.decodeSampledBitmap(file, 2 * printPx)?.let { photo -> printOf(file, photo).also { photo.recycle() } }
@@ -135,11 +157,13 @@ internal fun rememberAttractPrints(
     active: Boolean,
     showPhotos: Boolean,
     loadPhotos: suspend () -> List<File>,
+    shotsOf: suspend (File) -> List<CollageShot>,
     loadSamples: suspend () -> List<Bitmap>
 ): AttractPrints {
     val dispatchers = LocalDispatchers.current
     val screen = LocalWindowInfo.current.containerSize
-    val prints = remember { AttractPrints(dispatchers, minOf(screen.width, screen.height)) }
+    val shots by rememberUpdatedState(shotsOf)
+    val prints = remember { AttractPrints(dispatchers, minOf(screen.width, screen.height)) { shots(it) } }
     val photos by rememberUpdatedState(loadPhotos)
     val samples by rememberUpdatedState(loadSamples)
     LaunchedEffect(active, showPhotos) {

@@ -436,6 +436,7 @@ class MainActivity : ComponentActivity() {
                                     sources = remember {
                                         AttractSources(
                                             photos = { viewModel.recentPhotos() },
+                                            shotsOf = { viewModel.shotsOf(it) },
                                             samples = {
                                                 samplePrints(viewModel.uiState.value.settings.frameText) { mode, look, title ->
                                                     viewModel.loadTemplatePrint(mode, look, title, TemplateFrames.NONE)

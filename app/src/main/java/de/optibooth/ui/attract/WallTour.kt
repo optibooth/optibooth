@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import de.optibooth.render.CollageShot
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -22,7 +23,15 @@ internal interface WallPhotos {
 
     /** [print] with [longSide] pixels at most; null if it cannot be read any more. */
     suspend fun closeUp(print: AttractPrint, longSide: Int): ImageBitmap?
+
+    /** The photos in a collage; empty for others, or if they are not known. */
+    suspend fun inside(print: AttractPrint): List<CollageShot> = emptyList()
+
+    /** The whole photo with as many pixels as [longSide] says for its format at most; null if it cannot be read. */
+    suspend fun closeUp(shot: CollageShot, longSide: (aspect: Float) -> Int): LargePhoto? = null
 }
+
+internal class LargePhoto(val image: ImageBitmap, val aspect: Float)
 
 /** Between the photo wall and whoever changes the scene: a change waits for the end of a group. */
 @Stable
@@ -36,7 +45,7 @@ internal class WallTurn {
 
 /**
  * The way along the photo wall: a group as a whole, each of its photos almost as large as the screen,
- * the next group. A guest's new photo comes first. Prints are exchanged only where nobody sees it.
+ * the next group. In a collage the view goes on into each of its photos. A guest's new photo comes first. Prints are exchanged only where nobody sees it.
  * Only the photo on show and the next one are kept large. [unit]: short side of the screen in px. Unit-tested.
  */
 @Stable
@@ -51,7 +60,12 @@ internal class WallTour(
     private val now: () -> Long
 ) {
     private class Member(val slot: Int, val print: AttractPrint)
-    private class Shot(val member: Member, val large: ImageBitmap)
+    /** What the view goes to next, with the picture for it. */
+    private sealed interface Shot { val member: Member }
+    private class PrintShot(override val member: Member, val large: ImageBitmap) : Shot
+    private class InsideShot(val whole: CloseUp, val shot: CollageShot, val large: LargePhoto) : Shot {
+        override val member = Member(whole.slot, whole.print)
+    }
 
     val hung = mutableStateListOf<Hung?>().apply { repeat(world.slots.size) { add(null) } }
 
@@ -61,6 +75,9 @@ internal class WallTour(
 
     private val spread = ShuffleBag<AttractPrint>()
     private val waiting = ArrayDeque<Member>()
+
+    /** Photos of the collage on show that the view has not gone into yet. */
+    private val insets = ArrayDeque<CollageShot>()
 
     /** From where the present group is seen as a whole. */
     private var groupPose = WallPose(0.0, 0.0, 0.0, 0.0)
@@ -85,19 +102,36 @@ internal class WallTour(
         var here: WallStop = gather()
         leg = WallLeg(here, here, now(), 0)
         while (true) {
-            val restMs = if (here is Overview) pace.overviewMs else pace.closeUpMs
+            val restMs = when (here) {
+                is Overview -> pace.overviewMs
+                is CloseUp -> pace.closeUpMs
+                is Inside -> pace.insideMs
+            }
             val dueMs = now() + restMs
             // During the rest: what comes next is there before the view sets out.
-            var shot = nextShot()
+            if (here is CloseUp) {
+                insets.clear()
+                insets += photos.inside(here.print)
+            }
+            var shot = nextShot(here)
             var group = if (shot == null) gather(dueMs + pace.returnMs) else null
             rest(here, dueMs)
             while (shot != null && !hangs(shot.member)) {
-                shot = nextShot()
+                shot = nextShot(here)
                 if (shot == null) group = gather(now() + pace.returnMs)
             }
-            val travelMs = if (shot == null) pace.returnMs else if (here is Overview) pace.approachMs else pace.hopMs
+            val travelMs = when {
+                shot == null -> pace.returnMs
+                shot is InsideShot -> pace.dipMs
+                here is Overview -> pace.approachMs
+                else -> pace.hopMs
+            }
             val startMs = now()
-            val next = shot?.run { CloseUp(world, member.slot, member.print, large, groupPose, startMs + travelMs, pace.closeUpMs) } ?: group ?: here
+            val next = when (shot) {
+                is PrintShot -> CloseUp(world, shot.member.slot, shot.member.print, shot.large, groupPose, startMs + travelMs, pace.closeUpMs)
+                is InsideShot -> Inside(world, shot.whole, shot.shot, shot.large, groupPose, startMs + travelMs, pace.insideMs)
+                null -> group ?: here
+            }
             onTravel(shot?.member?.print)
             leg = WallLeg(here, next, startMs, travelMs)
             while (now() < startMs + travelMs) delay((startMs + travelMs - now()).coerceIn(MIN_WAIT_MS, POLL_MS))
@@ -110,20 +144,29 @@ internal class WallTour(
 
     /** Until [dueMs]; shorter if the photo is deleted, longer if another scene is about to come. */
     private suspend fun rest(here: WallStop, dueMs: Long) {
-        while (if (here is CloseUp) now() < dueMs && hung[here.slot]?.print === here.print else now() < dueMs || turn.isLeaving) {
+        val print = wholeOf(here)
+        while (if (print != null) now() < dueMs && hangs(print) else now() < dueMs || turn.isLeaving) {
             delay((dueMs - now()).coerceIn(MIN_WAIT_MS, POLL_MS))
         }
     }
 
     private fun hangs(member: Member) = hung[member.slot]?.print === member.print
+    private fun hangs(closeUp: CloseUp) = hung[closeUp.slot]?.print === closeUp.print
+    private fun wholeOf(stop: WallStop): CloseUp? = (stop as? Inside)?.whole ?: stop as? CloseUp
 
-    /** The next photo of the group that can still be shown. */
-    private suspend fun nextShot(): Shot? {
+    /** The next photo in the collage the view is [here] with, or else of the group, that can still be shown. */
+    private suspend fun nextShot(here: WallStop): Shot? {
+        val whole = wholeOf(here)
+        while (whole != null && hangs(whole)) {
+            val shot = insets.removeFirstOrNull() ?: break
+            val large = photos.closeUp(shot) { aspect -> (world.closeUpSide(aspect) * unit).roundToInt() }
+            if (large != null) return InsideShot(whole, shot, large)
+        }
         while (true) {
             val member = waiting.removeFirstOrNull() ?: return null
             if (!hangs(member)) continue
             val large = photos.closeUp(member.print, (world.closeUpSide(member.print.aspect) * unit).roundToInt())
-            if (large != null && hangs(member)) return Shot(member, large)
+            if (large != null && hangs(member)) return PrintShot(member, large)
         }
     }
 
