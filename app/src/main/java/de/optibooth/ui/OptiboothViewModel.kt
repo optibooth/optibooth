@@ -468,6 +468,8 @@ class OptiboothViewModel @Inject constructor(
                 operatorOnly { gallery.delete(action.files, action.withShots) }
             }
             is OptiboothAction.SharePhotos -> operatorOnly { _events.trySend(OptiboothEvent.SharePhotos(action.files)) }
+            is OptiboothAction.ShowQrOf -> gallery.shareMarked(action.files)
+            OptiboothAction.CloseQr -> gallery.closeMarkedShare()
             is OptiboothAction.CollageOf -> openCollageEditor(action.files)
             OptiboothAction.DeleteAllPhotos -> gallery.deleteAll()
             is OptiboothAction.OpenCollageEditor -> openCollageEditor(listOfNotNull(action.initialPhoto))

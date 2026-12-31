@@ -101,4 +101,4 @@ Fotos und Clips liegen in *Documents/Optibooth*, die unbearbeiteten Einzelfotos 
 
 Löschst du ein Foto mit einem Dateimanager oder der Galerie-App, ist es auch in der Fotobox weg. Löschst du in der App nur eine Collage, bleiben ihre Einzelfotos in *Singles* und unter *Galerie → Originale*.
 
-Zum Aufräumen halte in der Galerie ein Foto gedrückt oder tippe auf *Auswählen*: Markiere einzelne Fotos, einen ganzen Tag oder alle, dann kannst du sie teilen, löschen oder aus bis zu vier eine Collage machen. Beim Löschen von Collagen können ihre Einzelfotos auf Wunsch mit weg.
+Zum Aufräumen halte in der Galerie ein Foto gedrückt oder tippe auf *Auswählen*: Markiere einzelne Fotos, einen ganzen Tag oder alle, dann kannst du sie löschen, teilen oder aus bis zu vier eine Collage machen. *QR-Code* gibt einem Gast alle markierten Fotos mit einem Scan. Beim Löschen von Collagen können ihre Einzelfotos auf Wunsch mit weg.

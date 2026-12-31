@@ -33,7 +33,7 @@ CameraController · PhotoLibrary · CollageService   (one CameraRepository behin
   ├─ render/             OverlayRenderer / CollageRenderer / GpuEffectsRenderer; render/frame/ frames of the app (data) and adaptive uploads
   ├─ collage/            editor models, clean sources + recipes
   └─ storage/ io/        PhotoStorage (photos, sources, recipes in Documents/Optibooth or in the app, thumbnails – deleted together; move and restore), AtomicFiles
-share/   LocalPhotoServer (Ktor CIO): /share /photo /thumb /gallery /wall /remote /frames
+share/   LocalPhotoServer (Ktor CIO): /share /photos /photo /thumb /gallery /wall /remote /frames
 ```
 
 ## Rules

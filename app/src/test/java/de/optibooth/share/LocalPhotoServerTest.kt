@@ -917,6 +917,47 @@ class LocalPhotoServerTest {
     }
 
     @Test
+    fun oneLinkOpensExactlyThePhotosOfItsSet() {
+        withServer(files = listOf(PHOTO_A, PHOTO_B, "IMG_20261224_120000.jpg")) { env ->
+            fun path(names: List<String>) = env.server.photoSetPath(names)
+            val link = path(listOf(PHOTO_B, PHOTO_A))
+            assertEquals("the same photos keep their QR code", link, path(listOf(PHOTO_A, PHOTO_B)))
+
+            val page = open(env.port, link).bodyText()
+            assertTrue(page.contains(PHOTO_A) && page.contains(PHOTO_B))
+            assertFalse("nobody else's photos", page.contains("IMG_20261224_120000.jpg"))
+            assertTrue("each opens with its own token", page.contains(env.t(PHOTO_A)))
+
+            val id = link.substringAfter("s=").substringBefore("&")
+            assertEquals("the id alone opens nothing", 401, open(env.port, "/photos?s=$id").responseCode)
+            assertEquals("a token of another photo neither", 401, open(env.port, "/photos?s=$id&t=${env.t(PHOTO_A)}").responseCode)
+
+            File(env.photosDir, PHOTO_A).delete()
+            assertFalse(open(env.port, link).bodyText().contains(PHOTO_A))
+            File(env.photosDir, PHOTO_B).delete()
+            assertEquals(404, open(env.port, link).responseCode)
+
+            env.server.revokeAllLinks()
+            assertEquals(401, open(env.port, link).responseCode)
+        }
+    }
+
+    @Test
+    fun setsSurviveARestartAndDoNotPileUp() {
+        val file = File(Files.createTempDirectory("sets").toFile(), "sets.json")
+        val id = PhotoSets(file).idFor(listOf(PHOTO_B, PHOTO_A))
+        assertEquals("a QR code printed or sent must go on working", listOf(PHOTO_A, PHOTO_B).sorted(), PhotoSets(file).names(id))
+
+        val sets = PhotoSets(null)
+        val ids = (0..PhotoSets.MAX_SETS).map { sets.idFor(listOf("IMG_$it.jpg")) }
+        assertNull("the oldest makes way", sets.names(ids.first()))
+        assertNotNull(sets.names(ids.last()))
+
+        file.writeText("{ broken")
+        assertNull(PhotoSets(file).names(id))
+    }
+
+    @Test
     fun theGuestGalleryLeavesOutTheShotsOfADeletedCollage() {
         val kept = "src_0123456789abcdef01234567.jpg"
         withServer(guestGallery = true, singles = listOf(kept), hiddenSingles = setOf(kept)) { env ->

@@ -107,7 +107,9 @@ class LocalPhotoServer(
     /** Single shots without frame or collage (`src_*.jpg`); null: the galleries do not offer them. */
     private val singlesDir: (() -> File)? = null,
     /** Whether the guest gallery lists a single shot: those of a deleted collage are only in the booth. A link to one works. */
-    private val isSingleListed: (name: String) -> Boolean = { true }
+    private val isSingleListed: (name: String) -> Boolean = { true },
+    /** Remembers which photos belong to a link for several; null: only as long as this instance (tests). */
+    photoSetsFile: File? = null
 ) {
     constructor(
         photosDir: () -> File,
@@ -119,6 +121,8 @@ class LocalPhotoServer(
     ) : this(photosDir, overlayRenderer, port, webAssets = webAssets) {
         registerCallbacks(onFramesUpdated, getActiveFrameId)
     }
+
+    private val photoSets = PhotoSets(photoSetsFile)
 
     /** Guards start/stop/configure. Plain monitor (no suspension inside) → callable from non-suspend [stop]. */
     private val lifecycleLock = Any()
@@ -481,6 +485,11 @@ class LocalPhotoServer(
                     respondHtml(call, buildSharePageHtml(textsFor(call), file, call.request.local.localAddress, nameOffer(call)))
                     photoOpened(file.name)
                 }
+                get(SET_PATH) {
+                    val id = call.request.queryParameters[SET_ID_PARAM].orEmpty()
+                    val photos = authorizedSet(call, id) ?: return@get
+                    respondHtml(call, buildPhotoSetHtml(textsFor(call), photos, nameOffer(call)))
+                }
                 get("/gallery") {
                     if (!authorizeGuestGallery(call, json = false)) return@get
                     respondHtml(call, buildGuestGalleryHtml(textsFor(call), nameOffer(call), wantsSingles(call)))
@@ -636,6 +645,18 @@ class LocalPhotoServer(
         return "http://$ip:$boundPort/share/${urlEncodeSegment(name)}?t=${tokens.photoToken(name)}"
     }
 
+    /** One link for several photos; the same photos get the same link again. Writes a file: not on the main thread. */
+    fun getPhotoSetUrl(fileNames: List<String>): String? {
+        if (!running.get() || !photoShareEnabled || fileNames.isEmpty()) return null
+        val ip = getLocalIpAddress() ?: return null
+        return "http://$ip:$boundPort${photoSetPath(fileNames)}"
+    }
+
+    internal fun photoSetPath(fileNames: List<String>): String {
+        val id = photoSets.idFor(fileNames.map { File(it).name })
+        return "$SET_PATH?$SET_ID_PARAM=$id&$PHOTO_TOKEN_PARAM=${tokens.photoSetToken(id)}"
+    }
+
     /** Operator link for frame management (frames token unless [openAccess]). Never show this to guests. */
     fun getFrameUploadUrl(): String? {
         if (!running.get() || !frameUploadEnabled) return null
@@ -673,6 +694,7 @@ class LocalPhotoServer(
     /** Invalidates every link handed out so far, guests' photo links included. */
     fun revokeAllLinks() {
         tokens.revokeAll()
+        photoSets.clear()
     }
 
     /** Invalidates the frame-management link on every device that has it. */
@@ -804,6 +826,25 @@ class LocalPhotoServer(
             return null
         }
         return file
+    }
+
+    /** The photos of a set that still exist; answers the request itself and returns null if the link opens nothing. */
+    private suspend fun authorizedSet(call: ApplicationCall, id: String): List<File>? {
+        if (!photoShareEnabled) {
+            respondErrorPage(call, PageError.SHARE_OFF)
+            return null
+        }
+        // Also with open access: which photos were handed out together is nobody else's business.
+        if (!tokens.isValidPhotoSetToken(id, call.request.queryParameters[PHOTO_TOKEN_PARAM])) {
+            respondUnauthorized(call, html = true)
+            return null
+        }
+        val photos = photoSets.names(id).orEmpty().filter(::isSupportedPhotoName).map(::photoFile).filter { it.isFile }
+        if (photos.isEmpty()) {
+            respondErrorPage(call, PageError.PHOTO_GONE)
+            return null
+        }
+        return photos.sortedByDescending { it.lastModified() }
     }
 
     /** No token needed: only while the operator allows it, never for requests of foreign web pages. */
@@ -1260,6 +1301,14 @@ class LocalPhotoServer(
         extra = extra
     )
 
+    private fun buildPhotoSetHtml(t: WebTexts, photos: List<File>, extra: Map<String, String>): String = WebPages.photoSet(
+        assets = webAssets,
+        t = t,
+        photos = photos.map(::webPhoto),
+        tabs = WebPages.tabs(t, WebPages.Tab.PHOTO, guestGalleryHref(), guestRemoteHref(), remoteOff = remoteTriggerAccess == RemoteTriggerAccess.OFF),
+        extra = extra
+    )
+
     /** Read-only gallery for guests: every tile opens the regular per-photo share page; new photos pop in live. */
     private fun buildGuestGalleryHtml(t: WebTexts, extra: Map<String, String>, singles: Boolean): String = WebPages.gallery(
         assets = webAssets,
@@ -1375,6 +1424,8 @@ class LocalPhotoServer(
 
     companion object {
         private const val SET_PARAM = "set"
+        private const val SET_PATH = "/photos"
+        private const val SET_ID_PARAM = "s"
         private const val SET_SINGLES = "singles"
         private val SINGLE_NAME = Regex("src_[0-9a-f]+\\.jpg")
         private const val VIEW_PREFIX = "/view/"

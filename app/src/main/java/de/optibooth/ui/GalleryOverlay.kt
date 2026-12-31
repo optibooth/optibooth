@@ -2,6 +2,7 @@ package de.optibooth.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -25,9 +26,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AllInclusive
@@ -38,6 +41,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Deselect
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
@@ -50,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -73,6 +79,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +89,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import de.optibooth.R
 import de.optibooth.settings.CollageChoice
+import de.optibooth.ui.components.reportsTouches
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -111,6 +119,9 @@ internal fun GalleryOverlay(
     onSelectPhoto: (File?) -> Unit,
     /** Marked photos, null while a tap opens a photo, see [GalleryUiState.marked]. */
     marked: ImmutableSet<File>? = null,
+    markedShare: MarkedShare? = null,
+    /** Sharing over the network is switched on. */
+    canShowQr: Boolean = false,
     deleteRequest: DeleteRequest? = null,
     onAction: (OptiboothAction) -> Unit,
     versions: Map<String, Long> = emptyMap(),
@@ -123,6 +134,9 @@ internal fun GalleryOverlay(
             onConfirm = { withShots -> onAction(OptiboothAction.DeletePhotos(deleteRequest.files, withShots)) },
             onDismiss = { onAction(OptiboothAction.CancelDelete) }
         )
+    }
+    if (markedShare != null) {
+        MarkedQrDialog(markedShare, onAllowNetwork, wifiQr, wifiSsid, onDismiss = { onAction(OptiboothAction.CloseQr) })
     }
     if (selectedFile != null) {
         PhotoDetailOverlay(
@@ -155,6 +169,7 @@ internal fun GalleryOverlay(
             .safeDrawingPadding()
     ) {
         val isCompact = maxWidth < 600.dp
+        val showsLabels = maxWidth >= 960.dp
         val outerPad = if (isCompact) 14.dp else 24.dp
 
         Column(
@@ -163,7 +178,9 @@ internal fun GalleryOverlay(
                 .padding(outerPad)
         ) {
             if (marked != null) {
-                MarkedBar(files = files, marked = marked, isCompact = isCompact, onAction = onAction)
+                MarkedBar(files = files, marked = marked, isCompact = isCompact, showsLabels = showsLabels, onAction = onAction) {
+                    if (!isCompact) MarkedActions(marked, showsLabels, canShowQr, onAction)
+                }
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -223,7 +240,14 @@ internal fun GalleryOverlay(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            Row(
+            if (isCompact && marked != null) Row(
+                // Too narrow for one bar: the actions take the place of the switch, which rests meanwhile.
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MarkedActions(marked, showsLabels, canShowQr, onAction)
+            } else Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -324,10 +348,15 @@ internal fun GalleryOverlay(
 
 /** Replaces the title while photos are marked: how many, and what to do with them. */
 @Composable
-private fun MarkedBar(files: List<File>, marked: ImmutableSet<File>, isCompact: Boolean, onAction: (OptiboothAction) -> Unit) {
-    val list = marked.toList()
+private fun MarkedBar(
+    files: List<File>,
+    marked: ImmutableSet<File>,
+    isCompact: Boolean,
+    showsLabels: Boolean,
+    onAction: (OptiboothAction) -> Unit,
+    actions: @Composable () -> Unit
+) {
     val allMarked = files.isNotEmpty() && marked.size == files.size
-    val canCollage = list.size in 1..CollageChoice.MAX_PHOTOS && list.none { de.optibooth.io.MediaFiles.isVideo(it) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,9 +370,9 @@ private fun MarkedBar(files: List<File>, marked: ImmutableSet<File>, isCompact: 
             highlighted = false,
             onClick = { onAction(OptiboothAction.MarkPhotos(false)) }
         )
-        val count = pluralStringResource(R.plurals.gallery_marked, list.size, list.size)
+        val count = pluralStringResource(R.plurals.gallery_marked, marked.size, marked.size)
         Text(
-            text = if (isCompact) list.size.toString() else count,
+            text = count,
             color = Color.White,
             fontSize = if (isCompact) 19.sp else 22.sp,
             fontWeight = FontWeight.SemiBold,
@@ -354,45 +383,63 @@ private fun MarkedBar(files: List<File>, marked: ImmutableSet<File>, isCompact: 
                 liveRegion = LiveRegionMode.Polite
             }
         )
-        val label = @Composable { id: Int -> if (isCompact) null else stringResource(id) }
         GlassIconPill(
             icon = if (allMarked) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
-            label = label(if (allMarked) R.string.gallery_mark_none else R.string.gallery_mark_all),
+            label = if (showsLabels) stringResource(if (allMarked) R.string.gallery_mark_none else R.string.gallery_mark_all) else null,
             contentDescription = stringResource(if (allMarked) R.string.gallery_mark_none else R.string.gallery_mark_all),
             tint = Color.White,
             highlighted = false,
             onClick = { onAction(OptiboothAction.ToggleMarked(files)) }
         )
-        if (canCollage) {
-            GlassIconPill(
-                icon = Icons.Rounded.AutoAwesomeMosaic,
-                label = label(R.string.gallery_collage_short),
-                contentDescription = stringResource(R.string.cd_gallery_collage_of_marked),
-                tint = AccentChampagne,
-                highlighted = false,
-                onClick = { onAction(OptiboothAction.CollageOf(list)) }
-            )
-        }
-        // Delete stays in its place whatever is marked: nothing may slide under the finger.
-        if (list.isNotEmpty()) {
-            GlassIconPill(
-                icon = Icons.Rounded.Share,
-                label = label(R.string.common_share),
-                contentDescription = stringResource(R.string.common_share),
-                tint = AccentChampagne,
-                highlighted = false,
-                onClick = { onAction(OptiboothAction.SharePhotos(list)) }
-            )
-            GlassIconPill(
-                icon = Icons.Rounded.DeleteOutline,
-                label = label(R.string.common_delete),
-                contentDescription = stringResource(R.string.common_delete),
-                tint = StatusRed,
-                highlighted = false,
-                onClick = { onAction(OptiboothAction.AskToDelete(list)) }
-            )
-        }
+        actions()
     }
+}
+
+/** What to do with the marked photos. Delete stays in its place whatever is marked: nothing may slide under the finger. */
+@Composable
+private fun MarkedActions(marked: ImmutableSet<File>, showsLabels: Boolean, canShowQr: Boolean, onAction: (OptiboothAction) -> Unit) {
+    if (marked.isEmpty()) return
+    val list = marked.toList()
+
+    @Composable
+    fun action(icon: ImageVector, @StringRes label: Int, @StringRes description: Int = label, tint: Color = AccentChampagne, onClick: () -> OptiboothAction) = GlassIconPill(
+        icon = icon,
+        label = if (showsLabels) stringResource(label) else null,
+        contentDescription = stringResource(description),
+        tint = tint,
+        highlighted = false,
+        onClick = { onAction(onClick()) }
+    )
+    if (list.size <= CollageChoice.MAX_PHOTOS && list.none { de.optibooth.io.MediaFiles.isVideo(it) }) {
+        action(Icons.Rounded.AutoAwesomeMosaic, R.string.gallery_collage_short, R.string.cd_gallery_collage_of_marked) { OptiboothAction.CollageOf(list) }
+    }
+    if (canShowQr) action(Icons.Rounded.QrCode2, R.string.detail_qr_code, R.string.cd_gallery_qr_of_marked) { OptiboothAction.ShowQrOf(list) }
+    action(Icons.Rounded.Share, R.string.common_share) { OptiboothAction.SharePhotos(list) }
+    action(Icons.Rounded.DeleteOutline, R.string.common_delete, tint = StatusRed) { OptiboothAction.AskToDelete(list) }
+}
+
+@Composable
+private fun MarkedQrDialog(share: MarkedShare, onAllowNetwork: (() -> Unit)?, wifiQr: Bitmap?, wifiSsid: String?, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceCard,
+        titleContentColor = AccentChampagne,
+        title = {
+            Text(
+                pluralStringResource(R.plurals.gallery_qr_title, share.count, share.count),
+                fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).reportsTouches(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                QrShareCard(qrBitmap = share.qr, qrSizeDp = 240, isOffline = share.qr == null, onAllowNetwork = onAllowNetwork, wifiQr = wifiQr, wifiSsid = wifiSsid)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close), color = AccentChampagne) } }
+    )
 }
 
 /** [isMarked]: all photos of the day; null while nothing is being marked. */

@@ -103,4 +103,4 @@ Photos and clips are in *Documents/Optibooth*, the unedited single shots in *Sin
 
 Deleting a photo with a file manager or the gallery app deletes it in the booth as well. If you delete only a collage in the app, its single shots stay in *Singles* and under *Gallery → Originals*.
 
-To tidy up, hold a photo in the gallery or tap *Select*: mark single photos, a whole day or all, then share, delete or make a collage of up to four. When you delete collages, you can let their single shots go as well.
+To tidy up, hold a photo in the gallery or tap *Select*: mark single photos, a whole day or all, then delete, share or make a collage of up to four. *QR code* gives a guest all marked photos with one scan. When you delete collages, you can let their single shots go as well.
