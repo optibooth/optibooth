@@ -67,18 +67,21 @@ internal fun MirrorScene(first: Int, styles: MirrorStyles, mood: AttractMood, /*
             coming = null
         }
     }
+    // Read here, not while drawing: after the wave [coming] is reset one frame before the old picture
+    // is taken away. Read in between, that picture would be drawn once more without its clip.
+    val next = coming
     Box(Modifier.fillMaxSize()) {
-        for (n in listOfNotNull(shown, coming)) {
+        for (n in listOfNotNull(shown, next)) {
             key(n) {
                 Box(Modifier.fillMaxSize().drawWithContent {
                     // Frames leave room around them: the old picture must be gone there, not only covered.
-                    if (coming == null) drawContent()
-                    else clipPath(waveFront(size, wave.value), if (n == coming) ClipOp.Intersect else ClipOp.Difference) { this@drawWithContent.drawContent() }
+                    if (next == null) drawContent()
+                    else clipPath(waveFront(size, wave.value), if (n == next) ClipOp.Intersect else ClipOp.Difference) { this@drawWithContent.drawContent() }
                 }) { mirror(styles[n]) }
             }
         }
         Canvas(Modifier.fillMaxSize()) {
-            if (coming == null || wave.value <= 0f) return@Canvas
+            if (next == null || wave.value <= 0f) return@Canvas
             val x = frontX(size, wave.value)
             val half = size.minDimension * 0.22f
             val lean = size.height * LEAN / 2
