@@ -185,6 +185,36 @@ ${saveSheet(t)}
         )
     }
 
+    /** Photos picked for a guest in the booth. [photos] is never empty. */
+    fun photoSet(assets: WebAssets, t: WebTexts, photos: List<WebPhoto>, tabs: String, extra: Map<String, String> = emptyMap()): String {
+        val tiles = photos.withIndex().joinToString("") { (i, p) -> tile(t, p, i) }
+        val body = """
+${header(t, Tab.PHOTO, "<span id=\"count\" class=\"count\">${photos.size}</span>")}
+<div id="scroller" class="scroller"><main class="wrap">
+  <section class="set-head">
+    <h1>${t.html("photos.ready")} <span class="spark">${Icons.SPARKLES}</span></h1>
+    <p class="muted">${t.html("photos.hint")}</p>
+    <button id="saveAll" class="btn btn-primary" type="button" hidden>${Icons.DOWNLOAD}<span>${t.html("photos.save_all")}</span></button>
+  </section>
+  <div id="grid" class="grid">$tiles</div>
+</main></div>
+$tabs
+${saveSheet(t)}
+"""
+        return WebUi.page(
+            assets = assets,
+            texts = t,
+            title = "Optibooth – ${t["photos.ready"]}",
+            body = body,
+            style = "gallery.css",
+            script = "gallery.js",
+            icons = mapOf("loop" to Icons.LOOP),
+            bodyClass = "shell gallery",
+            dataAttrs = mapOf("thumb" to photos.first().thumb) + extra,
+            viewer = true
+        )
+    }
+
     /** Finished pictures, or the single shots in them without frame and collage. */
     fun gallerySets(t: WebTexts, singles: Boolean, finishedHref: String, singlesHref: String): String {
         fun entry(current: Boolean, href: String, icon: String, key: String) =

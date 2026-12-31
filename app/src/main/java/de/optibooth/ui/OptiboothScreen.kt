@@ -160,6 +160,9 @@ sealed interface OptiboothAction {
     data object CancelDelete : OptiboothAction
     data class DeletePhotos(val files: List<File>, val withShots: Boolean = false) : OptiboothAction
     data class SharePhotos(val files: List<File>) : OptiboothAction
+    /** One QR code for all of them. */
+    data class ShowQrOf(val files: List<File>) : OptiboothAction
+    data object CloseQr : OptiboothAction
     data class CollageOf(val files: List<File>) : OptiboothAction
     data class SubmitAdminPin(val pin: String) : OptiboothAction
     data object DismissAdminPin : OptiboothAction
@@ -543,6 +546,8 @@ fun OptiboothScreen(
                 onImportPhoto = { onAction(OptiboothAction.ImportGalleryPhoto) },
                 onSelectPhoto = { onAction(OptiboothAction.SelectGalleryPhoto(it)) },
                 marked = state.gallery.marked,
+                markedShare = state.gallery.markedShare,
+                canShowQr = state.settings.httpShareEnabled,
                 deleteRequest = state.gallery.deleteRequest,
                 onAction = onAction,
                 versions = state.galleryVersions,

@@ -25,7 +25,7 @@
 
   var scroller = document.getElementById('scroller');
   scroller.addEventListener('scroll', function () {
-    if (scroller.scrollTop < 120) pill.classList.remove('show');
+    if (pill && scroller.scrollTop < 120) pill.classList.remove('show');
   }, { passive: true });
 
   grid.addEventListener('click', function (e) {
@@ -74,10 +74,33 @@
     return a;
   }
 
-  pill.addEventListener('click', function () {
+  if (pill) pill.addEventListener('click', function () {
     pill.classList.remove('show');
     scroller.scrollTo({ top: 0, behavior: PB.reduced ? 'auto' : 'smooth' });
   });
+
+  // A phone browser cannot pack or share several files here (plain HTTP), but it takes one download after
+  // the other. iPhones save photos by press and hold, one at a time: no button there.
+  var saveAll = document.getElementById('saveAll');
+  if (saveAll && !PB.holdToSave) {
+    saveAll.hidden = false;
+    saveAll.addEventListener('click', function () {
+      if (saveAll.disabled) return;
+      saveAll.disabled = true;
+      var links = tiles().map(function (t) { return t.dataset.dl; }), i = 0;
+      PB.downloading(saveAll);
+      (function next() {
+        if (i >= links.length) { saveAll.disabled = false; return; }
+        var a = document.createElement('a');
+        a.href = links[i++];
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(next, 800);
+      })();
+    });
+  }
 
   // Changing the set is no step to go back through.
   document.querySelectorAll('.set[href]').forEach(function (a) {

@@ -27,10 +27,11 @@ internal class GalleryController(
     private val onBanner: (text: UiText, isError: Boolean) -> Unit
 ) {
     private var selectJob: Job? = null
+    private var shareJob: Job? = null
 
     fun open() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = true, showsOriginals = false, marked = null, deleteRequest = null, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
+        state.update { it.copy(isOpen = true, showsOriginals = false, marked = null, markedShare = null, deleteRequest = null, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
         refreshFiles()
     }
 
@@ -43,7 +44,7 @@ internal class GalleryController(
 
     /** Opens the gallery directly on [file] (review preview tap, saved collage, import). */
     fun openWith(file: File, fromReview: Boolean = false) {
-        state.update { it.copy(isOpen = true, showsOriginals = false, marked = null, fromReview = fromReview) }
+        state.update { it.copy(isOpen = true, showsOriginals = false, marked = null, markedShare = null, fromReview = fromReview) }
         scope.launch {
             val files = refreshFilesNow()
             select(files.firstOrNull { it.name == file.name } ?: file)
@@ -52,7 +53,7 @@ internal class GalleryController(
 
     fun close() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = false, marked = null, deleteRequest = null, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
+        state.update { it.copy(isOpen = false, marked = null, markedShare = null, deleteRequest = null, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
         // Heavy bitmap work during gallery browsing can starve the USB bulk-transfer loop and
         // kick the Sony session into a reconnecting state. Nudge the stack back to Ready.
         camera.wakeUpIfStale()
@@ -112,6 +113,21 @@ internal class GalleryController(
         val marked = it.marked.orEmpty()
         // LinkedHashSet: a collage takes the photos in the order they were tapped.
         it.copy(marked = LinkedHashSet(marked).apply { if (marked.containsAll(files)) removeAll(files.toSet()) else addAll(files) }.toImmutableSet())
+    }
+
+    /** One QR code for [files], so that a guest scans only once. */
+    fun shareMarked(files: List<File>) {
+        if (files.isEmpty()) return
+        shareJob?.cancel()
+        shareJob = scope.launch {
+            val info = shareCoordinator.buildPhotoSetShareInfo(files.map { it.name }, httpShareEnabled())
+            state.update { if (it.isOpen) it.copy(markedShare = MarkedShare(files.size, info.qr)) else it }
+        }
+    }
+
+    fun closeMarkedShare() {
+        shareJob?.cancel()
+        state.update { it.copy(markedShare = null) }
     }
 
     /** Asks first, see [GalleryUiState.deleteRequest]. */

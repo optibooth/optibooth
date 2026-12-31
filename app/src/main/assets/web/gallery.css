@@ -14,6 +14,10 @@
 .set svg{width:18px;height:18px;flex-shrink:0}
 .set:active{background:rgba(255,255,255,.06)}
 .set[aria-current]{background:var(--surface-3);color:var(--gold)}
+.set-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.set-head h1{font-size:24px;font-weight:800}
+.set-head .spark svg{width:20px;height:20px;color:var(--gold)}
+.set-head .btn{max-width:420px;margin-top:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,170px),1fr));gap:10px}
 @media (min-width:720px){.grid{gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
 /* The picture is out of the flow and nothing leaves the tile, so the gaps between tiles never change. */

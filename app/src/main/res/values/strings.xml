@@ -285,7 +285,12 @@
     <string name="cd_gallery_mark_end">End selection</string>
     <string name="gallery_mark_all">All</string>
     <string name="gallery_mark_none">None</string>
+    <string name="cd_gallery_qr_of_marked">One QR code for the selected photos</string>
     <string name="cd_gallery_collage_of_marked">Collage of the selected photos</string>
+    <plurals name="gallery_qr_title">
+        <item quantity="one">QR code for this photo</item>
+        <item quantity="other">QR code for %d photos</item>
+    </plurals>
     <plurals name="gallery_marked">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

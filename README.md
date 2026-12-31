@@ -90,7 +90,7 @@ flowchart LR
 
 The tablet is camera control, photo lab and web server in one. Phones need no app, a browser is enough.
 
-**Privacy:** photos stay on the tablet. It answers only devices in its own network, and every guest link opens exactly one photo through an unguessable code. Gallery, photo wall and remote are off until you switch them on. More: [security model](SECURITY.md#what-the-app-protects) · [privacy policy](docs/privacy-policy.md)
+**Privacy:** photos stay on the tablet. It answers only devices in its own network, and every guest link opens exactly one photo, or the photos you picked for that guest, through an unguessable code. Gallery, photo wall and remote are off until you switch them on. More: [security model](SECURITY.md#what-the-app-protects) · [privacy policy](docs/privacy-policy.md)
 
 ## Why Optibooth?
 

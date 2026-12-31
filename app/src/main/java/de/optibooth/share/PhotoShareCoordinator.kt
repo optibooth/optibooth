@@ -89,6 +89,16 @@ class PhotoShareCoordinator(
         }
     }
 
+    /** One QR code for several photos. */
+    suspend fun buildPhotoSetShareInfo(fileNames: List<String>, httpShareEnabled: Boolean): PhotoShareInfo {
+        val single = fileNames.singleOrNull()
+        if (!httpShareEnabled || single != null) return buildPhotoShareInfo(single.orEmpty(), httpShareEnabled)
+        return withContext(dispatchers.io) {
+            val url = server.getPhotoSetUrl(fileNames)
+            PhotoShareInfo(url = url, qr = url?.let { QrCodeGenerator.generate(it, 280) })
+        }
+    }
+
     /** Operator-only QR for the gallery index; url/qr are null unless the gallery index is enabled. */
     suspend fun buildGalleryShareInfo(): PhotoShareInfo = withContext(dispatchers.default) {
         val url = server.getGalleryUrl()

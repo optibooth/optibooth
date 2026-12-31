@@ -14,6 +14,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * - Photo tokens are HMAC-SHA256(secret, "photo:" + fileName): a guest who scanned the QR of one
  *   photo can open exactly that photo and nothing else.
+ * - Photo-set tokens do the same for the photos of one [PhotoSets] entry.
  * - The guest-gallery token unlocks the read-only guest gallery (`/gallery`); it is only embedded
  *   in share pages while the operator allows guests to browse all photos, and rotates when the
  *   gallery is switched off, so old links stay dead after re-enabling.
@@ -87,10 +88,13 @@ internal class ShareTokens(private val store: ShareKeyStore? = null, initial: Sh
 
     fun photoToken(fileName: String): String = state.mac("photo:$fileName")
 
+    fun photoSetToken(id: String): String = state.mac("photo-set:$id")
+
     /** Tells booths in one network apart; gives no access. */
     val boothId: String get() = state.mac("booth-id")
 
     fun isValidPhotoToken(fileName: String, presented: String?): Boolean = matches(photoToken(fileName), presented)
+    fun isValidPhotoSetToken(id: String, presented: String?): Boolean = matches(photoSetToken(id), presented)
     fun isValidFramesToken(presented: String?): Boolean = matches(framesToken, presented)
     fun isValidWallToken(presented: String?): Boolean = matches(wallToken, presented)
     fun isValidGuestGalleryToken(presented: String?): Boolean = matches(guestGalleryToken, presented)

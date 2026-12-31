@@ -127,6 +127,10 @@ data class ImmersiveCaptureState(
     val isRevealed: Boolean get() = focusShot >= shotTotal
 }
 
+/** [qr] null: no network, there is no link to show. */
+@Immutable
+data class MarkedShare(val count: Int, val qr: Bitmap?)
+
 /** [shotsLeft]: originals that stay behind unless they are to go as well. */
 @Immutable
 data class DeleteRequest(val files: ImmutableList<File>, val areOriginals: Boolean, val shotsLeft: Int)
@@ -142,6 +146,8 @@ data class GalleryUiState(
     val versions: Map<String, Long> = emptyMap(),
     /** Marked for a common action, in the order they were tapped; null: a tap opens the photo. */
     val marked: ImmutableSet<File>? = null,
+    /** QR code for all marked photos; null: not on show. */
+    val markedShare: MarkedShare? = null,
     /** Waits for the operator to confirm. */
     val deleteRequest: DeleteRequest? = null,
     val selectedFile: File? = null,

@@ -170,6 +170,7 @@ object AppModule {
         thumbCacheDir = storage.shareThumbsDir,
         overlayRenderer = overlayRenderer,
         webAssets = WebAssets.fromAssetManager(context.assets),
+        photoSetsFile = File(context.noBackupFilesDir, "photo_sets.json"),
         keyStore = ShareKeyStore(File(context.noBackupFilesDir, "share_keys.json")),
         guestLabel = GuestLabels(context)::get,
         boothName = LocalNameResponder {
