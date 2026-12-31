@@ -35,11 +35,11 @@ internal class AttractPrint(
 
 /** The prints of the attract mode, newest first; [shortSide] of the screen in px decides how large they are kept. */
 @Stable
-internal class AttractPrints(private val dispatchers: DispatcherProvider, shortSide: Int) {
+internal class AttractPrints(private val dispatchers: DispatcherProvider, shortSide: Int) : WallPhotos {
     private val printPx = (shortSide * 0.42f).toInt().coerceIn(320, 800)
     private val largePx = (shortSide * 0.78f).toInt().coerceIn(560, 1_500)
 
-    var all by mutableStateOf<List<AttractPrint>>(emptyList())
+    override var all by mutableStateOf<List<AttractPrint>>(emptyList())
         private set
 
     /** null: not known yet. */
@@ -47,19 +47,19 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
         private set
 
     /** All photos are loaded that will be; before that [all] holds the first few. */
-    var isComplete by mutableStateOf(false)
+    override var isComplete by mutableStateOf(false)
         private set
 
     /** Photos that exist, also those too old to be in [all]. */
     private var existing by mutableStateOf<Set<File>>(emptySet())
 
     /** Must leave the screen at once. Others that are not in [all] any more may go when nobody sees it. */
-    fun isDeleted(print: AttractPrint): Boolean = print.file != null && print.file !in existing
+    override fun isDeleted(print: AttractPrint): Boolean = print.file != null && print.file !in existing
 
     private var samples: List<AttractPrint> = emptyList()
 
     /** What the view flies to: photos of guests if there are any. */
-    val favorites: List<AttractPrint> get() = all.filter { it.file != null }.ifEmpty { all }
+    override val favorites: List<AttractPrint> get() = all.filter { it.file != null }.ifEmpty { all }
 
     suspend fun update(files: List<File>, loadSamples: suspend () -> List<Bitmap>) {
         existing = files.toSet()
@@ -92,6 +92,19 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
         }
     }
 
+    /** Only as large as the photo itself, and only in the memory of the GPU: on a tablet one takes up to 25 MB. */
+    override suspend fun closeUp(print: AttractPrint, longSide: Int): ImageBitmap? {
+        val file = print.file ?: return print.sharp
+        val side = longSide.coerceAtMost(MAX_CLOSE_UP_PX)
+        return withContext(dispatchers.default) {
+            runCatching {
+                BitmapCodec.decodeSampledBitmap(file, 2 * side)?.let { photo ->
+                    PrintArt.bake(photo, minOf(side, maxOf(photo.width, photo.height)), forGpu = true).also { photo.recycle() }
+                }
+            }.getOrNull()
+        }
+    }
+
     private suspend fun load(file: File): AttractPrint? = withContext(dispatchers.default) {
         runCatching {
             BitmapCodec.decodeSampledBitmap(file, 2 * printPx)?.let { photo -> printOf(file, photo).also { photo.recycle() } }
@@ -99,7 +112,8 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
     }
 
     private fun printOf(file: File?, photo: Bitmap): AttractPrint {
-        val sharp = PrintArt.bake(photo, printPx)
+        // Samples have no file to be read again for their close-up.
+        val sharp = PrintArt.bake(photo, if (file == null) maxOf(photo.width, photo.height) else printPx)
         return AttractPrint(file, sharp, PrintArt.soften(sharp.asAndroidBitmap()), photo.width / photo.height.coerceAtLeast(1).toFloat(), PrintArt.colorsOf(photo))
     }
 
@@ -109,6 +123,9 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
 
         /** Fewer guest photos are filled up with samples: the wall would repeat itself too soon. */
         const val ENOUGH_PRINTS = 6
+
+        /** Bounds the memory on screens with very many pixels. */
+        const val MAX_CLOSE_UP_PX = 2_800
     }
 }
 

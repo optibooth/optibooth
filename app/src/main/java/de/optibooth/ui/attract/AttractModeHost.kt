@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -244,14 +245,22 @@ private fun Show(
     var mirrorStyle by remember { mutableIntStateOf(0) }
     val styles = remember(show.look, show.frames) { MirrorStyles(show.look, show.frames, canLook = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) }
     val scenes = prints.hasGuestPhotos?.let { AttractPlan.scenes(show.scenes, it, show.hasLiveView) }
-    val scene = rememberTurn(scenes, show.mood, isActive, sources.liveView, onLiveViewNeeded)
+    val wallTurn = remember { WallTurn() }
+    val wallPhotos = remember { ShuffleBag<AttractPrint>() }
+    var isCloseUp by remember { mutableStateOf(false) }
+    val scene = rememberTurn(scenes, show.mood, isActive, wallTurn, sources.liveView, onLiveViewNeeded)
 
     AttractBackdrop(colors, show.mood, clock)
     val isCompact = LocalConfiguration.current.screenWidthDp < 600
     // A phone on its side: the button goes next to the picture.
     val isLow = LocalConfiguration.current.screenHeightDp < 480
-    // The frame shows the title itself.
-    val hasTitle = scene != AttractScene.MIRROR || styles[mirrorStyle].frameId == null
+    val hasTitle = when (scene) {
+        // The frame shows the title itself.
+        AttractScene.MIRROR -> styles[mirrorStyle].frameId == null
+        // It would lie on the faces.
+        AttractScene.FLOATING_PRINTS -> !isCloseUp
+        else -> true
+    }
     val shade by animateFloatAsState(if (hasTitle) 0.62f else 0f, BoothMotion.scene(), label = "attractShade")
     val clear = when {
         isLow -> PaddingValues(start = 24.dp, end = 248.dp, top = 16.dp, bottom = 16.dp)
@@ -261,7 +270,10 @@ private fun Show(
     Crossfade(targetState = scene, animationSpec = tween(BoothMotion.GRAND_MS), label = "attractScene") { now ->
         when (now) {
             null -> Unit
-            AttractScene.FLOATING_PRINTS -> PhotoWallScene(prints, show.mood, clock) { colors = it }
+            AttractScene.FLOATING_PRINTS -> PhotoWallScene(prints, show.mood, clock, wallPhotos, wallTurn) { print ->
+                isCloseUp = print != null
+                print?.let { colors = it.colors }
+            }
             AttractScene.PRINT_RAIN -> PrintRainScene(prints, show.mood) { colors = it }
             AttractScene.MIRROR -> MirrorScene(mirrorStyle, styles, show.mood, onStyle = { mirrorStyle = it }) { mirror(it, clear) }
         }
@@ -303,6 +315,7 @@ private fun rememberTurn(
     scenes: List<AttractScene>?,
     mood: AttractMood,
     isActive: Boolean,
+    wallTurn: WallTurn,
     liveView: StateFlow<Bitmap?>,
     onLiveViewNeeded: (Boolean) -> Unit
 ): AttractScene? {
@@ -319,13 +332,21 @@ private fun rememberTurn(
                 val hasPicture = withTimeoutOrNull(WAKE_CAMERA_MS) { liveView.drop(1).first { it != null } } != null
                 if (!hasPicture && scenes.size > 1) continue
             }
+            // Only now: a wall that fades out must not set out to a photo any more.
+            if (next == AttractScene.FLOATING_PRINTS) wallTurn.isLeaving = false
+            val groups = wallTurn.groupsShown + AttractPlan.WALL_GROUPS
             current = next
             if (next != AttractScene.MIRROR) {
                 delay(BoothMotion.GRAND_MS.toLong())
                 need(false)
             }
             if (scenes.size == 1) awaitCancellation()
-            delay(AttractPlan.holdMs(next, mood))
+            val holdMs = AttractPlan.holdMs(next, mood)
+            if (next == AttractScene.FLOATING_PRINTS) {
+                // Never in the middle of a close-up; the limit is for a wall that has nothing to show.
+                withTimeoutOrNull(holdMs * 3 / 2) { snapshotFlow { wallTurn.groupsShown }.first { it >= groups } }
+                wallTurn.isLeaving = true
+            } else delay(holdMs)
         }
     }
     return current

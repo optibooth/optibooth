@@ -19,8 +19,12 @@ internal object AttractPlan {
         }
     }
 
+    /** Groups the photo wall shows before another scene comes. */
+    const val WALL_GROUPS = 2
+
+    /** The photo wall ends with a group, not with the clock ([WallTurn]): for it this is the time that whole groups take. */
     fun holdMs(scene: AttractScene, mood: AttractMood): Long = when (scene) {
-        AttractScene.FLOATING_PRINTS -> 32_000L
+        AttractScene.FLOATING_PRINTS -> WALL_GROUPS * WallPace.of(mood).groupMs(WallPace.GROUP)
         // The camera works for this one: three styles, then it rests again.
         AttractScene.MIRROR -> 3 * mirrorStyleMs(mood)
         AttractScene.PRINT_RAIN -> RainMotion.roundMs(mood) * if (mood == AttractMood.PARTY) 3 else 2
