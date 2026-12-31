@@ -1,6 +1,14 @@
 package de.optibooth.ui.settings
 
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import de.optibooth.settings.AttractMood
+import de.optibooth.settings.AttractScene
 import de.optibooth.settings.BoothStyle
 import de.optibooth.ui.captureModeIcon
 import androidx.compose.foundation.horizontalScroll
@@ -123,6 +131,17 @@ internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (Settings
                     onSelect = { onUpdate { s -> s.copy(attractIdleSec = it) } }
                 )
                 HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+                AttractSceneChoice(settings.attractScenes) { onUpdate { s -> s.copy(attractScenes = it) } }
+                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+                OptionDropdownRow(
+                    title = stringResource(R.string.settings_attract_mood),
+                    options = AttractMood.entries,
+                    selected = settings.attractMood,
+                    optionLabel = { stringResource(it.labelRes) },
+                    onSelect = { onUpdate { s -> s.copy(attractMood = it) } },
+                    optionIcon = { if (it == AttractMood.CALM) Icons.Rounded.SelfImprovement else Icons.Rounded.Celebration }
+                )
+                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_attract_photos),
                     subtitle = stringResource(
@@ -134,6 +153,45 @@ internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (Settings
             }
         }
     }
+}
+
+/** Any number of scenes, at least one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AttractSceneChoice(chosen: Set<AttractScene>, onChoose: (Set<AttractScene>) -> Unit) {
+    val scenes = chosen.ifEmpty { AttractScene.DEFAULT }
+    val colors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = AccentChampagne,
+        selectedLabelColor = Color.Black,
+        selectedLeadingIconColor = Color.Black,
+        labelColor = Color.White,
+        iconColor = AccentChampagne
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+        Text(stringResource(R.string.settings_attract_scenes), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AttractScene.entries.forEach { scene ->
+                val isOn = scene in scenes
+                FilterChip(
+                    selected = isOn,
+                    onClick = {
+                        // The last one stays: without any there would be nothing to show.
+                        val next = if (isOn) scenes - scene else scenes + scene
+                        if (next.isNotEmpty()) onChoose(next)
+                    },
+                    label = { Text(stringResource(scene.labelRes)) },
+                    leadingIcon = { Icon(attractSceneIcon(scene), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    colors = colors
+                )
+            }
+        }
+    }
+}
+
+private fun attractSceneIcon(scene: AttractScene): ImageVector = when (scene) {
+    AttractScene.PHOTO_WALL -> Icons.Rounded.PhotoLibrary
+    AttractScene.MIRROR -> Icons.Rounded.AutoFixHigh
+    AttractScene.PRINT_RAIN -> Icons.Rounded.Style
 }
 
 @Composable

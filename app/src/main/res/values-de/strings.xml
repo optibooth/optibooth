@@ -85,15 +85,22 @@
     <string name="settings_guest_reset_hint">Nach %1$s ohne Berührung gelten wieder Vorlage, Rahmen und Look, wie du sie hier eingestellt hast</string>
     <string name="settings_guest_style_differs">Am Bildschirm waren Vorlage, Rahmen oder Look anders gewählt</string>
     <string name="settings_guest_style_adopt">Als Start übernehmen</string>
-    <string name="settings_attract">Diashow im Leerlauf</string>
+    <string name="settings_attract">Show im Leerlauf</string>
     <string name="settings_attract_hint">Lockt Gäste an, wenn niemand die Fotobox bedient; ein Tipp startet das nächste Foto. Energiesparen greift erst danach.</string>
     <string name="settings_attract_idle">Startet nach</string>
     <string name="settings_attract_summary">Startet nach %1$s</string>
     <string name="settings_attract_idle_sec">%1$d s</string>
     <string name="settings_attract_idle_min">%1$d min</string>
     <string name="settings_attract_photos">Gästefotos zeigen</string>
-    <string name="settings_attract_photos_on">Die letzten Fotos laufen als Diashow</string>
-    <string name="settings_attract_photos_off">Nur animierter Hinweis über der Live-Ansicht</string>
+    <string name="settings_attract_photos_on">Die letzten Fotos sind Teil der Show</string>
+    <string name="settings_attract_photos_off">Beispiel-Prints statt Gästefotos</string>
+    <string name="settings_attract_scenes">Zeigt</string>
+    <string name="settings_attract_mood">Stimmung</string>
+    <string name="attract_scene_wall">Fotowand</string>
+    <string name="attract_scene_mirror">Magischer Spiegel</string>
+    <string name="attract_scene_rain">Print-Regen</string>
+    <string name="attract_mood_calm">Ruhig</string>
+    <string name="attract_mood_party">Party</string>
     <!-- Guest Wi-Fi -->
     <string name="settings_wifi_section">Gäste-WLAN</string>
     <string name="settings_wifi_intro">Vor dem Foto-QR erscheint ein WLAN-QR: Gäste verbinden sich mit einem Scan und laden dann ihr Foto.</string>

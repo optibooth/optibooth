@@ -1,103 +1,111 @@
 package de.optibooth.ui.attract
 
-import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
+import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import de.optibooth.R
-import de.optibooth.ui.AccentChampagne
+import de.optibooth.settings.AttractMood
+import de.optibooth.settings.AttractScene
+import de.optibooth.settings.PhotoLook
 import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.SurfaceDark
+import de.optibooth.ui.launch.LensGeometry
 import de.optibooth.ui.powersave.PowerSaveState
 import de.optibooth.ui.powersave.PowerSaverController
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import kotlin.random.Random
 
 private const val TICK_MS = 500L
-private const val SLIDE_MS = 6_000
-private const val SLIDE_FADE_MS = 1_400
-private const val AURORA_MS = 14_000
-private const val RELOAD_EVERY_SLIDES = 5
 private const val HIDE_AFTER_MS = 1_000L
 
+/** A camera that was at rest needs a moment for its first picture; after this the mirror is left out. */
+private const val WAKE_CAMERA_MS = 8_000L
+
+/** What the idle booth shows, from the settings. */
+internal data class AttractShow(
+    val scenes: Set<AttractScene>,
+    val mood: AttractMood,
+    val showPhotos: Boolean,
+    /** For the mirror: look and frames of the event. */
+    val look: PhotoLook,
+    val frames: ImmutableList<String>,
+    val hasLiveView: Boolean
+)
+
+/** Where its pictures come from. */
+internal class AttractSources(
+    val photos: suspend () -> List<File>,
+    /** Prints of the templates, as long as there are few photos. */
+    val samples: suspend () -> List<Bitmap>,
+    val liveView: StateFlow<Bitmap?>
+)
+
 /**
- * Attract mode: after [idleSec] without a touch the live view turns into a slideshow of recent
- * photos (or the live picture in the frame of the event) with "Tap for your photo". The big button starts a
- * session right away; a tap anywhere else just returns to the live view. Never shown while
- * [allowed] is false (dialogs, editors, a running session).
+ * Attract mode: after [idleSec] without a touch the live view turns into a [show] with "Tap for your
+ * photo". The shutter starts a session right away and opens like a lens onto the countdown; a tap
+ * anywhere else just returns to the live view. Never shown while [allowed] is false (dialogs,
+ * editors, a running session).
  *
  * [controller] is a plain idle timer ([PowerSaverController] reused): BLACKOUT = attract visible.
  */
 @Composable
-fun AttractModeHost(
+internal fun AttractModeHost(
     controller: PowerSaverController,
     enabled: Boolean,
     allowed: Boolean,
     idleSec: Int,
-    showPhotos: Boolean,
+    show: AttractShow,
+    sources: AttractSources,
     title: @Composable (fontSize: TextUnit) -> Unit,
-    /** Without photos: the live picture of the event, without controls. Empty if the camera has none. */
-    backdrop: @Composable () -> Unit,
+    /** The live picture in a look and a frame, without controls; the frame keeps the padding free. */
+    mirror: @Composable (MirrorStyle, PaddingValues) -> Unit,
     interactionSignals: Flow<Unit>,
-    loadPhotos: suspend () -> List<File>,
+    /** The camera may rest while its picture is not part of the show. */
+    onLiveViewNeeded: (Boolean) -> Unit,
     onStart: () -> Unit,
     /** Below the blackout: nothing moves, nothing is loaded, for hours. */
     isHidden: Boolean = false,
@@ -123,197 +131,192 @@ fun AttractModeHost(
     val state by controller.state.collectAsStateWithLifecycle()
     val active = enabled && allowed && state == PowerSaveState.BLACKOUT
 
+    var isPresent by remember { mutableStateOf(false) }
+    var startsPhoto by remember { mutableStateOf(false) }
+    val alpha = remember { Animatable(0f) }
+    val lens = remember { Animatable(0f) }
+    var lensCenter by remember { mutableStateOf(Offset.Zero) }
+    var lensRadius by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(active) {
+        if (active) {
+            startsPhoto = false
+            lens.snapTo(0f)
+            isPresent = true
+            alpha.animateTo(1f, BoothMotion.grand())
+        } else if (isPresent) {
+            if (startsPhoto) lens.animateTo(1f, tween(BoothMotion.GRAND_MS, easing = BoothMotion.Travel))
+            else alpha.animateTo(0f, BoothMotion.standard())
+            isPresent = false
+            alpha.snapTo(0f)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         content()
-        AnimatedVisibility(visible = active, enter = fadeIn(BoothMotion.grand()), exit = fadeOut(BoothMotion.standard())) {
-            AttractOverlay(
-                showPhotos = showPhotos,
-                isHidden = isHidden,
-                title = title,
-                backdrop = backdrop,
-                loadPhotos = loadPhotos,
-                onDismiss = { controller.wake() },
-                onStart = {
-                    controller.wake()
-                    onStart()
-                }
-            )
+        if (isPresent) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { this.alpha = alpha.value }
+                    .drawWithContent {
+                        val p = lens.value
+                        if (p <= 0f) drawContent()
+                        else {
+                            val r = LensGeometry.radius(p, lensRadius, LensGeometry.fullRadius(lensCenter, size))
+                            clipPath(LensGeometry.opening(lensCenter, r, p), ClipOp.Difference) { this@drawWithContent.drawContent() }
+                        }
+                    }
+            ) {
+                AttractOverlay(
+                    // On its way out it takes no more taps: they are meant for the booth behind it.
+                    isActive = active,
+                    isHidden = isHidden,
+                    show = show,
+                    sources = sources,
+                    title = title,
+                    mirror = mirror,
+                    onLiveViewNeeded = onLiveViewNeeded,
+                    onLens = { center, radius -> lensCenter = center; lensRadius = radius },
+                    onDismiss = { controller.wake() },
+                    onStart = {
+                        startsPhoto = true
+                        controller.wake()
+                        onStart()
+                    }
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun AttractOverlay(
-    showPhotos: Boolean,
+    isActive: Boolean,
     isHidden: Boolean,
+    show: AttractShow,
+    sources: AttractSources,
     title: @Composable (fontSize: TextUnit) -> Unit,
-    backdrop: @Composable () -> Unit,
-    loadPhotos: suspend () -> List<File>,
+    mirror: @Composable (MirrorStyle, PaddingValues) -> Unit,
+    onLiveViewNeeded: (Boolean) -> Unit,
+    onLens: (Offset, Float) -> Unit,
     onDismiss: () -> Unit,
     onStart: () -> Unit
 ) {
-    // Random order (shuffle bag): every recent photo once per round; fresh photos come next.
-    val bag = remember { ShuffleBag<File>() }
-    var hasPhotos by remember { mutableStateOf(false) }
-    var current by remember { mutableStateOf<File?>(null) }
     var isResting by remember { mutableStateOf(false) }
     LaunchedEffect(isHidden) {
-        if (isHidden) delay(HIDE_AFTER_MS) // the blackout fades in over the running slideshow
+        if (isHidden) delay(HIDE_AFTER_MS) // the blackout fades in over the running show
         isResting = isHidden
-    }
-    LaunchedEffect(showPhotos, isResting) {
-        if (isResting) return@LaunchedEffect
-        if (!showPhotos) {
-            bag.update(emptyList())
-            hasPhotos = false
-            current = null
-            return@LaunchedEffect
-        }
-        var slides = 0
-        while (true) {
-            if (slides % RELOAD_EVERY_SLIDES == 0) {
-                bag.update(runCatching { loadPhotos() }.getOrDefault(emptyList()))
-                hasPhotos = !bag.isEmpty
-            }
-            current = bag.next()
-            delay(SLIDE_MS.toLong())
-            slides++
-        }
     }
     val dismissLabel = stringResource(R.string.cd_attract_dismiss)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SurfaceDark)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClickLabel = dismissLabel,
-                onClick = onDismiss
+            .then(
+                if (!isActive) Modifier else Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClickLabel = dismissLabel,
+                    onClick = onDismiss
+                )
             )
     ) {
-        if (isResting) return@Box
-        val shown = current
-        if (shown != null) {
-            Crossfade(targetState = shown, animationSpec = tween(SLIDE_FADE_MS), label = "attractSlide") { file ->
-                KenBurnsPhoto(file)
-            }
-        } else {
-            AuroraBackdrop()
-            backdrop()
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.55f),
-                        0.3f to Color.Transparent,
-                        0.62f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.78f)
-                    )
-                )
-        )
-        val isCompact = LocalConfiguration.current.screenWidthDp < 600
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                // On phones the title is as wide as the buttons of the live view behind it: it goes below them.
-                .padding(top = if (isCompact) 84.dp else 40.dp, bottom = 40.dp, start = if (isCompact) 20.dp else 32.dp, end = if (isCompact) 20.dp else 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            title(if (isCompact) 40.sp else 60.sp)
-            StartButton(isCompact, onStart)
-        }
+        if (!isResting) Show(isActive, show, sources, title, mirror, onLiveViewNeeded, onLens, onStart)
     }
 }
 
 @Composable
-private fun KenBurnsPhoto(file: File) {
-    val context = LocalContext.current
-    val request = remember(file) {
-        ImageRequest.Builder(context).data(file).size(1920).build()
-    }
-    val origin = remember(file) { TransformOrigin(Random.nextFloat() * 0.6f + 0.2f, Random.nextFloat() * 0.6f + 0.2f) }
-    val zoom = rememberInfiniteTransition(label = "kenBurns").animateFloat(
-        initialValue = 1f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(tween(SLIDE_MS + SLIDE_FADE_MS, easing = LinearEasing), RepeatMode.Reverse),
-        label = "kenBurnsZoom"
-    )
-    Box(modifier = Modifier.fillMaxSize()) {
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(40.dp) else Modifier)
-                .graphicsLayer { alpha = 0.55f; scaleX = 1.15f; scaleY = 1.15f }
-        )
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 48.dp, end = 48.dp, top = 132.dp, bottom = 148.dp)
-                .graphicsLayer {
-                    transformOrigin = origin
-                    scaleX = zoom.value
-                    scaleY = zoom.value
-                }
-        )
-    }
-}
+private fun Show(
+    isActive: Boolean,
+    show: AttractShow,
+    sources: AttractSources,
+    title: @Composable (fontSize: TextUnit) -> Unit,
+    mirror: @Composable (MirrorStyle, PaddingValues) -> Unit,
+    onLiveViewNeeded: (Boolean) -> Unit,
+    onLens: (Offset, Float) -> Unit,
+    onStart: () -> Unit
+) {
+    val clock = rememberSceneClock()
+    val prints = rememberAttractPrints(isActive, show.showPhotos, sources.photos, sources.samples)
+    var colors by remember { mutableStateOf(PhotoColors.DEFAULT) }
+    var mirrorStyle by remember { mutableIntStateOf(0) }
+    val styles = remember(show.look, show.frames) { MirrorStyles(show.look, show.frames) }
+    val scenes = prints.hasGuestPhotos?.let { AttractPlan.scenes(show.scenes, it, show.hasLiveView) }
+    val scene = rememberTurn(scenes, show.mood, isActive, sources.liveView, onLiveViewNeeded)
 
-/** Slow drifting champagne glow when there are no photos (or showing them is off). */
-@Composable
-private fun AuroraBackdrop() {
-    val t = rememberInfiniteTransition(label = "aurora")
-    val shift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(AURORA_MS, easing = LinearEasing), RepeatMode.Reverse), label = "auroraShift")
+    AttractBackdrop(colors, show.mood, clock)
+    val isCompact = LocalConfiguration.current.screenWidthDp < 600
+    // The frame shows the title itself.
+    val hasTitle = scene != AttractScene.MIRROR || !styles.hasFrames
+    val clear = if (isCompact) PaddingValues(start = 12.dp, end = 12.dp, top = 84.dp, bottom = 200.dp) else PaddingValues(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 228.dp)
+    Crossfade(targetState = scene, animationSpec = tween(BoothMotion.GRAND_MS), label = "attractScene") { now ->
+        when (now) {
+            null -> Unit
+            AttractScene.PHOTO_WALL -> PhotoWallScene(prints, show.mood, clock) { colors = it }
+            AttractScene.PRINT_RAIN -> PrintRainScene(prints, show.mood) { colors = it }
+            AttractScene.MIRROR -> MirrorScene(mirrorStyle, styles, show.mood, onStyle = { mirrorStyle = it }) { mirror(it, clear) }
+        }
+    }
+    if (show.mood == AttractMood.PARTY) Confetti(colors, clock)
     Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = if (hasTitle) 0.5f else 0f),
+                0.28f to Color.Transparent,
+                0.62f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.72f)
+            )
+        )
+    )
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(AccentChampagne.copy(alpha = 0.22f), Color.Transparent),
-                    center = androidx.compose.ui.geometry.Offset(400f + shift * 900f, 300f + shift * 300f),
-                    radius = 1100f
-                )
-            )
-    )
+            .safeDrawingPadding()
+            // On phones the title is as wide as the buttons of the live view behind it: it goes below them.
+            .padding(top = if (isCompact) 84.dp else 40.dp, bottom = 40.dp, start = if (isCompact) 20.dp else 32.dp, end = if (isCompact) 20.dp else 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Crossfade(targetState = hasTitle, animationSpec = tween(BoothMotion.SCENE_MS), label = "attractTitle") { visible ->
+            if (visible) WrittenTitle { title(if (isCompact) 44.sp else 76.sp) } else Spacer(Modifier)
+        }
+        StartRing(isCompact, colors, clock, isActive, onLens, onStart)
+    }
 }
 
+/**
+ * The scene whose turn it is; null until it is known what there is to show. The camera is woken
+ * before the mirror: the scene before stays until there is a new picture, never an old one.
+ */
 @Composable
-private fun StartButton(isCompact: Boolean, onStart: () -> Unit) {
-    val pulse = rememberInfiniteTransition(label = "attractCta").animateFloat(
-        initialValue = 1f,
-        targetValue = 1.06f,
-        animationSpec = BoothMotion.breath(),
-        label = "attractCtaPulse"
-    )
-    val label = stringResource(R.string.attract_cta)
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = AccentChampagne,
-        shadowElevation = 18.dp,
-        modifier = Modifier
-            .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-            .semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = onStart)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = if (isCompact) 24.dp else 36.dp, vertical = if (isCompact) 18.dp else 22.dp)
-        ) {
-            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Color.Black, modifier = Modifier.size(34.dp))
-            Spacer(modifier = Modifier.width(14.dp))
-            Text(label, color = Color.Black, fontSize = if (isCompact) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.width(14.dp))
-            Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = Color.Black.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
+private fun rememberTurn(
+    scenes: List<AttractScene>?,
+    mood: AttractMood,
+    isActive: Boolean,
+    liveView: StateFlow<Bitmap?>,
+    onLiveViewNeeded: (Boolean) -> Unit
+): AttractScene? {
+    var current by remember { mutableStateOf<AttractScene?>(null) }
+    val need by rememberUpdatedState(onLiveViewNeeded)
+    DisposableEffect(Unit) { onDispose { need(true) } }
+    LaunchedEffect(scenes, mood, isActive) {
+        if (scenes == null || !isActive) return@LaunchedEffect
+        var turn = scenes.indexOf(current).coerceAtLeast(0)
+        while (true) {
+            val next = scenes[turn++ % scenes.size]
+            if (next == AttractScene.MIRROR) {
+                need(true)
+                val hasPicture = withTimeoutOrNull(WAKE_CAMERA_MS) { liveView.drop(1).first { it != null } } != null
+                if (!hasPicture && scenes.size > 1) continue
+            }
+            current = next
+            if (next != AttractScene.MIRROR) {
+                delay(BoothMotion.GRAND_MS.toLong())
+                need(false)
+            }
+            if (scenes.size == 1) awaitCancellation()
+            delay(AttractPlan.holdMs(next, mood))
         }
     }
+    return current
 }

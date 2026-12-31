@@ -87,15 +87,22 @@
     <string name="settings_guest_reset_hint">After %1$s without a touch, template, frame and look are as you set them here</string>
     <string name="settings_guest_style_differs">A different template, frame or look was chosen on the screen</string>
     <string name="settings_guest_style_adopt">Use as start</string>
-    <string name="settings_attract">Slideshow when idle</string>
+    <string name="settings_attract">Show when idle</string>
     <string name="settings_attract_hint">Attracts guests while nobody uses the photo booth; a tap starts the next photo. Power saving only kicks in afterwards.</string>
     <string name="settings_attract_idle">Starts after</string>
     <string name="settings_attract_summary">Starts after %1$s</string>
     <string name="settings_attract_idle_sec">%1$d s</string>
     <string name="settings_attract_idle_min">%1$d min</string>
     <string name="settings_attract_photos">Show guest photos</string>
-    <string name="settings_attract_photos_on">The latest photos run as a slideshow</string>
-    <string name="settings_attract_photos_off">Only an animated hint over the live view</string>
+    <string name="settings_attract_photos_on">The latest photos are part of the show</string>
+    <string name="settings_attract_photos_off">Sample prints instead of guest photos</string>
+    <string name="settings_attract_scenes">Shows</string>
+    <string name="settings_attract_mood">Mood</string>
+    <string name="attract_scene_wall">Photo wall</string>
+    <string name="attract_scene_mirror">Magic mirror</string>
+    <string name="attract_scene_rain">Print rain</string>
+    <string name="attract_mood_calm">Calm</string>
+    <string name="attract_mood_party">Party</string>
     <!-- Guest Wi-Fi -->
     <string name="settings_wifi_section">Guest Wi-Fi</string>
     <string name="settings_wifi_intro">A Wi-Fi QR code appears before the photo QR code: guests join with one scan and then download their photo.</string>

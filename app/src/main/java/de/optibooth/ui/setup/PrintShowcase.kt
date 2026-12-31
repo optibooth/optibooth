@@ -51,6 +51,9 @@ private val PRINTS = listOf(
 private const val FIRST_DROP_MS = 150L
 private const val NEXT_DROP_MS = 1_500L
 
+/** The same prints for other screens. */
+internal suspend fun samplePrints(title: String, load: TemplateLoader): List<Bitmap> = PRINTS.mapNotNull { load(it.mode, CollageLook(it.style), title) }
+
 /**
  * What comes out of the booth, while there is no camera image to show yet: prints drop onto a pile
  * one after the other. They are the real templates, drawn by the real renderer.
