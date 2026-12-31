@@ -232,6 +232,18 @@ class OptiboothViewModel @Inject constructor(
         onBanner = ::showBanner
     )
 
+    private val photoPlace = PhotoPlaceController(
+        library = library,
+        scope = viewModelScope,
+        dispatchers = dispatchers,
+        busy = SubState({ _uiState.value.photosBusy }, { tr -> _uiState.update { it.copy(photosBusy = tr(it.photosBusy)) } }),
+        onPhotosChanged = {
+            gallery.refreshFiles()
+            viewModelScope.launch { refreshStorage() }
+        },
+        onBanner = ::showBanner
+    )
+
     /** Web remote (`/remote`). */
     internal val remoteShutter = RemoteControl(
         screen = { _uiState.value },
@@ -283,7 +295,7 @@ class OptiboothViewModel @Inject constructor(
             camera.setDownloadQuality(loaded.photoQuality.cameraOriginal)
             camera.setLiveViewQuality(loaded.liveViewQuality)
             camera.setCameraLook(loaded.cameraLook, loaded.skinSmoothing)
-            library.setSystemGalleryExport(loaded.exportToSystemGallery)
+            library.setPublicFolder(loaded.exportToSystemGallery)
             camera.start(initialProviderId)
             // The setup explains what the camera is for before Android asks.
             if (loaded.setupPending) setup.open()
@@ -407,6 +419,7 @@ class OptiboothViewModel @Inject constructor(
             is OptiboothAction.RenameProfile -> profiles.rename(action.id, action.name)
             is OptiboothAction.DeleteProfile -> profiles.delete(action.id)
             is OptiboothAction.ExportProfile -> profiles.requestExport(action.id)
+            OptiboothAction.RestorePhotos -> _events.trySend(OptiboothEvent.PickPhotoFolder)
             OptiboothAction.ImportProfile -> profiles.requestImport()
             OptiboothAction.ShareCrashReport -> _uiState.value.systemStatus?.lastCrash?.let {
                 _events.trySend(OptiboothEvent.ShareText(UiText.Res(R.string.crash_report_subject), it.text))
@@ -696,7 +709,7 @@ class OptiboothViewModel @Inject constructor(
             camera.setCameraLook(newSettings.cameraLook, newSettings.skinSmoothing)
         }
         if (newSettings.exportToSystemGallery != prev.exportToSystemGallery) {
-            library.setSystemGalleryExport(newSettings.exportToSystemGallery)
+            library.setPublicFolder(newSettings.exportToSystemGallery)
         }
         guestWifi.apply(newSettings)
         if (shareLinks.affectsServer(prev, newSettings)) {
@@ -713,6 +726,8 @@ class OptiboothViewModel @Inject constructor(
     fun onProfileExportTarget(uri: Uri) = profiles.exportTo(uri)
 
     fun onProfileImportSource(uri: Uri) = profiles.importFrom(uri)
+
+    fun onPhotoFolderPicked(folder: Uri) = photoPlace.restoreFrom(folder)
 
     /** Newest photos for the attract slideshow. */
     suspend fun recentPhotos(limit: Int = ATTRACT_PHOTO_LIMIT): List<File> =

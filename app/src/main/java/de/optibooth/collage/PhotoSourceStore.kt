@@ -31,25 +31,43 @@ import de.optibooth.settings.EventDate
  * O(slots) instead of re-parsing every recipe per source.
  */
 class PhotoSourceStore(
-    private val baseDir: File,
-    /** A source is gone for good: derived copies of it (thumbnails) must go as well. */
-    private val onSourceDeleted: (sourceId: String) -> Unit = {}
+    /** Asked every time: the photos can move to another place while the booth runs. */
+    private val dirs: () -> Dirs,
+    /** Shared with the owner of the photos, so that nothing is written while they change their place. */
+    private val lock: Any = Any(),
+    /** The shots of a deleted collage stay on the disk for the operator. */
+    private val keepsCollageShots: () -> Boolean = { false },
+    /** A source is no longer in use: derived copies of it (thumbnails) must go. */
+    private val onSourceReleased: (sourceId: String) -> Unit = {}
 ) {
+    class Dirs(val sources: File, val recipes: File)
+
+    constructor(baseDir: File, onSourceReleased: (sourceId: String) -> Unit = {}) :
+        this(dirs = { Dirs(File(baseDir, "sources"), File(baseDir, "recipes")) }, onSourceReleased = onSourceReleased)
+
+    companion object {
+        private val SOURCE_ID = Regex("src_[0-9a-f]+\\.jpg")
+
+        /** Recipes lie in a public folder: a name in one must never lead to another file. */
+        fun isSourceId(name: String): Boolean = SOURCE_ID.matches(name)
+
+        /** Named by content, so the same shot is stored only once. */
+        fun sourceIdOf(bytes: ByteArray): String =
+            "src_" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }.take(24) + ".jpg"
+    }
+
+    /**
+     * Only kept for the operator, no photo needs it. Never true while a recipe is unreadable (written by a newer
+     * version): which sources it needs is unknown.
+     */
+    fun isLeftOver(sourceId: String): Boolean = synchronized(lock) {
+        index()[sourceId].isNullOrEmpty() && recipeFiles().none { it.name !in recipeRefs }
+    }
 
     /** Every single shot as the camera took it, also those inside collages. Read only outside this class. */
-    val sourcesDir: File by lazy {
-        File(baseDir, "sources").apply {
-            if (!exists()) mkdirs()
-            AtomicFiles.cleanTempFiles(this)
-        }
-    }
+    val sourcesDir: File get() = dirs().sources
 
-    private val recipesDir: File by lazy {
-        File(baseDir, "recipes").apply {
-            if (!exists()) mkdirs()
-            AtomicFiles.cleanTempFiles(this)
-        }
-    }
+    private val recipesDir: File get() = dirs().recipes
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -57,19 +75,26 @@ class PhotoSourceStore(
         encodeDefaults = true
     }
 
-    private val lock = Any()
-
     /** sourceId → recipe file names referencing it (lazy; guarded by [lock]). */
     private var sourceRefs: MutableMap<String, MutableSet<String>>? = null
 
     /** recipe file name → its sourceIds (reverse of [sourceRefs]). */
-    private val recipeRefs = HashMap<String, Set<String>>()
+    private val recipeRefs = HashMap<String, Refs>()
+
+    private class Refs(val sourceIds: Set<String>, val isCollage: Boolean)
+
+    private fun refsOf(recipe: PhotoRecipe) = Refs(recipe.slots.map { it.sourceId }.toSet(), recipe.mode.isComposite)
+
+    /** The files changed behind the back of this class. */
+    fun reload() = synchronized(lock) { sourceRefs = null }
+
+    /** Part of a photo or collage that still exists; the others are kept for the operator only. */
+    fun isInUse(sourceId: String): Boolean = synchronized(lock) { !index()[sourceId].isNullOrEmpty() }
 
     fun saveRawSource(bytes: ByteArray): String {
-        val hash = sha256Hex(bytes).take(24)
-        val sourceId = "src_${hash}.jpg"
-        val target = File(sourcesDir, sourceId)
+        val sourceId = sourceIdOf(bytes)
         synchronized(lock) {
+            val target = sourceFile(sourceId)
             // dedupe only on a complete file; a truncated one (crash mid-write) is repaired
             if (!target.isFile || target.length() != bytes.size.toLong()) {
                 AtomicFiles.write(target, bytes)
@@ -83,8 +108,9 @@ class PhotoSourceStore(
 
     fun sourceFile(sourceId: String): File = File(sourcesDir, sourceId)
 
+    /** The shots of all existing photos and collages. */
     fun listAllSources(): List<File> =
-        sourcesDir.listFiles { f -> f.isFile && f.extension.equals("jpg", ignoreCase = true) && !AtomicFiles.isTempFile(f) }
+        sourcesDir.listFiles { f -> isSourceId(f.name) && f.isFile && isInUse(f.name) }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
 
@@ -244,8 +270,8 @@ class PhotoSourceStore(
      * and preserves its mirror flag if a recipe exists.
      */
     fun resolveCleanSource(file: File): ResolvedSource {
-        if (file.parentFile == sourcesDir) {
-            return ResolvedSource(file = file, mirrored = false)
+        if (isSourceId(file.name)) {
+            return ResolvedSource(file = sourceFile(file.name), mirrored = false)
         }
         val recipe = loadRecipe(file) ?: return ResolvedSource(file = file, mirrored = false)
         val firstSlot = recipe.slots.sortedBy { it.index ?: 0 }.firstOrNull { slot ->
@@ -264,61 +290,60 @@ class PhotoSourceStore(
             val recipeFile = recipeFileFor(outputFile)
             if (!recipeFile.exists()) return
             val refs = index()
-            val ids = recipeRefs.remove(recipeFile.name) ?: emptySet()
+            val gone = recipeRefs.remove(recipeFile.name)
             recipeFile.delete()
-            release(ids, recipeFile.name, refs)
+            if (gone != null) release(gone.sourceIds, recipeFile.name, refs, wasCollage = gone.isCollage)
         }
     }
 
     /** [recipeName] no longer needs [ids]: a source without any other recipe goes. Caller holds [lock]. */
-    private fun release(ids: Set<String>, recipeName: String, refs: MutableMap<String, MutableSet<String>>) {
+    private fun release(ids: Set<String>, recipeName: String, refs: MutableMap<String, MutableSet<String>>, wasCollage: Boolean) {
         for (id in ids) {
             val users = refs[id]
             users?.remove(recipeName)
             if (users.isNullOrEmpty()) {
                 refs.remove(id)
-                sourceFile(id).delete()
-                onSourceDeleted(id)
+                if (!(wasCollage && keepsCollageShots())) sourceFile(id).delete()
+                onSourceReleased(id)
             }
         }
     }
 
     /**
-     * Removes recipes whose photo is gone ([liveOutputs] = base names of existing photos) and
-     * sources no remaining recipe references, both only if last modified before [olderThan]
-     * (a capture in flight writes its sources before its recipe).
+     * Removes recipes whose photo is gone ([isLive] by base name) with their sources, and sources no recipe
+     * references, both only if last modified before [olderThan] (a capture in flight writes its
+     * sources before its recipe).
      *
      * @return number of deleted files
      */
-    fun sweepOrphans(liveOutputs: Set<String>, olderThan: Long): Int = synchronized(lock) {
+    fun sweepOrphans(isLive: (baseName: String) -> Boolean, olderThan: Long): Int = synchronized(lock) {
         var removed = 0
-        recipesDir.listFiles { f -> f.isFile && f.extension == "json" }?.forEach { recipe ->
-            if (recipe.nameWithoutExtension !in liveOutputs && recipe.lastModified() < olderThan && recipe.delete()) removed++
+        sourceRefs = null // as it is on disk now
+        recipeFiles().forEach { recipe ->
+            if (!isLive(recipe.nameWithoutExtension) && recipe.lastModified() < olderThan) {
+                deleteRecipeFor(recipe)
+                if (!recipe.exists()) removed++
+            }
         }
-        sourceRefs = null // rebuild from what is left on disk
+        // Unreferenced ones may be the shots of a deleted collage.
+        if (keepsCollageShots()) return removed
         val refs = index()
         // The sources of an unreadable recipe are unknown; its photo still needs them.
-        if (recipesDir.listFiles { f -> f.isFile && f.extension == "json" }.orEmpty().any { it.name !in recipeRefs }) return removed
+        if (recipeFiles().any { it.name !in recipeRefs }) return removed
         sourcesDir.listFiles { f -> f.isFile && !AtomicFiles.isTempFile(f) }?.forEach { source ->
             if (refs[source.name].isNullOrEmpty() && source.lastModified() < olderThan && source.delete()) {
-                onSourceDeleted(source.name)
+                onSourceReleased(source.name)
                 removed++
             }
         }
         removed
     }
 
-    fun deleteAll() {
-        synchronized(lock) {
-            recipesDir.listFiles()?.forEach { it.delete() }
-            sourcesDir.listFiles()?.forEach { it.delete() }
-            sourceRefs = HashMap()
-            recipeRefs.clear()
-        }
-    }
+    private fun recipeFiles(): List<File> = recipesDir.listFiles { f -> f.extension == "json" && f.isFile }.orEmpty().asList()
 
     private fun ensureSourceIdForFile(file: File): String {
-        if (file.parentFile == sourcesDir && file.exists()) {
+        // By name: the photos may have moved since the editor opened.
+        if (isSourceId(file.name) && sourceFile(file.name).exists()) {
             return file.name
         }
         val existingRecipe = loadRecipe(file)
@@ -330,15 +355,15 @@ class PhotoSourceStore(
     }
 
     private fun writeRecipe(outputFile: File, recipe: PhotoRecipe) {
-        val recipeFile = recipeFileFor(outputFile)
         synchronized(lock) {
+            val recipeFile = recipeFileFor(outputFile)
             val refs = index() // before the write: it still knows the photos of the old recipe
             AtomicFiles.writeText(recipeFile, json.encodeToString(recipe))
-            val before = recipeRefs[recipeFile.name].orEmpty()
-            val ids = recipe.slots.map { it.sourceId }.toSet()
-            recipeRefs[recipeFile.name] = ids
-            ids.forEach { refs.getOrPut(it) { HashSet() }.add(recipeFile.name) }
-            release(before - ids, recipeFile.name, refs)
+            val before = recipeRefs[recipeFile.name]
+            val now = refsOf(recipe)
+            recipeRefs[recipeFile.name] = now
+            now.sourceIds.forEach { refs.getOrPut(it) { HashSet() }.add(recipeFile.name) }
+            if (before != null) release(before.sourceIds - now.sourceIds, recipeFile.name, refs, wasCollage = before.isCollage)
         }
     }
 
@@ -347,11 +372,10 @@ class PhotoSourceStore(
         sourceRefs?.let { return it }
         val refs = HashMap<String, MutableSet<String>>()
         recipeRefs.clear()
-        recipesDir.listFiles { f -> f.isFile && f.extension == "json" }?.forEach { file ->
-            val recipe = runCatching { json.decodeFromString<PhotoRecipe>(file.readText()) }.getOrNull() ?: return@forEach
-            val ids = recipe.slots.map { it.sourceId }.toSet()
-            recipeRefs[file.name] = ids
-            ids.forEach { refs.getOrPut(it) { HashSet() }.add(file.name) }
+        recipeFiles().forEach { file ->
+            val entry = refsOf(read(file) ?: return@forEach)
+            recipeRefs[file.name] = entry
+            entry.sourceIds.forEach { refs.getOrPut(it) { HashSet() }.add(file.name) }
         }
         sourceRefs = refs
         return refs
@@ -360,18 +384,16 @@ class PhotoSourceStore(
     private fun loadRecipe(outputFile: File): PhotoRecipe? {
         val recipeFile = recipeFileFor(outputFile)
         if (!recipeFile.exists()) return null
-        return runCatching {
-            json.decodeFromString<PhotoRecipe>(recipeFile.readText())
-        }.onFailure {
-            Log.w(LogTags.APP, "PHOTO_RECIPE_LOAD_WARN: ${it.message}")
-        }.getOrNull()
+        return read(recipeFile)
     }
+
+    private fun read(recipeFile: File): PhotoRecipe? = runCatching {
+        val recipe = json.decodeFromString<PhotoRecipe>(recipeFile.readText())
+        recipe.copy(slots = recipe.slots.filter { isSourceId(it.sourceId) })
+    }.onFailure {
+        Log.w(LogTags.APP, "PHOTO_RECIPE_LOAD_WARN: ${it.message}")
+    }.getOrNull()
 
     private fun recipeFileFor(outputFile: File): File =
         File(recipesDir, "${outputFile.nameWithoutExtension}.json")
-
-    private fun sha256Hex(bytes: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
-    }
 }

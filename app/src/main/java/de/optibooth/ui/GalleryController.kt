@@ -36,8 +36,8 @@ internal class GalleryController(
     fun openWith(file: File, fromReview: Boolean = false) {
         state.update { it.copy(isOpen = true, fromReview = fromReview) }
         scope.launch {
-            refreshFilesNow()
-            select(file)
+            val files = refreshFilesNow()
+            select(files.firstOrNull { it.name == file.name } ?: file)
         }
     }
 
@@ -58,7 +58,11 @@ internal class GalleryController(
             val list = library.listPhotos()
             list to list.associate { it.absolutePath to it.lastModified() }
         }
-        state.update { it.copy(files = files.toImmutableList(), versions = versions) }
+        state.update {
+            // The photos may have moved: the one on screen stays, at its new place.
+            val selected = it.selectedFile?.let { old -> files.firstOrNull { f -> f.name == old.name } ?: old }
+            it.copy(files = files.toImmutableList(), versions = versions, selectedFile = selected)
+        }
         return files
     }
 
@@ -81,7 +85,7 @@ internal class GalleryController(
             val enabled = httpShareEnabled()
             val shareInfo = shareCoordinator.buildPhotoShareInfo(fileName = file.name, httpShareEnabled = enabled)
             state.update {
-                if (it.selectedFile?.absolutePath != file.absolutePath) it
+                if (it.selectedFile?.name != file.name) it
                 else it.copy(selectedQr = shareInfo.qr, selectedUrl = shareInfo.url, isOffline = enabled && shareInfo.url == null)
             }
         }
@@ -89,7 +93,7 @@ internal class GalleryController(
 
     /** Deletes exactly [file] (the photo on screen), then selects its neighbour. */
     fun delete(file: File) {
-        val oldIdx = state.value.files.indexOfFirst { it.absolutePath == file.absolutePath }
+        val oldIdx = state.value.files.indexOfFirst { it.name == file.name }
         scope.launch {
             val deleted = withContext(dispatchers.io) { library.deletePhoto(file) }
             val updated = if (deleted) refreshFilesNow() else null

@@ -13,7 +13,7 @@ Aus Google Play installiert und aktualisiert sich die App von selbst. Mit der AP
 
 Diese Version aktualisiert sich nicht selbst. Eine neuere APK lässt sich darüber installieren, Fotos und Einstellungen bleiben erhalten.
 
-Beim Deinstallieren verschwinden die Fotos in der App; die Kopien in *Pictures/Optibooth* (ab Android 10) bleiben.
+Beim Deinstallieren bleiben die Fotos in *Documents/Optibooth* erhalten (ab Android 11). Nach einer Neuinstallation holt *Einstellungen → System → Fotos wiederherstellen* sie zurück: Wähle dort diesen Ordner. Unter Android 10 bleiben Kopien in *Pictures/Optibooth*, unter Android 8 und 9 gehen die Fotos verloren.
 
 ## 2. Erster Start
 
@@ -97,4 +97,6 @@ Es klemmt immer noch? *Einstellungen → System → Hilfe & Feedback* schreibt u
 
 ## Nach der Feier
 
-Die Fotos liegen in *Pictures/Optibooth*, Clips in *Movies/Optibooth*. Unter Android 8 und 9 bleiben sie nur in der App: Teile sie von dort. Kopiere sie per USB auf einen Computer, bevor du *Alle löschen* benutzt: Das entfernt auch diese Kopien.
+Fotos und Clips liegen in *Documents/Optibooth*, die unbearbeiteten Einzelfotos darin unter *Singles*. Android 10: *Pictures/Optibooth* und *Movies/Optibooth*. Unter Android 8 und 9 bleiben sie nur in der App: Teile sie von dort. Kopiere sie per USB auf einen Computer, bevor du *Alle löschen* benutzt: Das entfernt sie auch dort.
+
+Löschst du ein Foto mit einem Dateimanager oder der Galerie-App, ist es auch in der Fotobox weg. Löschst du in der App nur eine Collage, bleiben ihre Einzelfotos in *Singles*.

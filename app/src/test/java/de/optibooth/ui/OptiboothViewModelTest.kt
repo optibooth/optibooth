@@ -121,7 +121,7 @@ class OptiboothViewModelTest {
             photoServerFactory = PhotoServerFactory { onFramesUpdated, getActiveFrameId ->
                 framesPage = onFramesUpdated
                 LocalPhotoServer(
-                    photosDir = tempDir,
+                    photosDir = { tempDir },
                     overlayRenderer = fakeRepo.overlayRenderer,
                     onFramesUpdated = onFramesUpdated,
                     getActiveFrameId = getActiveFrameId,

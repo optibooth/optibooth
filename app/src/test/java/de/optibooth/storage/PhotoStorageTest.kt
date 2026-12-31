@@ -50,7 +50,7 @@ class PhotoStorageTest {
     fun setUp() {
         filesDir = tmp.newFolder("files")
         gallery = FakeGallery()
-        storage = PhotoStorage(filesDir, gallery) { now }
+        storage = PhotoStorage(filesDir, gallery, clock = { now })
     }
 
     private fun capture(name: String, vararg shots: ByteArray): File {
@@ -68,7 +68,7 @@ class PhotoStorageTest {
         return out
     }
 
-    private fun sourceFiles(): List<File> = storage.sources.listAllSources()
+    private fun sourceFiles(): List<File> = storage.sources.sourcesDir.listFiles().orEmpty().toList()
 
     private fun recipeFile(photo: File) = File(filesDir, "recipes/${photo.nameWithoutExtension}.json")
 
@@ -228,7 +228,7 @@ class PhotoStorageTest {
         sourceFiles().forEach { it.setLastModified(old) }
         recipeFile(photo).setLastModified(old)
 
-        PhotoStorage(filesDir, gallery) { now }.sweepOrphans()
+        PhotoStorage(filesDir, gallery, clock = { now }).sweepOrphans()
 
         assertEquals("the clean source belongs to a photo that still exists", 1, sourceFiles().size)
     }
@@ -236,7 +236,7 @@ class PhotoStorageTest {
     @Test
     fun deletingAPhotoRemovesTheThumbnailsOfItsSingleShots() {
         val photo = capture("IMG_1.jpg", byteArrayOf(1))
-        val thumbs = ShareThumbnails.dirFor(storage.photosDir).apply { mkdirs() }
+        val thumbs = storage.shareThumbsDir.apply { mkdirs() }
         val ofSource = File(thumbs, ShareThumbnails.prefixFor(sourceFiles().single().name) + "1.1.view.jpg").apply { writeBytes(byteArrayOf(1)) }
 
         storage.delete(photo)

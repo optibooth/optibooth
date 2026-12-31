@@ -192,6 +192,8 @@ data class OptiboothUiState(
     val freeBytes: Long? = null,
     /** App storage in use; loaded when settings open. */
     val storageUsageBytes: Long? = null,
+    /** The photos are moving to another place or being restored. */
+    val photosBusy: Boolean = false,
     /** Non-null while the operator PIN is requested before opening settings. */
     val pinPrompt: PinPromptState? = null,
     /** Chosen on the booth screen when the settings opened, if it was not the start: they offer to keep it. */
@@ -354,6 +356,8 @@ sealed interface OptiboothEvent {
     data class CreateProfileDocument(val suggestedName: String) : OptiboothEvent
     /** SAF "open document" for a profile import. */
     data object OpenProfileDocument : OptiboothEvent
+    /** Folder picker for the photos of an earlier installation. */
+    data object PickPhotoFolder : OptiboothEvent
     /** Plain-text share (crash report to the operator's messenger/mail). */
     data class ShareText(val subject: UiText, val text: String) : OptiboothEvent
 }

@@ -2,13 +2,17 @@ package de.optibooth.storage
 
 import de.optibooth.core.LogTags
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import de.optibooth.core.Log
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 
 /** Public copy of booth media outside the app sandbox; [PhotoStorage] keeps it in sync. */
@@ -23,10 +27,16 @@ interface PublicGallery {
     fun export(displayName: String, mimeType: String, write: (OutputStream) -> Unit)
     fun delete(displayName: String)
     fun deleteAll()
+
+    /** Goes through all copies and removes those [isObsolete] accepts. @return how many */
+    fun removeCopies(isObsolete: (PublicCopy) -> Boolean): Int = 0
 }
 
+class PublicCopy(val name: String, val size: Long, val lastModified: Long, val open: () -> InputStream)
+
 /**
- * Mirrors booth photos into the public system gallery (Pictures/Optibooth) and keeps that copy
+ * Mirrors booth photos into the public system gallery (Pictures/Optibooth) where the booth has no public folder to
+ * work in (before Android 11; later only copies of older app versions are left to remove) and keeps that copy
  * in sync: deleting a photo in the app also removes its public copy, so guest photos don't
  * silently outlive an in-app "delete" (GDPR). Exception by design: the single shots of a collage
  * ([PhotoStorage.exportSingleShots]) go only with "delete all". Only entries owned by this app are touched.
@@ -107,5 +117,37 @@ class SystemGalleryExporter(private val context: Context) : PublicGallery {
                 arrayOf(VIDEO_RELATIVE_DIR)
             )
         }.onFailure { Log.w(TAG, "MEDIASTORE_DELETE_ALL_FAIL: ${it.message}") }
+    }
+
+    override fun removeCopies(isObsolete: (PublicCopy) -> Boolean): Int {
+        if (!supported) return 0
+        return listOf(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI to RELATIVE_DIR,
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI to VIDEO_RELATIVE_DIR
+        ).sumOf { (collection, dir) ->
+            runCatching {
+                copiesIn(collection, dir).count { (uri, copy) ->
+                    runCatching { isObsolete(copy) && resolver.delete(uri, null, null) > 0 }
+                        .onFailure { Log.w(TAG, "MEDIASTORE_COPY_KEPT: ${it.message}") }
+                        .getOrDefault(false)
+                }
+            }.onFailure { Log.w(TAG, "MEDIASTORE_QUERY_FAIL: ${it.message}") }.getOrDefault(0)
+        }
+    }
+
+    private fun copiesIn(collection: Uri, dir: String): List<Pair<Uri, PublicCopy>> {
+        val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED)
+        val copies = mutableListOf<Pair<Uri, PublicCopy>>()
+        // Without a permission Android lists only the entries of this installation.
+        resolver.query(collection, columns, IN_DIR, arrayOf(dir), null)?.use { c ->
+            while (c.moveToNext()) {
+                val uri = ContentUris.withAppendedId(collection, c.getLong(0))
+                val name = c.getString(1) ?: continue
+                copies += uri to PublicCopy(name, c.getLong(2), c.getLong(3) * 1000) {
+                    resolver.openInputStream(uri) ?: throw IOException("cannot open $name")
+                }
+            }
+        }
+        return copies
     }
 }

@@ -192,6 +192,10 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) viewModel.onProfileImportSource(uri) }
 
+    private val pickPhotoFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) viewModel.onPhotoFolderPicked(uri) }
+
     private val requestWifiPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -354,6 +358,8 @@ class MainActivity : ComponentActivity() {
                                     is OptiboothEvent.SendFeedback -> sendFeedback(event.camera, event.crash)
                                     is OptiboothEvent.ShareText -> shareText(event.subject.asString(this@MainActivity), event.text)
                                     is OptiboothEvent.CreateProfileDocument -> exportProfileLauncher.launch(event.suggestedName)
+                                    OptiboothEvent.PickPhotoFolder ->
+                                        pickPhotoFolderLauncher.launch(de.optibooth.storage.PhotoStorage.publicFolderUri())
                                     OptiboothEvent.OpenProfileDocument ->
                                         importProfileLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                                 }

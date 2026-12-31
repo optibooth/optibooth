@@ -40,7 +40,7 @@ class GalleryControllerTest {
         }
         val share = PhotoShareCoordinator(
             photoServerFactory = PhotoServerFactory { onFramesUpdated, getActiveFrameId ->
-                LocalPhotoServer(File("unused"), fake<FrameOverlayStore> { null }, onFramesUpdated, getActiveFrameId, port = 8080)
+                LocalPhotoServer({ File("unused") }, fake<FrameOverlayStore> { null }, onFramesUpdated, getActiveFrameId, port = 8080)
             },
             onFramesUpdated = {},
             getActiveFrameId = { "none" },

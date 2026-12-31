@@ -274,7 +274,10 @@ data class OptiboothSettings(
     val powerSavingIdleSec: Int = 120,
     val powerSavingMinBrightnessPercent: Int = 0,
     val powerSavingDimBrightnessEnabled: Boolean = false,
-    /** Mirror photos into Pictures/Optibooth; deleting in the app also deletes the copy. */
+    /**
+     * Photos live in Documents/Optibooth and survive an uninstall; off: in the app only. Before Android 11: copy
+     * them into Pictures/Optibooth. The name is persisted.
+     */
     val exportToSystemGallery: Boolean = true,
     /** Operator gallery of all photos in the browser (admin QR only; guests see only their own photo). */
     val galleryIndexEnabled: Boolean = false,

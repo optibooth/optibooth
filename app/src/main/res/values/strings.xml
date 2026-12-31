@@ -186,6 +186,13 @@
     <string name="banner_collage_saved">Collage saved</string>
     <string name="banner_image_import_failed">Could not import the picture</string>
     <string name="banner_image_imported">Picture saved to the gallery</string>
+    <string name="banner_photos_move_no_space">Not enough free space to move the photos. They stay where they are</string>
+    <string name="banner_photos_move_failed">Could not move all photos. They stay where they are</string>
+    <string name="banner_restored">Photos restored: %1$d</string>
+    <string name="banner_restore_incomplete">Photos restored: %1$d, not restored: %2$d</string>
+    <string name="banner_restore_nothing">No further photos in this folder</string>
+    <string name="banner_restore_failed">Could not read this folder</string>
+    <string name="banner_restore_wrong_folder">Please choose the folder “Optibooth”</string>
     <string name="banner_admin_pin_removed">Admin PIN removed</string>
     <string name="banner_admin_pin_saved">Admin PIN saved</string>
     <string name="banner_frame_import_failed">Could not load the frame. It has to be a PNG or SVG with a see-through area for the photo.</string>
@@ -488,6 +495,11 @@
     <string name="settings_share_gallery_open_phone">Open the gallery on a smartphone</string>
     <string name="cd_settings_qr_gallery">Photo gallery QR code</string>
     <string name="settings_share_section_storage">Gallery storage</string>
+    <string name="settings_share_public_folder">Photos in Documents › Optibooth</string>
+    <string name="settings_share_public_folder_hint">They stay when the app is uninstalled, and other apps can use them. Deleting a collage keeps its single shots there. Off = in the app only</string>
+    <string name="settings_share_restore">Restore photos</string>
+    <string name="settings_share_restore_hint">After reinstalling: choose the folder “Optibooth” in Documents, or in Pictures for photos of older versions</string>
+    <string name="settings_share_photos_busy">Photos are being moved…</string>
     <string name="settings_share_system_gallery">Copy to system gallery</string>
     <string name="settings_share_system_gallery_hint">Also save photos and the single shots of collages to Pictures › Optibooth. Deleting a collage keeps its single shots there</string>
     <string name="settings_share_storage_summary">%1$s · %2$s</string>
@@ -498,7 +510,7 @@
         <item quantity="one">Delete %d photo?</item>
         <item quantity="other">Delete all %d photos?</item>
     </plurals>
-    <string name="settings_share_delete_all_text">All saved photos and collages are permanently removed from the device, including the copies in Pictures › Optibooth and Movies › Optibooth. To keep them, copy them to another device first.</string>
+    <string name="settings_share_delete_all_text">All saved photos and collages are permanently removed from the device, including those in Documents › Optibooth and copies in Pictures › Optibooth and Movies › Optibooth. To keep them, copy them to another device first.</string>
 
     <!-- Supported devices -->
     <string name="devices_status_connected">Connected</string>

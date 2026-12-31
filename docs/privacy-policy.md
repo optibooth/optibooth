@@ -21,14 +21,14 @@ Whoever runs the app at an event (the **operator**, e.g. a host or organizer) de
 
 | Data | Purpose | Retention |
 | --- | --- | --- |
-| Photos, collages, boomerang clips | core function of the photo booth | until the operator deletes them or the app is uninstalled |
-| Copy of the photos and clips, and of the single shots of each collage, in the public folders `Pictures/Optibooth` and `Movies/Optibooth` (Android 10 and later; on by default, can be switched off in the settings) | pictures can be used outside the app, e.g. in the gallery app | until deleted in the app or in the gallery; single shots of a collage remain when only the collage is deleted in the app, and go when all photos are deleted in the app or in the gallery; **remains after uninstalling** |
+| Photos, collages, boomerang clips, the single shots they are made of, and how each was made (template, frame, title) | core function of the photo booth; in the public folder also use outside the app, e.g. in the gallery app | Android 11 and later: in the public folder `Documents/Optibooth` (on by default; the settings can keep them in the app only) until deleted in the app or with another app, **also after uninstalling**; single shots of a collage remain there when only the collage is deleted, and go when all photos are deleted in the app. In the app only: until deleted or the app is uninstalled |
+| Android 10 and photos of older app versions: copy of the photos and clips, and of the single shots of each collage, in the public folders `Pictures/Optibooth` and `Movies/Optibooth` (on by default, can be switched off in the settings) | pictures can be used outside the app, e.g. in the gallery app | until deleted in the app or in the gallery; from Android 11 on the app removes its copies once the photos are in `Documents/Optibooth`; single shots of a collage remain when only the collage is deleted in the app, and go when all photos are deleted in the app or in the gallery; **remains after uninstalling** |
 | Settings, event profiles, own frames | configuration of the photo booth | until changed or the app is uninstalled |
 | Admin PIN (salted hash only) | protects the settings | until changed or the app is uninstalled |
 | Crash log (error message, app and Android version) | troubleshooting by the operator | until the operator dismisses it; shared only if the operator actively sends it via "Share report" |
 | App log (what the app, camera and local network did; file names of photos, no pictures, no texts entered by guests) | troubleshooting by the operator | overwritten continuously (at most about 2 MB) or until the operator clears it; shared only if the operator actively sends it via "Share log" |
 
-The app excludes all data from Android cloud backups and device transfers. Uninstalling the app deletes all data except the public copy. Other apps with access to photos can read that copy, and a gallery or backup app may upload it to its own cloud, depending on the settings of the device.
+The app excludes all data from Android cloud backups and device transfers. Uninstalling the app deletes all data except the files in public folders. After reinstalling, the app can access them only if the operator picks the folder. Other apps with access to photos or files can read them, and a gallery or backup app may upload them to its own cloud, depending on the settings of the device.
 
 ## 4. Sharing on the local network
 

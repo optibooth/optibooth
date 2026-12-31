@@ -130,6 +130,7 @@ sealed interface OptiboothAction {
     data class DeleteProfile(val id: String) : OptiboothAction
     data class ExportProfile(val id: String) : OptiboothAction
     data object ImportProfile : OptiboothAction
+    data object RestorePhotos : OptiboothAction
     data object ShareCrashReport : OptiboothAction
     data object DismissCrashReport : OptiboothAction
 
@@ -578,6 +579,7 @@ fun OptiboothScreen(
                 exposureSummary = state.exposureSummary,
                 savedCount = state.savedCount,
                 storageUsageBytes = state.storageUsageBytes,
+                photosBusy = state.photosBusy,
                 ptpDiagnosticsText = state.ptpDiagnostics?.asString(),
                 canShareDiagnostics = state.canShareDiagnostics,
                 onUpdate = { onAction(OptiboothAction.UpdateSettings(it)) },
