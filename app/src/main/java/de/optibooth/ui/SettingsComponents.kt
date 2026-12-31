@@ -22,8 +22,8 @@ import de.optibooth.settings.isSingleFrame
 import de.optibooth.ui.components.CollageColorChoice
 import de.optibooth.ui.components.MosaicTilesChoice
 import de.optibooth.ui.components.CollageStyleChoice
+import de.optibooth.ui.components.RevealedContent
 import de.optibooth.ui.components.TemplateLoader
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -223,7 +223,7 @@ internal fun SettingsSectionCard(
                     )
                 }
             }
-            AnimatedVisibility(visible = expanded) {
+            RevealedContent(visible = expanded) {
                 Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), content = content)
             }
         }

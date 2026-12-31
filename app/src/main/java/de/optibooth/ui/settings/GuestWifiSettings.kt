@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedVisibility
+import de.optibooth.ui.components.RevealedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -115,10 +116,10 @@ internal fun GuestWifiSection(
             if (guestWifi.canOpenHotspot) WifiModeRow(GuestWifiMode.APP_HOTSPOT, Icons.Rounded.WifiTethering, R.string.settings_wifi_mode_hotspot, R.string.settings_wifi_mode_hotspot_hint, mode, settings, onUpdate)
         }
 
-        AnimatedVisibility(visible = settings.guestWifiMode == GuestWifiMode.MANUAL) {
+        RevealedContent(visible = settings.guestWifiMode == GuestWifiMode.MANUAL) {
             ManualWifiFields(settings, textFieldColors, onUpdate)
         }
-        AnimatedVisibility(visible = guestWifi.canOpenHotspot && settings.guestWifiMode == GuestWifiMode.APP_HOTSPOT) {
+        RevealedContent(visible = guestWifi.canOpenHotspot && settings.guestWifiMode == GuestWifiMode.APP_HOTSPOT) {
             HotspotStatus(guestWifi.hotspot, onRetryHotspot)
         }
         AnimatedVisibility(visible = settings.guestWifiMode != GuestWifiMode.OFF && guestWifi.qr != null) {
@@ -341,7 +342,7 @@ internal fun PhotoWallSetting(
         enabled = settings.httpShareEnabled,
         onCheckedChange = { onUpdate { s -> s.copy(photoWallEnabled = it) } }
     )
-    AnimatedVisibility(visible = settings.photoWallEnabled && settings.httpShareEnabled) {
+    RevealedContent(visible = settings.photoWallEnabled && settings.httpShareEnabled) {
         OperatorQrCard(
             qr = wallQr,
             title = stringResource(R.string.settings_wall_open),
