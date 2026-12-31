@@ -166,7 +166,7 @@ object AppModule {
     ): LocalPhotoServer = LocalPhotoServer(
         photosDir = storage::photosDir,
         singlesDir = storage.sources::sourcesDir,
-        isSingleShown = storage.sources::isInUse,
+        isSingleListed = storage.sources::isInUse,
         thumbCacheDir = storage.shareThumbsDir,
         overlayRenderer = overlayRenderer,
         webAssets = WebAssets.fromAssetManager(context.assets),

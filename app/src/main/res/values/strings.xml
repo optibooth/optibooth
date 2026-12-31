@@ -276,6 +276,8 @@
     <!-- Gallery, photo detail, frame adjust, dialogs -->
     <string name="gallery_collage_short">Collage</string>
     <string name="cd_gallery_open_collage_studio">Open Collage Studio</string>
+    <string name="gallery_set_photos">Photos</string>
+    <string name="gallery_set_originals">Originals</string>
     <string name="gallery_empty_title">No photos yet</string>
     <string name="gallery_empty_body">Take a photo or import a picture from this device.</string>
     <string name="gallery_day_time_pattern">MMM d, HH:mm</string>
@@ -294,6 +296,7 @@
     <string name="detail_delete_photo">Delete photo</string>
     <string name="detail_qr_sheet_title">Take the photo with you</string>
     <string name="detail_delete_confirm_title">Delete this photo?</string>
+    <string name="detail_delete_original_body">The unedited shot is permanently removed from the device. Photos and collages made of it stay, but can no longer be edited.</string>
     <string name="detail_delete_confirm_body">The picture is permanently removed from the device.</string>
     <string name="cd_detail_qr_download">Download QR code</string>
     <string name="detail_qr_share_and_load">Scan and keep</string>
@@ -498,7 +501,7 @@
     <string name="settings_share_public_folder">Photos in Documents › Optibooth</string>
     <string name="settings_share_public_folder_hint">They stay when the app is uninstalled, and other apps can use them. Deleting a collage keeps its single shots there. Off = in the app only</string>
     <string name="settings_share_restore">Restore photos</string>
-    <string name="settings_share_restore_hint">After reinstalling: choose the folder “Optibooth” in Documents, or in Pictures for photos of older versions</string>
+    <string name="settings_share_restore_hint">After reinstalling: choose the folder “Optibooth” in Documents. For older versions: in Pictures, for clips in Movies</string>
     <string name="settings_share_photos_busy">Photos are being moved…</string>
     <string name="settings_share_system_gallery">Copy to system gallery</string>
     <string name="settings_share_system_gallery_hint">Also save photos and the single shots of collages to Pictures › Optibooth. Deleting a collage keeps its single shots there</string>

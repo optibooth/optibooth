@@ -74,6 +74,8 @@ private fun galleryTimeLabel(epochMs: Long, dayPattern: String): String {
 @Composable
 internal fun GalleryOverlay(
     files: List<File>,
+    showsOriginals: Boolean = false,
+    onShowOriginals: (Boolean) -> Unit = {},
     selectedFile: File?,
     selectedQr: Bitmap?,
     isOffline: Boolean = false,
@@ -105,6 +107,7 @@ internal fun GalleryOverlay(
             actionLabel = stringResource(if (fromReview) R.string.common_done else R.string.common_back),
             onSelectPhoto = onSelectPhoto,
             onDelete = onDeletePhoto,
+            isOriginal = showsOriginals,
             onShare = onSharePhoto,
             onOpenCollageEditor = { file -> onOpenCollageEditor(file) },
             onDismiss = { if (fromReview) onClose() else onSelectPhoto(null) }
@@ -183,6 +186,14 @@ internal fun GalleryOverlay(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+            OptionSegments(
+                options = listOf(false, true),
+                selected = showsOriginals,
+                optionLabel = { stringResource(if (it) R.string.gallery_set_originals else R.string.gallery_set_photos) },
+                onSelect = onShowOriginals,
+                maxWidth = 360.dp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (files.isEmpty()) {
                 Box(

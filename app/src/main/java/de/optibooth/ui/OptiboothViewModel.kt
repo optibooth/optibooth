@@ -457,6 +457,7 @@ class OptiboothViewModel @Inject constructor(
             OptiboothAction.CloseGallery -> gallery.close()
             OptiboothAction.DismissBanner -> dismissBanner()
             OptiboothAction.ImportGalleryPhoto -> operatorOnly { _events.trySend(OptiboothEvent.PickGalleryPhoto) }
+            is OptiboothAction.ShowOriginals -> gallery.showOriginals(action.originals)
             is OptiboothAction.SelectGalleryPhoto -> gallery.select(action.file)
             is OptiboothAction.DeletePhoto -> operatorOnly { gallery.delete(action.file) }
             is OptiboothAction.SharePhoto -> operatorOnly { _events.trySend(OptiboothEvent.SharePhoto(action.file)) }
@@ -515,8 +516,7 @@ class OptiboothViewModel @Inject constructor(
             }
             val editorState = collageEditorController.state.value
             if (editorState.isOpen) {
-                val updated = gallery.refreshFilesNow()
-                collageEditorController.refreshGalleryFiles(updated.filterNot { de.optibooth.io.MediaFiles.isVideo(it) })
+                collageEditorController.refreshGalleryFiles(stills())
                 val targetSlot = editorState.showPhotoPickerForSlot ?: editorState.selectedSlotIndex
                 if (targetSlot != null) {
                     collageEditorController.onAction(CollageEditorAction.AssignPhotoToSlot(targetSlot, imported))
@@ -529,11 +529,14 @@ class OptiboothViewModel @Inject constructor(
         }
     }
 
+    /** Collages are made of stills; boomerang clips stay out of the photo picker. */
+    private suspend fun stills(): List<File> =
+        withContext(dispatchers.io) { library.listPhotos() }.filterNot { de.optibooth.io.MediaFiles.isVideo(it) }
+
     private fun openCollageEditor(initialPhoto: File?) {
         if (initialPhoto != null && de.optibooth.io.MediaFiles.isVideo(initialPhoto)) return
         viewModelScope.launch {
-            // Collages are made of stills; boomerang clips stay out of the photo picker.
-            val files = gallery.refreshFilesNow().filterNot { de.optibooth.io.MediaFiles.isVideo(it) }
+            val files = stills()
             val frames = frameCoordinator.listFrames()
             _uiState.update { it.copy(availableFrames = frames.toImmutableList()) }
             val currentSettings = _uiState.value.settings

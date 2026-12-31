@@ -106,8 +106,8 @@ class LocalPhotoServer(
     private val boothName: LocalNameResponder? = null,
     /** Single shots without frame or collage (`src_*.jpg`); null: the galleries do not offer them. */
     private val singlesDir: (() -> File)? = null,
-    /** Whether guests may see a single shot: those of a deleted collage are kept for the operator only. */
-    private val isSingleShown: (name: String) -> Boolean = { true }
+    /** Whether the guest gallery lists a single shot: those of a deleted collage are only in the booth. A link to one works. */
+    private val isSingleListed: (name: String) -> Boolean = { true }
 ) {
     constructor(
         photosDir: () -> File,
@@ -798,7 +798,7 @@ class LocalPhotoServer(
             return null
         }
         val file = photoFile(safeName)
-        if (!file.isFile || !isSupportedPhotoName(safeName) || (isSingle(safeName) && !isSingleShown(safeName))) {
+        if (!file.isFile || !isSupportedPhotoName(safeName)) {
             if (html) respondErrorPage(call, PageError.PHOTO_GONE)
             else call.respondText("Not Found", ContentType.Text.Plain, HttpStatusCode.NotFound)
             return null
@@ -1188,7 +1188,7 @@ class LocalPhotoServer(
     private fun wantsSingles(call: ApplicationCall): Boolean = singlesDir != null && call.request.queryParameters[SET_PARAM] == SET_SINGLES
 
     private fun galleryPhotos(singles: Boolean): List<File> =
-        (if (singles) singlesDir!!().listFiles { f -> isSingle(f.name) && f.isFile && isSingleShown(f.name) }.orEmpty().sortedByDescending { it.lastModified() } else listPhotosNewestFirst())
+        (if (singles) singlesDir!!().listFiles { f -> isSingle(f.name) && f.isFile && isSingleListed(f.name) }.orEmpty().sortedByDescending { it.lastModified() } else listPhotosNewestFirst())
             .take(guestGalleryLimit)
 
     private fun listPhotosNewestFirst(): List<File> =

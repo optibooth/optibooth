@@ -101,4 +101,4 @@ Still stuck? *Settings → System → Help & feedback* writes a mail to us, with
 
 Photos and clips are in *Documents/Optibooth*, the unedited single shots in *Singles* inside it. Android 10: *Pictures/Optibooth* and *Movies/Optibooth*. On Android 8 and 9 they stay in the app only: share them from there. Copy them to a computer over USB before you use *Delete all*, which removes them there, too.
 
-Deleting a photo with a file manager or the gallery app deletes it in the booth as well. If you delete only a collage in the app, its single shots stay in *Singles*.
+Deleting a photo with a file manager or the gallery app deletes it in the booth as well. If you delete only a collage in the app, its single shots stay in *Singles* and under *Gallery → Originals*; delete them there.

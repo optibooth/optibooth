@@ -28,13 +28,20 @@ internal class GalleryController(
 
     fun open() {
         selectJob?.cancel()
-        state.update { it.copy(isOpen = true, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
+        state.update { it.copy(isOpen = true, showsOriginals = false, selectedFile = null, selectedQr = null, selectedUrl = null, fromReview = false) }
+        refreshFiles()
+    }
+
+    /** Finished photos or the unedited shots. */
+    fun showOriginals(originals: Boolean) {
+        if (state.value.showsOriginals == originals) return
+        state.update { it.copy(showsOriginals = originals) }
         refreshFiles()
     }
 
     /** Opens the gallery directly on [file] (review preview tap, saved collage, import). */
     fun openWith(file: File, fromReview: Boolean = false) {
-        state.update { it.copy(isOpen = true, fromReview = fromReview) }
+        state.update { it.copy(isOpen = true, showsOriginals = false, fromReview = fromReview) }
         scope.launch {
             val files = refreshFilesNow()
             select(files.firstOrNull { it.name == file.name } ?: file)
@@ -53,12 +60,15 @@ internal class GalleryController(
         scope.launch { refreshFilesNow() }
     }
 
-    suspend fun refreshFilesNow(): List<File> {
+    /** @return the files on show */
+    private suspend fun refreshFilesNow(): List<File> {
+        val originals = state.value.showsOriginals
         val (files, versions) = withContext(dispatchers.io) {
-            val list = library.listPhotos()
+            val list = if (originals) library.listOriginals() else library.listPhotos()
             list to list.associate { it.absolutePath to it.lastModified() }
         }
         state.update {
+            if (it.showsOriginals != originals) return@update it // switched meanwhile, the other list is on its way
             // The photos may have moved: the one on screen stays, at its new place.
             val selected = it.selectedFile?.let { old -> files.firstOrNull { f -> f.name == old.name } ?: old }
             it.copy(files = files.toImmutableList(), versions = versions, selectedFile = selected)

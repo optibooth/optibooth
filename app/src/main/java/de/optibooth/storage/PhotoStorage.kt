@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference
  * photos stay in the app and [systemGallery] gets a copy.
  *
  * Exception to "nothing outlives the photo", by design: in the public folder the shots of a deleted collage stay
- * for the operator until everything is deleted. The booth itself no longer shows them ([PhotoSourceStore.isInUse]).
+ * until they are deleted themselves. The guest gallery on phones no longer lists them ([PhotoSourceStore.isInUse]).
  */
 class PhotoStorage(
     private val filesDir: File,
@@ -243,6 +243,8 @@ class PhotoStorage(
      * itself is already gone (earlier partial delete, removed via the web share), so a retry
      * always completes the chain.
      *
+     * [file] can also be a single shot: photos and collages made of it stay, but can no longer be edited.
+     *
      * @return true if the photo no longer exists.
      */
     fun delete(file: File): Boolean = synchronized(lock) {
@@ -259,6 +261,7 @@ class PhotoStorage(
         sources.deleteRecipeFor(photo)
         removeDerived(photo)
         refreshCount()
+        Log.i(TAG, "PHOTO_DELETED file=${photo.name}")
         true
     }
 
@@ -268,6 +271,7 @@ class PhotoStorage(
         sources.reload()
         systemGallery.deleteAll()
         ShareThumbnails.clear(shareThumbsDir)
+        Log.i(TAG, "PHOTOS_ALL_DELETED count=${savedCount.value}")
         refreshCount()
     }
 

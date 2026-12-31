@@ -36,6 +36,9 @@ interface PhotoLibrary {
     fun storageUsageBytes(): Long = 0L
 
     fun listPhotos(): List<File>
+
+    /** The shots as the camera took them, newest first; [deletePhoto] takes them, too. */
+    fun listOriginals(): List<File> = emptyList()
     fun deletePhoto(file: File): Boolean
     fun deleteAllPhotos()
     fun importPhotoFromUri(uri: Uri): File?

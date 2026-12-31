@@ -165,7 +165,7 @@ class PhotoPlaceTest {
     }
 
     @Test
-    fun theShotsOfADeletedCollageStayForTheOperatorOnly() {
+    fun theShotsOfADeletedCollageStayUntilTheyAreDeletedThemselves() {
         storage.moveTo(publicFolder = true)
         val collage = capture(COLLAGE, byteArrayOf(1), byteArrayOf(2))
         val single = capture(PHOTO, byteArrayOf(3))
@@ -174,8 +174,8 @@ class PhotoPlaceTest {
         storage.delete(single)
 
         assertEquals("shots of the collage stay, the one of the photo goes", setOf(shot(1), shot(2)), publicFiles())
-        assertFalse("guests must not find the shots of a deleted collage", storage.sources.isInUse(shot(1)))
-        assertTrue(storage.sources.listAllSources().isEmpty())
+        assertFalse("the guest gallery must not list the shots of a deleted collage", storage.sources.isInUse(shot(1)))
+        assertEquals("the booth shows them", setOf(shot(1), shot(2)), storage.sources.listAllSources().map { it.name }.toSet())
 
         now += 2 * PhotoStorage.ORPHAN_GRACE_MS
         storage = start()
@@ -185,6 +185,18 @@ class PhotoPlaceTest {
         assertEquals("nor a move into the app", setOf(shot(1), shot(2)), publicFiles())
         storage.deleteAll()
         assertTrue("\"delete all\" means all", publicFiles().isEmpty())
+    }
+
+    @Test
+    fun deletingAnOriginalKeepsThePhotoMadeOfIt() {
+        storage.moveTo(publicFolder = true)
+        val collage = capture(COLLAGE, byteArrayOf(1), byteArrayOf(2))
+
+        assertTrue(storage.delete(storage.sources.sourceFile(shot(1))))
+
+        assertEquals(setOf(COLLAGE, COLLAGE.replace(".jpg", ".json"), shot(2)), publicFiles())
+        assertEquals("the other shot can still be edited", listOf(false, true), storage.sources.loadSession(collage)!!.slots.map { it.file != null })
+        assertEquals(1, storage.savedCount.value)
     }
 
     @Test

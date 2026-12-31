@@ -114,6 +114,8 @@ internal fun PhotoDetailOverlay(
     actionLabel: String,
     onSelectPhoto: (File?) -> Unit,
     onDelete: ((File) -> Unit)? = null,
+    /** An unedited shot: photos made of it lose more than the picture when it is deleted. */
+    isOriginal: Boolean = false,
     onShare: ((File) -> Unit)? = null,
     onOpenCollageEditor: ((File) -> Unit)? = null,
     onDismiss: () -> Unit
@@ -493,7 +495,7 @@ internal fun PhotoDetailOverlay(
                 titleContentColor = Color.White,
                 textContentColor = TextSecondary,
                 title = { Text(stringResource(R.string.detail_delete_confirm_title)) },
-                text = { Text(stringResource(R.string.detail_delete_confirm_body)) },
+                text = { Text(stringResource(if (isOriginal) R.string.detail_delete_original_body else R.string.detail_delete_confirm_body)) },
                 confirmButton = {
                     Button(
                         onClick = {

@@ -88,7 +88,7 @@ class PhotoSourceStore(
     /** The files changed behind the back of this class. */
     fun reload() = synchronized(lock) { sourceRefs = null }
 
-    /** Part of a photo or collage that still exists; the others are kept for the operator only. */
+    /** Part of a photo or collage that still exists; the guest gallery on phones leaves out the others. */
     fun isInUse(sourceId: String): Boolean = synchronized(lock) { !index()[sourceId].isNullOrEmpty() }
 
     fun saveRawSource(bytes: ByteArray): String {
@@ -108,9 +108,9 @@ class PhotoSourceStore(
 
     fun sourceFile(sourceId: String): File = File(sourcesDir, sourceId)
 
-    /** The shots of all existing photos and collages. */
+    /** All shots, newest first, also those of deleted collages. */
     fun listAllSources(): List<File> =
-        sourcesDir.listFiles { f -> isSourceId(f.name) && f.isFile && isInUse(f.name) }
+        sourcesDir.listFiles { f -> isSourceId(f.name) && f.isFile }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
 

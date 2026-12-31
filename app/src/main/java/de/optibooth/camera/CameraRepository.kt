@@ -275,6 +275,8 @@ class CameraRepository(
 
     override fun listPhotos(): List<File> = storage.list()
 
+    override fun listOriginals(): List<File> = photoSourceStore.listAllSources()
+
     override fun deletePhoto(file: File): Boolean = storage.delete(file)
 
     override fun deleteAllPhotos() = storage.deleteAll()

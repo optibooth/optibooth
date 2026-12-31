@@ -151,6 +151,7 @@ sealed interface OptiboothAction {
     data object CloseGallery : OptiboothAction
     data object DismissBanner : OptiboothAction
     data object ImportGalleryPhoto : OptiboothAction
+    data class ShowOriginals(val originals: Boolean) : OptiboothAction
     data class SelectGalleryPhoto(val file: File?) : OptiboothAction
     data class DeletePhoto(val file: File) : OptiboothAction
     data class SharePhoto(val file: File) : OptiboothAction
@@ -524,6 +525,8 @@ fun OptiboothScreen(
         ) {
             GalleryOverlay(
                 files = state.galleryFiles,
+                showsOriginals = state.gallery.showsOriginals,
+                onShowOriginals = { onAction(OptiboothAction.ShowOriginals(it)) },
                 selectedFile = state.selectedGalleryFile,
                 selectedQr = state.selectedGalleryQr,
                 isOffline = state.gallery.isOffline,

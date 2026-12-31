@@ -81,7 +81,7 @@ class LocalPhotoServerTest {
                 names.forEach { File(dir, it).writeBytes(jpegStub) };
                 { dir }
             },
-            isSingleShown = { it !in hiddenSingles }
+            isSingleListed = { it !in hiddenSingles }
         )
         runBlocking {
             server.configure(
@@ -917,12 +917,12 @@ class LocalPhotoServerTest {
     }
 
     @Test
-    fun singleShotsOfADeletedCollageAreGoneForGuests() {
+    fun theGuestGalleryLeavesOutTheShotsOfADeletedCollage() {
         val kept = "src_0123456789abcdef01234567.jpg"
         withServer(guestGallery = true, singles = listOf(kept), hiddenSingles = setOf(kept)) { env ->
             assertFalse(open(env.port, "/gallery?g=${env.guest}&set=singles").bodyText().contains(kept))
             assertFalse(open(env.port, "/gallery/feed?g=${env.guest}&set=singles").bodyText().contains(kept))
-            assertEquals("an old link must not open it either", 404, open(env.port, "/photo/$kept?t=${env.t(kept)}").responseCode)
+            assertEquals("the QR code the booth shows for it works", 200, open(env.port, "/photo/$kept?t=${env.t(kept)}").responseCode)
         }
     }
 

@@ -23,6 +23,7 @@ import java.lang.reflect.Proxy
 class GalleryControllerTest {
 
     private val photo = File("IMG_1.jpg")
+    private val original = File("src_1.jpg")
     private val state = SubState.detached(GalleryUiState())
     private var sharing = true
 
@@ -46,7 +47,7 @@ class GalleryControllerTest {
             getActiveFrameId = { "none" },
             dispatchers = dispatchers
         )
-        val library = fake<PhotoLibrary> { if (it == "listPhotos") listOf(photo) else null }
+        val library = fake<PhotoLibrary> { if (it == "listPhotos") listOf(photo) else if (it == "listOriginals") listOf(original) else null }
         return GalleryController(library, fake<CameraController> { null }, share, backgroundScope, dispatchers, state, { sharing }, { _, _ -> })
     }
 
@@ -61,6 +62,25 @@ class GalleryControllerTest {
         controller.select(photo)
         runCurrent()
         assertFalse("sharing is off on purpose: nothing to explain", state.value.isOffline)
+    }
+
+    @Test
+    fun originalsAreShownOnDemandAndAFinishedPhotoLeadsBack() = runTest {
+        val controller = controller()
+        controller.open()
+        controller.showOriginals(true) // while the photos are still being listed
+        runCurrent()
+        assertEquals(listOf(original), state.value.files)
+
+        controller.openWith(photo)
+        runCurrent()
+        assertEquals("the swipe must stay among the finished photos", listOf(photo), state.value.files)
+        assertEquals(photo, state.value.selectedFile)
+
+        controller.showOriginals(true)
+        controller.open()
+        runCurrent()
+        assertFalse("the gallery starts with the finished photos", state.value.showsOriginals)
     }
 
     @Test

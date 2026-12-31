@@ -273,6 +273,8 @@
     <!-- Gallery, photo detail, frame adjust, dialogs -->
     <string name="gallery_collage_short">Collage</string>
     <string name="cd_gallery_open_collage_studio">Collage Studio öffnen</string>
+    <string name="gallery_set_photos">Fotos</string>
+    <string name="gallery_set_originals">Originale</string>
     <string name="gallery_empty_title">Noch keine Fotos</string>
     <string name="gallery_empty_body">Mach ein Foto oder importiere ein Bild von diesem Gerät.</string>
     <string name="gallery_day_time_pattern">dd.MM. HH:mm</string>
@@ -291,6 +293,7 @@
     <string name="detail_delete_photo">Foto löschen</string>
     <string name="detail_qr_sheet_title">Foto mitnehmen</string>
     <string name="detail_delete_confirm_title">Foto wirklich löschen?</string>
+    <string name="detail_delete_original_body">Die unbearbeitete Aufnahme wird dauerhaft vom Gerät entfernt. Fotos und Collagen daraus bleiben, lassen sich aber nicht mehr bearbeiten.</string>
     <string name="detail_delete_confirm_body">Das Bild wird dauerhaft vom Gerät entfernt.</string>
     <string name="cd_detail_qr_download">QR-Code Download</string>
     <string name="detail_qr_share_and_load">Scannen und behalten</string>
@@ -495,7 +498,7 @@
     <string name="settings_share_public_folder">Fotos in Dokumente › Optibooth</string>
     <string name="settings_share_public_folder_hint">Sie bleiben beim Deinstallieren erhalten, und andere Apps können sie nutzen. Beim Löschen einer Collage bleiben ihre Einzelfotos dort. Aus = nur in der App</string>
     <string name="settings_share_restore">Fotos wiederherstellen</string>
-    <string name="settings_share_restore_hint">Nach einer Neuinstallation: Ordner „Optibooth“ in Dokumente wählen, für Fotos älterer Versionen in Bilder</string>
+    <string name="settings_share_restore_hint">Nach einer Neuinstallation: Ordner „Optibooth“ in Dokumente wählen. Für ältere Versionen: in Bilder, für Clips in Filme</string>
     <string name="settings_share_photos_busy">Fotos werden verschoben …</string>
     <string name="settings_share_system_gallery">Kopie in System-Galerie</string>
     <string name="settings_share_system_gallery_hint">Fotos und die Einzelfotos der Collagen zusätzlich unter Bilder › Optibooth ablegen. Beim Löschen einer Collage bleiben ihre Einzelfotos dort</string>

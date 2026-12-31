@@ -19,7 +19,7 @@ Photos stay on the tablet. Guests load them from a web server inside the app. Wh
 - **Browser hardening**: no inline script (CSP `script-src 'self'`), no framing, no referrers; uploaded SVG frames are sanitized and previewed sandboxed.
 - **Limits**: remote trigger cooldown per device, capped guest gallery, limited live-wall connections per device.
 
-Photos live in the public folder `Documents/Optibooth` (Android 11 and later; can be switched off), which other apps with file access can read and change: names in recipes are checked before they become paths. Deleting a photo in the app also deletes its thumbnails, sources and public copy; the single shots of a collage stay in the public folder until all photos are deleted, but guests no longer reach them. Crash reports contain stack traces and versions only and are shared manually.
+Photos live in the public folder `Documents/Optibooth` (Android 11 and later; can be switched off), which other apps with file access can read and change: names in recipes are checked before they become paths. Deleting a photo in the app also deletes its thumbnails, sources and public copy; the single shots of a collage stay in the public folder and in the gallery of the booth until they are deleted there; the guest gallery on phones no longer lists them. Crash reports contain stack traces and versions only and are shared manually.
 
 ## Known limits
 

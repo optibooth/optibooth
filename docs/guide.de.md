@@ -99,4 +99,4 @@ Es klemmt immer noch? *Einstellungen → System → Hilfe & Feedback* schreibt u
 
 Fotos und Clips liegen in *Documents/Optibooth*, die unbearbeiteten Einzelfotos darin unter *Singles*. Android 10: *Pictures/Optibooth* und *Movies/Optibooth*. Unter Android 8 und 9 bleiben sie nur in der App: Teile sie von dort. Kopiere sie per USB auf einen Computer, bevor du *Alle löschen* benutzt: Das entfernt sie auch dort.
 
-Löschst du ein Foto mit einem Dateimanager oder der Galerie-App, ist es auch in der Fotobox weg. Löschst du in der App nur eine Collage, bleiben ihre Einzelfotos in *Singles*.
+Löschst du ein Foto mit einem Dateimanager oder der Galerie-App, ist es auch in der Fotobox weg. Löschst du in der App nur eine Collage, bleiben ihre Einzelfotos in *Singles* und unter *Galerie → Originale*; lösche sie dort.

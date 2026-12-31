@@ -130,6 +130,9 @@ data class ImmersiveCaptureState(
 @Immutable
 data class GalleryUiState(
     val isOpen: Boolean = false,
+    /** The unedited shots are on show instead of the finished photos. */
+    val showsOriginals: Boolean = false,
+    /** What is on show: finished photos or originals. */
     val files: ImmutableList<File> = persistentListOf(),
     /** lastModified per path, read on IO with the listing: image caches key on it after re-saves. */
     val versions: Map<String, Long> = emptyMap(),
