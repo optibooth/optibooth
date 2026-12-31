@@ -1,13 +1,14 @@
 package de.optibooth.ui.attract
 
 import androidx.compose.ui.graphics.ImageBitmap
-import de.optibooth.render.CollageShot
+import de.optibooth.render.CollageSpot
 import de.optibooth.settings.AttractMood
 import de.optibooth.settings.CollageChoice
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /** How long the view rests in front of the photo wall and how long it is on its way, in ms. */
 internal class WallPace(
@@ -27,8 +28,11 @@ internal class WallPace(
     /** From the first sight of a group of [photos] to the first sight of the next one. */
     fun groupMs(photos: Int): Long = overviewMs + approachMs + photos * closeUpMs + (photos - 1) * hopMs + returnMs
 
+    /** Out of a collage to the next print: out and in again. */
+    val leaveMs: Long get() = hopMs * 5 / 4
+
     /** Of collages only, with as many photos as there can be. */
-    val longestGroupMs: Long get() = groupMs(GROUP) + GROUP * CollageChoice.MAX_PHOTOS * (dipMs + insideMs)
+    val longestGroupMs: Long get() = groupMs(GROUP) + GROUP * (leaveMs - hopMs + CollageChoice.MAX_PHOTOS * (dipMs + insideMs))
 
     companion object {
         /** Photos of a group. */
@@ -94,25 +98,21 @@ internal class CloseUp(
         WallSight(first.towards(last, WallOptics.step(0.0, 1.0, (ms - arrivesMs).toDouble() / holdMs)), focusZ, near = 1.0, lift)
 }
 
-/** One photo of the collage [whole], which the view has gone into. [large] lies on the place it has there. */
+/** The view has gone into the collage [whole], to one of its photos. The collage stays as it is. */
 internal class Inside(
-    private val world: WallWorld,
+    world: WallWorld,
     val whole: CloseUp,
-    shot: CollageShot,
-    val large: LargePhoto,
+    spot: CollageSpot,
     group: WallPose,
     private val arrivesMs: Long,
     private val holdMs: Long
 ) : WallStop {
-    private val inset = world.inset(world.slots[whole.slot], whole.print.aspect, shot, large.aspect)
-    val place: WallSlot get() = inset.place
-    val side: Double get() = inset.side
-    private val first = world.inFrontOf(place, large.aspect, group, WallWorld.FILL_FROM, side)
-    private val last = world.inFrontOf(place, large.aspect, group, WallWorld.FILL_TO, side)
-    private val lift = world.lift(large.aspect)
+    val inset = world.inset(world.slots[whole.slot], whole.print.aspect, spot)
+    private val first = world.inFrontOf(inset, group, WallWorld.FILL_FROM)
+    private val last = world.inFrontOf(inset, group, WallWorld.FILL_TO)
 
     override fun sight(ms: Long) =
-        WallSight(first.towards(last, WallOptics.step(0.0, 1.0, (ms - arrivesMs).toDouble() / holdMs)), place.z, near = 1.0, lift)
+        WallSight(first.towards(last, WallOptics.step(0.0, 1.0, (ms - arrivesMs).toDouble() / holdMs)), inset.place.z, near = 1.0, lift = 0.0)
 }
 
 /** The view travels between two stops; afterwards it rests at [to]. A function of time only. Unit-tested. */
@@ -140,15 +140,23 @@ internal class WallLeg(val from: WallStop, val to: WallStop, private val startMs
         val a = from.sight(ms)
         val b = to.sight(ms)
         fun mix(from: Double, to: Double, part: Double = p) = from + (to - from) * part
-        // The closer the view is, the faster the prints seem to pass: sideways it goes when it is far away.
+        val focusZ = mix(a.focusZ, b.focusZ)
         val far = reach(from, a)
         val near = reach(to, b)
-        val aside = p * (far + (near - far) * p / 2) / ((far + near) / 2)
-        val pose = WallPose(
-            mix(a.pose.x, b.pose.x, aside), mix(a.pose.y, b.pose.y, aside),
-            mix(a.pose.z, b.pose.z) - stepBack * 4 * p * (1 - p), mix(a.pose.roll, b.pose.roll)
-        )
-        return WallSight(pose, mix(a.focusZ, b.focusZ), mix(a.near, b.near), mix(a.lift, b.lift))
+        // The closer the view is, the faster the prints seem to pass: sideways it goes when it is far away.
+        val aside: Double
+        val z: Double
+        if (from is Overview || to is Overview) {
+            aside = p * (far + (near - far) * p / 2) / ((far + near) / 2)
+            z = mix(a.pose.z, b.pose.z)
+        } else {
+            // A zoom by the same factor in the same time looks even, also out of a small photo of a collage.
+            val factor = near / far
+            aside = if (abs(factor - 1) < 1e-3) p else (factor.pow(p) - 1) / (factor - 1)
+            z = focusZ - far * factor.pow(p) * (1 + stepBack / ((far + near) / 2) * 4 * p * (1 - p))
+        }
+        val pose = WallPose(mix(a.pose.x, b.pose.x, aside), mix(a.pose.y, b.pose.y, aside), z, mix(a.pose.roll, b.pose.roll))
+        return WallSight(pose, focusZ, mix(a.near, b.near), mix(a.lift, b.lift))
     }
 
     private fun reach(stop: WallStop, sight: WallSight) = if (stop is Overview) WallWorld.MIDDLE_Z - sight.pose.z else sight.focus
@@ -160,8 +168,11 @@ internal class WallLeg(val from: WallStop, val to: WallStop, private val startMs
         return (if (has(to)) p else 0.0) + (if (has(from)) 1 - p else 0.0)
     }
 
-    /** The photos inside collages at its ends, the one the view goes to on top. */
-    val inside: List<Inside> = listOfNotNull(from as? Inside, to as? Inside).distinct()
+    /** 0..1: how far the view is in a collage. */
+    fun depth(ms: Long): Double {
+        val p = progress(ms)
+        return (if (to is Inside) p else 0.0) + (if (from is Inside) 1 - p else 0.0)
+    }
 
     /** The close-up of [print] at place [slot], if the view comes from there or goes there. */
     fun closeUp(slot: Int, print: AttractPrint): CloseUp? = of(to, slot, print) ?: of(from, slot, print)
@@ -174,17 +185,18 @@ internal object WallOptics {
     /** 0: in focus, 1: far out of it; [rel]: distance compared with the one in focus. */
     fun softness(rel: Double): Double = ((abs(rel - 1) - 0.25) / 1.0).coerceIn(0.0, 1.0)
 
-    /** What the view passes on its way to a print must not cover it: opacity at [rel] while the view is as [near]. */
-    fun passing(rel: Double, near: Double): Double = 1 - step(0.0, 0.3, near) * (1 - step(0.55, 0.9, rel))
+    /**
+     * What the view passes on its way to a print must not cover it: opacity at [rel] while the view is as [near].
+     * [depth]: on the way into a collage also those go in time that hang only a little in front of it.
+     */
+    fun passing(rel: Double, near: Double, depth: Double): Double =
+        1 - max(step(0.0, 0.3, near) * (1 - step(0.52, 0.95, rel)), step(0.0, 0.9, depth) * (1 - step(0.6, 1.0, rel)))
 
     /** Closer to the eye than this a print is not drawn; [passing] has faded it out by then. In a collage the view is so near that its neighbors are, too. */
     fun nearest(focus: Double): Double = min(0.1, 0.5 * focus)
 
     /** How much of the print in screen resolution is seen when the view is [near] it: it comes in while everything moves. */
     fun large(near: Double): Double = step(0.5, 0.85, near)
-
-    /** How much of a photo inside a collage is seen when the view is [near] it: it is there before the view arrives. */
-    fun emerging(near: Double): Double = step(0.3, 0.8, near)
 
     /**
      * Opacities of the same print, lying on each other from bottom to top: as it hangs, in screen

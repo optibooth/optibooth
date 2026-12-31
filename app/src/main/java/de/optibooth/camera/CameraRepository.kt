@@ -73,7 +73,7 @@ import de.optibooth.io.AtomicFiles
 import de.optibooth.io.MediaFiles
 import de.optibooth.render.BitmapCodec
 import de.optibooth.render.CollageConfig
-import de.optibooth.render.CollageShot
+import de.optibooth.render.CollageSpot
 import de.optibooth.render.CollageSlotData
 import de.optibooth.render.GpuEffectsRenderer
 import de.optibooth.render.OverlayRenderer
@@ -289,13 +289,9 @@ class CameraRepository(
     override fun loadCollageSession(photoFile: File): CollageEditorSnapshot? =
         photoSourceStore.loadSession(photoFile)
 
-    override fun shotsOf(photoFile: File): List<CollageShot> {
-        val session = photoSourceStore.loadSession(photoFile) ?: return emptyList()
-        val config = session.config
-        if (!config.mode.isComposite) return emptyList()
-        return CollageShot.of(config.mode, config.look, config.photoLook, hasTitle = config.showFooter && config.frameText.isNotBlank()) { index ->
-            session.slots.getOrNull(index)?.let { slot -> slot.file?.let { it to slot.mirrored } }
-        }
+    override fun spotsOf(photoFile: File): List<CollageSpot> {
+        val config = photoSourceStore.loadConfig(photoFile)?.takeIf { it.mode.isComposite } ?: return emptyList()
+        return CollageSpot.of(config.mode, config.look, hasTitle = config.showFooter && config.frameText.isNotBlank())
     }
 
     override fun resolveCleanSource(galleryFile: File): ResolvedSource =

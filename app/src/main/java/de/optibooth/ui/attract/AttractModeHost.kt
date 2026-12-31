@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.optibooth.R
-import de.optibooth.render.CollageShot
+import de.optibooth.render.CollageSpot
 import de.optibooth.settings.AttractMood
 import de.optibooth.settings.AttractScene
 import de.optibooth.settings.PhotoLook
@@ -82,8 +82,8 @@ internal data class AttractShow(
 /** Where its pictures come from. */
 internal class AttractSources(
     val photos: suspend () -> List<File>,
-    /** The photos in a collage; empty for others. */
-    val shotsOf: suspend (File) -> List<CollageShot>,
+    /** Where the photos are in a collage; empty for others. */
+    val spotsOf: suspend (File) -> List<CollageSpot>,
     /** Prints of the templates, as long as there are few photos. */
     val samples: suspend () -> List<Bitmap>,
     val liveView: StateFlow<Bitmap?>
@@ -244,7 +244,7 @@ private fun Show(
     onStart: () -> Unit
 ) {
     val clock = rememberSceneClock()
-    val prints = rememberAttractPrints(isActive, show.showPhotos, sources.photos, sources.shotsOf, sources.samples)
+    val prints = rememberAttractPrints(isActive, show.showPhotos, sources.photos, sources.spotsOf, sources.samples)
     var colors by remember { mutableStateOf(PhotoColors.DEFAULT) }
     var mirrorStyle by remember { mutableIntStateOf(0) }
     val styles = remember(show.look, show.frames) { MirrorStyles(show.look, show.frames, canLook = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) }

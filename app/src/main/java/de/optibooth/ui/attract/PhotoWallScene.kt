@@ -10,15 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
 import de.optibooth.settings.AttractMood
 import de.optibooth.ui.BoothMotion
 import de.optibooth.ui.attract.PrintArt.drawPrint
 import kotlin.math.abs
 import kotlin.math.hypot
-
-private const val INSIDE_DIM = 0.55f
 
 /** Prints float in three depths; the view shows a group of them, then each one almost as large as the screen, see [WallTour]. */
 @Composable
@@ -48,6 +45,7 @@ internal fun PhotoWallScene(
             val leg = tour.leg ?: return@Canvas
             val sight = leg.sight(now)
             val pose = sight.pose
+            val depth = leg.depth(now)
             val eye = Offset(center.x, size.height * (0.5 - sight.lift).toFloat())
             withTransform({ rotate(pose.roll.toFloat(), eye) }) {
                 tour.hung.withIndex().mapNotNull { (i, h) -> h?.let { Triple(i, it, world.view(world.slots[i], pose)) } }
@@ -64,22 +62,12 @@ internal fun PhotoWallScene(
                         val fresh = ((now - h.sinceMs) / BoothMotion.GRAND_MS.toDouble()).coerceIn(0.0, 1.0)
                         val closeUp = leg.closeUp(i, h.print)
                         val large = if (closeUp == null) 0.0 else WallOptics.large(leg.share(closeUp, now))
-                        val (small, big, soft) = WallOptics.layers(WallOptics.passing(rel, sight.near) * fog * fresh, large, WallOptics.softness(rel))
+                        val (small, big, soft) = WallOptics.layers(WallOptics.passing(rel, sight.near, depth) * fog * fresh, large, WallOptics.softness(rel))
                         val tilt = world.slots[i].tilt
                         drawPrint(h.print.sharp, h.print.aspect, at, side, tilt, small)
                         if (closeUp != null) drawPrint(closeUp.large, h.print.aspect, at, side, tilt, big)
                         drawPrint(h.print.soft, h.print.aspect, at, side, tilt, soft)
                     }
-                // The rest of the collage steps back behind the photo that comes out of it.
-                val shown = leg.inside.map { it to WallOptics.emerging(leg.share(it, now)).toFloat() }
-                val dim = shown.sumOf { it.second.toDouble() }.toFloat().coerceAtMost(1f) * INSIDE_DIM
-                if (dim > 0f) drawCircle(Color.Black, hypot(size.width, size.height), eye, alpha = dim)
-                shown.forEach { (inside, alpha) ->
-                    val v = world.view(inside.place, pose)
-                    if (v.distance <= 0.01) return@forEach
-                    val at = Offset(eye.x + (v.x * v.scale * unit).toFloat(), eye.y + (v.y * v.scale * unit).toFloat())
-                    drawPrint(inside.large.image, inside.large.aspect, at, (inside.side * v.scale * unit).toFloat(), inside.place.tilt, alpha)
-                }
             }
         }
     }

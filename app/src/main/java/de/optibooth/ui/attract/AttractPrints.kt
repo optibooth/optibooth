@@ -15,8 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalWindowInfo
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.render.BitmapCodec
-import de.optibooth.render.CollageShot
-import de.optibooth.render.GpuEffectsRenderer
+import de.optibooth.render.CollageSpot
 import de.optibooth.ui.LocalDispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -37,7 +36,7 @@ internal class AttractPrint(
 
 /** The prints of the attract mode, newest first; [shortSide] of the screen in px decides how large they are kept. */
 @Stable
-internal class AttractPrints(private val dispatchers: DispatcherProvider, shortSide: Int, private val shotsOf: suspend (File) -> List<CollageShot> = { emptyList() }) : WallPhotos {
+internal class AttractPrints(private val dispatchers: DispatcherProvider, private val shortSide: Int, private val spotsOf: suspend (File) -> List<CollageSpot> = { emptyList() }) : WallPhotos {
     private val printPx = (shortSide * 0.42f).toInt().coerceIn(320, 800)
     private val largePx = (shortSide * 0.78f).toInt().coerceIn(560, 1_500)
 
@@ -97,7 +96,8 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
     /** Only as large as the photo itself, and only in the memory of the GPU: on a tablet one takes up to 25 MB. */
     override suspend fun closeUp(print: AttractPrint, longSide: Int): ImageBitmap? {
         val file = print.file ?: return print.sharp
-        val side = longSide.coerceAtMost(MAX_CLOSE_UP_PX)
+        // The view goes into a collage: it needs all the pixels there are.
+        val side = if (inside(print).isEmpty()) longSide.coerceAtMost(MAX_CLOSE_UP_PX) else (shortSide * COLLAGE_ZOOM).toInt().coerceIn(longSide.coerceAtMost(MAX_COLLAGE_PX), MAX_COLLAGE_PX)
         return withContext(dispatchers.default) {
             runCatching {
                 BitmapCodec.decodeSampledBitmap(file, 2 * side)?.let { photo ->
@@ -107,24 +107,9 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
         }
     }
 
-    override suspend fun inside(print: AttractPrint): List<CollageShot> {
+    override suspend fun inside(print: AttractPrint): List<CollageSpot> {
         val file = print.file ?: return emptyList()
-        return runCatching { shotsOf(file) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
-    }
-
-    override suspend fun closeUp(shot: CollageShot, longSide: (aspect: Float) -> Int): LargePhoto? = withContext(dispatchers.default) {
-        runCatching {
-            BitmapCodec.decodeSampledBitmap(shot.file, 2 * MAX_CLOSE_UP_PX)?.let { photo ->
-                val aspect = photo.width / photo.height.coerceAtLeast(1).toFloat()
-                val side = longSide(aspect).coerceAtMost(MAX_CLOSE_UP_PX).coerceAtMost(maxOf(photo.width, photo.height))
-                // The look of the collage, or the photo would change its colors when it comes out of it.
-                val looked = GpuEffectsRenderer.applyPhotoLook(photo, shot.look)
-                val image = PrintArt.bake(looked, side, forGpu = true, mirrored = shot.mirrored)
-                if (looked !== photo) looked.recycle()
-                photo.recycle()
-                LargePhoto(image, aspect)
-            }
-        }.getOrNull()
+        return runCatching { spotsOf(file) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
     }
 
     private suspend fun load(file: File): AttractPrint? = withContext(dispatchers.default) {
@@ -148,6 +133,10 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider, shortS
 
         /** Bounds the memory on screens with very many pixels. */
         const val MAX_CLOSE_UP_PX = 2_800
+        const val MAX_COLLAGE_PX = 3_300
+
+        /** Twice what the whole collage takes at most on the screen: more would glitter there. */
+        const val COLLAGE_ZOOM = 1.75f
     }
 }
 
@@ -157,13 +146,13 @@ internal fun rememberAttractPrints(
     active: Boolean,
     showPhotos: Boolean,
     loadPhotos: suspend () -> List<File>,
-    shotsOf: suspend (File) -> List<CollageShot>,
+    spotsOf: suspend (File) -> List<CollageSpot>,
     loadSamples: suspend () -> List<Bitmap>
 ): AttractPrints {
     val dispatchers = LocalDispatchers.current
     val screen = LocalWindowInfo.current.containerSize
-    val shots by rememberUpdatedState(shotsOf)
-    val prints = remember { AttractPrints(dispatchers, minOf(screen.width, screen.height)) { shots(it) } }
+    val spots by rememberUpdatedState(spotsOf)
+    val prints = remember { AttractPrints(dispatchers, minOf(screen.width, screen.height)) { spots(it) } }
     val photos by rememberUpdatedState(loadPhotos)
     val samples by rememberUpdatedState(loadSamples)
     LaunchedEffect(active, showPhotos) {

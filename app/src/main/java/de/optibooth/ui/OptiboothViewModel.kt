@@ -746,8 +746,8 @@ class OptiboothViewModel @Inject constructor(
     suspend fun recentPhotos(limit: Int = ATTRACT_PHOTO_LIMIT): List<File> =
         withContext(dispatchers.io) { library.listPhotos().take(limit) }
 
-    /** The photos in a collage, for the attract mode. */
-    suspend fun shotsOf(photo: File): List<de.optibooth.render.CollageShot> = withContext(dispatchers.io) { collages.shotsOf(photo) }
+    /** Where the photos are in a collage, for the attract mode. */
+    suspend fun spotsOf(photo: File): List<de.optibooth.render.CollageSpot> = withContext(dispatchers.io) { collages.spotsOf(photo) }
 
     /** Runtime permission for the app hotspot was granted. */
     fun onWifiPermissionGranted() = guestWifi.onPermissionGranted()

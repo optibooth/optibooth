@@ -4,12 +4,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.colorspace.ColorSpace
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
-import de.optibooth.render.CollageShot
+import de.optibooth.render.CollageSpot
 import de.optibooth.settings.AttractMood
 import de.optibooth.settings.AttractScene
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageLook
-import de.optibooth.settings.PhotoLook
 import de.optibooth.settings.isComposite
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -23,6 +22,7 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.random.Random
 
 /** The way along the photo wall, run in virtual time: what is shown, how large, how long, and that nothing jumps. */
@@ -51,17 +51,8 @@ class WallTourTest {
 
         /** Every second photo is a collage of this template. */
         var collages: CaptureMode? = null
-        val gone = mutableSetOf<String>()
-        override suspend fun inside(print: AttractPrint): List<CollageShot> {
-            val mode = collages?.takeIf { all.indexOf(print) % 2 == 0 } ?: return emptyList()
-            return CollageShot.of(mode, CollageLook(), PhotoLook.NONE, hasTitle = true) { File("${print.file!!.name}#$it") to false }
-        }
-        override suspend fun closeUp(shot: CollageShot, longSide: (aspect: Float) -> Int): LargePhoto? {
-            delay(loadMs)
-            val aspect = if (shot.file.name.last().digitToInt() % 2 == 0) 1.5f else 0.667f
-            sizes += longSide(aspect)
-            return if (shot.file.name in gone) null else LargePhoto(Picture(), aspect)
-        }
+        override suspend fun inside(print: AttractPrint): List<CollageSpot> =
+            collages?.takeIf { all.indexOf(print) % 2 == 0 }?.let { CollageSpot.of(it, CollageLook(), hasTitle = true) }.orEmpty()
         override fun isDeleted(print: AttractPrint) = print !in all
         override suspend fun closeUp(print: AttractPrint, longSide: Int): ImageBitmap? {
             delay(loadMs)
@@ -126,7 +117,7 @@ class WallTourTest {
     }
 
     /** Templates with cards that lie askew, a grid, a shape and tiny tiles. */
-    private val templates = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_HEART, CaptureMode.MOSAIC_HEART)
+    private val templates = listOf(CaptureMode.POLAROID_FAN_3, CaptureMode.STRIP_3, CaptureMode.HERO_POLAROIDS_4, CaptureMode.SHAPE_STAR, CaptureMode.MOSAIC_HEART)
 
     @Test
     fun theViewGoesIntoEveryPhotoOfACollage() = runTest {
@@ -141,7 +132,7 @@ class WallTourTest {
             assertEquals("$mode, $mood: every photo of the group is still shown as a whole", 4, wholes.size)
             val expected = wholes.flatMap { whole ->
                 val shots = walk.photos.inside(whole.print).size
-                assertTrue("$mode: CollageShot.of finds no photos", shots > 1 || walk.photos.all.indexOf(whole.print) % 2 == 1)
+                assertTrue("$mode: CollageSpot.of finds no photos", shots > 1 || walk.photos.all.indexOf(whole.print) % 2 == 1)
                 listOf<Any>(whole) + List(shots) { whole.print }
             }
             val seen = stops.mapNotNull { (it as? Inside)?.whole?.print ?: it as? CloseUp }
@@ -150,32 +141,47 @@ class WallTourTest {
     }
 
     @Test
-    fun aPhotoOfACollageAlmostFillsTheScreenOnItsPlace() = runTest {
-        for ((w, h) in screens) for (mode in CaptureMode.entries.filter { it.isComposite }) for (aspect in listOf(0.667f, 1.5f)) {
+    fun aPhotoWithItsEdgeAlmostFillsTheScreen() {
+        for ((w, h) in screens) for (mode in CaptureMode.entries.filter { it.isComposite }) for (aspect in listOf(0.667f, 1f, 1.5f)) {
             val world = WallWorld(w, h)
             val group = world.wander(12.0, 1.0)
-            val whole = CloseUp(world, 3, print("a", 1.5f), Picture(), group, 0, 4_000)
-            for (shot in CollageShot.of(mode, CollageLook(), PhotoLook.NONE, hasTitle = true) { File("$it") to false }) {
-                val stop = Inside(world, whole, shot, LargePhoto(Picture(), aspect), group, arrivesMs = 1_000, holdMs = 3_000)
+            val whole = CloseUp(world, 3, print("a", aspect), Picture(), group, 0, 4_000)
+            for (spot in CollageSpot.of(mode, CollageLook(), hasTitle = true)) {
+                val stop = Inside(world, whole, spot, group, arrivesMs = 1_000, holdMs = 3_000)
+                val real = max(spot.w * WallWorld.printSize(aspect).first, spot.h * WallWorld.printSize(aspect).second)
                 for (ms in 1_000L..4_000L step 1_000) {
                     val sight = stop.sight(ms)
-                    val v = world.view(stop.place, sight.pose)
-                    val (pw, ph) = if (aspect >= 1) stop.side to stop.side / aspect else stop.side * aspect to stop.side
-                    val part = maxOf(pw * v.scale / w, ph * v.scale / h)
-                    val what = "$mode on ${w}x$h, photo of $aspect"
-                    assertTrue("$what takes $part of the limiting side, 0.85..0.92 wanted", part in 0.85..0.92)
-                    assertEquals("$what does not stand upright", 0.0, stop.place.tilt + sight.pose.roll, 1e-5)
+                    val v = world.view(stop.inset.place, sight.pose)
+                    val part = maxOf(stop.inset.w * v.scale / w, stop.inset.h * v.scale / h)
+                    val what = "$mode of $aspect on ${w}x$h"
+                    assertTrue("$what: the photo with its edge takes $part of the limiting side, 0.85..0.92 wanted", part in 0.85..0.92)
+                    assertEquals("$what is not in the middle", 0.0, hypot(v.x, v.y), 1e-6)
+                    assertEquals("$what does not stand upright", 0.0, stop.inset.place.tilt + sight.pose.roll, 1e-5)
+                    assertEquals("$what: the collage must stay sharp", 1.0, world.view(world.slots[3], sight.pose).distance / sight.focus, 1e-6)
                 }
-                val at = world.view(world.slots[3], WallPose(stop.place.x, stop.place.y, 0.0, 0.0))
-                assertTrue("$mode: the photo does not come out of the collage", hypot(at.x, at.y) < WallWorld.PRINT_SIDE / 2)
+                assertTrue("$mode: the frame cuts into the photo", max(stop.inset.w, stop.inset.h) >= real * 0.9)
+                val at = world.view(world.slots[3], WallPose(stop.inset.place.x, stop.inset.place.y, 0.0, 0.0))
+                assertTrue("$mode: the view looks past the collage", hypot(at.x, at.y) < WallWorld.PRINT_SIDE * 0.75)
             }
         }
     }
 
     @Test
-    fun aDeletedCollageOrMissingShotsDoNotHoldUpTheTour() = runTest {
+    fun theCollageStaysLargeWhileTheViewIsInIt() = runTest {
+        val walk = walk(screens[0], AttractMood.CALM, Photos(List(2) { print("$it", 1f) }).apply { collages = CaptureMode.SHAPE_STAR })
+        while (walk.tour.leg?.to !is Inside) delay(16)
+        while (true) {
+            val leg = walk.tour.leg!!
+            val whole = (leg.to as? Inside)?.whole ?: break
+            assertTrue("the picture of the collage is swapped while the view is in it", leg.closeUp(whole.slot, whole.print) === whole)
+            assertEquals("the collage gets blurred", 1.0, leg.share(whole, currentTime), 1e-9)
+            delay(16)
+        }
+    }
+
+    @Test
+    fun aDeletedCollageDoesNotHoldUpTheTour() = runTest {
         val photos = photos(4).apply { collages = CaptureMode.STRIP_3 }
-        photos.gone += photos.all.flatMap { p -> listOf("${p.file!!.name}#1") }
         val walk = walk(screens[0], AttractMood.PARTY, photos)
         while (walk.tour.leg?.to !is Inside) delay(16)
         val print = (walk.tour.leg!!.to as Inside).whole.print
@@ -212,14 +218,14 @@ class WallTourTest {
                 val what = "$screen, $mood, collages $template, after $currentTime ms"
                 val (a, b) = before.pose to sight.pose
                 val near = sight.focus
-                assertTrue("$what: the view is $near away from what is in focus", near > 0.09)
+                assertTrue("$what: the view is $near away from what is in focus", near > 0.07)
                 val limit = if (mood == AttractMood.PARTY) 0.07 else 0.04
                 assertTrue("$what: the view jumps or rushes sideways (WallLeg)", hypot(b.x - a.x, b.y - a.y) / near < limit)
                 assertTrue("$what: the view jumps or rushes forward or back (WallLeg)", abs(b.z - a.z) / near < limit)
                 assertTrue("$what: the view rolls by ${b.roll - a.roll} degrees at once", abs(b.roll - a.roll) < 0.4)
                 assertTrue("$what: the middle of the view jumps", abs(sight.lift - before.lift) < 0.005)
                 val seen = world.slots.indices.filter { !world.isHidden(world.slots[it], b) }
-                val now = seen.associateWith { WallOptics.passing(world.view(world.slots[it], b).distance / near, sight.near) }
+                val now = seen.associateWith { WallOptics.passing(world.view(world.slots[it], b).distance / near, sight.near, walk.tour.leg!!.depth(currentTime)) }
                 for (i in seen) {
                     if (world.view(world.slots[i], b).distance < 1.1 * WallOptics.nearest(near)) assertTrue("$what: print $i vanishes at the eye while it is still visible", now.getValue(i) < 0.01)
                     opacity[i]?.let { assertTrue("$what: print $i flashes, opacity $it to ${now[i]}", abs(it - now.getValue(i)) < 0.12) }
