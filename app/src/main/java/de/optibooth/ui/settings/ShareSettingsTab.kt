@@ -3,7 +3,7 @@ package de.optibooth.ui.settings
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
+import de.optibooth.ui.components.RevealedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -143,7 +143,7 @@ internal fun ShareSettingsTab(
             canRenew = !settings.shareOpenAccess,
             onRenewLink = onRenewRemoteTriggerLink
         )
-        AnimatedVisibility(visible = settings.remoteTriggerAccess != RemoteTriggerAccess.OFF) {
+        RevealedContent(visible = settings.remoteTriggerAccess != RemoteTriggerAccess.OFF) {
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_remote_style),
                 subtitle = stringResource(if (settings.remoteStyleEnabled) R.string.settings_remote_style_on else R.string.settings_remote_style_off),
@@ -170,7 +170,7 @@ internal fun ShareSettingsTab(
             checked = settings.frameUploadWebEnabled,
             onCheckedChange = { onUpdate { s -> s.copy(frameUploadWebEnabled = it) } }
         )
-        AnimatedVisibility(visible = settings.frameUploadWebEnabled) {
+        RevealedContent(visible = settings.frameUploadWebEnabled) {
             OperatorQrCard(
                 qr = frameUploadQr,
                 title = stringResource(R.string.settings_share_frame_upload_phone),
@@ -200,7 +200,7 @@ internal fun ShareSettingsTab(
             enabled = settings.httpShareEnabled,
             onCheckedChange = { onUpdate { s -> s.copy(galleryIndexEnabled = it) } }
         )
-        AnimatedVisibility(visible = settings.galleryIndexEnabled && settings.httpShareEnabled) {
+        RevealedContent(visible = settings.galleryIndexEnabled && settings.httpShareEnabled) {
             OperatorQrCard(
                 qr = galleryQr,
                 title = stringResource(R.string.settings_share_gallery_open_phone),
@@ -316,7 +316,7 @@ private fun RemoteTriggerSetting(
             }
         }
     }
-    AnimatedVisibility(visible = access != RemoteTriggerAccess.OFF) {
+    RevealedContent(visible = access != RemoteTriggerAccess.OFF) {
         OperatorQrCard(
             qr = qr,
             title = stringResource(R.string.settings_remote_trigger_open_phone),

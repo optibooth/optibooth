@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.Box
 import de.optibooth.ui.OptionDropdownRow
 import de.optibooth.ui.SettingsTransform
 
-import androidx.compose.animation.AnimatedVisibility
+import de.optibooth.ui.components.RevealedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -120,37 +120,35 @@ internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (Settings
             checked = settings.attractModeEnabled,
             onCheckedChange = { onUpdate { s -> s.copy(attractModeEnabled = it) } }
         )
-        AnimatedVisibility(visible = settings.attractModeEnabled) {
-            Column {
-                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
-                OptionDropdownRow(
-                    title = stringResource(R.string.settings_attract_idle),
-                    options = ATTRACT_IDLE_CHOICES,
-                    selected = ATTRACT_IDLE_CHOICES.minBy { kotlin.math.abs(it - settings.attractIdleSec) },
-                    optionLabel = { attractIdleLabel(it) },
-                    onSelect = { onUpdate { s -> s.copy(attractIdleSec = it) } }
-                )
-                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
-                AttractSceneChoice(settings.attractScenes) { onUpdate { s -> s.copy(attractScenes = it) } }
-                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
-                OptionDropdownRow(
-                    title = stringResource(R.string.settings_attract_mood),
-                    options = AttractMood.entries,
-                    selected = settings.attractMood,
-                    optionLabel = { stringResource(it.labelRes) },
-                    onSelect = { onUpdate { s -> s.copy(attractMood = it) } },
-                    optionIcon = { if (it == AttractMood.CALM) Icons.Rounded.SelfImprovement else Icons.Rounded.Celebration }
-                )
-                HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_attract_photos),
-                    subtitle = stringResource(
-                        if (settings.attractShowPhotos) R.string.settings_attract_photos_on else R.string.settings_attract_photos_off
-                    ),
-                    checked = settings.attractShowPhotos,
-                    onCheckedChange = { onUpdate { s -> s.copy(attractShowPhotos = it) } }
-                )
-            }
+        RevealedContent(visible = settings.attractModeEnabled) {
+            HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+            OptionDropdownRow(
+                title = stringResource(R.string.settings_attract_idle),
+                options = ATTRACT_IDLE_CHOICES,
+                selected = ATTRACT_IDLE_CHOICES.minBy { kotlin.math.abs(it - settings.attractIdleSec) },
+                optionLabel = { attractIdleLabel(it) },
+                onSelect = { onUpdate { s -> s.copy(attractIdleSec = it) } }
+            )
+            HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+            AttractSceneChoice(settings.attractScenes) { onUpdate { s -> s.copy(attractScenes = it) } }
+            HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+            OptionDropdownRow(
+                title = stringResource(R.string.settings_attract_mood),
+                options = AttractMood.entries,
+                selected = settings.attractMood,
+                optionLabel = { stringResource(it.labelRes) },
+                onSelect = { onUpdate { s -> s.copy(attractMood = it) } },
+                optionIcon = { if (it == AttractMood.CALM) Icons.Rounded.SelfImprovement else Icons.Rounded.Celebration }
+            )
+            HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_attract_photos),
+                subtitle = stringResource(
+                    if (settings.attractShowPhotos) R.string.settings_attract_photos_on else R.string.settings_attract_photos_off
+                ),
+                checked = settings.attractShowPhotos,
+                onCheckedChange = { onUpdate { s -> s.copy(attractShowPhotos = it) } }
+            )
         }
     }
 }

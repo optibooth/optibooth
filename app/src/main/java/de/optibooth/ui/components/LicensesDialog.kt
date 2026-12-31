@@ -170,7 +170,7 @@ private fun LicenseRow(entry: LicenseEntry) {
                 tint = TextSecondary
             )
         }
-        if (expanded) {
+        RevealedContent(visible = expanded) {
             Text(
                 text = entry.licenseText ?: entry.licenseUrl.orEmpty(),
                 color = Color.White.copy(alpha = 0.8f),

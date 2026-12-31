@@ -1,6 +1,7 @@
 package de.optibooth.ui.settings
 
 import android.os.Build
+import de.optibooth.ui.components.RevealedContent
 import de.optibooth.ui.components.ConfirmDeleteDialog
 import de.optibooth.ui.OptionDropdownRow
 import androidx.compose.ui.graphics.Color
@@ -172,7 +173,7 @@ private fun PowerSavingSection(settings: OptiboothSettings, onUpdate: (SettingsT
             checked = settings.powerSavingEnabled,
             onCheckedChange = { onUpdate { s -> s.copy(powerSavingEnabled = it) } }
         )
-        if (settings.powerSavingEnabled) {
+        RevealedContent(visible = settings.powerSavingEnabled) {
             HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
             Spacer(modifier = Modifier.height(4.dp))
             OptionDropdownRow(
@@ -189,7 +190,7 @@ private fun PowerSavingSection(settings: OptiboothSettings, onUpdate: (SettingsT
                 checked = settings.powerSavingDimBrightnessEnabled,
                 onCheckedChange = { onUpdate { s -> s.copy(powerSavingDimBrightnessEnabled = it) } }
             )
-            if (settings.powerSavingDimBrightnessEnabled) {
+            RevealedContent(visible = settings.powerSavingDimBrightnessEnabled) {
                 Spacer(modifier = Modifier.height(4.dp))
                 TimeStepperSlider(
                     label = stringResource(R.string.settings_capture_min_brightness),
