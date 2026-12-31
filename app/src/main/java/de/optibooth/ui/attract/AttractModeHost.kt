@@ -1,17 +1,16 @@
 package de.optibooth.ui.attract
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.TextUnit
@@ -152,7 +152,8 @@ internal fun AttractModeHost(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        content()
+        // Covered completely: the booth below, with its live view, need not be drawn.
+        Box(Modifier.fillMaxSize().drawWithContent { if (!isPresent || alpha.value < 1f || lens.value > 0f) drawContent() }) { content() }
         if (isPresent) {
             Box(
                 Modifier
@@ -168,7 +169,6 @@ internal fun AttractModeHost(
                     }
             ) {
                 AttractOverlay(
-                    // On its way out it takes no more taps: they are meant for the booth behind it.
                     isActive = active,
                     isHidden = isHidden,
                     show = show,
@@ -213,7 +213,9 @@ private fun AttractOverlay(
             .fillMaxSize()
             .background(SurfaceDark)
             .then(
-                if (!isActive) Modifier else Modifier.clickable(
+                // The second tap of a double tap must not hit a button that is still covered (cancel countdown).
+                if (!isActive) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+                else Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClickLabel = dismissLabel,
@@ -240,19 +242,26 @@ private fun Show(
     val prints = rememberAttractPrints(isActive, show.showPhotos, sources.photos, sources.samples)
     var colors by remember { mutableStateOf(PhotoColors.DEFAULT) }
     var mirrorStyle by remember { mutableIntStateOf(0) }
-    val styles = remember(show.look, show.frames) { MirrorStyles(show.look, show.frames) }
+    val styles = remember(show.look, show.frames) { MirrorStyles(show.look, show.frames, canLook = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) }
     val scenes = prints.hasGuestPhotos?.let { AttractPlan.scenes(show.scenes, it, show.hasLiveView) }
     val scene = rememberTurn(scenes, show.mood, isActive, sources.liveView, onLiveViewNeeded)
 
     AttractBackdrop(colors, show.mood, clock)
     val isCompact = LocalConfiguration.current.screenWidthDp < 600
+    // A phone on its side: the button goes next to the picture.
+    val isLow = LocalConfiguration.current.screenHeightDp < 480
     // The frame shows the title itself.
-    val hasTitle = scene != AttractScene.MIRROR || !styles.hasFrames
-    val clear = if (isCompact) PaddingValues(start = 12.dp, end = 12.dp, top = 84.dp, bottom = 200.dp) else PaddingValues(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 228.dp)
+    val hasTitle = scene != AttractScene.MIRROR || styles[mirrorStyle].frameId == null
+    val shade by animateFloatAsState(if (hasTitle) 0.62f else 0f, BoothMotion.scene(), label = "attractShade")
+    val clear = when {
+        isLow -> PaddingValues(start = 24.dp, end = 248.dp, top = 16.dp, bottom = 16.dp)
+        isCompact -> PaddingValues(start = 12.dp, end = 12.dp, top = 84.dp, bottom = 200.dp)
+        else -> PaddingValues(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 228.dp)
+    }
     Crossfade(targetState = scene, animationSpec = tween(BoothMotion.GRAND_MS), label = "attractScene") { now ->
         when (now) {
             null -> Unit
-            AttractScene.PHOTO_WALL -> PhotoWallScene(prints, show.mood, clock) { colors = it }
+            AttractScene.FLOATING_PRINTS -> PhotoWallScene(prints, show.mood, clock) { colors = it }
             AttractScene.PRINT_RAIN -> PrintRainScene(prints, show.mood) { colors = it }
             AttractScene.MIRROR -> MirrorScene(mirrorStyle, styles, show.mood, onStyle = { mirrorStyle = it }) { mirror(it, clear) }
         }
@@ -261,26 +270,27 @@ private fun Show(
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = if (hasTitle) 0.5f else 0f),
+                0f to Color.Black.copy(alpha = shade),
                 0.28f to Color.Transparent,
                 0.62f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.72f)
+                1f to Color.Black.copy(alpha = if (isLow) 0.35f else 0.72f)
             )
         )
     )
-    Column(
-        modifier = Modifier
+    val side = if (isCompact) 20.dp else 32.dp
+    Box(
+        Modifier
             .fillMaxSize()
             .safeDrawingPadding()
             // On phones the title is as wide as the buttons of the live view behind it: it goes below them.
-            .padding(top = if (isCompact) 84.dp else 40.dp, bottom = 40.dp, start = if (isCompact) 20.dp else 32.dp, end = if (isCompact) 20.dp else 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(top = if (isLow) 16.dp else if (isCompact) 84.dp else 40.dp, bottom = if (isLow) 16.dp else 40.dp, start = side, end = side)
     ) {
-        Crossfade(targetState = hasTitle, animationSpec = tween(BoothMotion.SCENE_MS), label = "attractTitle") { visible ->
-            if (visible) WrittenTitle { title(if (isCompact) 44.sp else 76.sp) } else Spacer(Modifier)
+        Crossfade(targetState = hasTitle, animationSpec = tween(BoothMotion.SCENE_MS), label = "attractTitle", modifier = Modifier.align(Alignment.TopCenter)) { visible ->
+            if (visible) WrittenTitle { title(if (isCompact || isLow) 44.sp else 76.sp) }
         }
-        StartRing(isCompact, colors, clock, isActive, onLens, onStart)
+        Box(Modifier.align(if (isLow) Alignment.CenterEnd else Alignment.BottomCenter)) {
+            StartRing(isCompact || isLow, colors, clock, isActive, onLens, onStart)
+        }
     }
 }
 

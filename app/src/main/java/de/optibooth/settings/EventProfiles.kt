@@ -57,6 +57,7 @@ data class EventSettings(
     val attractModeEnabled: Boolean = true,
     val attractIdleSec: Int = ATTRACT_IDLE_DEFAULT_SEC,
     val attractShowPhotos: Boolean = true,
+    @Serializable(with = AttractScenesSerializer::class)
     val attractScenes: Set<AttractScene> = AttractScene.DEFAULT,
     val attractMood: AttractMood = AttractMood.CALM,
     val collageStyle: CollageStyle = CollageStyle.MAGAZINE,

@@ -33,6 +33,8 @@ Unter *Einstellungen → Event* gibt es fertige Profile: **Feier**, **Weihnachte
 
 Eigene Rahmen (PNG oder SVG mit Transparenz) kommen dort dazu. Lass den Platz für das Foto durchsichtig. Umschließt der Rahmen ihn ganz, wird das Foto in diese Öffnung eingepasst; das Livebild zeigt denselben Ausschnitt. Bei Fotos in einem ganz anderen Format bleiben die Ecken, wie sie sind, und die Seiten werden kürzer oder länger. Alles andere, etwa Motive in den Ecken, liegt auf dem Foto und wird an jedes Format angepasst; *An Formate anpassen* korrigiert, was die App falsch erkannt hat.
 
+*Einstellungen → Event → Attract-Modus* legt fest, was die Fotobox im Leerlauf zeigt: **Schwebende Fotos**, den **Magischen Spiegel** (das Livebild in wechselnden Looks und Rahmen) und den **Print-Regen**. Sind mehrere markiert, wechseln sie sich ab; die Stimmung ist *Ruhig* oder *Party*. Solange es noch kein Foto gibt, läuft nur der Spiegel, wenn er markiert ist; er braucht eine Kamera mit Livebild.
+
 ## 5. Gäste laden ihre Fotos
 
 Handys laden die Fotos direkt vom Tablet, beide müssen also im selben WLAN sein. *Einstellungen → Teilen → Gäste-WLAN*:
@@ -74,7 +76,7 @@ Ebenfalls unter *Teilen*, alles ab Werk aus:
 
 - [ ] Ein Einzelfoto und eine Collage aufnehmen.
 - [ ] Den QR-Code mit einem Handy scannen, das noch nie in diesem WLAN war.
-- [ ] Die Fotobox eine Minute stehen lassen: Die Diashow startet, ein Tipp führt zurück.
+- [ ] Die Fotobox eine Minute stehen lassen: Die Show startet, ein Tipp auf den Auslöser macht ein Foto, einer daneben führt zurück.
 - [ ] Das Kamerakabel ziehen und wieder einstecken: Das Live-Bild kommt zurück.
 - [ ] Freien Speicher unter *Einstellungen → System* prüfen.
 - [ ] Tablet und Kamera hängen am Strom.

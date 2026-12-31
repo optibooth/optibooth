@@ -19,10 +19,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import de.optibooth.render.ColorMath
 import de.optibooth.settings.AttractMood
 import kotlin.math.PI
@@ -52,11 +55,24 @@ internal fun rememberSceneClock(): SceneClock {
 @Composable
 internal fun AttractBackdrop(colors: PhotoColors, mood: AttractMood, clock: SceneClock, modifier: Modifier = Modifier) {
     val isParty = mood == AttractMood.PARTY
-    val a = backdropColor(colors.first, if (isParty) 0.42f else 0.30f, isParty)
-    val b = backdropColor(colors.second, if (isParty) 0.32f else 0.22f, isParty)
-    val c = backdropColor(colors.third, if (isParty) 0.16f else 0.10f, isParty)
+    val a = backdropColor(colors.first, if (isParty) 0.46f else 0.36f, isParty)
+    val b = backdropColor(colors.second, if (isParty) 0.36f else 0.27f, isParty)
+    val c = backdropColor(colors.third, if (isParty) 0.17f else 0.12f, isParty)
     val flow = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) remember { FlowShader() } else null
-    Canvas(modifier.fillMaxSize()) {
+    // Nothing in it is sharp: computed small and enlarged, it costs a ninth.
+    Canvas(
+        modifier.fillMaxSize().layout { measurable, constraints ->
+            val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth / COARSE + 1, constraints.maxHeight / COARSE + 1))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                placeable.placeWithLayer(0, 0) {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = COARSE.toFloat()
+                    scaleY = COARSE.toFloat()
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+            }
+        }
+    ) {
         // All speeds are multiples of 1/100: after this time everything is back where it was.
         val t = (clock.ms / 1000.0 * (if (isParty) 2 else 1) % (200 * PI)).toFloat()
         if (flow != null) drawRect(flow.brush(size, t, a.value, b.value, c.value, if (isParty) 1f else 0f))
@@ -66,7 +82,7 @@ internal fun AttractBackdrop(colors: PhotoColors, mood: AttractMood, clock: Scen
 
 @Composable
 private fun backdropColor(color: Int, lightness: Float, isParty: Boolean): State<Color> = animateColorAsState(
-    Color(ColorMath.withLightness(color, lightness, if (isParty) 1f else 0.62f)), tween(COLOR_MS), label = "attractColor"
+    Color(ColorMath.withLightness(color, lightness, if (isParty) 1f else 0.78f)), tween(COLOR_MS), label = "attractColor"
 )
 
 /** Before Android 13: three glows that drift. */
@@ -110,10 +126,10 @@ half4 main(float2 p) {
     float n = 0.5 + 0.5 * cos(q.y * 2.4 - q.x * 0.9 - time * 0.11);
     half3 col = mix(c.rgb, a.rgb, half(m * m));
     col = mix(col, b.rgb, half(n * n * 0.75));
-    float ridge = pow(0.5 + 0.5 * sin((q.x + q.y) * 3.2 + time * 0.31), 9.0);
+    float ridge = pow(max(0.0, 0.5 + 0.5 * sin((q.x + q.y) * 3.2 + time * 0.31)), 9.0);
     col += a.rgb * half(ridge * 0.35);
     float2 d = uv - float2(size.x / min(size.x, size.y) * 0.5, -0.15);
-    float ray = pow(0.5 + 0.5 * sin(atan(d.x, d.y) * 11.0 + time * 0.43), 5.0) * smoothstep(1.5, 0.1, length(d));
+    float ray = pow(max(0.0, 0.5 + 0.5 * sin(atan(d.x, d.y) * 11.0 + time * 0.43)), 5.0) * (1.0 - smoothstep(0.1, 1.5, length(d)));
     col += mix(a.rgb, half3(1.0), 0.25) * half(ray * 0.55 * party);
     float2 e = p / size - 0.5;
     col *= half(1.0 - 0.9 * dot(e, e));
@@ -122,4 +138,6 @@ half4 main(float2 p) {
 }
 """
 
+/** One computed pixel covers this many in each direction. */
+private const val COARSE = 3
 private const val COLOR_MS = 2_400

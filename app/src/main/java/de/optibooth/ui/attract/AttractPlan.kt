@@ -13,14 +13,14 @@ internal object AttractPlan {
     fun scenes(chosen: Set<AttractScene>, hasGuestPhotos: Boolean, hasLiveView: Boolean): List<AttractScene> {
         val playable = AttractScene.entries.filter { it in chosen.ifEmpty { AttractScene.DEFAULT } && (it != AttractScene.MIRROR || hasLiveView) }
         return when {
-            playable.isEmpty() -> listOf(AttractScene.PHOTO_WALL)
+            playable.isEmpty() -> listOf(AttractScene.FLOATING_PRINTS)
             !hasGuestPhotos && AttractScene.MIRROR in playable -> listOf(AttractScene.MIRROR)
             else -> playable
         }
     }
 
     fun holdMs(scene: AttractScene, mood: AttractMood): Long = when (scene) {
-        AttractScene.PHOTO_WALL -> 32_000L
+        AttractScene.FLOATING_PRINTS -> 32_000L
         // The camera works for this one: three styles, then it rests again.
         AttractScene.MIRROR -> 3 * mirrorStyleMs(mood)
         AttractScene.PRINT_RAIN -> RainMotion.roundMs(mood) * if (mood == AttractMood.PARTY) 3 else 2

@@ -19,10 +19,10 @@ class AttractScenesTest {
     fun scenesFollowTheChoice() {
         val all = AttractScene.entries.toSet()
         assertEquals(AttractScene.entries.toList(), AttractPlan.scenes(all, hasGuestPhotos = true, hasLiveView = true))
-        assertEquals("the mirror needs a live view", listOf(AttractScene.PHOTO_WALL, AttractScene.PRINT_RAIN), AttractPlan.scenes(all, hasGuestPhotos = true, hasLiveView = false))
+        assertEquals("the mirror needs a live view", listOf(AttractScene.FLOATING_PRINTS, AttractScene.PRINT_RAIN), AttractPlan.scenes(all, hasGuestPhotos = true, hasLiveView = false))
         assertEquals("without guest photos the live picture is the better one", listOf(AttractScene.MIRROR), AttractPlan.scenes(all, hasGuestPhotos = false, hasLiveView = true))
         assertEquals("a chosen scene must not be replaced by the mirror", listOf(AttractScene.PRINT_RAIN), AttractPlan.scenes(setOf(AttractScene.PRINT_RAIN), hasGuestPhotos = false, hasLiveView = true))
-        assertEquals("there is always something to show", listOf(AttractScene.PHOTO_WALL), AttractPlan.scenes(setOf(AttractScene.MIRROR), hasGuestPhotos = false, hasLiveView = false))
+        assertEquals("there is always something to show", listOf(AttractScene.FLOATING_PRINTS), AttractPlan.scenes(setOf(AttractScene.MIRROR), hasGuestPhotos = false, hasLiveView = false))
         assertEquals(AttractScene.DEFAULT.toList(), AttractPlan.scenes(emptySet(), hasGuestPhotos = true, hasLiveView = true))
     }
 
@@ -73,11 +73,13 @@ class AttractScenesTest {
     fun rainStartsAndEndsWithAnEmptyScreen() {
         for (mood in AttractMood.entries) for ((w, h) in screens) for (round in 0..3) {
             val end = RainMotion.roundMs(mood)
+            val gust = end - RainMotion.CLEAR_MS
+            fun poseAt(i: Int, ms: Long) = RainMotion.pose(i, ms - i * RainMotion.spacingMs(mood), ms - gust, round, w, h)
             for (i in 0 until RainMotion.PRINTS) {
-                assertNull("print $i is left after the gust ($mood)", RainMotion.pose(i, end, round, mood, w, h))
+                assertNull("print $i is left after the gust ($mood)", poseAt(i, end))
                 var last: RainPose? = null
                 for (ms in 0..end step 16) {
-                    val pose = RainMotion.pose(i, ms, round, mood, w, h)
+                    val pose = poseAt(i, ms)
                     val before = last
                     if (pose != null && before == null) assertTrue("print $i appears in sight", pose.y + RainMotion.PRINT_SIDE * pose.scale / 2 <= -h / 2 + 0.12)
                     if (pose == null && before != null) assertTrue("print $i vanishes in sight", before.x - RainMotion.PRINT_SIDE / 2 >= w / 2 - 0.12)
@@ -97,6 +99,8 @@ class AttractScenesTest {
             val plain = MirrorStyles(event, emptyList())
             assertNotEquals("a wave of light must leave something new behind", plain[n], plain[n + 1])
         }
+        val old = MirrorStyles(PhotoLook.NONE, emptyList(), canLook = false)
+        assertEquals("before Android 13 there are no looks to show", old[0], old[1])
     }
 
     @Test

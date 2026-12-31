@@ -98,7 +98,7 @@
     <string name="settings_attract_photos_off">Sample prints instead of guest photos</string>
     <string name="settings_attract_scenes">Shows</string>
     <string name="settings_attract_mood">Mood</string>
-    <string name="attract_scene_wall">Photo wall</string>
+    <string name="attract_scene_floating">Floating photos</string>
     <string name="attract_scene_mirror">Magic mirror</string>
     <string name="attract_scene_rain">Print rain</string>
     <string name="attract_mood_calm">Calm</string>

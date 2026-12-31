@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,7 +20,7 @@ import de.optibooth.ui.attract.PrintArt.drawPrint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
-private class Falling(val print: AttractPrint, val large: ImageBitmap)
+private class Falling(val print: AttractPrint, val large: ImageBitmap, val startMs: Long)
 
 /** Prints sail down onto a pile until a gust takes them away, see [RainMotion]. */
 @Composable
@@ -28,41 +29,45 @@ internal fun PrintRainScene(prints: AttractPrints, mood: AttractMood, onColors: 
     val showColors by rememberUpdatedState(onColors)
     val falling = remember { mutableStateMapOf<Int, Falling>() }
     var round by remember { mutableIntStateOf(0) }
+    var gustMs by remember { mutableLongStateOf(Long.MAX_VALUE) }
     val turns = remember { ShuffleBag<AttractPrint>() }
-    /** The clock runs on, a round starts when its first print is there. */
-    var startMs by remember { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(mood) {
         snapshotFlow { prints.all.isNotEmpty() }.first { it }
+        falling.clear()
+        gustMs = Long.MAX_VALUE
         while (true) {
-            falling.clear()
             for (i in 0 until RainMotion.PRINTS) {
+                val dueMs = clock.ms + if (i == 0) 0 else RainMotion.spacingMs(mood)
                 turns.update(prints.favorites)
                 val next = turns.next()
                 val large = next?.let { prints.large(it) }
-                if (next != null && large != null) falling[i] = Falling(next, large)
-                if (i == 0) startMs = clock.ms.toInt()
-                val due = startMs + i * RainMotion.spacingMs(mood)
-                delay((due - clock.ms).coerceAtLeast(0))
-                next?.let { showColors(it.colors) }
+                delay((dueMs - clock.ms).coerceAtLeast(0))
+                // It starts to fall when it is there, never in the middle of the air.
+                if (next != null && large != null && next in prints.all) {
+                    falling[i] = Falling(next, large, clock.ms)
+                    showColors(next.colors)
+                }
             }
-            delay((startMs + RainMotion.roundMs(mood) - clock.ms).coerceAtLeast(0))
-            startMs = Int.MAX_VALUE
+            delay(RainMotion.PILE_MS)
+            gustMs = clock.ms
+            delay(RainMotion.CLEAR_MS)
+            falling.clear()
+            gustMs = Long.MAX_VALUE
             round++
         }
     }
-    LaunchedEffect(prints.all) {
-        // A photo that was deleted meanwhile must not stay on the pile.
-        falling.entries.filter { it.value.print !in prints.all }.forEach { falling.remove(it.key) }
-    }
+    val deleted = falling.entries.filter { prints.isDeleted(it.value.print) }.map { it.key }
+    LaunchedEffect(deleted) { deleted.forEach { falling.remove(it) } }
     Canvas(Modifier.fillMaxSize()) {
-        val ms = clock.ms - startMs
-        if (ms < 0) return@Canvas
+        val now = clock.ms
         val unit = size.minDimension
         for (i in 0 until RainMotion.PRINTS) {
-            val it = falling[i] ?: continue
-            val pose = RainMotion.pose(i, ms, round, mood, size.width / unit.toDouble(), size.height / unit.toDouble()) ?: continue
+            val print = falling[i] ?: continue
+            val pose = RainMotion.pose(
+                i, now - print.startMs, if (gustMs == Long.MAX_VALUE) -1L else now - gustMs, round, size.width / unit.toDouble(), size.height / unit.toDouble()
+            ) ?: continue
             drawPrint(
-                it.large, it.print.aspect,
+                print.large, print.print.aspect,
                 Offset(center.x + (pose.x * unit).toFloat(), center.y + (pose.y * unit).toFloat()),
                 (RainMotion.PRINT_SIDE * pose.scale * unit).toFloat(), pose.angle.toFloat()
             )

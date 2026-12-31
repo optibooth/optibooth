@@ -28,7 +28,7 @@ import kotlin.math.hypot
 private class Hung(val print: AttractPrint, val sinceMs: Long)
 
 /** One flight to a print. */
-private class Flight(val slot: Int, val print: AttractPrint, val to: WallPose, val startMs: Long, val large: ImageBitmap?)
+private class Flight(val slot: Int, val print: AttractPrint, val to: WallPose, val startMs: Long, val large: ImageBitmap)
 
 private class WallPace(val speed: Double, val pauseMs: Long, val flightMs: Long, val travel: Double)
 
@@ -48,12 +48,18 @@ internal fun PhotoWallScene(prints: AttractPrints, mood: AttractMood, clock: Sce
         val pace = if (mood == AttractMood.PARTY) PARTY_PACE else CALM_PACE
         val showColors by rememberUpdatedState(onColors)
 
-        // Fills free places and those of deleted photos; what hangs stays.
+        // Fills free places; what hangs stays, unless its photo was deleted.
         val spread = remember(world) { ShuffleBag<AttractPrint>() }
-        LaunchedEffect(world, prints.all) {
+        val deleted = hung.indices.filter { i -> hung[i]?.let { prints.isDeleted(it.print) } == true }
+        LaunchedEffect(world, prints.all, prints.isComplete, deleted) {
+            deleted.forEach { hung[it] = null }
             spread.update(prints.all)
-            for (i in hung.indices) {
-                if (hung[i]?.print?.let { it in prints.all } != true) hung[i] = spread.next()?.let { Hung(it, clock.ms) }
+            if (prints.isComplete) {
+                for (i in hung.indices) if (hung[i] == null) hung[i] = spread.next()?.let { Hung(it, clock.ms) }
+            } else {
+                // Each of the first ones hangs once, or the wall would consist of copies of them.
+                val new = prints.all.filter { p -> hung.none { it?.print === p } }
+                new.zip(hung.indices.filter { hung[it] == null }).forEach { (p, i) -> hung[i] = Hung(p, clock.ms) }
             }
         }
 
@@ -64,16 +70,30 @@ internal fun PhotoWallScene(prints: AttractPrints, mood: AttractMood, clock: Sce
             while (true) {
                 delay(pace.pauseMs)
                 turns.update(prints.favorites)
-                val next = turns.next() ?: continue
-                val large = prints.large(next)
-                val from = world.wander(clock.ms / 1000.0, pace.speed)
+                var next = turns.next() ?: continue
+                val from = world.wander((clock.ms + LOAD_MS) / 1000.0, pace.speed)
                 fun way(i: Int) = world.view(world.slots[i], from).let { hypot(it.x, it.y) }
-                // Not the nearest layer: the way there would be too short to be a flight.
-                val far = world.slots.indices.filter { world.slots[it].z > 1.3 }
-                val slot = far.filter { hung[it]?.print === next }.minByOrNull(::way)
-                    ?: far.filter { world.isHidden(world.slots[it], from) }.ifEmpty { far }.random().also { hung[it] = Hung(next, clock.ms) }
+                // Photos that others have replaced go where nobody sees it.
+                hung.indices.filter { i -> hung[i]?.let { it.print !in prints.all } == true && world.isHidden(world.slots[i], from) }
+                    .forEach { hung[it] = spread.next()?.let { p -> Hung(p, clock.ms) } }
+                // The middle layer: far enough to be a flight, with others still behind it.
+                val middle = world.slots.indices.filter { world.slots[it].z in 1.3..2.1 }
+                var slot = middle.filter { hung[it]?.print === next }.minByOrNull(::way)
+                if (slot == null) {
+                    slot = middle.filter { hung[it] == null || world.isHidden(world.slots[it], from) }.randomOrNull()
+                    if (slot != null) hung[slot] = Hung(next, clock.ms)
+                    else {
+                        // No unseen place for it: one that hangs there already takes its turn.
+                        slot = middle.filter { hung[it]?.print in prints.favorites }.minByOrNull(::way) ?: continue
+                        next = hung[slot]?.print ?: continue
+                    }
+                }
+                val large = prints.large(next)
+                // Deleted meanwhile.
+                if (large == null || hung[slot]?.print !== next) continue
+                val start = world.wander(clock.ms / 1000.0, pace.speed)
                 showColors(next.colors)
-                flight = Flight(slot, next, world.inFrontOf(world.slots[slot], next.aspect, from), clock.ms, large)
+                flight = Flight(slot, next, world.inFrontOf(world.slots[slot], next.aspect, start), clock.ms, large)
                 delay(pace.flightMs)
                 flight = null
             }
@@ -88,7 +108,7 @@ internal fun PhotoWallScene(prints: AttractPrints, mood: AttractMood, clock: Sce
             val pose = if (f == null) wander else wander.towards(f.to.copy(z = f.to.z + WallWorld.breath(p)), near)
             val focusAt = if (f == null) 1.0 else 1.0 + (world.slots[f.slot].z - f.to.z - 1.0) * near
             // Room for the title above and the button below: the view rests a little above the middle.
-            val eye = Offset(center.x, size.height * (0.5f - 0.035f * near.toFloat()))
+            val eye = Offset(center.x, size.height * (0.5f - 0.055f * near.toFloat()))
             withTransform({ rotate(pose.roll.toFloat(), eye) }) {
                 hung.withIndex().mapNotNull { (i, h) -> h?.let { Triple(i, it, world.view(world.slots[i], pose)) } }
                     .filter { it.third.distance > 0.1 }
@@ -108,14 +128,18 @@ internal fun PhotoWallScene(prints: AttractPrints, mood: AttractMood, clock: Sce
                         val far = hypot(size.width, size.height) / 2
                         if (abs(at.x - center.x) > far + reach || abs(at.y - center.y) > far + reach) return@forEach
                         val tilt = world.slots[i].tilt
-                        if (soft < 0.99f) drawPrint(h.print.sharp, h.print.aspect, at, side, tilt, alpha)
-                        if (isGoal && f.large != null) drawPrint(f.large, h.print.aspect, at, side, tilt, alpha * step(0.35, 0.8, near))
+                        // One lies on the other: together they are exactly as opaque as [alpha], at every softness.
+                        if (soft < 0.996f) drawPrint(h.print.sharp, h.print.aspect, at, side, tilt, alpha * (1 - soft) / (1 - alpha * soft))
+                        if (isGoal) drawPrint(f.large, h.print.aspect, at, side, tilt, alpha * step(0.35, 0.8, near))
                         if (soft > 0.01f) drawPrint(h.print.soft, h.print.aspect, at, side, tilt, alpha * soft)
                     }
             }
         }
     }
 }
+
+/** About as long as it takes to load a large print. */
+private const val LOAD_MS = 200
 
 /** 0: in focus, 1: far out of it; [rel]: distance compared with the one in focus. */
 private fun softness(rel: Double): Float = ((abs(rel - 1) - 0.25) / 1.0).coerceIn(0.0, 1.0).toFloat()

@@ -84,7 +84,7 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
         private val LAYERS = listOf(1.0 to 0.98, 1.65 to 0.82, 2.5 to 0.86)
         private const val MARGIN = 1.12
         private const val JITTER = 0.17
-        private const val FOCUS_H = 0.56
+        private const val FOCUS_H = 0.5
         private const val FOCUS_W = 0.72
 
         fun printSize(aspect: Float): Pair<Double, Double> =

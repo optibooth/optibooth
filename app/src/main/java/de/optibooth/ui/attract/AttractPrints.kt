@@ -12,9 +12,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalWindowInfo
 import de.optibooth.core.DispatcherProvider
 import de.optibooth.render.BitmapCodec
 import de.optibooth.ui.LocalDispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,9 +33,12 @@ internal class AttractPrint(
     val colors: PhotoColors
 )
 
-/** The prints of the attract mode, newest first. */
+/** The prints of the attract mode, newest first; [shortSide] of the screen in px decides how large they are kept. */
 @Stable
-internal class AttractPrints(private val dispatchers: DispatcherProvider) {
+internal class AttractPrints(private val dispatchers: DispatcherProvider, shortSide: Int) {
+    private val printPx = (shortSide * 0.42f).toInt().coerceIn(320, 800)
+    private val largePx = (shortSide * 0.78f).toInt().coerceIn(560, 1_500)
+
     var all by mutableStateOf<List<AttractPrint>>(emptyList())
         private set
 
@@ -41,14 +46,24 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider) {
     var hasGuestPhotos by mutableStateOf<Boolean?>(null)
         private set
 
+    /** All photos are loaded that will be; before that [all] holds the first few. */
+    var isComplete by mutableStateOf(false)
+        private set
+
+    /** Photos that exist, also those too old to be in [all]. */
+    private var existing by mutableStateOf<Set<File>>(emptySet())
+
+    /** Must leave the screen at once. Others that are not in [all] any more may go when nobody sees it. */
+    fun isDeleted(print: AttractPrint): Boolean = print.file != null && print.file !in existing
+
     private var samples: List<AttractPrint> = emptyList()
 
     /** What the view flies to: photos of guests if there are any. */
     val favorites: List<AttractPrint> get() = all.filter { it.file != null }.ifEmpty { all }
 
     suspend fun update(files: List<File>, loadSamples: suspend () -> List<Bitmap>) {
+        existing = files.toSet()
         hasGuestPhotos = files.isNotEmpty()
-        // Deleted photos go at once, before anything is loaded.
         val wanted = files.take(MAX_PRINTS)
         if (all.any { it.file != null && it.file !in wanted }) all = all.filter { it.file == null || it.file in wanted }
         val known = all.mapNotNull { p -> p.file?.let { it to p } }.toMap()
@@ -64,6 +79,7 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider) {
         }
         val next = guests + samples.take((ENOUGH_PRINTS - guests.size).coerceAtLeast(0))
         if (next != all) all = next
+        isComplete = true
     }
 
     /** [print] large enough to fill the screen; null if it cannot be read any more. */
@@ -71,19 +87,19 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider) {
         val file = print.file ?: return print.sharp
         return withContext(dispatchers.default) {
             runCatching {
-                BitmapCodec.decodeSampledBitmap(file, LARGE_DECODE_PX)?.let { photo -> PrintArt.bake(photo, LARGE_PX).also { photo.recycle() } }
+                BitmapCodec.decodeSampledBitmap(file, 2 * largePx)?.let { photo -> PrintArt.bake(photo, largePx).also { photo.recycle() } }
             }.getOrNull()
         }
     }
 
     private suspend fun load(file: File): AttractPrint? = withContext(dispatchers.default) {
         runCatching {
-            BitmapCodec.decodeSampledBitmap(file, PRINT_DECODE_PX)?.let { photo -> printOf(file, photo).also { photo.recycle() } }
+            BitmapCodec.decodeSampledBitmap(file, 2 * printPx)?.let { photo -> printOf(file, photo).also { photo.recycle() } }
         }.getOrNull()
     }
 
     private fun printOf(file: File?, photo: Bitmap): AttractPrint {
-        val sharp = PrintArt.bake(photo, PRINT_PX)
+        val sharp = PrintArt.bake(photo, printPx)
         return AttractPrint(file, sharp, PrintArt.soften(sharp.asAndroidBitmap()), photo.width / photo.height.coerceAtLeast(1).toFloat(), PrintArt.colorsOf(photo))
     }
 
@@ -93,10 +109,6 @@ internal class AttractPrints(private val dispatchers: DispatcherProvider) {
 
         /** Fewer guest photos are filled up with samples: the wall would repeat itself too soon. */
         const val ENOUGH_PRINTS = 6
-        const val PRINT_PX = 800
-        const val PRINT_DECODE_PX = 1_600
-        const val LARGE_PX = 1_500
-        const val LARGE_DECODE_PX = 3_000
     }
 }
 
@@ -109,13 +121,15 @@ internal fun rememberAttractPrints(
     loadSamples: suspend () -> List<Bitmap>
 ): AttractPrints {
     val dispatchers = LocalDispatchers.current
-    val prints = remember { AttractPrints(dispatchers) }
+    val screen = LocalWindowInfo.current.containerSize
+    val prints = remember { AttractPrints(dispatchers, minOf(screen.width, screen.height)) }
     val photos by rememberUpdatedState(loadPhotos)
     val samples by rememberUpdatedState(loadSamples)
     LaunchedEffect(active, showPhotos) {
         while (active) {
-            val files = if (showPhotos) runCatching { photos() }.getOrDefault(emptyList()) else emptyList()
-            prints.update(files) { samples() }
+            // A list that cannot be read is no empty list: the next try decides.
+            val files = if (!showPhotos) emptyList() else runCatching { photos() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            if (files != null || prints.hasGuestPhotos == null) prints.update(files.orEmpty()) { samples() }
             delay(RELOAD_MS)
         }
     }

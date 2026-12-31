@@ -96,7 +96,7 @@
     <string name="settings_attract_photos_off">Beispiel-Prints statt Gästefotos</string>
     <string name="settings_attract_scenes">Zeigt</string>
     <string name="settings_attract_mood">Stimmung</string>
-    <string name="attract_scene_wall">Fotowand</string>
+    <string name="attract_scene_floating">Schwebende Fotos</string>
     <string name="attract_scene_mirror">Magischer Spiegel</string>
     <string name="attract_scene_rain">Print-Regen</string>
     <string name="attract_mood_calm">Ruhig</string>

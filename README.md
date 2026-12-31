@@ -49,7 +49,7 @@ Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and
 **🎉 For guests**
 - A QR code per photo, on request with a first code that joins the Wi-Fi. On Android 13 and later the app can open its own hotspot
 - **Photo wall:** a live slideshow for a TV or laptop
-- **Attract mode:** an idle booth shows the latest pictures and invites people over
+- **Attract mode:** an idle booth invites people over with floating photos, a magic mirror or falling prints
 
 **🛠️ For you**
 - **Event profiles** with template, frame, title and timing, to switch, export and import

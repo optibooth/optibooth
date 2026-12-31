@@ -23,25 +23,27 @@ internal object RainMotion {
 
     fun spacingMs(mood: AttractMood): Long = if (mood == AttractMood.PARTY) 1_000L else 1_900L
 
-    private fun gustAt(mood: AttractMood): Long = (PRINTS - 1) * spacingMs(mood) + FALL_MS.toLong() + REST_MS
+    /** From the start of the last print to the gust, and from there to an empty screen. */
+    const val PILE_MS = 1_500L + REST_MS
+    const val CLEAR_MS = PRINTS * GUST_STEP_MS + 1_000L
 
-    fun roundMs(mood: AttractMood): Long = gustAt(mood) + PRINTS * GUST_STEP_MS + GUST_MS.toLong()
+    /** A whole round if every print is loaded in time. */
+    fun roundMs(mood: AttractMood): Long = (PRINTS - 1) * spacingMs(mood) + PILE_MS + CLEAR_MS
 
-    /** Index of the print that lies on top after [ms] of a round. */
-    fun top(ms: Long, mood: AttractMood): Int = (ms / spacingMs(mood)).toInt().coerceIn(0, PRINTS - 1)
-
-    /** Print [i] after [ms] of round [round] on a screen of [viewW] x [viewH]; null: not in the air, not on the pile. */
-    fun pose(i: Int, ms: Long, round: Int, mood: AttractMood, viewW: Double, viewH: Double): RainPose? {
-        val since = ms - i * spacingMs(mood)
+    /**
+     * Print [i] of round [round], [since] ms after it started to fall and [gustSince] ms after the
+     * gust began (negative: not yet), on a screen of [viewW] x [viewH]; null: not in sight.
+     */
+    fun pose(i: Int, since: Long, gustSince: Long, round: Int, viewW: Double, viewH: Double): RainPose? {
         if (since < 0) return null
         val n = i + round * PRINTS
         // Evenly spread without a pattern (R2 sequence).
         val landX = (frac(0.5 + n * 0.7548776662) - 0.5) * viewW * 0.62
-        val landY = (frac(0.5 + n * 0.5698402910) - 0.5) * viewH * 0.26
+        val landY = (frac(0.5 + n * 0.5698402910) - 0.5) * viewH * 0.24 - viewH * 0.01
         val side = if (n % 2 == 0) 1 else -1
         val landAngle = side * (3.0 + 11.0 * frac(n * 0.6180339887))
         // The upper prints go first.
-        val gust = ((ms - gustAt(mood) - (PRINTS - 1 - i) * GUST_STEP_MS) / GUST_MS).coerceIn(0.0, 1.0)
+        val gust = ((gustSince - (PRINTS - 1 - i) * GUST_STEP_MS) / GUST_MS).coerceIn(0.0, 1.0)
         if (gust >= 1.0) return null
         val p = (since / FALL_MS).coerceIn(0.0, 1.0)
         val left = (1 - p).pow(2.4)

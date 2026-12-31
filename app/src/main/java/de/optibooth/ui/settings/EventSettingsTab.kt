@@ -189,7 +189,7 @@ private fun AttractSceneChoice(chosen: Set<AttractScene>, onChoose: (Set<Attract
 }
 
 private fun attractSceneIcon(scene: AttractScene): ImageVector = when (scene) {
-    AttractScene.PHOTO_WALL -> Icons.Rounded.PhotoLibrary
+    AttractScene.FLOATING_PRINTS -> Icons.Rounded.PhotoLibrary
     AttractScene.MIRROR -> Icons.Rounded.AutoFixHigh
     AttractScene.PRINT_RAIN -> Icons.Rounded.Style
 }

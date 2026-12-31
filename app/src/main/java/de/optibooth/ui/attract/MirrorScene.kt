@@ -33,13 +33,11 @@ import kotlinx.coroutines.delay
 internal data class MirrorStyle(val look: PhotoLook, val frameId: String?)
 
 /** Looks and frames take turns, starting with those of the event. Unit-tested. */
-internal class MirrorStyles(eventLook: PhotoLook, private val frames: List<String>) {
-    private val looks = (listOf(eventLook) + SHOWN).distinct()
-
-    val hasFrames: Boolean get() = frames.isNotEmpty()
+internal class MirrorStyles(eventLook: PhotoLook, private val frames: List<String>, /** Before Android 13 the live view cannot wear looks. */ canLook: Boolean = true) {
+    private val looks = if (canLook) (listOf(eventLook) + SHOWN).distinct() else listOf(eventLook)
 
     /** Every other style is without a frame, all over the screen: that is what catches the eye from afar. */
-    operator fun get(n: Int): MirrorStyle = MirrorStyle(looks[n % looks.size], if (n % 2 == 1 && hasFrames) frames[n / 2 % frames.size] else null)
+    operator fun get(n: Int): MirrorStyle = MirrorStyle(looks[n % looks.size], if (n % 2 == 1 && frames.isNotEmpty()) frames[n / 2 % frames.size] else null)
 
     private companion object {
         val SHOWN = listOf(PhotoLook.WARM_GOLD, PhotoLook.NONE, PhotoLook.BW_HIGH_CONTRAST, PhotoLook.VINTAGE_FILM)
@@ -48,19 +46,22 @@ internal class MirrorStyles(eventLook: PhotoLook, private val frames: List<Strin
 
 /** The live picture; a wave of light runs over it and leaves the next look and frame behind. */
 @Composable
-internal fun MirrorScene(first: Int, styles: MirrorStyles, mood: AttractMood, onStyle: (Int) -> Unit, mirror: @Composable (MirrorStyle) -> Unit) {
+internal fun MirrorScene(first: Int, styles: MirrorStyles, mood: AttractMood, /** The wave that brings this style sets out. */ onStyle: (Int) -> Unit, mirror: @Composable (MirrorStyle) -> Unit) {
     var shown by remember { mutableIntStateOf(first) }
     /** Already made, but not seen yet: its frame takes a moment to be drawn. */
     var coming by remember { mutableStateOf<Int?>(null) }
     val wave = remember { Animatable(0f) }
     LaunchedEffect(mood) {
         coming = null
+        onStyle(shown)
         while (true) {
-            onStyle(shown)
             delay(AttractPlan.mirrorStyleMs(mood) - PREPARE_MS - WAVE_MS)
+            // Nothing new to leave behind: no wave.
+            if (styles[shown + 1] == styles[shown]) continue
             wave.snapTo(0f)
             coming = shown + 1
             delay(PREPARE_MS)
+            onStyle(shown + 1)
             wave.animateTo(1f, tween(WAVE_MS, easing = BoothMotion.Travel))
             shown++
             coming = null
@@ -115,5 +116,5 @@ private fun waveFront(size: Size, progress: Float): Path = Path().apply {
 }
 
 private const val LEAN = 0.35f
-private const val PREPARE_MS = 800L
+private const val PREPARE_MS = 1_000L
 private const val WAVE_MS = 1_100

@@ -118,14 +118,14 @@ enum class SkinSmoothing(@param:StringRes val labelRes: Int) {
 @Serializable
 enum class AttractScene(@param:StringRes val labelRes: Int) {
     /** Prints float in three depths, the view flies to one after the other. */
-    PHOTO_WALL(R.string.attract_scene_wall),
+    FLOATING_PRINTS(R.string.attract_scene_floating),
     /** The live picture; looks and frames change with a wave of light. */
     MIRROR(R.string.attract_scene_mirror),
     /** Prints fall onto a pile until a gust takes them away. */
     PRINT_RAIN(R.string.attract_scene_rain);
 
     companion object {
-        val DEFAULT: Set<AttractScene> = setOf(PHOTO_WALL, MIRROR)
+        val DEFAULT: Set<AttractScene> = setOf(FLOATING_PRINTS, MIRROR)
     }
 }
 
@@ -304,6 +304,7 @@ data class OptiboothSettings(
     /** Attract mode shows recent guest photos; off = sample prints. */
     val attractShowPhotos: Boolean = true,
     /** Never empty in the UI; read empty as [AttractScene.DEFAULT]. */
+    @Serializable(with = AttractScenesSerializer::class)
     val attractScenes: Set<AttractScene> = AttractScene.DEFAULT,
     val attractMood: AttractMood = AttractMood.CALM,
     /** Fresh install whose setup was not finished or skipped yet. Off by default: existing installs never see it. */

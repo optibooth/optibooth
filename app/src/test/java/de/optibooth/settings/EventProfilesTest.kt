@@ -131,6 +131,13 @@ class EventProfilesTest {
     }
 
     @Test
+    fun scenesOfANewerVersionAreSkipped() {
+        val newer = SettingsStore.json.decodeFromString<EventSettings>("""{"countdownSec":7,"attractScenes":["MIRROR","HOLOGRAM"]}""")
+        assertEquals("one unknown scene must not make the whole profile unreadable", setOf(AttractScene.MIRROR), newer.attractScenes)
+        assertEquals(7, newer.countdownSec)
+    }
+
+    @Test
     fun applyClampsOutOfRangeValuesFromForeignFiles() {
         val applied = EventSettings(countdownSec = 99, reviewSec = 0, attractIdleSec = 1).applyTo(OptiboothSettings())
         assertEquals(10, applied.countdownSec)
