@@ -114,6 +114,28 @@ enum class SkinSmoothing(@param:StringRes val labelRes: Int) {
     HIGH(R.string.skin_high)
 }
 
+/** What an idle booth shows; several take turns. Names are persisted. */
+@Serializable
+enum class AttractScene(@param:StringRes val labelRes: Int) {
+    /** Prints float in three depths, the view flies to one after the other. */
+    FLOATING_PRINTS(R.string.attract_scene_floating),
+    /** The live picture; looks and frames change with a wave of light. */
+    MIRROR(R.string.attract_scene_mirror),
+    /** Prints fall onto a pile until a gust takes them away. */
+    PRINT_RAIN(R.string.attract_scene_rain);
+
+    companion object {
+        val DEFAULT: Set<AttractScene> = setOf(FLOATING_PRINTS, MIRROR)
+    }
+}
+
+/** Pace and colors of the attract mode. Names are persisted. */
+@Serializable
+enum class AttractMood(@param:StringRes val labelRes: Int) {
+    CALM(R.string.attract_mood_calm),
+    PARTY(R.string.attract_mood_party)
+}
+
 @Serializable
 enum class OutputFormat(@param:StringRes val labelRes: Int, val extension: String, val mimeType: String) {
     JPEG(R.string.format_jpeg, "jpg", "image/jpeg"),
@@ -276,11 +298,15 @@ data class OptiboothSettings(
     val guestWifiSecurity: WifiSecurity = WifiSecurity.WPA,
     /** Live slideshow of all photos at `/wall` (operator QR, e.g. for a TV or laptop browser). */
     val photoWallEnabled: Boolean = false,
-    /** Idle live view turns into a slideshow with a "tap to start" call to action. */
+    /** The idle live view turns into a show ([attractScenes]) with a "tap to start" call to action. */
     val attractModeEnabled: Boolean = true,
     val attractIdleSec: Int = ATTRACT_IDLE_DEFAULT_SEC,
-    /** Attract slideshow shows recent guest photos; off = animated call to action only. */
+    /** Attract mode shows recent guest photos; off = sample prints. */
     val attractShowPhotos: Boolean = true,
+    /** Never empty in the UI; read empty as [AttractScene.DEFAULT]. */
+    @Serializable(with = AttractScenesSerializer::class)
+    val attractScenes: Set<AttractScene> = AttractScene.DEFAULT,
+    val attractMood: AttractMood = AttractMood.CALM,
     /** Fresh install whose setup was not finished or skipped yet. Off by default: existing installs never see it. */
     val setupPending: Boolean = false
 ) {

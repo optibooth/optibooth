@@ -101,7 +101,8 @@ class EventProfilesTest {
             afBeforeShutter = false, outputFormat = OutputFormat.WEBP, maxFileSizePreset = MaxFileSizePreset.MB_2,
             attractModeEnabled = false, attractIdleSec = 99, attractShowPhotos = false, immersiveCollage = true,
             cameraLook = CameraLook.FILM, skinSmoothing = SkinSmoothing.LOW,
-            collageStyle = CollageStyle.ANALOG, occasion = Occasion.WEDDING, collageColor = CollageColor.NIGHT, collageReviewSec = 30, frameColor = CollageColor.PETROL, boomerangSec = 3
+            collageStyle = CollageStyle.ANALOG, occasion = Occasion.WEDDING, collageColor = CollageColor.NIGHT, collageReviewSec = 30, frameColor = CollageColor.PETROL, boomerangSec = 3,
+            attractScenes = setOf(AttractScene.PRINT_RAIN), attractMood = AttractMood.PARTY
         )
         val defaults = EventSettings()
         val sameAsDefault = EventSettings.serializer().descriptor.elementNames.filter { name ->
@@ -127,6 +128,13 @@ class EventProfilesTest {
         val kept = legacy.applyTo(OptiboothSettings(guestGalleryEnabled = true, photoWallEnabled = true))
         assertTrue(kept.guestGalleryEnabled)
         assertTrue(kept.photoWallEnabled)
+    }
+
+    @Test
+    fun scenesOfANewerVersionAreSkipped() {
+        val newer = SettingsStore.json.decodeFromString<EventSettings>("""{"countdownSec":7,"attractScenes":["MIRROR","HOLOGRAM"]}""")
+        assertEquals("one unknown scene must not make the whole profile unreadable", setOf(AttractScene.MIRROR), newer.attractScenes)
+        assertEquals(7, newer.countdownSec)
     }
 
     @Test

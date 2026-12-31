@@ -1,5 +1,7 @@
 package de.optibooth.camera
 
+import de.optibooth.settings.AttractMood
+import de.optibooth.settings.AttractScene
 import de.optibooth.settings.CaptureMode
 import de.optibooth.settings.CollageColor
 import de.optibooth.settings.CollageStyle
@@ -89,7 +91,9 @@ class EnumPersistenceTest {
             "PhotoLook" to (PhotoLook.values() to listOf("NONE", "WARM_GOLD", "VINTAGE_FILM", "BW_HIGH_CONTRAST", "SOFT_GLOW")),
             "CameraLook" to (CameraLook.values() to listOf("STANDARD", "PORTRAIT", "NEUTRAL", "VIVID", "VIVID_BRIGHT", "FILM", "INSTANT", "SOFT_BRIGHT", "BLACK_WHITE", "SEPIA")),
             "SkinSmoothing" to (SkinSmoothing.values() to listOf("OFF", "LOW", "MEDIUM", "HIGH")),
-            "RemoteTriggerAccess" to (RemoteTriggerAccess.values() to listOf("OFF", "QR_ONLY", "EVERYONE"))
+            "RemoteTriggerAccess" to (RemoteTriggerAccess.values() to listOf("OFF", "QR_ONLY", "EVERYONE")),
+            "AttractScene" to (AttractScene.values() to listOf("FLOATING_PRINTS", "MIRROR", "PRINT_RAIN")),
+            "AttractMood" to (AttractMood.values() to listOf("CALM", "PARTY"))
         )
         for ((enumName, entry) in pinned) {
             val (values, expected) = entry
@@ -115,7 +119,7 @@ class EnumPersistenceTest {
         val pinnedEnums = setOf(
             "CaptureMode", "PhotoLook", "OutputFormat", "MaxFileSizePreset", "PhotoQuality", "LiveViewQuality",
             "RemoteTriggerAccess", "GuestWifiMode", "WifiSecurity", "FrameAnchor", "FrameFit",
-            "CameraLook", "SkinSmoothing", "CollageStyle", "CollageColor", "Occasion"
+            "CameraLook", "SkinSmoothing", "CollageStyle", "CollageColor", "Occasion", "AttractMood"
         )
         val unpinned = reachable - pinnedEnums
         assertTrue("persisted enums $unpinned are not pinned in EnumPersistenceTest – add their entry names", unpinned.isEmpty())

@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Offset
 import de.optibooth.ui.components.EventTitle
 import de.optibooth.ui.components.FramedLiveView
 import de.optibooth.ui.components.LocalTouchReport
-import de.optibooth.ui.components.rememberFrameOnShow
 import de.optibooth.ui.components.textOnFrame
 import de.optibooth.ui.launch.LaunchHandover
 import de.optibooth.ui.launch.LaunchOpening
@@ -71,7 +70,13 @@ import de.optibooth.ui.BoothTheme
 import de.optibooth.ui.OptiboothEvent
 import de.optibooth.ui.OptiboothScreen
 import de.optibooth.ui.OptiboothViewModel
+import de.optibooth.render.frame.TemplateFrames
 import de.optibooth.ui.attract.AttractModeHost
+import de.optibooth.ui.attract.AttractShow
+import de.optibooth.ui.attract.AttractSources
+import de.optibooth.ui.components.framesOnShow
+import de.optibooth.ui.setup.samplePrints
+import kotlinx.collections.immutable.toImmutableList
 import de.optibooth.ui.automation.AutomationBanner
 import de.optibooth.ui.automation.AutomationSignal
 import de.optibooth.ui.powersave.PowerSaveState
@@ -79,6 +84,7 @@ import de.optibooth.ui.powersave.PowerSaverController
 import de.optibooth.ui.powersave.PowerSaverHost
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -94,6 +100,8 @@ class MainActivity : ComponentActivity() {
     private val powerSaver = PowerSaverController()
     /** Idle timer of the attract slideshow (same mechanics as the power saver, shorter window). */
     private val attract = PowerSaverController()
+    /** The attract scene at hand shows the camera image, or the next one is about to. */
+    private val attractNeedsLiveView = MutableStateFlow(true)
     private val interactionBus = MutableSharedFlow<Unit>(
         extraBufferCapacity = 32,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
@@ -286,9 +294,9 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                // No one watches the live view behind a blackout or an opaque photo slideshow.
-                kotlinx.coroutines.flow.combine(powerSaver.state, attract.state, viewModel.uiState.map { it.settings.attractShowPhotos && it.savedCount > 0 }) { ps, at, photos ->
-                    ps == PowerSaveState.BLACKOUT || (at == PowerSaveState.BLACKOUT && photos && attract.isEnabled && !attract.isHeld)
+                // No one watches the live view behind a blackout or an attract scene that covers it.
+                kotlinx.coroutines.flow.combine(powerSaver.state, attract.state, attractNeedsLiveView) { ps, at, needed ->
+                    ps == PowerSaveState.BLACKOUT || (at == PowerSaveState.BLACKOUT && !needed && attract.isEnabled && !attract.isHeld)
                 }.distinctUntilChanged().collect { viewModel.setLiveViewPaused(it) }
             }
         }
@@ -411,24 +419,40 @@ class MainActivity : ComponentActivity() {
                                     enabled = uiState.settings.attractModeEnabled,
                                     allowed = uiState.isAttractAllowed && blockedPermission == null && automationLabel == null,
                                     idleSec = uiState.settings.attractIdleSec,
-                                    showPhotos = uiState.settings.attractShowPhotos,
+                                    show = AttractShow(
+                                        scenes = uiState.settings.attractScenes,
+                                        mood = uiState.settings.attractMood,
+                                        showPhotos = uiState.settings.attractShowPhotos,
+                                        look = uiState.settings.photoLook,
+                                        frames = framesOnShow(uiState.settings, uiState.availableFrames).toImmutableList(),
+                                        hasLiveView = uiState.cameraTraits.hasLiveView
+                                    ),
+                                    sources = remember {
+                                        AttractSources(
+                                            photos = { viewModel.recentPhotos() },
+                                            samples = {
+                                                samplePrints(viewModel.uiState.value.settings.frameText) { mode, look, title ->
+                                                    viewModel.loadTemplatePrint(mode, look, title, TemplateFrames.NONE)
+                                                }
+                                            },
+                                            liveView = viewModel.liveViewBitmap
+                                        )
+                                    },
                                     title = { size -> EventTitle(uiState.settings.frameText, uiState.profiles.activeId, size) },
-                                    backdrop = {
-                                        if (uiState.cameraTraits.hasLiveView) {
-                                            val frame = rememberFrameOnShow(uiState.settings, uiState.availableFrames)
-                                            FramedLiveView(
-                                                liveViewBitmapFlow = viewModel.liveViewBitmap,
-                                                isMirrored = uiState.isMirrored,
-                                                photoLook = uiState.settings.photoLook,
-                                                frameId = frame,
-                                                frameText = uiState.settings.textOnFrame(frame),
-                                                frameRevision = uiState.frameRevision,
-                                                frames = viewModel.liveFrames
-                                            )
-                                        }
+                                    mirror = { style, clear ->
+                                        FramedLiveView(
+                                            liveViewBitmapFlow = viewModel.liveViewBitmap,
+                                            isMirrored = uiState.isMirrored,
+                                            photoLook = style.look,
+                                            frameId = style.frameId,
+                                            frameText = uiState.settings.textOnFrame(style.frameId),
+                                            frameRevision = uiState.frameRevision,
+                                            frames = viewModel.liveFrames,
+                                            clear = clear
+                                        )
                                     },
                                     interactionSignals = interactionSignals,
-                                    loadPhotos = { viewModel.recentPhotos() },
+                                    onLiveViewNeeded = { attractNeedsLiveView.value = it },
                                     isHidden = isBlackout,
                                     onStart = { viewModel.onAction(de.optibooth.ui.OptiboothAction.ShutterClick) }
                                 ) {

@@ -35,6 +35,8 @@ Guests choose the frame and its color where they choose the template, for a boom
 
 Own frames (PNG or SVG with transparency) go there as well. Leave the place for the photo transparent. If the frame closes around it, the photo is fitted into that opening; the live image shows the same crop. On photos of a very different format its corners stay as they are and the sides become shorter or longer. Anything else, like motifs in the corners, lies on the photo and is adapted to every format; *Adapt to formats* corrects what the app got wrong.
 
+*Settings → Event → Attract mode* decides what an idle booth shows: **Floating photos**, the **Magic mirror** (the live picture in changing looks and frames) and **Print rain**. Mark several and they take turns; the mood is *Calm* or *Party*. As long as nobody has taken a photo, the mirror plays alone if it is marked; it needs a camera with a live view.
+
 ## 5. Let guests download their photos
 
 Phones load the photos directly from the tablet, so both have to be in the same Wi-Fi. *Settings → Sharing → Guest Wi-Fi*:
@@ -76,7 +78,7 @@ Also under *Sharing*, all off by default:
 
 - [ ] Take a single photo and a collage.
 - [ ] Scan the QR code with a phone that has never been in this Wi-Fi.
-- [ ] Leave the booth alone for a minute: the slideshow starts, a tap leads back.
+- [ ] Leave the booth alone for a minute: the show starts, a tap on the shutter takes a photo, one next to it leads back.
 - [ ] Pull the camera cable and plug it in again: the live view returns.
 - [ ] Check the free storage under *Settings → System*.
 - [ ] Tablet and camera have power.

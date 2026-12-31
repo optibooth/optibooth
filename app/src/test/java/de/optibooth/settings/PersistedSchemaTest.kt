@@ -34,7 +34,8 @@ class PersistedSchemaTest {
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
             "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang", "mirrorPhotos",
             "resetGuestStyle", "operatorStyle",
-            "remoteStyleEnabled", "setupPending", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor", "boomerangSec"
+            "remoteStyleEnabled", "setupPending", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor", "boomerangSec",
+            "attractScenes", "attractMood"
         ),
         // guestGalleryEnabled/photoWallEnabled were dropped on purpose (privacy): old files still
         // decode, the values are ignored (EventProfilesTest.profilesNeverSwitchOnGuestGalleryOrPhotoWall).
@@ -42,7 +43,8 @@ class PersistedSchemaTest {
             "captureMode", "mosaicGrid", "selectedFrameId", "collageFramePool", "framesOnCollages", "frameText",
             "collageShowFooter", "photoLook", "smartCropEnabled", "countdownSec", "reviewSec", "interShotSec",
             "soundEnabled", "afBeforeShutter", "outputFormat", "maxFileSizePreset", "attractModeEnabled",
-            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor", "boomerangSec"
+            "attractIdleSec", "attractShowPhotos", "immersiveCollage", "cameraLook", "skinSmoothing", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor", "boomerangSec",
+            "attractScenes", "attractMood"
         ),
         BoothStyle.serializer() to listOf("captureMode", "mosaicGrid", "selectedFrameId", "photoLook", "cameraLook", "skinSmoothing", "framesOnCollages", "collageStyle", "collageColor", "frameColor", "boomerangSec"),
         ShareKeys.serializer() to listOf(
