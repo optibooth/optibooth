@@ -168,7 +168,7 @@ data class EventSettings(
             "remoteStyleEnabled",
             "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "burstBoomerang", "mirrorPhotos",
-            "resetGuestStyle", "operatorStyle", "setupPending"
+            "resetGuestStyle", "guestResetSec", "operatorStyle", "setupPending"
         )
     }
 }

@@ -82,7 +82,7 @@
     <string name="settings_attract_section">Attract-Modus</string>
     <string name="settings_guest_start_section">Start für Gäste</string>
     <string name="settings_guest_reset">Auswahl der Gäste zurücksetzen</string>
-    <string name="settings_guest_reset_hint">Nach %1$s ohne Berührung gelten wieder Vorlage, Rahmen und Look, wie du sie hier eingestellt hast</string>
+    <string name="settings_guest_reset_never">Nie</string>
     <string name="settings_guest_style_differs">Am Bildschirm waren Vorlage, Rahmen oder Look anders gewählt</string>
     <string name="settings_guest_style_adopt">Als Start übernehmen</string>
     <string name="settings_attract">Show im Leerlauf</string>
