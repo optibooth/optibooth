@@ -178,7 +178,7 @@ def feature(locale, live, lines, chips):
 
 def prints():
     """Rows of equal height, as wide as the page."""
-    rows = [("fan", "stars", "hero"), ("story", "rings", "film", "baubles")]
+    rows = [("fan", "stars", "newyear"), ("story", "rings", "film", "hero"), ("balloons", "heart", "baubles")]
     w, gap = 1680, 28
     sized = []
     for row in rows:

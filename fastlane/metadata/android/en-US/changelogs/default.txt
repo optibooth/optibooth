@@ -1,6 +1,5 @@
-• New collages: four styles and nine colors that go with every template
-• Motifs for the occasion: rings, hearts, balloons, stars, baubles, tree and 3-2-1
-• Pick with the live picture; style and color can still be changed after the photo
-• Set how long a finished collage stays large. A touch stops the time
-• Larger QR code and a tidier collage editor on phones
-• Clearer texts
+• 47 new frames, many in ten colors, chosen along with the template
+• New attract mode: floating photos, magic mirror and falling prints
+• Gallery with originals; mark several photos and share them with one QR code
+• Photos are in Documents/Optibooth and survive a reinstall (Android 11 or later)
+• What guests choose stays; going back after a while is optional

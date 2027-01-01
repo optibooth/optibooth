@@ -28,13 +28,13 @@ https://github.com/user-attachments/assets/91507a4d-3483-4bb0-ad6d-f5e581a55d29
 
 | 1 · Pick a template | 2 · Pose | 3 · Look at the collage | 4 · Scan and keep |
 | :---: | :---: | :---: | :---: |
-| ![The collage with the live image in it, thumbnails of the other templates and four styles](docs/images/screen-templates.webp) | ![Countdown inside the collage](docs/images/screen-immersive.webp) | ![Finished collage with the choice of another style](docs/images/screen-finished.webp) | ![QR codes for the Wi-Fi and the photo](docs/images/screen-qr.webp) |
+| ![The collage with the live image in it, the other templates, four styles and nine colors](docs/images/screen-templates.webp) | ![Countdown inside the collage](docs/images/screen-immersive.webp) | ![Finished collage with the choice of another style and color](docs/images/screen-finished.webp) | ![QR codes for the Wi-Fi and the photo](docs/images/screen-qr.webp) |
 
 ## What guests take home
 
-Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and baubles, rings, hearts, balloons, a countdown. Each in four styles (magazine, analog, festive, winter forest), with your title on them. Guests pick the style before the photo and can still change it afterwards. These are files the app saved, only scaled down.
+Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and baubles, rings, hearts, balloons, a countdown. Each in four styles (magazine, analog, festive, winter forest) and nine colors, with your title on them. Guests pick the style before the photo and can still change it afterwards. These are files the app saved, only scaled down.
 
-![Seven finished collages: three polaroids with tape, stars on plum with confetti, a large picture with three small ones, a story, golden rings, a film strip and baubles in a winter forest](docs/images/prints.webp)
+![Ten finished collages: polaroids with tape, stars on plum, a 3-2-1 countdown for New Year, a story, golden rings, a film strip, a large picture with three small ones, balloons, hearts, and baubles in a winter forest](docs/images/prints.webp)
 
 <sub>The people in the pictures are AI-generated.</sub>
 
@@ -47,7 +47,7 @@ Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and
 - Shutter on the screen, by Bluetooth remote, volume key or phone
 
 **🎉 For guests**
-- A QR code per photo, on request with a first code that joins the Wi-Fi. On Android 13 and later the app can open its own hotspot
+- A QR code per photo or for several at once, on request with a first code that joins the Wi-Fi. On Android 13 and later the app can open its own hotspot
 - **Photo wall:** a live slideshow for a TV or laptop
 - **Attract mode:** an idle booth invites people over with floating photos, a magic mirror or falling prints
 
@@ -57,9 +57,9 @@ Photo strips, polaroids, large pictures, and motifs for the occasion: a tree and
 - **Looks after itself:** reconnects a stalled camera, repeats a failed collage photo, returns to the start when guests walk away, and warns before the storage is full
 - App and guest pages in English and German
 
-| Event profiles | Sharing | Gallery |
-| :---: | :---: | :---: |
-| ![Settings with the event profiles](docs/images/screen-settings-event.webp) | ![Settings for the guest Wi-Fi](docs/images/screen-settings-sharing.webp) | ![Gallery with photos and collages](docs/images/screen-gallery.webp) |
+| Frames | Attract mode | Event profiles | Gallery |
+| :---: | :---: | :---: | :---: |
+| ![A bridal couple in a frame of paper roses, with more frames and their colors below](docs/images/screen-frames.webp) | ![A collage with balloons floats through the picture with confetti, above the line "Tap for your photo"](docs/images/screen-attract.webp) | ![Settings with the event profiles](docs/images/screen-settings-event.webp) | ![Gallery with photos and collages, grouped by day](docs/images/screen-gallery.webp) |
 
 ## Get started
 

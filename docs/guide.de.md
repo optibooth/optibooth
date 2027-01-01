@@ -27,7 +27,7 @@ Für die eingebaute Kamera ist nichts zu tun. Für eine Sony Alpha hilft [Set up
 
 ## 4. Anlass wählen
 
-Unter *Einstellungen → Event* gibt es fertige Profile: **Feier**, **Weihnachten**, **Silvester**, **Hochzeit** und **Geburtstag**. Trag deinen Titel ein („Anna & Ben“), wähle die Vorlage, mit der Gäste beginnen, und speichere alles auf Wunsch als eigenes Profil. Profile lassen sich samt Rahmen exportieren und importieren.
+Unter *Einstellungen → Event* gibt es fertige Profile: **Feier**, **Weihnachten**, **Silvester**, **Hochzeit** und **Geburtstag**. Trag deinen Titel ein („Unser Sommerfest“), wähle die Vorlage, mit der Gäste beginnen, und speichere alles auf Wunsch als eigenes Profil. Profile lassen sich samt Rahmen exportieren und importieren.
 
 *Einstellungen → Rahmen* zeigt die Rahmen, die zum Anlass passen; sie drucken deinen Titel und das Datum.
 

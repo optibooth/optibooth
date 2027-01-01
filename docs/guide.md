@@ -27,7 +27,7 @@ Nothing to do for the built-in camera. For a Sony Alpha follow [Set up a Sony Al
 
 ## 4. Pick the event
 
-*Settings → Event* has ready-made profiles: **Party**, **Christmas**, **New Year's Eve**, **Wedding** and **Birthday**. Enter your title ("Anna & Ben"), choose the template guests start with, and save it all as your own profile if you like. Profiles can be exported and imported, including their frames.
+*Settings → Event* has ready-made profiles: **Party**, **Christmas**, **New Year's Eve**, **Wedding** and **Birthday**. Enter your title ("Our summer party"), choose the template guests start with, and save it all as your own profile if you like. Profiles can be exported and imported, including their frames.
 
 *Settings → Frame* shows the frames that suit the event; they print your title and the date. *One frame* puts the same frame on every photo, *Random* a different one each time, from the frames you mark. Frames with a paper of their own can wear nine other colors.
 

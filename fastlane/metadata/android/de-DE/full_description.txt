@@ -1,31 +1,39 @@
-Optibooth macht aus einem Android-Tablet eine Fotobox für Hochzeiten, Firmenfeiern und Partys. Alles läuft auf dem Gerät: keine Cloud, kein Konto, keine Werbung, kein Internet nötig.
+Mach aus deinem Android-Tablet eine Fotobox für Hochzeit, Geburtstag oder Firmenfeier. Gäste wählen eine Vorlage, posieren und nehmen ihr Bild per QR-Code mit. Alles läuft auf dem Gerät: keine Cloud, kein Konto, keine Werbung, kein Internet nötig.
 
-DIE STORY
-Entstanden ist Optibooth als „Vibe-Coding“-Projekt für Weihnachten – weil ich keine Fotobox-App fand, die sicher mit meiner Kamera läuft und kann, was ich brauche. Weil das Ergebnis so gut geworden ist, stelle ich die App für alle bereit. Mit dem Kauf unterstützt du die Weiterentwicklung.
+SO EINFACH GEHT ES
+1. Vorlage aussuchen, mit dem Live-Bild darin
+2. Lächeln: Der Countdown läuft, die Collage entsteht vor euren Augen
+3. QR-Code scannen, Bild behalten. Gäste brauchen keine App
 
-AUFNAHME
-• Kamera des Tablets oder eine Sony-Systemkamera der Alpha-Serie über USB (Live-Bild, Fokus per Tippen, Auslösen und Übertragen)
-• Andere USB-Kameras mit Fernauslösung: Fotos ohne Live-Bild (experimentell)
-• Belichtung steuern: Blende, Verschlusszeit, ISO, Belichtungskorrektur, Weißabgleich, Blitz
-• Collagen in vier Stilen und neun Farben: Fotostreifen, Polaroids, Sterne, Ringe, Ballons und mehr
-• Rahmen, die sich jedem Format anpassen, Foto-Looks und auf Wunsch ein Bildausschnitt anhand der Gesichter
-• Boomerang: kurze Clips, die vor- und zurücklaufen
-• Countdown mit Pause und Wiederholen, Auslösen per Bluetooth-Fernbedienung, Lautstärketaste oder Smartphone
+BILDER, DIE MAN BEHALTEN WILL
+• Collagen in vier Stilen und neun Farben: Polaroids, Fotostreifen, Herzen, Ringe, Sterne, Ballons und mehr
+• 47 Rahmen für Hochzeit, Geburtstag, Weihnachten, Silvester und Party, mit deinem Titel und Datum. Eigene Rahmen gehen auch
+• Boomerangs: kurze Clips, die vor- und zurücklaufen
+• Foto-Looks; Stil und Farbe einer Collage lassen sich auch nach dem Foto noch wechseln
 
-FÜR DIE GÄSTE
-• QR-Code zu jedem Foto: Gäste laden ihr Bild direkt im lokalen WLAN aufs eigene Handy
-• Auf Wunsch öffnet die App ein eigenes Gäste-WLAN (ab Android 13)
-• Download-Seite mit Video-Vorschau für Boomerangs und „Zu Fotos hinzufügen“ auf dem iPhone
+EIN BLICKFANG, AUCH WENN GERADE NIEMAND DAVORSTEHT
+• Schwebende Fotos, Zauberspiegel oder Fotoregen laden zum Mitmachen ein
 • Foto-Wand: Diashow für Fernseher oder Beamer, neue Bilder erscheinen sofort
-• Attract-Modus: Im Leerlauf zeigt die Fotobox die letzten Bilder und lädt zum Mitmachen ein
 
-FÜR DEN BETREIBER
-• Event-Profile mit Vorlage, Rahmen, Titel, Look und Timer – exportieren und importieren
-• Collage- und Rahmen-Editor, Galerie, Admin-PIN und Kiosk-Modus
-• Selbstheilung: Hängt das Live-Bild, verbindet sich die Kamera neu; bei vollem Speicher werden keine neuen Aufnahmen begonnen
-• Energiesparmodus für lange Nächte
+KAMERA NACH WAHL
+• Die eingebaute Kamera von Tablet oder Handy
+• Sony Alpha über USB. Getestet: α7 IV mit Live-Bild, Fokus per Tippen und Belichtung in der App; α6000 ohne Live-Bild
+• Andere USB-Kameras mit Fernauslösung: experimentell, ohne Live-Bild
+• Auslösen am Bildschirm, per Bluetooth-Fernbedienung, Lautstärketaste oder Smartphone
 
-DATENSCHUTZ
-Fotos und Einstellungen bleiben auf dem Tablet. Gäste laden ihre Bilder über zufällige Links nur im lokalen Netz. Die Gesichtserkennung für den Bildausschnitt läuft auf dem Gerät.
+ENTSPANNT DURCH DEN ABEND
+• Event-Profile merken sich Vorlage, Rahmen, Titel und Timer
+• Admin-PIN und Kiosk-Modus: Gäste bleiben in der Fotobox
+• Eigenes Gäste-WLAN direkt aus der App (ab Android 13)
+• Hängt das Live-Bild, verbindet sich die Kamera von selbst neu. Bevor der Speicher voll ist, warnt die App
+• Galerie mit allen Originalen; ein QR-Code für mehrere Fotos zugleich
+
+DEINE FOTOS BLEIBEN BEI DIR
+Fotos und Einstellungen bleiben auf dem Gerät. Gäste laden ihre Bilder über zufällige Links, nur im lokalen WLAN.
 
 Gemacht für Tablets, läuft auch auf dem Handy. Ab Android 8.0.
+
+WARUM ES OPTIBOOTH GIBT
+Ich suchte für Weihnachten eine Fotobox-App, die sicher mit meiner Kamera läuft, und fand keine. Also habe ich sie selbst gebaut. Mit dem Kauf unterstützt du die Weiterentwicklung.
+
+Die Personen auf den Bildern sind KI-generiert.

@@ -4,7 +4,7 @@
 Usage: PLAY_ACCESS_TOKEN=... play_listing.py      sends what differs
        play_listing.py --check                    only checks the files, needs no token
 
-Per locale: title.txt, short_description.txt, full_description.txt, images/icon.png,
+Per locale: title.txt, short_description.txt, full_description.txt, video.txt (YouTube link), images/icon.png,
 images/featureGraphic.png and the folders images/{phone,sevenInch,tenInch}Screenshots (shown in the
 order of the file names). The files win over changes made in the Play Console. Without a file or
 folder, that part of the listing stays as it is. Like in play_upload.py everything is one "edit":
@@ -19,8 +19,10 @@ import sys
 
 from play_upload import APP, METADATA, PlayError, call
 
-TEXTS = {"title": 30, "shortDescription": 80, "fullDescription": 4000}  # characters Google Play allows
-FILES = {"title": "title.txt", "shortDescription": "short_description.txt", "fullDescription": "full_description.txt"}
+TEXTS = {"title": 30, "shortDescription": 80, "fullDescription": 4000, "video": 200}  # characters Google Play allows
+FILES = {"title": "title.txt", "shortDescription": "short_description.txt", "fullDescription": "full_description.txt",
+         "video": "video.txt"}
+VIDEO = "https://www.youtube.com/watch?v="
 SINGLE = {"icon": (512, 512, 1024 * 1024), "featureGraphic": (1024, 500, 15 * 1024 * 1024)}  # width, height, bytes
 SCREENSHOTS = ("phoneScreenshots", "sevenInchScreenshots", "tenInchScreenshots")
 MIN_SCREENSHOTS, MAX_SCREENSHOTS = 2, 8
@@ -47,6 +49,8 @@ def read_locale(folder, problems):
         text = file.read_text(encoding="utf-8").strip()
         if not 0 < len(text) <= TEXTS[field]:
             problems.append((file, f"{len(text)} characters, Google Play wants 1 to {TEXTS[field]}."))
+        if field == "video" and not text.startswith(VIDEO):
+            problems.append((file, f"Google Play wants a link that starts with {VIDEO}"))
         texts[field] = text
     for kind in (*SINGLE, *SCREENSHOTS):
         files = sorted((folder / "images").glob(f"{kind}.*" if kind in SINGLE else f"{kind}/*"))
@@ -87,7 +91,7 @@ def sync(token, wanted):
         current = online.get(locale, {})
         fields = [field for field, text in texts.items() if current.get(field, "").strip() != text]
         if fields:
-            # The rest of the listing (video) is sent back as it was.
+            # What has no file here is sent back as it was.
             call(token, "PUT", f"{edit}/listings/{locale}",
                  json.dumps({**current, "language": locale, **texts}).encode())
             changes.append(f"{locale}: {', '.join(fields)}")
