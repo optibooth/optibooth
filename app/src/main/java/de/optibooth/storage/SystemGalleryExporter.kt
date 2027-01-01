@@ -5,8 +5,10 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import de.optibooth.core.Log
@@ -30,6 +32,12 @@ interface PublicGallery {
 
     /** Goes through all copies and removes those [isObsolete] accepts. @return how many */
     fun removeCopies(isObsolete: (PublicCopy) -> Boolean): Int = 0
+
+    /** [file], written by the booth itself into a public folder, is complete: gallery apps may show it. */
+    fun announce(file: File) = Unit
+
+    /** Like [announce] for every file in [dir] and its folders that is still hidden. */
+    fun announceMissed(dir: File) = Unit
 }
 
 class PublicCopy(val name: String, val size: Long, val lastModified: Long, val open: () -> InputStream)
@@ -133,6 +141,41 @@ class SystemGalleryExporter(private val context: Context) : PublicGallery {
                 }
             }.onFailure { Log.w(TAG, "MEDIASTORE_QUERY_FAIL: ${it.message}") }.getOrDefault(0)
         }
+    }
+
+    /**
+     * Android marks a file made with plain file access as pending, and only a scan ends that. Renaming the finished
+     * temp file does not. The file still belongs to this app afterwards.
+     */
+    override fun announce(file: File) = scan(listOf(file.absolutePath))
+
+    override fun announceMissed(dir: File) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        runCatching {
+            val query = Bundle().apply {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, IN_DIR)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(pathPattern(dir)))
+            }
+            val hidden = mutableListOf<String>()
+            val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            resolver.query(files, arrayOf(MediaStore.MediaColumns.DATA), query, null)?.use { c ->
+                while (c.moveToNext()) c.getString(0)?.let { hidden += it }
+            }
+            // Names with a dot are files still being written.
+            val complete = hidden.filterNot { File(it).name.startsWith(".") }
+            if (complete.isEmpty()) return
+            scan(complete)
+            Log.i(TAG, "MEDIASTORE_ANNOUNCED count=${complete.size}")
+        }.onFailure { Log.w(TAG, "MEDIASTORE_ANNOUNCE_FAIL: ${it.message}") }
+    }
+
+    private fun pathPattern(dir: File) = "${dir.relativeTo(Environment.getExternalStorageDirectory()).path}/%"
+
+    /** Returns at once, Android reads the files in the background. */
+    private fun scan(paths: List<String>) {
+        runCatching { MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null) }
+            .onFailure { Log.w(TAG, "MEDIASTORE_SCAN_FAIL: ${it.message}") }
     }
 
     private fun copiesIn(collection: Uri, dir: String): List<Pair<Uri, PublicCopy>> {
