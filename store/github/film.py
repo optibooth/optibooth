@@ -3,13 +3,12 @@
 
 Usage: python3 store/github/film.py TAKE.mp4 FILM.mp4      (needs Pillow, ffmpeg)
 
-TAKE is a recording of the debug build with the demo camera (DemoCameraProvider), 1280 x 2000:
-attract mode, template picker, a collage shot inside its frame, the finished collage with its QR code.
-SCENES and BANNER say when.
-Movements keep their speed, all 60 frames per second. Where the take is not continuous, one rest dissolves into the
-next: never cut while something moves.
-Writes FILM.mp4 (attached to the README by hand, GitHub takes up to 10 MB; also the video of the store listing) and
-docs/images/banner.webp.
+TAKE is one recording of the debug build with the demo camera (DemoCameraProvider), 1280 x 2000, without a break:
+attract mode, frames, collages, a collage shot inside its balloons, its other looks, the QR code. SCENES says when.
+The film is calm on purpose: every movement keeps its speed, ends and rests before the next one begins; what
+follows the recording dissolves, and nothing is cut while it moves.
+Writes FILM.mp4 for the store listing and docs/images/banner.webp. The README takes a smaller one, attached by
+hand, GitHub allows 10 MB: ffmpeg -i FILM.mp4 -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart WEB.mp4
 """
 import subprocess
 import sys
@@ -23,29 +22,52 @@ from PIL import Image, ImageDraw
 from build import GOLD, OUT, SS, WHITE, background, font, hero_canvas, logo, paste, round_corners, source
 
 FPS, W, H = 60, 1920, 1080
-SCREEN, BEZEL, CENTER = (604, 944), 18, (1420, 540)
+SCREEN, BEZEL = (604, 944), 18  # the tablet as a whole
+ZOOM = 1.6  # the tablet close up
+LARGE = (round(SCREEN[0] * ZOOM), round(SCREEN[1] * ZOOM))
 
-# from, to (seconds of the take), headline, line below
+# from, to (seconds of the take, one after the other), headline, line below
 SCENES = (
-    (0.0, 8.8, "Your tablet is\nthe photo booth", "Floating photos invite your guests over"),
-    (9.7, 11.9, "Smile,\nyou're live", "Tablet camera or Sony Alpha"),
-    (11.9, 15.8, "Pick a\ntemplate", "Collages, frames and boomerangs"),
-    (15.8, 22.2, "Strike\na pose", "The picture grows in front of you"),
-    (22.2, 23.9, "And here\nit is", "With your title on it"),
-    (23.9, 27.4, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
+    (1.0, 11.2, "Your tablet is\nthe photo booth", "Floating photos invite your guests over"),
+    (11.2, 15.1, "Smile,\nyou're live", "Tablet camera or Sony Alpha"),
+    (15.1, 22.5, "Choose\na frame", "With your title and the date"),
+    (22.5, 29.7, "Or a\ncollage", "In your colors, live while you choose"),
+    (29.7, 38.0, "Strike\na pose", "The picture grows in front of you"),
+    (38.0, 45.0, "And here\nit is", "Three photos, one collage"),
+    (45.0, 58.2, "Change\nthe look", "Even after the photo"),
+    (58.2, 63.0, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
 )
-TAPS = ((11.8, 960, 2615), (13.65, 919, 2105), (15.7, 1010, 2860))  # seconds of the take, place on a screen of 1920 x 3000
-BANNER = ((9.7, 11.6), (15.8, 26.6))
-CARDS = (  # print, width, center, angle
-    ("hero", 600, (1180, 290), -5), ("film", 150, (1700, 380), 6), ("rings", 540, (1150, 790), 4),
-    ("heart", 400, (1640, 790), -6), ("story", 250, (1040, 540), -4), ("newyear", 700, (1400, 520), 2),
+# Seconds of the take, place on a screen of 1920 x 3000
+TAPS = ((11.05, 960, 1900), (15.05, 960, 2615), (17.75, 220, 2566), (20.1, 1600, 2566), (22.42, 1187, 2105), (24.85, 1160, 2685),
+        (27.2, 163, 2105), (29.6, 1010, 2860), (45.1, 1060, 1704), (47.65, 760, 1704), (50.4, 1245, 1604), (52.9, 1260, 1704), (55.58, 841, 1604))
+# When the view sets out, how long it travels, then: size of the tablet, its center
+VIEWS = ((0.0, 0.0, 1.0, 1420, 540), (39.6, 2.4, ZOOM, 1370, 826), (57.9, 2.6, ZOOM, 1370, 254))
+BANNER = ((11.7, 13.3), (29.9, 40.0), (45.0, 53.0))
+
+PARTIES = (  # headline, line below, prints: name, width, center, angle
+    ("For your\nwedding", "Rings, hearts and roses",
+     (("rings", 610, (1180, 315), -4), ("heart-green", 430, (1290, 780), 4), ("frame-roses", 350, (1690, 520), 3))),
+    ("For every\nbirthday", "Balloons, stars and a touch of gold",
+     (("stars-mia", 490, (1130, 325), -4), ("balloons-mia", 400, (1360, 750), 3), ("frame-gold", 350, (1700, 430), 4))),
+    ("For\nChristmas", "A tree, baubles and a snowy village",
+     (("baubles", 480, (1130, 325), -3), ("tree", 400, (1330, 770), 4), ("frame-village", 350, (1690, 460), 3))),
+    ("For New\nYear's Eve", "Three, two, one",
+     (("newyear", 680, (1230, 300), -3), ("stars-2027", 430, (1210, 780), 3), ("frame-disco", 350, (1680, 640), 4))),
+    ("For any\nparty", "47 frames, four styles, nine colors",
+     (("polaroids", 600, (1190, 310), -4), ("mosaic", 430, (1260, 780), 3), ("frame-neon", 350, (1690, 540), 4))),
 )
-DEAL, CARD_TIME, END_TIME, DISSOLVE, TAP_TIME = 0.43, 4.6, 4.0, 0.6, 0.5  # seconds
+PARTY_TIME, END_TIME, DISSOLVE, TAP_TIME = 5.2, 4.5, 0.8, 0.6  # seconds
 
 
 def ease(x):
     x = min(1.0, max(0.0, x))
     return 1 - (1 - x) ** 3
+
+
+def glide(x):
+    """Sets out and arrives softly."""
+    x = min(1.0, max(0.0, x))
+    return x * x * x * (x * (6 * x - 15) + 10)
 
 
 def shrink(im):
@@ -75,9 +97,10 @@ def caption(headline, line):
 
 
 def card(name, width, angle):
-    side = round(width * 1.75)
+    picture = source(f"print-{name}", width)
+    side = round((picture.width ** 2 + picture.height ** 2) ** 0.5 / SS) + 110
     im = Image.new("RGBA", (side * SS, side * SS))
-    paste(im, round_corners(source(f"print-{name}", width), 6 * SS), (side / 2, side / 2), angle, shadow=16, strength=170)
+    paste(im, round_corners(picture, 8 * SS), (side / 2, side / 2), angle, shadow=16, strength=170)
     return shrink(im)
 
 
@@ -94,14 +117,18 @@ def end_card():
     return shrink(im)
 
 
-def stage():
-    """Background with the empty tablet."""
-    c = background(W, H, CENTER)
-    w, h = SCREEN[0] + 2 * BEZEL, SCREEN[1] + 2 * BEZEL
-    body = round_corners(Image.new("RGBA", (w * SS, h * SS), "#07080B"), 40 * SS)
-    ImageDraw.Draw(body).rounded_rectangle((0, 0, w * SS - 1, h * SS - 1), 40 * SS, outline="#3A404C", width=SS)
-    paste(c, body, CENTER, shadow=26, strength=190)
-    return shrink(c).convert("RGB")
+def tablet(zoom):
+    """The empty tablet with its shadow, and where its screen is."""
+    k = zoom * SS
+    w, h = round((SCREEN[0] + 2 * BEZEL) * k), round((SCREEN[1] + 2 * BEZEL) * k)
+    body = round_corners(Image.new("RGBA", (w, h), "#07080B"), round(40 * k))
+    ImageDraw.Draw(body).rounded_rectangle((0, 0, w - 1, h - 1), round(40 * k), outline="#3A404C", width=SS)
+    pad = round(100 * zoom)
+    im = Image.new("RGBA", (w + 2 * pad * SS, h + 2 * pad * SS))
+    paste(im, body, (im.width / SS / 2, im.height / SS / 2), shadow=26 * zoom, strength=190)
+    im = shrink(im)
+    size = SCREEN if zoom == 1 else LARGE
+    return im, ((im.width - size[0]) // 2, (im.height - size[1]) // 2)
 
 
 def read_take(take, start, end, size, fps, target):
@@ -112,19 +139,6 @@ def read_take(take, start, end, size, fps, target):
     return target.stat().st_size // (size[0] * size[1] * 3)
 
 
-def stream(take, start, count):
-    """The next [count] frames of the take for the screen, one after the other."""
-    size = SCREEN[0] * SCREEN[1] * 3
-    with subprocess.Popen(["ffmpeg", "-v", "error", "-ss", str(start), "-i", take, "-frames:v", str(count),
-                           "-vf", f"fps={FPS},scale={SCREEN[0]}:{SCREEN[1]}:flags=lanczos",
-                           "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE) as reader:
-        for _ in range(count):
-            data = reader.stdout.read(size)
-            if len(data) < size:
-                sys.exit(f"The take ends before {start + count / FPS:.1f} s")
-            yield data
-
-
 def frame_of(path, index, size):
     length = size[0] * size[1] * 3
     with open(path, "rb") as f:
@@ -132,71 +146,119 @@ def frame_of(path, index, size):
         return Image.frombytes("RGB", size, f.read(length))
 
 
+def is_close(at):
+    return at >= VIEWS[1][0]
+
+
+def stream(take, start, count, size):
+    """The next [count] frames of the take, one after the other."""
+    length = size[0] * size[1] * 3
+    with subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", take, "-frames:v", str(count),
+                           "-vf", f"fps={FPS},scale={size[0]}:{size[1]}:flags=lanczos",
+                           "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE) as reader:
+        for _ in range(count):
+            data = reader.stdout.read(length)
+            if len(data) < length:
+                sys.exit(f"The take ends before {start + count / FPS:.1f} s")
+            yield data
+
+
 L = {}
 
 
 def prepare():
     """Layers every process needs, drawn once."""
-    L["stage"], L["plain"] = stage(), shrink(background(W, H, (W / 2, H / 2))).convert("RGB")
-    L["screen"], L["end"] = mask(SCREEN, 22), end_card()
-    L["captions"] = [caption(*cut[2:]) for cut in SCENES]
-    L["cards_caption"] = caption("Made for\nevery party", "Weddings, birthdays, Christmas, New Year")
-    L["cards"] = [(card(n, w, a), at) for n, w, at, a in CARDS]
+    L["stage"] = shrink(background(W, H, (1420, 540))).convert("RGB")
+    L["plain"] = shrink(background(W, H, (W / 2, H / 2))).convert("RGB")
+    L["tablet"], L["close"], L["end"] = tablet(1), tablet(ZOOM), end_card()
+    L["screen"], L["large"] = mask(SCREEN, 22), mask(LARGE, round(22 * ZOOM))
+    L["captions"] = [caption(*s[2:]) for s in SCENES]
+    L["parties"] = [(caption(*p[:2]), [(card(n, w, a), at) for n, w, at, a in p[2]]) for p in PARTIES]
 
 
 def show_caption(im, text, t, duration, first=False):
     """[t]: seconds since it came."""
     if first:  # the player shows the first frame until somebody presses play
-        t += 0.7
-        duration += 0.7
-    alpha = min(ease(t / 0.4), ease((duration - t) / 0.24))
-    im.paste(faded(text, alpha), (120, 360 + round(26 * (1 - ease(t / 0.47)))), faded(text, alpha))
+        t += 1
+        duration += 1
+    alpha = min(glide(t / 0.7), glide((duration - t) / 0.4))
+    if alpha > 0:
+        text = faded(text, alpha)
+        im.paste(text, (120, 360 + round(18 * (1 - ease(t / 0.9)))), text)
 
 
 def show_taps(shot, at):
     """A ring where the screen was touched."""
+    zoom = shot.width / SCREEN[0]
     for t, x, y in TAPS:
         p = (at - t) / TAP_TIME
         if 0 <= p < 1:
-            k, x, y = 4, x * SCREEN[0] / 1920, y * SCREEN[1] / 3000
-            layer = Image.new("RGBA", (120 * k, 120 * k))
-            d, c, r = ImageDraw.Draw(layer), 60 * k, (10 + 34 * ease(p)) * k
+            half = round(60 * zoom)
+            k, x, y = 4, x * shot.width / 1920, y * shot.height / 3000
+            layer = Image.new("RGBA", (2 * half * k, 2 * half * k))
+            d, c, r = ImageDraw.Draw(layer), half * k, (10 + 30 * ease(p)) * zoom * k
             d.ellipse((c - r, c - r, c + r, c + r), fill=(255, 255, 255, round(90 * (1 - p))), outline=(255, 255, 255, round(255 * (1 - p))), width=3 * k)
-            layer = layer.resize((120, 120), Image.LANCZOS)
-            shot.paste(layer, (round(x) - 60, round(y) - 60), layer)
+            layer = layer.resize((2 * half, 2 * half), Image.LANCZOS)
+            shot.paste(layer, (round(x) - half, round(y) - half), layer)
 
 
-def scene(n, t, data):
-    """Scene [n], [t] seconds after its start; later than its end: only what moves on, for a dissolve."""
-    start, end = SCENES[n][:2]
-    im, shot = L["stage"].copy(), Image.frombytes("RGB", SCREEN, data)
-    show_taps(shot, start + t)
-    im.paste(shot, (CENTER[0] - SCREEN[0] // 2, CENTER[1] - SCREEN[1] // 2), L["screen"])
-    if t < end - start:
-        show_caption(im, L["captions"][n], t, end - start, first=n == 0)
+def view(at):
+    """Size and center of the tablet."""
+    now = VIEWS[0][2:]
+    for start, duration, *there in VIEWS[1:]:
+        p = glide((at - start) / duration)
+        now = [a + (b - a) * p for a, b in zip(now, there)]
+    return now
+
+
+def scene(at, data):
+    """The recording at second [at] of the take."""
+    im = L["stage"].copy()
+    zoom, x, y = view(at)
+    close = is_close(at)
+    shot = Image.frombytes("RGB", LARGE if close else SCREEN, data)
+    show_taps(shot, at)
+    body, screen = L["close" if close else "tablet"]
+    if not close:
+        left, top = round(x - body.width / 2), round(y - body.height / 2)
+        im.paste(body, (left, top), body)
+        im.paste(shot, (left + screen[0], top + screen[1]), L["screen"])
+    else:
+        body = body.copy()
+        body.paste(shot, screen, L["large"])
+        k = ZOOM / zoom
+        layer = body.transform((W, H), Image.AFFINE, (k, 0, body.width / 2 - x * k, 0, k, body.height / 2 - y * k), Image.BICUBIC)
+        im.paste(layer, (0, 0), layer)
+    for n, (start, end, *_) in enumerate(SCENES):
+        if start <= at < end:
+            show_caption(im, L["captions"][n], at - start, end - start, first=n == 0)
     return im
 
 
-def cards(t):
+def party(n, t):
+    """Three prints come one after the other and then drift, hardly visible."""
     im = L["plain"].copy()
-    for n, (picture, at) in enumerate(L["cards"]):
-        p = ease((t - n * DEAL) / 0.47)
+    text, prints = L["parties"][n]
+    for i, (picture, (x, y)) in enumerate(prints):
+        p = (t - 0.15 - 0.45 * i) / 1.3
         if p > 0:
-            size = round(picture.width * (1.25 - 0.25 * p))
-            card = faded(picture if p >= 1 else picture.resize((size, size), Image.BILINEAR), min(1, p * 1.3))
-            im.paste(card, (at[0] - card.width // 2, at[1] - card.height // 2), card)
-    show_caption(im, L["cards_caption"], t, CARD_TIME)
-    return Image.blend(im, L["plain"], 1 - ease((CARD_TIME - t) / 0.33))
+            x, y = x - picture.width / 2, y - picture.height / 2 + 46 * (1 - ease(p)) - (5 + 2 * i) * t
+            left, top = int(x // 1), int(y // 1)
+            moved = picture.transform((picture.width + 1, picture.height + 1), Image.AFFINE, (1, 0, left - x, 0, 1, top - y), Image.BILINEAR)
+            moved = faded(moved, glide(p * 1.4))
+            im.paste(moved, (left, top), moved)
+    show_caption(im, text, t, PARTY_TIME)
+    return im
 
 
 def end(t):
     im = L["plain"].copy()
-    card = faded(L["end"], ease(t / 0.6))
-    im.paste(card, (0, round(20 * (1 - ease(t / 0.67)))), card)
+    card = faded(L["end"], glide((t - 0.3) / 1.2))
+    im.paste(card, (0, 0), card)
     return im
 
 
-DRAW = {"scene": scene, "cards": cards, "end": end}
+DRAW = {"scene": scene, "party": party, "end": end}
 
 
 def render(job):
@@ -209,36 +271,41 @@ def render(job):
     return im.tobytes()
 
 
+def recording(take):
+    """The take from the first scene to the end of the last one, and on for a dissolve."""
+    start, near, stop = SCENES[0][0], VIEWS[1][0], SCENES[-1][1] + DISSOLVE
+    for a, b, size in ((start, near, SCREEN), (near, stop, LARGE)):
+        for i, data in enumerate(stream(take, a, round((b - a) * FPS), size)):
+            yield ("scene", a + (i + 0.5) / FPS, data)
+
+
 def jobs(take):
-    """What every frame of the film shows, in order."""
-    fade = round(DISSOLVE * FPS)
-    tail = None  # the scene before, as long as it goes on below the new one
-    for n, (start, stop, *_) in enumerate(SCENES):
-        count = round((stop - start) * FPS)
-        cuts = n + 1 == len(SCENES) or SCENES[n + 1][0] != stop
-        frames = stream(take, start, count + (fade if cuts else 0))
-        for i in range(count):
-            now = ("scene", n, i / FPS, next(frames))
-            below = next(tail, None) if tail else None
-            yield (below, now, (i + 1) / (fade + 1)) if below else (now,)
-        tail = (lambda m=n, c=count, f=frames: (("scene", m, (c + i) / FPS, data) for i, data in enumerate(f)))() if cuts else None
-    for i in range(round(CARD_TIME * FPS)):
-        now, below = ("cards", i / FPS), next(tail, None)
-        yield (below, now, (i + 1) / (fade + 1)) if below else (now,)
-    yield from ((("end", i / FPS),) for i in range(round(END_TIME * FPS)))
+    """What every frame of the film shows, in order. A part goes on below the next one while that dissolves in."""
+    def drawn(what, seconds):
+        return ((*what, i / FPS) for i in range(round(seconds * FPS)))
+
+    parts = [(SCENES[-1][1] - SCENES[0][0], recording(take))]
+    parts += [(PARTY_TIME, drawn(("party", n), PARTY_TIME + DISSOLVE)) for n in range(len(PARTIES))]
+    parts += [(END_TIME, drawn(("end",), END_TIME))]
+    below = None
+    for seconds, part in parts:
+        for i in range(round(seconds * FPS)):
+            now, old = next(part), next(below, None) if below else None
+            yield (old, now, glide((i + 1) / (DISSOLVE * FPS + 1))) if old else (now,)
+        below = part
 
 
 def film(take, target):
     encoder = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", target],
+         "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", target],
         stdin=subprocess.PIPE)
     count, waiting = 0, deque()
     with ProcessPoolExecutor(6, initializer=prepare) as pool:
         for job in jobs(take):
             waiting.append(pool.submit(render, job))
             count += 1
-            if len(waiting) > 36:  # the take is larger than the memory
+            if len(waiting) > 24:  # the take is larger than the memory
                 encoder.stdin.write(waiting.popleft().result())
         while waiting:
             encoder.stdin.write(waiting.popleft().result())
