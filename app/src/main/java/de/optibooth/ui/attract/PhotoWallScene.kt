@@ -45,10 +45,11 @@ internal fun PhotoWallScene(
             val leg = tour.leg ?: return@Canvas
             val sight = leg.sight(now)
             val pose = sight.pose
+            val depth = leg.depth(now)
             val eye = Offset(center.x, size.height * (0.5 - sight.lift).toFloat())
             withTransform({ rotate(pose.roll.toFloat(), eye) }) {
                 tour.hung.withIndex().mapNotNull { (i, h) -> h?.let { Triple(i, it, world.view(world.slots[i], pose)) } }
-                    .filter { it.third.distance > 0.1 }
+                    .filter { it.third.distance > WallOptics.nearest(sight.focus) }
                     .sortedByDescending { it.third.distance }
                     .forEach { (i, h, v) ->
                         val side = (WallWorld.PRINT_SIDE * v.scale * unit).toFloat()
@@ -61,7 +62,7 @@ internal fun PhotoWallScene(
                         val fresh = ((now - h.sinceMs) / BoothMotion.GRAND_MS.toDouble()).coerceIn(0.0, 1.0)
                         val closeUp = leg.closeUp(i, h.print)
                         val large = if (closeUp == null) 0.0 else WallOptics.large(leg.share(closeUp, now))
-                        val (small, big, soft) = WallOptics.layers(WallOptics.passing(rel, sight.near) * fog * fresh, large, WallOptics.softness(rel))
+                        val (small, big, soft) = WallOptics.layers(WallOptics.passing(rel, sight.near, depth) * fog * fresh, large, WallOptics.softness(rel))
                         val tilt = world.slots[i].tilt
                         drawPrint(h.print.sharp, h.print.aspect, at, side, tilt, small)
                         if (closeUp != null) drawPrint(closeUp.large, h.print.aspect, at, side, tilt, big)

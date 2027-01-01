@@ -203,6 +203,26 @@ class PhotoSourceStore(
         }
     }
 
+    /** How [outputFile] was made; also if its shots are gone. */
+    fun loadConfig(outputFile: File): CollageEditorConfig? = loadRecipe(outputFile)?.let { configOf(it, outputFile) }
+
+    private fun configOf(recipe: PhotoRecipe, outputFile: File): CollageEditorConfig =
+        CollageEditorConfig(
+            mode = recipe.mode,
+            frameId = FrameAssignment.fixed(recipe.frameId),
+            frameText = recipe.frameText,
+            showFooter = recipe.showFooter,
+            framesOnCollages = recipe.framesOnCollages,
+            look = CollageLook(recipe.collageStyle, recipe.occasion, recipe.collageColor, recipe.mosaicGrid),
+            photoLook = recipe.photoLook,
+            smartCropEnabled = recipe.smartCropEnabled,
+            quality = recipe.quality,
+            outputFormat = recipe.outputFormat,
+            // Recipes of older versions do not know their day; the file does.
+            date = recipe.captureDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: outputFile.lastModified().takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+        )
+
     fun loadSession(outputFile: File): CollageEditorSnapshot? {
         val recipe = loadRecipe(outputFile) ?: return null
         val positioned = recipe.slots.any { it.index != null }
@@ -225,21 +245,7 @@ class PhotoSourceStore(
         if (resolvedSlots.all { it.file == null }) return null
         val frames = slotFramesOf(recipe, resolvedSlots.size)
         val framedSlots = resolvedSlots.mapIndexed { idx, slot -> slot.copy(frameId = frames[idx]) }
-        val config = CollageEditorConfig(
-            mode = recipe.mode,
-            frameId = FrameAssignment.fixed(recipe.frameId),
-            frameText = recipe.frameText,
-            showFooter = recipe.showFooter,
-            framesOnCollages = recipe.framesOnCollages,
-            look = CollageLook(recipe.collageStyle, recipe.occasion, recipe.collageColor, recipe.mosaicGrid),
-            photoLook = recipe.photoLook,
-            smartCropEnabled = recipe.smartCropEnabled,
-            quality = recipe.quality,
-            outputFormat = recipe.outputFormat,
-            // Recipes of older versions do not know their day; the file does.
-            date = recipe.captureDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                ?: outputFile.lastModified().takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
-        )
+        val config = configOf(recipe, outputFile)
         return CollageEditorSnapshot(
             config = config,
             slots = framedSlots.toImmutableList()

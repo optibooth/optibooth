@@ -1,6 +1,8 @@
 package de.optibooth.ui.attract
 
+import de.optibooth.render.CollageSpot
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -94,6 +96,30 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
         return ((1 - height) / 2 - EDGE).coerceIn(0.0, MAX_LIFT)
     }
 
+    /** A photo in a collage: its place on the wall and the size it has there. */
+    class Inset(val place: WallSlot, val w: Double, val h: Double)
+
+    /** Where [spot] is when the collage of [aspect] hangs in [slot]. */
+    fun inset(slot: WallSlot, aspect: Float, spot: CollageSpot): Inset {
+        val (w, h) = printSize(aspect)
+        val border = 2 * PrintArt.BORDER * PRINT_SIDE
+        val dx = (spot.x - 0.5) * (w - border)
+        val dy = (spot.y - 0.5) * (h - border)
+        val a = Math.toRadians(slot.tilt.toDouble())
+        val place = WallSlot(
+            slot.x + dx * cos(a) - dy * sin(a), slot.y + dx * sin(a) + dy * cos(a), slot.z, slot.tilt + spot.degrees, slot.periodX, slot.periodY
+        )
+        // A tile of a mosaic is tiny and has few pixels: there the view keeps its distance.
+        val grow = max(1.0, MIN_INSET * PRINT_SIDE / max(spot.w * (w - border), spot.h * (h - border)))
+        return Inset(place, spot.w * (w - border) * grow, spot.h * (h - border) * grow)
+    }
+
+    /** From where [inset] takes the part [fill] of the screen, upright. */
+    fun inFrontOf(inset: Inset, from: WallPose, fill: Double): WallPose {
+        val v = view(inset.place, from)
+        return WallPose(from.x + v.x, from.y + v.y, inset.place.z - max(inset.h / viewH, inset.w / viewW) / fill, -inset.place.tilt.toDouble())
+    }
+
     /** Places to be seen together, in the order of a short way past them; [x], [y]: their middle. */
     class Group(val slots: List<Int>, val x: Double, val y: Double)
 
@@ -140,6 +166,7 @@ internal class WallWorld(private val viewW: Double, private val viewH: Double, s
         private val LAYERS = listOf(1.0 to 0.98, MIDDLE_Z to 0.82, 2.5 to 0.86)
         private const val MARGIN = 1.12
         private const val JITTER = 0.17
+        private const val MIN_INSET = 0.35
         private const val MAX_LIFT = 0.055
 
         /** Stays free above a close-up, part of the height. */

@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 internal object PrintArt {
     /** Transparent room for the shadow around the paper, part of its long side. */
     private const val ROOM = 0.07f
-    private const val BORDER = 0.022f
+    const val BORDER = 0.022f
     private const val SOFT_PX = 120
     private const val SOFT_RADIUS = 3
 

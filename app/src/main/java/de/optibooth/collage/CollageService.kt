@@ -1,6 +1,7 @@
 package de.optibooth.collage
 
 import de.optibooth.render.CollagePreviewResult
+import de.optibooth.render.CollageSpot
 import de.optibooth.render.CollageSlotData
 import android.graphics.Bitmap
 import de.optibooth.settings.CollageLook
@@ -11,6 +12,9 @@ interface CollageService {
     fun loadCollageSession(photoFile: File): CollageEditorSnapshot?
     fun resolveCleanSource(galleryFile: File): ResolvedSource
     fun listSourcePhotos(): List<File>
+
+    /** Where the photos are in the collage [photoFile]; empty for a single photo or if it is not known. */
+    fun spotsOf(photoFile: File): List<CollageSpot> = emptyList()
 
     /** [slotFrames]: fixed frame per slot (same order as [slots]). */
     fun buildCollageEditorPreview(
