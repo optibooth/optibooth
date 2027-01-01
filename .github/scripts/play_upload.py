@@ -65,8 +65,20 @@ def release_notes():
     return notes
 
 
-def upload(token, bundle, name, tracks, status, notes):
+def find_tracks(token, edit, wanted):
+    """The tracks as Google spells them. An unknown one is left out with a warning: the others still get the version."""
+    known = [track["track"] for track in call(token, "GET", f"{APP}/edits/{edit}/tracks").get("tracks", [])]
+    spelled = {track.casefold(): track for track in [*known, "internal"]}
+    for name in wanted:
+        if name.casefold() not in spelled:
+            print(f"::warning::Google Play has no test '{name}', it gets no version. There are: {', '.join(known)}. "
+                  "Correct the repository variable PLAY_CLOSED_TRACK.")
+    return [spelled[name.casefold()] for name in wanted if name.casefold() in spelled]
+
+
+def upload(token, bundle, name, wanted, status, notes):
     edit = call(token, "POST", f"{APP}/edits", b"{}")["id"]
+    tracks = find_tracks(token, edit, wanted)
     code = call(token, "POST", f"/upload{APP}/edits/{edit}/bundles?uploadType=media", bundle,
                 "application/octet-stream", timeout=600)["versionCode"]
     release = {"name": name, "versionCodes": [str(code)], "status": status, "releaseNotes": notes}
@@ -74,7 +86,7 @@ def upload(token, bundle, name, tracks, status, notes):
         call(token, "PUT", f"{APP}/edits/{edit}/tracks/{urllib.parse.quote(track, safe='')}",
              json.dumps({"track": track, "releases": [release]}).encode())
     call(token, "POST", f"{APP}/edits/{edit}:commit", b"")
-    return code
+    return code, " and ".join(f"'{track}'" for track in tracks)
 
 
 def main():
@@ -83,9 +95,8 @@ def main():
     parser.add_argument("version_name")
     parser.add_argument("--track", nargs="+", default=["internal"])
     args = parser.parse_args()
-    if "production" in args.track:
+    if "production" in map(str.casefold, args.track):
         sys.exit("::error::This script serves tests only, production is released in the Play Console.")
-    where = " and ".join(f"'{track}'" for track in args.track)
     token = os.environ.get("PLAY_ACCESS_TOKEN") or sys.exit("::error::PLAY_ACCESS_TOKEN is empty.")
     bundle, notes = args.aab.read_bytes(), release_notes()
 
@@ -94,13 +105,13 @@ def main():
 
     try:
         try:
-            code = attempt("completed")
+            code, where = attempt("completed")
             print(f"::notice::{args.version_name} ({code}) is handed over to {where}.")
         except PlayError as error:
             # Google accepts only draft releases for an app that is not set up completely yet.
             if "draft app" not in error.message.lower():
                 raise
-            code = attempt("draft")
+            code, where = attempt("draft")
             print(f"::warning::{args.version_name} ({code}) is in {where} as a draft, because the app "
                   "itself is still a draft: start the rollout once in the Play Console.")
     except PlayError as error:
