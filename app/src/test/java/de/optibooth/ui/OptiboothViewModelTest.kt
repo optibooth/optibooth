@@ -614,14 +614,22 @@ class OptiboothViewModelTest {
 
         viewModel.setCaptureMode(CaptureMode.STORY_3)
         viewModel.updateSettings { it.copy(photoLook = PhotoLook.BW_HIGH_CONTRAST, countdownSec = 9) }
-        assertEquals(state().settings.attractIdleSec * 1000L, state().idleReturnMs)
+        assertNull("unless the operator wants it, the choice of guests stays", state().idleReturnMs)
+        viewModel.onAction(OptiboothAction.OpenSettings)
+        assertEquals("opening the settings must not reset it either", CaptureMode.STORY_3, state().settings.captureMode)
+        viewModel.updateSettings { it.copy(guestResetSec = 60, captureMode = CaptureMode.STRIP_3, photoLook = PhotoLook.NONE) }
+        viewModel.onAction(OptiboothAction.CloseSettings)
+
+        viewModel.setCaptureMode(CaptureMode.STORY_3)
+        viewModel.updateSettings { it.copy(photoLook = PhotoLook.BW_HIGH_CONTRAST) }
+        assertEquals("its own time, not the one of the show", 60_000L, state().idleReturnMs)
         viewModel.onIdle()
         assertEquals(CaptureMode.STRIP_3, state().settings.captureMode)
         assertEquals(PhotoLook.NONE, state().settings.photoLook)
         assertEquals("only what guests can change", 9, state().settings.countdownSec)
         assertNull(state().idleReturnMs)
 
-        viewModel.updateSettings { it.copy(resetGuestStyle = false, captureMode = CaptureMode.STORY_3) }
+        viewModel.updateSettings { it.copy(guestResetSec = 0, captureMode = CaptureMode.STORY_3) }
         assertNull("the operator may switch it off", state().idleReturnMs)
     }
 
@@ -633,7 +641,7 @@ class OptiboothViewModelTest {
         fun state() = viewModel.uiState.value
         fun start() = state().settings.operatorStyle!!
         viewModel.onAction(OptiboothAction.OpenSettings)
-        viewModel.updateSettings { it.copy(captureMode = CaptureMode.STRIP_3, framesOnCollages = true) }
+        viewModel.updateSettings { it.copy(guestResetSec = 30, captureMode = CaptureMode.STRIP_3, framesOnCollages = true) }
         viewModel.onAction(OptiboothAction.CloseSettings)
 
         viewModel.updateSettings { it.copy(captureMode = CaptureMode.STORY_3, photoLook = PhotoLook.BW_HIGH_CONTRAST, framesOnCollages = false) }
@@ -666,7 +674,7 @@ class OptiboothViewModelTest {
         offer("custom_a.png", "custom_b.png")
         advanceUntilIdle()
         viewModel.onAction(OptiboothAction.OpenSettings)
-        viewModel.updateSettings { it.copy(selectedFrameId = "custom_a.png") }
+        viewModel.updateSettings { it.copy(guestResetSec = 30, selectedFrameId = "custom_a.png") }
         advanceUntilIdle()
         viewModel.onAction(OptiboothAction.CloseSettings)
         viewModel.updateSettings { it.copy(selectedFrameId = "custom_b.png") }

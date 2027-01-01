@@ -103,6 +103,9 @@ import de.optibooth.ui.components.ConfirmDeleteDialog
 /** Idle delays offered for the attract slideshow (seconds). */
 internal val ATTRACT_IDLE_CHOICES = listOf(15, 30, 60, 120, 300)
 
+/** Seconds without a touch until the choices of guests are reset; 0 = never. */
+internal val GUEST_RESET_CHOICES = listOf(0, 30, 60, 120, 300, 600)
+
 @Composable
 internal fun AttractModeSection(settings: OptiboothSettings, onUpdate: (SettingsTransform) -> Unit) {
     SettingsSectionCard(
@@ -445,11 +448,12 @@ internal fun GuestStartSection(
         }
         if (settings.captureMode.isMosaic) MosaicTilesChoice(settings.collageLook.mosaicColumns, { onUpdate { s -> s.copy(mosaicGrid = it) } })
         HorizontalDivider(color = GlassBorder, modifier = Modifier.padding(vertical = 4.dp))
-        SettingsSwitchRow(
+        OptionDropdownRow(
             title = stringResource(R.string.settings_guest_reset),
-            subtitle = stringResource(R.string.settings_guest_reset_hint, attractIdleLabel(settings.attractIdleSec)),
-            checked = settings.resetGuestStyle,
-            onCheckedChange = { onUpdate { s -> s.copy(resetGuestStyle = it) } }
+            options = GUEST_RESET_CHOICES,
+            selected = GUEST_RESET_CHOICES.minBy { kotlin.math.abs(it - settings.guestResetSec) },
+            optionLabel = { if (it == 0) stringResource(R.string.settings_guest_reset_never) else attractIdleLabel(it) },
+            onSelect = { onUpdate { s -> s.copy(guestResetSec = it) } }
         )
         // Looks are chosen on the booth screen only: from here they become the start.
         if (screenStyle != null && screenStyle.applyTo(settings) != settings) {

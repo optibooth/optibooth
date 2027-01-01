@@ -265,8 +265,10 @@ data class OptiboothSettings(
     val burstBoomerang: Boolean = true,
     /** Live view like in a mirror. Photos are always as others see it. The name is persisted. */
     val mirrorPhotos: Boolean = true,
-    /** An idle booth goes back to [operatorStyle], so that no guest starts with the choice of another. */
+    /** No longer read: was on by default and is stored as on everywhere. [guestResetSec] replaced it; the name is persisted. */
     val resetGuestStyle: Boolean = true,
+    /** Seconds without a touch until the booth goes back to [operatorStyle]; 0: what guests choose stays. */
+    val guestResetSec: Int = 0,
     /** As the operator left the settings; null until they were closed once. */
     val operatorStyle: BoothStyle? = null,
     val skinSmoothing: SkinSmoothing? = null,
@@ -320,9 +322,9 @@ data class OptiboothSettings(
 
     val boomerangMs: Long get() = boomerangSec.coerceIn(BOOMERANG_SEC_RANGE) * 1000L
 
-    /** Something else is chosen on the booth screen than the operator set up as the start. */
+    /** Something else is chosen on the booth screen than the start the booth goes back to. Never with [guestResetSec] 0. */
     val hasGuestStyle: Boolean
-        get() = resetGuestStyle && operatorStyle?.let { it.applyTo(this) != this } == true
+        get() = guestResetSec > 0 && operatorStyle?.let { it.applyTo(this) != this } == true
 
     val powerSavingMinBrightness: Float
         get() = (powerSavingMinBrightnessPercent.coerceIn(0, 100)) / 100f

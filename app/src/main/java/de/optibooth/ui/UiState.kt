@@ -270,7 +270,7 @@ data class OptiboothUiState(
             showSettings || frameEditor != null || showSupportedDevices || showLicenses || appLog != null -> IDLE_SETTINGS_MS
             gallery.isOpen || pinPrompt != null -> IDLE_GUEST_MS
             capture.countdown != null && capture.isCapturePaused -> IDLE_PAUSE_MS
-            settings.hasGuestStyle && !keepsScreenAwake -> settings.attractIdleSec * 1000L
+            settings.hasGuestStyle && !keepsScreenAwake -> settings.guestResetSec * 1000L
             else -> null
         }
 

@@ -33,7 +33,7 @@ class PersistedSchemaTest {
             "remoteTriggerAccess", "guestWifiMode", "guestWifiSsid", "guestWifiPassword", "guestWifiSecurity",
             "photoWallEnabled", "attractModeEnabled", "attractIdleSec", "attractShowPhotos",
             "immersiveCollage", "shareOpenAccess", "cameraLook", "skinSmoothing", "burstBoomerang", "mirrorPhotos",
-            "resetGuestStyle", "operatorStyle",
+            "resetGuestStyle", "operatorStyle", "guestResetSec",
             "remoteStyleEnabled", "setupPending", "collageStyle", "occasion", "collageColor", "collageReviewSec", "frameColor", "boomerangSec",
             "attractScenes", "attractMood"
         ),

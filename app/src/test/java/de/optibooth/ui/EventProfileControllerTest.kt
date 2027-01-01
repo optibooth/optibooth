@@ -112,7 +112,7 @@ class EventProfileControllerTest {
 
     @Test
     fun anEventAppliedAfterTheSettingsClosedIsWhatTheBoothStartsWith() = runTest {
-        settings = OptiboothSettings().let { it.copy(operatorStyle = BoothStyle.of(it)) }
+        settings = OptiboothSettings(guestResetSec = 30).let { it.copy(operatorStyle = BoothStyle.of(it)) }
         val controller = controller(Store())
         controller.load()
         runCurrent()
