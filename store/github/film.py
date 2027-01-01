@@ -4,8 +4,9 @@
 Usage: python3 store/github/film.py TAKE.mp4 FILM.mp4      (needs Pillow, ffmpeg)
 
 TAKE is a recording of the debug build with the demo camera (DemoCameraProvider), 1280 x 2000:
-template picker, a collage shot inside its frame, the QR code of the Wi-Fi. CUTS says when.
-Writes FILM.mp4 (attached to the README by hand, GitHub takes up to 10 MB) and
+attract mode, template picker, a collage shot inside its frame, the finished collage with its QR code.
+CUTS and BANNER say when.
+Writes FILM.mp4 (attached to the README by hand, GitHub takes up to 10 MB; also the video of the store listing) and
 docs/images/banner.webp.
 """
 import subprocess
@@ -16,23 +17,24 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from build import GOLD, MUTED, OUT, SS, WHITE, background, font, hero_canvas, logo, paste, round_corners, source
+from build import GOLD, OUT, SS, WHITE, background, font, hero_canvas, logo, paste, round_corners, source
 
 FPS, W, H = 30, 1920, 1080
 SCREEN, BEZEL, CENTER = (604, 944), 18, (1420, 540)
 
 # from, to (seconds of the take), speed, headline, line below
 CUTS = (
-    (0.6, 2.9, 1.0, "Your tablet is\nthe photo booth", "Tablet camera or Sony Alpha"),
-    (2.9, 9.5, 1.5, "Pick a\ntemplate", "Collages in four styles, or a single photo"),
-    (9.5, 16.2, 1.0, "Strike\na pose", "The picture grows in front of you"),
-    (16.2, 19.3, 1.0, "And here\nit is", "With your names on it"),
-    (21.75, 24.7, 1.0, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
+    (0.0, 10.4, 1.6, "Your tablet is\nthe photo booth", "Floating photos invite your guests over"),
+    (10.4, 12.8, 1.0, "Smile,\nyou're live", "Tablet camera or Sony Alpha"),
+    (12.9, 17.0, 1.1, "Pick a\ntemplate", "Collages, frames and boomerangs"),
+    (17.1, 23.7, 1.0, "Strike\na pose", "The picture grows in front of you"),
+    (23.7, 25.0, 0.65, "And here\nit is", "With your title on it"),
+    (25.0, 28.4, 1.0, "Scan it.\nKeep it.", "Over the booth's own Wi-Fi, no internet"),
 )
-QR = 4  # the only cut that shows Android's status bar
+BANNER = ((10.7, 12.6, 1.0), (17.1, 27.2, 1.0))
 CARDS = (  # print, width, center, angle
-    ("hero", 620, (1230, 330), -5), ("film", 150, (1660, 420), 6), ("rings", 560, (1180, 760), 4),
-    ("shape-heart", 420, (1610, 770), -6), ("story-3", 300, (990, 520), -4), ("polaroid-fan-3", 680, (1380, 540), 2),
+    ("hero", 600, (1180, 290), -5), ("film", 150, (1700, 380), 6), ("rings", 540, (1150, 790), 4),
+    ("heart", 400, (1640, 790), -6), ("story", 250, (1040, 540), -4), ("newyear", 700, (1400, 520), 2),
 )
 DEAL, CARD_TIME, END_TIME = 13, 4.6, 4.0  # frames between two cards, seconds
 
@@ -83,7 +85,6 @@ def end_card():
     for y, text, name, size, fill in (
         (500, "Optibooth", "DMSerifDisplay-Regular", 150, WHITE),
         (630, "The offline photo booth for your event", "Jost-Medium", 44, GOLD),
-        (770, "Free for private use  ·  github.com/optibooth", "Jost-Medium", 32, MUTED),
     ):
         d.text((im.width / 2, y * SS), text, font=font(name, size), fill=fill, anchor="mm")
     return shrink(im)
@@ -139,8 +140,6 @@ def render(job):
     if kind == "cut":
         im = L["stage"].copy()
         shot = frame_of(path, i, SCREEN)
-        if cut == QR:
-            ImageDraw.Draw(shot).rectangle((0, 0, SCREEN[0], 25), fill="#000000")
         im.paste(shot, (CENTER[0] - SCREEN[0] // 2, CENTER[1] - SCREEN[1] // 2), L["screen"])
         show_caption(im, L["captions"][cut], i, count, first=cut == 0)
     elif kind == "cards":
@@ -186,7 +185,7 @@ def moving_banner(take, tmp):
     fps, size, at, scale = 20, (451, 705), (1010, 73), 0.75  # place of the screen in hero.webp
     still = shrink(hero_canvas())
     frames = []
-    for n, (start, end, speed) in enumerate(((1.0, 2.6, 1.0), (8.7, 18.7, 1.0))):
+    for n, (start, end, speed) in enumerate(BANNER):
         path = tmp / f"hero{n}.raw"
         frames += [frame_of(path, i, size) for i in range(read_take(take, start, end, speed, size, fps, path))]
     for i in range(8):  # soft way back to the start

@@ -1,31 +1,39 @@
-Optibooth turns an Android tablet into a photo booth for weddings, company events and parties. Everything runs on the device: no cloud, no account, no ads, no internet needed.
+Turn your Android tablet into a photo booth for weddings, birthdays and company parties. Guests pick a template, strike a pose and take their picture home by QR code. Everything runs on the device: no cloud, no account, no ads, no internet needed.
 
-THE STORY
-I vibecoded Optibooth for Christmas because no photo booth app I found was sure to work with my camera and did what I needed. Since the result turned out so well, I'm sharing it with everyone. Your purchase supports further development.
+AS SIMPLE AS THIS
+1. Pick a template, with the live picture in it
+2. Smile: the countdown runs, and the collage grows in front of you
+3. Scan the QR code, keep the picture. Guests need no app
 
-CAPTURE
-• Tablet camera or a Sony Alpha system camera over USB (live view, tap to focus, shutter and transfer)
-• Other USB cameras with remote release: photos without live view (experimental)
-• Exposure control: aperture, shutter speed, ISO, exposure compensation, white balance, flash
-• Collages in four styles and nine colors: photo strips, polaroids, stars, rings, balloons and more
-• Frames that adapt to every format, photo looks and, on request, crops centered on faces
-• Boomerang: short clips that play forward and backward
-• Countdown with pause and retake, shutter via Bluetooth remote, volume key or smartphone
+PICTURES WORTH KEEPING
+• Collages in four styles and nine colors: polaroids, photo strips, hearts, rings, stars, balloons and more
+• 47 frames for weddings, birthdays, Christmas, New Year's Eve and parties, with your title and the date. Your own frames work too
+• Boomerangs: short clips that play forward and backward
+• Photo looks; style and color of a collage can still be changed after the photo
 
-FOR YOUR GUESTS
-• A QR code for every photo: guests download their picture to their phone over the local Wi-Fi
-• The app can open its own guest Wi-Fi (Android 13 or later)
-• Download page with video preview for boomerangs and “Add to Photos” on the iPhone
-• Photo wall: slideshow for a TV or projector, new pictures appear instantly
-• Attract mode: when idle, the photo booth shows the latest pictures and invites guests to join in
+AN EYE-CATCHER EVEN WHEN NOBODY IS IN FRONT OF IT
+• Floating photos, a magic mirror or falling prints invite guests over
+• Photo wall: a slideshow for a TV or projector, new pictures appear instantly
 
-FOR THE OPERATOR
-• Event profiles with template, frame, title, look and timer – export and import them
-• Collage and frame editor, gallery, admin PIN and kiosk mode
-• Self-healing: if the live view stalls, the camera reconnects; no new captures are started when storage is full
-• Power saving mode for long nights
+YOUR CHOICE OF CAMERA
+• The built-in camera of your tablet or phone
+• Sony Alpha over USB. Tested: α7 IV with live view, tap to focus and exposure control in the app; α6000 without live view
+• Other USB cameras with remote release: experimental, without live view
+• Shutter on the screen, by Bluetooth remote, volume key or smartphone
 
-PRIVACY
-Photos and settings stay on the tablet. Guests download their pictures via random links on the local network only. Face detection for cropping runs on the device.
+A RELAXED EVENING
+• Event profiles remember template, frame, title and timer
+• Admin PIN and kiosk mode keep guests in the booth
+• Guest Wi-Fi straight from the app (Android 13 or later)
+• If the live view stalls, the camera reconnects by itself. The app warns you before the storage is full
+• Gallery with all originals; one QR code for several photos at once
+
+YOUR PHOTOS STAY WITH YOU
+Photos and settings stay on the device. Guests download their pictures via random links, on the local Wi-Fi only.
 
 Made for tablets, works on phones too. Android 8.0 or later.
+
+WHY OPTIBOOTH EXISTS
+I was looking for a photo booth app for Christmas that was sure to work with my camera, and found none. So I built it myself. Your purchase supports further development.
+
+The people in the pictures are AI-generated.

@@ -1,6 +1,5 @@
-• Neue Collagen: vier Stile und neun Farben, frei kombinierbar mit jeder Vorlage
-• Motive je Anlass: Ringe, Herzen, Ballons, Sterne, Kugeln, Baum und 3-2-1
-• Auswahl mit Live-Bild; Stil und Farbe lassen sich auch nach dem Foto noch wechseln
-• Einstellbar, wie lange die fertige Collage groß zu sehen ist. Eine Berührung stoppt die Zeit
-• Größerer QR-Code und aufgeräumter Collage-Editor auf dem Handy
-• Verständlichere Texte
+• 47 neue Rahmen, viele in zehn Farben, direkt bei der Vorlage wählbar
+• Neuer Attract-Modus: schwebende Fotos, Zauberspiegel und Fotoregen
+• Galerie mit Originalen; mehrere Fotos markieren und mit einem QR-Code teilen
+• Fotos liegen in Dokumente/Optibooth und bleiben nach einer Neuinstallation erhalten (ab Android 11)
+• Was Gäste auswählen, bleibt eingestellt; Zurücksetzen nach Zeit ist möglich

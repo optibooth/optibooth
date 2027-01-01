@@ -3,7 +3,7 @@
 
 Usage: python3 store/screenshots.py tablet|phone CAPTURES      (needs Pillow)
 
-CAPTURES/<locale>/01_liveview.png ... (those to be renewed) are screenshots of the debug build with the demo camera
+CAPTURES/<locale>/01_collage.png ... (those to be renewed) are screenshots of the debug build with the demo camera
 (DemoCameraProvider): 1920 x 3000 for the tablet; 1296 x 2808 for the phone, made on the tablet with
 `wm size 1296x2808` and `wm density 528`. Writes fastlane/metadata/android/<locale>/images/.
 """
@@ -19,39 +19,26 @@ SIZE, CAPTURE = (1920, 3413), (1920, 3000)
 DARK, GOLD = "#121419", "#E8CFA0"
 
 HEADLINES = {
-    "01_liveview": ("Your tablet is the photo booth", "Dein Tablet ist die Fotobox"),
-    "02_countdown": ("Three, two, one, smile!", "Drei, zwei, eins, lächeln!"),
+    "01_collage": ("The photo booth for your party", "Die Fotobox für deine Feier"),
+    "02_liveview": ("With tablet camera or Sony Alpha", "Mit Tablet-Kamera oder Sony Alpha"),
     "03_templates": ("Your collage, live", "Eure Collage, live"),
-    "04_cropguide": ("Everybody fits in", "Alle passen ins Bild"),
-    "05_collage": ("Four styles, even after the photo", "Vier Stile, auch nach dem Foto"),
-    "06_story": ("Ready to share", "Fertig zum Teilen"),
-    "07_qr": ("Scan and keep, without internet", "Scannen und behalten, ohne Internet"),
-    "08_settings_event": ("Ready for every occasion", "Für jeden Anlass bereit"),
+    "04_frames": ("A frame for every occasion", "Rahmen für jeden Anlass"),
+    "05_countdown": ("Three, two, one, smile!", "Drei, zwei, eins, lächeln!"),
+    "06_qr": ("Scan and keep, without internet", "Scannen und behalten, ohne Internet"),
+    "07_attract": ("It draws everybody in", "Zieht alle Blicke an"),
+    "08_settings_event": ("Your event, set up in no time", "Dein Event, schnell eingerichtet"),
 }
-PHONE_HEADLINES = HEADLINES | {"01_liveview": ("Your phone is the photo booth", "Dein Handy ist die Fotobox")}
+PHONE_HEADLINES = HEADLINES | {"02_liveview": ("Works on your phone, too", "Läuft auch auf dem Handy")}
 LOCALES = ("en-US", "de-DE")
 
 PHONE_SIZE, PHONE_CAPTURE = (1440, 2560), (1296, 2808)
 PHONE_WIDTH, PHONE_TOP, PHONE_RADIUS = 1010, 320, 64
 
 
-def clean(im, name):
-    """Takes out what belongs to the tablet, not to the app: privacy dot, status bar, network address."""
-    d = ImageDraw.Draw(im)
-    if name == "07_qr":
-        d.rectangle((0, 0, 1920, 80), fill=im.getpixel((960, 100)))
-    else:
-        im.paste(im.crop((1845, 25, 1878, 60)), (1885, 25))
-    if name == "08_settings_event":
-        d.rectangle((60, 2735, 1000, 2800), fill=im.getpixel((1200, 2765)))
-
-
-def build(source, target, name, headline):
+def build(source, target, headline):
     capture = Image.open(source).convert("RGB")
     if capture.size != CAPTURE:
         sys.exit(f"{source}: {capture.size}, expected {CAPTURE}")
-    if name not in ("03_templates", "05_collage"):  # fill the screen and show nothing of the tablet
-        clean(capture, name)
     top = SIZE[1] - CAPTURE[1]
     canvas = Image.new("RGB", SIZE, DARK)
     canvas.paste(capture, (0, top))
@@ -70,13 +57,11 @@ def two_lines(text):
                key=lambda t: max(map(len, t.split("\n"))))
 
 
-def build_phone(source, target, name, headline):
+def build_phone(source, target, headline):
     """The whole screen of a phone with rounded corners below the headline: it is too long to fill 9:16."""
     capture = Image.open(source).convert("RGB")
     if capture.size != PHONE_CAPTURE:
         sys.exit(f"{source}: {capture.size}, expected {PHONE_CAPTURE}")
-    if name == "07_qr":  # a sheet brings the status bar of the tablet back
-        ImageDraw.Draw(capture).rectangle((0, 0, 1296, 110), fill=capture.getpixel((648, 125)))
     height = round(PHONE_CAPTURE[1] * PHONE_WIDTH / PHONE_CAPTURE[0])
     capture = capture.resize((PHONE_WIDTH, height), Image.LANCZOS)
     mask = Image.new("L", (PHONE_WIDTH * 2, height * 2))
@@ -106,7 +91,7 @@ def main():
     with ProcessPoolExecutor() as pool:
         jobs = [
             pool.submit(make, Path(sys.argv[2]) / locale / f"{name}.png",
-                        ROOT / f"fastlane/metadata/android/{locale}/images/{folder}/{name}.jpg", name, texts[i])
+                        ROOT / f"fastlane/metadata/android/{locale}/images/{folder}/{name}.jpg", texts[i])
             for i, locale in enumerate(LOCALES) for name, texts in headlines.items()
             if (Path(sys.argv[2]) / locale / f"{name}.png").exists()
         ]
