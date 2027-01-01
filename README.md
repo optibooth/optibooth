@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.webp">
-    <img src="docs/images/banner.webp" alt="Optibooth on a tablet: four guests take three photos in a row, which turn into a collage. Finished collages lie around it" width="100%">
+    <img src="docs/images/banner.webp" alt="Hold still: four friends in front of a curtain while paper windows with hearts, stars and balloons race past them. Flash. Optibooth, the photo booth for your party" width="100%">
   </picture>
 </p>
 
