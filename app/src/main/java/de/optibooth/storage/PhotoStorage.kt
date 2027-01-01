@@ -30,6 +30,9 @@ import java.util.concurrent.atomic.AtomicReference
  * are found again by their name ([current]). Where the app cannot work in a public folder (before Android 11),
  * photos stay in the app and [systemGallery] gets a copy.
  *
+ * Android hides a file in the public folder from all other apps until it is announced ([PublicGallery.announce]),
+ * and again after each time it is replaced. So every write there ends with [announce] or [announceMissed].
+ *
  * Exception to "nothing outlives the photo", by design: in the public folder the shots of a deleted collage stay
  * until they are deleted themselves. The guest gallery on phones no longer lists them ([PhotoSourceStore.isInUse]).
  */
@@ -88,7 +91,8 @@ class PhotoStorage(
     val sources: PhotoSourceStore = PhotoSourceStore(
         dirs = { place.let { PhotoSourceStore.Dirs(it.sources, it.recipes) } },
         lock = lock,
-        keepsCollageShots = { place === public }
+        keepsCollageShots = { place === public },
+        onWritten = ::announce
     ) { ShareThumbnails.evict(shareThumbsDir, it) }
 
     /** Always in the app: thumbnails are no photos of the operator. */
@@ -118,7 +122,17 @@ class PhotoStorage(
             finishRestored(dir)
         }
         cleanUpAfterMove()
+        announceMissed()
         refreshCount()
+    }
+
+    private fun announce(file: File) {
+        if (place === public) systemGallery.announce(file)
+    }
+
+    /** After many files at once, and at the start for those a process kill or an older version left hidden. */
+    private fun announceMissed() {
+        if (place === public) systemGallery.announceMissed(place.photos)
     }
 
     private val places: List<PhotoPlace> get() = listOfNotNull(inApp, public)
@@ -224,6 +238,7 @@ class PhotoStorage(
             removeDerived(replaces)
         }
         ShareThumbnails.evict(shareThumbsDir, target.name)
+        announce(target)
         if (exportToGallery && copiesToGallery) export()
         refreshCount()
     }
@@ -321,6 +336,7 @@ class PhotoStorage(
                 placeHolder.set(target)
                 refreshCount()
             }
+            announceMissed()
             Log.i(TAG, "STORAGE_MOVED public=$publicFolder files=${copied.size} bytes=$missing")
             MoveResult.MOVED
         }.getOrElse {
@@ -389,6 +405,7 @@ class PhotoStorage(
         if (!file.canRead()) {
             sources.saveRawSource(bytes)
             file.setLastModified(lastModified)
+            announce(file) // again, with its date
         }
     }
 
@@ -413,6 +430,7 @@ class PhotoStorage(
                     }
             }
         sources.reload()
+        announceMissed()
         refreshCount()
         Log.i(TAG, "STORAGE_RESTORED photos=$restored failed=$failed of=${files.size}")
         return RestoreResult(restored, failed)

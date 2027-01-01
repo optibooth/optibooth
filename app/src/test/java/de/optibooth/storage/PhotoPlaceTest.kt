@@ -25,6 +25,12 @@ class PhotoPlaceTest {
 
     private class OldCopies : PublicGallery {
         val files = linkedMapOf<String, ByteArray>()
+
+        /** Name and content: a replaced file is hidden again until it is announced once more. */
+        val announced = mutableSetOf<Pair<String, List<Byte>>>()
+        override fun announce(file: File) { announced += seen(file) }
+        override fun announceMissed(dir: File) = dir.walkTopDown().filter { it.isFile }.forEach(::announce)
+        fun seen(file: File) = file.name to file.readBytes().toList()
         override fun export(displayName: String, mimeType: String, write: (OutputStream) -> Unit) = error("no second copy of $displayName")
         override fun delete(displayName: String) { files.remove(displayName) }
         override fun deleteAll() = files.clear()
@@ -61,6 +67,14 @@ class PhotoPlaceTest {
     }
 
     private fun publicFiles() = publicDir.walkTopDown().filter { it.isFile }.map { it.name }.toSet()
+    private fun hiddenFromGalleryApps() =
+        publicDir.walkTopDown().filter { it.isFile && copies.seen(it) !in copies.announced }.map { it.name }.toList()
+
+    private fun assertAllAnnounced(after: String) = assertEquals(
+        "Gallery apps do not see these files after $after: every write to the public folder has to end with PhotoStorage.announce()",
+        emptyList<String>(), hiddenFromGalleryApps()
+    )
+
     private fun appFiles() = listOf("photos", "sources", "recipes").flatMap { File(filesDir, it).list().orEmpty().toList() }.toSet()
     private fun shot(vararg bytes: Byte) = PhotoSourceStore.sourceIdOf(bytes)
 
@@ -260,6 +274,40 @@ class PhotoPlaceTest {
     private fun folder(vararg files: Pair<String, ByteArray>): List<File> {
         val dir = File(tmp.root, "Pictures/Optibooth").apply { mkdirs() }
         return files.map { (name, bytes) -> File(dir, name).apply { writeBytes(bytes) } }
+    }
+
+    @Test
+    fun galleryAppsSeeEveryFileInThePublicFolder() {
+        capture(OTHER, byteArrayOf(5))
+        assertTrue("files inside the app are nobody else's business", copies.announced.isEmpty())
+
+        storage.moveTo(publicFolder = true)
+        assertAllAnnounced("the move")
+
+        val photo = capture(PHOTO, byteArrayOf(1))
+        capture(COLLAGE, byteArrayOf(1), byteArrayOf(2))
+        assertAllAnnounced("a capture")
+
+        storage.publish(photo, byteArrayOf(7, 7, 7), "image/jpeg", replaces = photo)
+        assertAllAnnounced("an edit")
+
+        val clip = File(storage.photosDir, "BOOM_20261224_200000_000.mp4")
+        storage.publishFile(storage.newTempFile(clip).apply { writeBytes(byteArrayOf(3)) }, clip, "video/mp4")
+        assertAllAnnounced("a clip")
+
+        storage.restore(folder("IMG_20261224_210000_000.jpg" to byteArrayOf(4), "${BASE}_shot1.jpg" to byteArrayOf(8)).map(::picked))
+        assertAllAnnounced("a restore")
+    }
+
+    @Test
+    fun filesLeftHiddenAreAnnouncedAtTheNextStart() {
+        storage.moveTo(publicFolder = true)
+        capture(PHOTO, byteArrayOf(1))
+        copies.announced.clear() // killed before the announcement, or written by a version without it
+
+        storage = start()
+
+        assertAllAnnounced("a restart")
     }
 
     @Test

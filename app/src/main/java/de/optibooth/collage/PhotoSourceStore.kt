@@ -37,6 +37,8 @@ class PhotoSourceStore(
     private val lock: Any = Any(),
     /** The shots of a deleted collage stay on the disk for the operator. */
     private val keepsCollageShots: () -> Boolean = { false },
+    /** A shot or recipe is complete on the disk. */
+    private val onWritten: (File) -> Unit = {},
     /** A source is no longer in use: derived copies of it (thumbnails) must go. */
     private val onSourceReleased: (sourceId: String) -> Unit = {}
 ) {
@@ -98,6 +100,7 @@ class PhotoSourceStore(
             // dedupe only on a complete file; a truncated one (crash mid-write) is repaired
             if (!target.isFile || target.length() != bytes.size.toLong()) {
                 AtomicFiles.write(target, bytes)
+                onWritten(target)
             } else {
                 // reused by a new photo: restart its orphan grace period (see sweepOrphans)
                 target.setLastModified(System.currentTimeMillis())
@@ -375,6 +378,7 @@ class PhotoSourceStore(
             val recipeFile = recipeFileFor(outputFile)
             val refs = index() // before the write: it still knows the photos of the old recipe
             AtomicFiles.writeText(recipeFile, json.encodeToString(recipe))
+            onWritten(recipeFile)
             val before = recipeRefs[recipeFile.name]
             val now = refsOf(recipe)
             recipeRefs[recipeFile.name] = now
