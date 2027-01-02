@@ -22,7 +22,7 @@
 
 Optibooth turns an Android tablet into a photo booth for weddings, birthdays and parties. It uses the tablet's camera or a **Sony Alpha over USB**, builds collages and boomerangs, and gives every guest their picture by **QR code over the local Wi-Fi**. No cloud, no account, no ads, no internet.
 
-https://github.com/user-attachments/assets/24b8278c-2a88-4e39-9a0c-d4ca28d7e3e4
+https://github.com/user-attachments/assets/1d812f6a-cccf-423c-82b0-7f6df9f9a3ea
 
 ## From smile to phone
 
